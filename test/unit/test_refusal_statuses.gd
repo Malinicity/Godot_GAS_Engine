@@ -109,12 +109,13 @@ func test_an_effect_at_the_ceiling_is_still_applied() -> void:
 ## is that this test returns at all.
 func test_a_self_applying_chain_terminates_instead_of_recursing_forever() -> void:
 	var loop: GameplayEffect = EffectFactory.instant([] as Array[GameplayEffectModifier])
-	EffectFactory.with_additional_effects(
-		loop, [EffectFactory.conditional_effect(loop)] as Array[GameplayEffectConditionalEffect]
-	)
+	var edge: GameplayEffectConditionalEffect = EffectFactory.conditional_effect(loop)
+	EffectFactory.with_additional_effects(loop, [edge] as Array[GameplayEffectConditionalEffect])
 
 	var result: GameplayEffectApplicationResult = EffectFactory.apply_result(target.asc, loop)
 	assert_not_null(result, "it came back, which is the point")
+	# This fixture deliberately owns itself; release the authored back-edge.
+	edge.effect = null
 #endregion
 
 

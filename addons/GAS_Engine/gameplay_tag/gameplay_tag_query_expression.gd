@@ -21,4 +21,10 @@ enum Operator {
 @export var tags: Array[StringName] = []
 
 ## Each is itself a condition, evaluated the same way, recursively.
-@export var expressions: Array[GameplayTagQueryExpression] = []
+@export var expressions: Array[GameplayTagQueryExpression] = _fresh_expressions()
+
+
+## Avoid a constant exported default retaining its own GDScript in the
+## Godot 4.7.2 editor metadata cache. Keep the recursive element type intact.
+static func _fresh_expressions() -> Array[GameplayTagQueryExpression]:
+	return []

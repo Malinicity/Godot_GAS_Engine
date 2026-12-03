@@ -100,7 +100,7 @@ enum PeriodInhibitionPolicy {
 @export var clear_stack_on_overflow: bool = false
 ## Applied to the same target, with derived source/context, whenever an
 ## application overflows this stack's limit.
-@export var overflow_effects: Array[GameplayEffect] = []
+@export var overflow_effects: Array[GameplayEffect] = _fresh_overflow_effects()
 ## Whether a successful reapplication restarts the DURATION clock.
 @export var stack_duration_refresh_policy: GameplayEffect.StackDurationRefreshPolicy = StackDurationRefreshPolicy.NEVER
 ## Whether a successful reapplication restarts the periodic clock.
@@ -112,7 +112,7 @@ enum PeriodInhibitionPolicy {
 ## One authoring route, not two arrays that could disagree: each binding
 ## names its own tag and GameplayCueBinding.Type. See get_application_cue_tags()/
 ## get_periodic_cue_tags()/get_persistent_cue_bindings().
-@export var cues: Array[GameplayCueBinding] = []
+@export var cues: Array[GameplayCueBinding] = _fresh_cues()
 
 ## Play nothing when the application changed no number.
 ##
@@ -134,9 +134,9 @@ enum PeriodInhibitionPolicy {
 
 @export_category("Attribute Modifiers")
 ## Custom mathematical scripts that run complex logic (e.g., Damage = Attack - Defense).
-@export var executions: Array[GameplayExecutionCalculation] = []
+@export var executions: Array[GameplayExecutionCalculation] = _fresh_executions()
 ## A list of simple mathematical changes this effect applies to the target's AttributeSets.
-@export var modifiers: Array[GameplayEffectModifier] = []
+@export var modifiers: Array[GameplayEffectModifier] = _fresh_modifiers()
 
 @export_category("Event Management")
 ## Tags broadcasted directly to the target's ASC as Gameplay Events upon application (or periodic tick).
@@ -148,7 +148,31 @@ enum PeriodInhibitionPolicy {
 ## tags, application tag requirements, chance to apply, a custom can-apply
 ## requirement, UI data. Each component is immutable authored data; none of
 ## it may hold per-application state. See GameplayEffectComponent.
-@export var components: Array[GameplayEffectComponent] = []
+@export var components: Array[GameplayEffectComponent] = _fresh_components()
+
+
+## Godot 4.7.2 caches constant exported defaults in GDScript itself.
+## Typed Resource arrays in that cache retain their element scripts, including
+## this script through overflow_effects. Runtime factories keep the arrays
+## strongly typed and instance-local without constant exported defaults.
+static func _fresh_overflow_effects() -> Array[GameplayEffect]:
+	return []
+
+
+static func _fresh_cues() -> Array[GameplayCueBinding]:
+	return []
+
+
+static func _fresh_executions() -> Array[GameplayExecutionCalculation]:
+	return []
+
+
+static func _fresh_modifiers() -> Array[GameplayEffectModifier]:
+	return []
+
+
+static func _fresh_components() -> Array[GameplayEffectComponent]:
+	return []
 
 
 ## Every asset tag declared by this effect's GameplayEffectAssetTagsComponent

@@ -242,7 +242,8 @@ func test_a_three_level_chain_applies_all_three() -> void:
 func test_a_self_referencing_chain_stops_at_the_depth_limit() -> void:
 	var cycle: GameplayEffect = Factory.instant([])
 	var component: GameplayEffectAdditionalEffectsComponent = GameplayEffectAdditionalEffectsComponent.new()
-	component.on_application = [Factory.conditional_effect(cycle)]
+	var edge: GameplayEffectConditionalEffect = Factory.conditional_effect(cycle)
+	component.on_application = [edge]
 	cycle.components.append(component)
 
 	# Never hangs and never blows the call stack - the only observable proof
@@ -250,6 +251,7 @@ func test_a_self_referencing_chain_stops_at_the_depth_limit() -> void:
 	var result: GameplayEffectApplicationResult = Factory.apply_result(target.asc, cycle)
 	assert_true(result.is_ok(), "the root application itself is never the one refused")
 	# The deliberately cyclic authored fixture is not owned by the runtime.
+	edge.effect = null
 	component.on_application.clear()
 
 
