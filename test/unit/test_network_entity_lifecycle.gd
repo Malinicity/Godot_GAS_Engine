@@ -383,3 +383,35 @@ func test_disposing_the_runtime_stops_listening_to_its_transport() -> void:
 		"and so is the connection a packet would have arrived through"
 	)
 #endregion
+
+#region Lifetime contracts
+func test_network_collaborators_do_not_keep_their_owner_alive() -> void:
+	var runtime: GameplayNetworkRuntime = GameplayNetworkRuntime.new()
+	var owner_ref: WeakRef = weakref(runtime)
+	var collaborator: GameplayNetStateRuntime = runtime.state
+	runtime = null
+
+	assert_null(owner_ref.get_ref(), "a collaborator is not the owner")
+	assert_null(collaborator.net, "the borrowed reference expired")
+
+
+func test_dispose_drops_the_pending_batch_and_releases_the_runtime() -> void:
+	var runtime: GameplayNetworkRuntime = GameplayNetworkRuntime.new()
+	var owner_ref: WeakRef = weakref(runtime)
+	runtime.begin_batch()
+	assert_true(runtime.is_batching())
+	runtime.dispose()
+	assert_false(runtime.is_batching(), "no pending batch survives teardown")
+	runtime = null
+	assert_null(owner_ref.get_ref(), "dispose leaves no ownership cycle")
+
+
+func test_loopback_ends_do_not_keep_each_other_alive() -> void:
+	var pair: Array[LoopbackTransport] = LoopbackTransport.pair()
+	var left: WeakRef = weakref(pair[0])
+	var right: WeakRef = weakref(pair[1])
+	pair.clear()
+
+	assert_null(left.get_ref(), "the first end was released")
+	assert_null(right.get_ref(), "the second end was released")
+#endregion

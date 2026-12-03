@@ -66,6 +66,19 @@ func join(runtime: GameplayNetworkRuntime) -> void:
 	runtime.message_ready.connect(_carry.bind(runtime))
 
 
+## Disconnect bound callables before dropping their captured runtimes.
+## A held packet and its sender belong to this link, not to a future test.
+func dispose() -> void:
+	for runtime: GameplayNetworkRuntime in _connected:
+		var carried: Callable = _carry.bind(runtime)
+		if runtime.message_ready.is_connected(carried):
+			runtime.message_ready.disconnect(carried)
+	_machines.clear()
+	_connected.clear()
+	_waiting.clear()
+	_senders.clear()
+
+
 ## Stop handing this machine anything, without unwiring it.
 ##
 ## A machine that joins the game after something has already happened is a

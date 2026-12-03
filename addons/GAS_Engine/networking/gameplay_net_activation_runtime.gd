@@ -11,7 +11,15 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayNetActivationRuntime extends RefCounted
 
-var net: GameplayNetworkRuntime = null
+## The runtime owns this collaborator, never the other way around.
+## Valid while the owning runtime is alive; does not extend its lifetime.
+var _net_ref: WeakRef = null
+
+var net: GameplayNetworkRuntime:
+	get:
+		return _net_ref.get_ref() as GameplayNetworkRuntime if _net_ref != null else null
+	set(value):
+		_net_ref = weakref(value) if value != null else null
 
 ## The authority's count of runs per entity, which is what an activation id
 ## is made of.

@@ -58,7 +58,8 @@ func after_each() -> void:
 	for api: SceneMultiplayer in apis:
 		api.multiplayer_peer = null
 	apis = []
-	switchboard = {}
+	# The peers hold this same dictionary. Reassigning it leaves their cycle alive.
+	switchboard.clear()
 	server = null
 	first = null
 	second = null

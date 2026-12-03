@@ -13,7 +13,15 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayNetBatchRuntime extends RefCounted
 
-var net: GameplayNetworkRuntime = null
+## The runtime owns this collaborator, never the other way around.
+## Valid while the owning runtime is alive; does not extend its lifetime.
+var _net_ref: WeakRef = null
+
+var net: GameplayNetworkRuntime:
+	get:
+		return _net_ref.get_ref() as GameplayNetworkRuntime if _net_ref != null else null
+	set(value):
+		_net_ref = weakref(value) if value != null else null
 
 ## What is being gathered, when anything is. Null when nothing is.
 var _batch: GameplayNetBatch = null
@@ -70,6 +78,12 @@ func finish() -> bool:
 	message.batch = gathered
 	net.publish(message)
 	return true
+
+
+## Teardown drops unsent data rather than publishing it during disposal.
+func discard() -> void:
+	_batch = null
+	_depth = 0
 
 
 func is_gathering() -> bool:

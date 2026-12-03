@@ -19,7 +19,12 @@ class_name LoopbackTransport extends GameplayNetTransport
 
 ## Who this end is, and who the other end is.
 var peer_id: int = 0
-var other: LoopbackTransport = null
+var _other_ref: WeakRef = null
+var other: LoopbackTransport:
+	get:
+		return _other_ref.get_ref() as LoopbackTransport if _other_ref != null else null
+	set(value):
+		_other_ref = weakref(value) if value != null else null
 
 ## Every packet this end sent, in order, for a test asking what went out rather
 ## than what arrived.

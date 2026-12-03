@@ -52,6 +52,7 @@ func before_each() -> void:
 func after_each() -> void:
 	for machine: GameplayNetworkRuntime in [server, attacker, victim]:
 		machine.dispose()
+	link.dispose()
 	link = null
 	server = null
 	attacker = null

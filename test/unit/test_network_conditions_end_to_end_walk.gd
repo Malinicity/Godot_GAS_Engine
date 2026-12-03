@@ -54,6 +54,7 @@ func after_each() -> void:
 	_bound = []
 	for machine: GameplayNetworkRuntime in [server, first, second]:
 		machine.dispose()
+	link.dispose()
 	link = null
 	server = null
 	first = null

@@ -388,6 +388,7 @@ func dispose() -> void:
 	_applied_by_entity.clear()
 	state.forget()
 	activation.clear()
+	batching.discard()
 	journal.clear()
 #endregion
 
