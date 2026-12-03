@@ -206,6 +206,7 @@ func test_a_cycle_is_drawn_once_rather_than_followed() -> void:
 		GameplayTagQueryEdits.depth_of(root), 64,
 		"and measuring its depth counts to the limit and stops, rather than running forever"
 	)
+	nested.expressions.clear()
 #endregion
 
 

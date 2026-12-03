@@ -112,7 +112,9 @@ func test_a_contribution_follows_a_signal_its_magnitude_depends_on() -> void:
 	weather.set_intensity(3.0)
 	assert_almost_eq(target.current_of(DEFENSE), 35.0, TOLERANCE, "and follows it when it changes")
 
+	var watched_binding: WeakRef = weakref(target.asc.effects.live_magnitudes._bindings[0])
 	target.asc.remove_active_effect(active)
+	assert_true(watched_binding.get_ref() == null, "removed external subscription was released")
 	weather.set_intensity(5.0)
 	assert_almost_eq(target.current_of(DEFENSE), 5.0, TOLERANCE, "a removed effect is gone")
 	assert_eq(weather.changed.get_connections().size(), 0, "and nothing is left listening")
@@ -248,6 +250,7 @@ func test_a_departed_source_leaves_the_buff_at_its_last_reading() -> void:
 	)
 	assert_almost_eq(target.current_of(DEFENSE), 15.0, TOLERANCE, "the buff reads the source")
 
+	var watched_binding: WeakRef = weakref(target.asc.effects.live_magnitudes._bindings[0])
 	var departing: Node = source.owner
 	source = null
 	departing.free()
@@ -261,6 +264,7 @@ func test_a_departed_source_leaves_the_buff_at_its_last_reading() -> void:
 	)
 
 	target.asc.effects.remove(active)
+	assert_true(watched_binding.get_ref() == null, "departed source subscription was released")
 	assert_eq(
 		target.asc.effects.live_magnitudes._bindings.size(), 0,
 		"and removing the effect let the binding go"
@@ -305,3 +309,21 @@ func test_an_indirect_live_cycle_does_not_hang_and_reports_it() -> void:
 	assert_signal_emitted(target.asc, "live_magnitude_cycle_aborted")
 	assert_true(is_finite(target.current_of(ATTACK)), "the cascade was cut, not left to diverge")
 	assert_true(is_finite(target.current_of(DEFENSE)), "same for the other side")
+
+
+func test_cleanup_releases_live_subscriptions_and_keeps_registry_reusable() -> void:
+	source.set_base(ATTACK, 10.0)
+	target.set_base(DEFENSE, 5.0)
+	var magnitude: GameplayAttributeBasedMagnitude = GameplayAttributeBasedMagnitude.new()
+	magnitude.capture = _live_capture(GameplayAttributeCaptureDefinition.Actor.SOURCE, ATTACK)
+	var effect: GameplayEffect = Factory.infinite([_add_modifier(DEFENSE, magnitude)])
+	Factory.apply(target.asc, effect, source.owner)
+	var watched_binding: WeakRef = weakref(target.asc.effects.live_magnitudes._bindings[0])
+
+	target.asc.cleanup()
+	assert_true(watched_binding.get_ref() == null, "reset released its subscription")
+	assert_true(target.asc.effects.live_magnitudes._bindings.is_empty())
+	source.set_base(ATTACK, 20.0)
+	target.set_base(DEFENSE, 5.0)
+	Factory.apply(target.asc, effect, source.owner)
+	assert_almost_eq(target.current_of(DEFENSE), 25.0, TOLERANCE, "a new subscription works")

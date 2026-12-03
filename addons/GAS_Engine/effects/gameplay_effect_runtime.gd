@@ -470,6 +470,7 @@ func cleanup() -> void:
 ## severs every strong back-reference so RefCounted collaborators can die.
 func dispose() -> void:
 	cleanup()
+	live_magnitudes.disconnect_all()
 
 	live_magnitudes.owner_asc = null
 	live_magnitudes.effects = null

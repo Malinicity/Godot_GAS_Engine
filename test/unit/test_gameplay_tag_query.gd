@@ -171,6 +171,7 @@ func test_a_cyclic_expression_is_invalid_and_does_not_recurse_forever() -> void:
 	# The same cycle, asked to match rather than validate, terminates too -
 	# false rather than a stack overflow.
 	assert_false(query.matches_tags([]))
+	right.expressions.clear()
 
 
 ## The same cycle, under NONE.
@@ -190,6 +191,7 @@ func test_a_cyclic_expression_under_none_still_satisfies_nothing() -> void:
 
 	assert_eq(query.validate().status, GameplayTagQueryValidationResult.Status.CYCLIC_EXPRESSION)
 	assert_false(query.matches_tags([]), "a corrupted graph is not a gate anyone passes")
+	right.expressions.clear()
 
 
 func test_the_same_shared_child_reached_from_two_branches_is_not_a_cycle() -> void:

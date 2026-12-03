@@ -249,6 +249,8 @@ func test_a_self_referencing_chain_stops_at_the_depth_limit() -> void:
 	# from outside is that this returns at all within a normal test timeout.
 	var result: GameplayEffectApplicationResult = Factory.apply_result(target.asc, cycle)
 	assert_true(result.is_ok(), "the root application itself is never the one refused")
+	# The deliberately cyclic authored fixture is not owned by the runtime.
+	component.on_application.clear()
 
 
 func test_a_refused_child_leaves_the_committed_parent_untouched() -> void:

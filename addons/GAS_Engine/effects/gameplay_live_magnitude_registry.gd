@@ -145,15 +145,23 @@ func _disconnect(binding: GameplayLiveMagnitudeBinding) -> void:
 	var emitter: Object = binding.external.get_object()
 	if emitter != null and binding.external.is_connected(binding.external_handler):
 		binding.external.disconnect(binding.external_handler)
-	if not is_instance_valid(binding.observed_asc):
-		return
-	_suspend(binding)
-	if binding.tree_exiting_handler.is_valid():
-		if binding.observed_asc.tree_exiting.is_connected(binding.tree_exiting_handler):
-			binding.observed_asc.tree_exiting.disconnect(binding.tree_exiting_handler)
-	if binding.tree_entered_handler.is_valid():
-		if binding.observed_asc.tree_entered.is_connected(binding.tree_entered_handler):
-			binding.observed_asc.tree_entered.disconnect(binding.tree_entered_handler)
+	if is_instance_valid(binding.observed_asc):
+		_suspend(binding)
+		if binding.tree_exiting_handler.is_valid():
+			if binding.observed_asc.tree_exiting.is_connected(binding.tree_exiting_handler):
+				binding.observed_asc.tree_exiting.disconnect(binding.tree_exiting_handler)
+		if binding.tree_entered_handler.is_valid():
+			if binding.observed_asc.tree_entered.is_connected(binding.tree_entered_handler):
+				binding.observed_asc.tree_entered.disconnect(binding.tree_entered_handler)
+	# The stored lambdas capture this very binding. Even if the emitter
+	# has already died, dropping the signal connection alone cannot free it.
+	binding.release_handlers()
+
+
+## Terminal teardown also releases any subscription no longer on an active effect.
+func disconnect_all() -> void:
+	for binding: GameplayLiveMagnitudeBinding in _bindings.duplicate():
+		_disconnect(binding)
 
 
 ## Stop listening without letting the binding go - the watched ASC is out of
