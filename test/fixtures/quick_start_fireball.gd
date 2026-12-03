@@ -1,9 +1,5 @@
 ## The ability the README's quick start prints, kept runnable.
 ##
-## Named `Fireball` there and `QuickStartFireball` here for the reason
-## [QuickStartAttributes] carries: this repository already spends `Fireball` on
-## a Composer test double.
-##
 ## The effect is built here, in code, from the ability's own exported number,
 ## because that is how the README prints it. A `.tres` effect asset would land
 ## the same `GameplayEffect`; this keeps the printed example to one file.

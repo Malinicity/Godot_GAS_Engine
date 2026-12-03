@@ -47,14 +47,12 @@ func _ready() -> void:
 
 
 ## Open an effect and show it.
-## @composer
 func open(path: String) -> bool:
 	var opened: bool = document.open(path)
 	refresh()
 	return opened
 
 
-## @composer
 func save() -> bool:
 	return document.save()
 

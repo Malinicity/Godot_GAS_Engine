@@ -1,13 +1,8 @@
-## The Composer never reaches a running game.
+## Editor-only code never reaches a running game.
 ##
 ## Not a promise about export filters, which belong to whoever ships the game -
 ## a fact about this addon: nothing outside the editor folder names anything
 ## inside it, so there is no path by which a running game loads any of it.
-##
-## Its own file rather than a region of the Composer's gates, because it is not
-## about the Composer: every class under `editor/` is in scope, and the ones
-## added since - the authoring tools among them - are exactly the classes a
-## check living beside the Composer would have been quietly narrowed away from.
 ##
 ## @meta_license: GAS_Engine Community Use License 1.0
 extends GutTest

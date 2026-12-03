@@ -44,13 +44,7 @@ const IDENTITY_RULES: Array[StringName] = [
 	&"no_handles",
 ]
 
-## What a case claims about authoring: the name of the method a person would
-## reach for in the Composer to do what the case did, or this, when what it did
-## is engine plumbing nobody authors.
-##
-## A name rather than a rule, because the interesting claim is not "somebody
-## can author something" - it is that this particular thing is on the palette,
-## and the palette is the one place that can answer it.
+## A case names a callable runtime API method, or engine plumbing.
 const ENGINE_PLUMBING: StringName = &"engine_plumbing"
 
 
@@ -78,7 +72,7 @@ static func run(case: GameplayParityCase, host: Node) -> GameplayParityResult:
 	_check_effects(case, fixture, result)
 	_check_signals(case, fired, result)
 	_check_identity(case, fixture, result)
-	_check_authoring(case, result)
+	_check_authoring(case, fixture, result)
 
 	fixture.owner.queue_free()
 	return result
@@ -182,16 +176,13 @@ static func _check_identity(
 				result.disagree("not every application is addressable")
 
 
-## Whether what the case exercised is something a person can author.
-##
-## Asked of the Composer's own catalog rather than of a list kept here: a second
-## list would be the thing that stopped matching the palette, and it would stop
-## matching it silently.
-static func _check_authoring(case: GameplayParityCase, result: GameplayParityResult) -> void:
+static func _check_authoring(
+	case: GameplayParityCase, fixture: ASCFixture, result: GameplayParityResult
+) -> void:
 	if case.expected_authoring == ENGINE_PLUMBING:
 		return
-	if ComposerCatalog.sources_offering(case.expected_authoring).is_empty():
+	if not fixture.asc.has_method(case.expected_authoring):
 		result.disagree(
-			"%s is not on the palette, so nothing a person authors reaches this contract"
+			"%s is not a callable AbilitySystemComponent method"
 			% case.expected_authoring
 		)

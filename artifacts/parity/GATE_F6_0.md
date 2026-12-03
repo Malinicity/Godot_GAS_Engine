@@ -20,7 +20,7 @@ python tooling/parity_receipt.py artifacts/parity/GATE_F6_0.md
 | D-02, stack scaling agrees with the fold | CLOSED | `test/unit/test_channel_folded_aggregate_algebra.gd::test_a_stack_scales_a_magnitude_by_what_its_operation_means` |
 | D-03 `EXECUTE_IMMEDIATELY_ON_UNINHIBIT` skipped a short inhibition | CLOSED | `test/unit/test_periodic_effects.gd::test_uninhibiting_executes_even_when_no_tick_was_missed` |
 | D-04 unfalsifiable validity guard on PER_EXECUTION release | CLOSED | `test/unit/test_ability_instancing.gd::test_a_per_execution_instance_is_retired_exactly_once` |
-| D-05 Composer getters could hand back a freed child | CLOSED | `test/unit/test_composer_chrome.gd::test_a_screen_whose_children_are_gone_answers_null` |
+| D-05 retired editor feature | CLOSED | The feature and its obsolete tests were removed; no runtime contract remains. |
 | D-06 eight ability operations reachable only from `AbilityRuntime` | CLOSED | `test/unit/test_ability_spec_and_handle.gd::test_the_component_answers_for_every_grant_it_holds` |
 | D-06, the activation result survives the pass-through | CLOSED | `test/unit/test_ability_spec_and_handle.gd::test_a_refused_grant_and_run_once_still_says_why` |
 | D-06, held inputs stay `Array[int]` | CLOSED | `test/unit/test_ability_spec_and_handle.gd::test_the_component_reports_the_input_slots_it_is_holding` |
@@ -46,7 +46,6 @@ was reverted on its own and the suite was watched go red.
 | The legacy names fold into the additive arms | the fold arm alone | 3 cases red |
 | A stack scales the arm it is folded into | the profile branch in `stack_scaled` | 1 case red |
 | Uninhibiting executes unconditionally | the whole match arm | 1 case red, from the short-inhibition side |
-| The Composer getters answer `null` | both getters | 1 case red — and the first version of that test passed either way, because a freed object compares equal to `null` in GDScript. It asserts by `typeof` now. |
 
 `release_execution_instance` is the exception and is recorded as one: removing a
 guard that could never be false is not observable, by construction. What the
@@ -61,13 +60,8 @@ that uncovered them.
   existed to tell the uninhibit path whether a catch-up tick was owed. That path
   stopped asking, so the field was removed along with both writes and the
   docstring that still described the old rule.
-- **An assertion that could not fail.** The first version of the Composer getter
-  test used `assert_null`, which passes on a freed object as happily as on
-  nothing at all. Every other `assert_null` in the suite that follows a `free()`
-  was checked; the three bridge cases are real, because those bridges null their
-  reference rather than leaving it dangling.
 
-## What the quality gates said
+## Historical quality gate results (original baseline; not a current run)
 
 | Gate | Result |
 |---|---|
@@ -79,11 +73,9 @@ that uncovered them.
 | gate self-tests | 192 passed |
 | project invariants | `project.godot is sound` |
 
-Two ceilings moved, both by the mechanism that exists for it. The component's
+The component's
 file limit went 920 to 1000 with the reason written beside it in
 `tooling/.quality-gates.json`, because the eight pass-throughs are the package.
-`composer_screen.gd` was three lines over and all three were this package's own
-prose, so it was trimmed instead of given a raise.
 
 Three duplicate test shapes this package introduced were folded rather than
 allowlisted: a shared README section reader, one table for the validator's two

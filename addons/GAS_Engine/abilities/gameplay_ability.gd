@@ -288,7 +288,6 @@ var _activation_context: GameplayAbilityActivationContext = null
 ## fired it, the magnitude it carried, who it was aimed at - is on it, and an
 ## ability that reconstructed any of that from the world would be reading a
 ## world that has moved on since.
-## @composer
 func get_activation_event() -> GameplayEventData:
 	return _activation_context.gameplay_event if _activation_context != null else null
 
@@ -302,7 +301,6 @@ func get_activation_event() -> GameplayEventData:
 ## of which are for an aim with a middle. A hit that lands on the frame it was
 ## pressed has no middle, and was reduced to finding its own target in a world
 ## the caller had already decided about.
-## @composer
 func get_activation_target_data() -> GameplayAbilityTargetData:
 	if _activation_context == null or _activation_context.effect_context == null:
 		return null
@@ -357,7 +355,6 @@ var _cancelability_override: int = -1
 
 
 ## Say whether this may be cancelled, overruling what the ability computes.
-## @composer
 func set_can_be_cancelled(value: bool) -> void:
 	_cancelability_override = 1 if value else 0
 
@@ -377,18 +374,15 @@ func can_be_cancelled() -> bool:
 
 #region Spec accessors
 ## current_spec once granted; the exported default for an uncommitted probe.
-## @composer
 func get_ability_level() -> float:
 	return current_spec.level if current_spec != null else ability_level
 
 
-## @composer
 func get_input_id() -> int:
 	return current_spec.input_id if current_spec != null else input_id
 
 
 ## Null when this instance was never granted through the grant pipeline.
-## @composer
 func get_ability_handle() -> GameplayAbilityHandle:
 	return current_spec.handle if current_spec != null else null
 #endregion
@@ -396,7 +390,6 @@ func get_ability_handle() -> GameplayAbilityHandle:
 
 #region Execution
 ## Compat: blocks until this finishes, unlike AbilityRuntime.try_activate().
-## @composer
 func try_activate(context: GameplayEffectContext = null) -> bool:
 	if is_active or owner_asc == null:
 		return false
@@ -472,7 +465,6 @@ func _run_activation() -> void:
 ## than let somebody press it and be refused. Resolving is not free, and what it
 ## produces is carried out rather than recomputed: two resolutions of one cost
 ## are two opinions about what an ability costs.
-## @composer
 func check_cost() -> AbilityCommitPreflight:
 	var preflight: AbilityCommitPreflight = AbilityCommitPreflight.new()
 	if owner_asc == null or current_spec == null:
@@ -529,7 +521,6 @@ func check_cost() -> AbilityCommitPreflight:
 ## Both halves, because either alone lets an ability through that should not
 ## be: a cooldown that cannot legally be applied is a definition mistake, and
 ## one that is already running means somebody else got there first.
-## @composer
 func check_cooldown() -> AbilityCommitPreflight:
 	var preflight: AbilityCommitPreflight = AbilityCommitPreflight.new()
 	if owner_asc == null or current_spec == null:
@@ -551,7 +542,6 @@ func check_cooldown() -> AbilityCommitPreflight:
 
 
 ## Start every cooldown the preflight found, or undo what was started.
-## @composer
 func apply_cooldown(
 	preflight: AbilityCommitPreflight, result: AbilityCommitResult
 ) -> bool:
@@ -574,7 +564,6 @@ func apply_cooldown(
 
 
 ## Take the charge the preflight resolved, or undo the cooldowns already started.
-## @composer
 func apply_cost(preflight: AbilityCommitPreflight, result: AbilityCommitResult) -> bool:
 	# Nothing is taken while costs are ignored: not the resolved charge, not the
 	# authored effect, not a custom cost. The resolver has already answered
@@ -646,7 +635,6 @@ func _fail_commit(
 ## purpose - once to decide, and once immediately before the first write,
 ## because starting a cooldown raises signals and a listener is entitled to move
 ## the resources this was about to take.
-## @composer
 func commit_ability() -> AbilityCommitResult:
 	var result: AbilityCommitResult = AbilityCommitResult.new()
 	_attempt_commit(result)
@@ -730,7 +718,6 @@ func _activate_ability() -> bool:
 
 
 ## Interrupt mid-cast.
-## @composer
 func abort_ability(
 	reason: GameplayAbilityTask.CancelReason = GameplayAbilityTask.CancelReason.ABILITY_ABORTED
 ) -> void:
@@ -752,7 +739,6 @@ func completed() -> void:
 	await ability_ended
 
 
-## @composer
 func end_ability(
 	was_cancelled: bool = false,
 	reason: GameplayAbilityTask.CancelReason = GameplayAbilityTask.CancelReason.ABILITY_ENDED
@@ -799,7 +785,6 @@ func _cancel_conflicting_abilities() -> void:
 
 #region Helpers
 ## Play a cue on the owning entity.
-## @composer
 func execute_cue(tag: StringName) -> void:
 	if owner_asc == null:
 		return
@@ -821,7 +806,6 @@ func execute_cue(tag: StringName) -> void:
 ## The handle comes back, so an ability that wants to stop one early can.
 ## Ignoring it is the ordinary case: everything still running is stopped when
 ## the ability ends, however it ends.
-## @composer
 func activate_persistent_cue(
 	tag: StringName, params: GameplayCueParams = null
 ) -> GameplayCueHandle:
@@ -843,7 +827,6 @@ func activate_persistent_cue(
 ## Stop one persistent cue this ability started. False for a handle it did
 ## not start, which is the case a shared handle makes real: one activation
 ## must never end another's cue.
-## @composer
 func deactivate_persistent_cue(handle: GameplayCueHandle) -> bool:
 	if handle == null or owner_asc == null:
 		return false
@@ -875,7 +858,6 @@ func _stop_persistent_cues() -> void:
 
 
 ## Reads the frozen snapshot's target_required/blocked_query, immune to edits.
-## @composer
 func accepts_target(target_asc: AbilitySystemComponent) -> bool:
 	if target_asc == null or current_spec == null or current_spec.definition == null:
 		return false
@@ -890,7 +872,6 @@ func accepts_target(target_asc: AbilitySystemComponent) -> bool:
 
 ## Each target gets its own spec copy - sharing one across an AoE let target
 ## A's evaluation change what target B received.
-## @composer
 func apply_effect_to_targets(
 	effect_res: GameplayEffect, target_data: GameplayAbilityTargetData
 ) -> GameplayTargetApplicationResult:
@@ -954,20 +935,16 @@ func apply_effect_to_targets(
 
 
 ## The ability system a node belongs to - no algorithm of its own, one search.
-## @composer
-## @composer_name: Find The Ability System On
 static func find_asc_on(node: Node) -> AbilitySystemComponent:
 	return AbilitySystemLocator.find_for_node(node)
 
 
 ## Convenience wrapper - the implementation lives on AbilityRuntime, keyed by spec.
-## @composer
 func get_cooldown_tags() -> Array[StringName]:
 	return AbilityRuntime.get_cooldown_tags(current_spec)
 
 
 ## Everything a UI needs, read fresh. Live-instance wrapper; AbilityRuntime answers by handle.
-## @composer
 func get_cooldown_state() -> AbilityCooldownState:
 	if owner_asc == null or current_spec == null:
 		return AbilityCooldownState.new()
@@ -1022,7 +999,6 @@ func _own(task: GameplayAbilityTask) -> GameplayAbilityTask:
 	return owner_asc.register_ability_task(task)
 
 
-## @composer
 func wait_delay(seconds: float) -> AbilityTaskWaitDelay:
 	return _own(AbilityTaskWaitDelay.create(self, seconds)) as AbilityTaskWaitDelay
 
@@ -1030,12 +1006,10 @@ func wait_delay(seconds: float) -> AbilityTaskWaitDelay:
 ## `-1` means this ability's own bound input: its slot, and its action when the
 ## grant has one. Resolved in the body, not a default parameter value: that
 ## would freeze `input_id` at parse time.
-## @composer
 func wait_input_pressed(input_slot: int = -1) -> AbilityTaskWaitInput:
 	return _wait_input(input_slot, AbilityTaskWaitInput.Transition.PRESSED)
 
 
-## @composer
 func wait_input_released(input_slot: int = -1) -> AbilityTaskWaitInput:
 	return _wait_input(input_slot, AbilityTaskWaitInput.Transition.RELEASED)
 
@@ -1054,7 +1028,6 @@ func _wait_input(
 	return _own(task) as AbilityTaskWaitInput
 
 
-## @composer
 func wait_gameplay_event(tag: StringName) -> AbilityTaskWaitGameplayEvent:
 	var task: GameplayAbilityTask = _own(AbilityTaskWaitGameplayEvent.create(self, tag))
 	return task as AbilityTaskWaitGameplayEvent
@@ -1066,7 +1039,6 @@ func wait_gameplay_event(tag: StringName) -> AbilityTaskWaitGameplayEvent:
 ## the ability ends or somebody cancels it - which is what "while I channel,
 ## every time I am hit" needs, and what a loop around the one-shot above was
 ## standing in for.
-## @composer
 func wait_gameplay_events(
 	tag: StringName,
 	only_match_exact: bool = false,
@@ -1077,13 +1049,11 @@ func wait_gameplay_events(
 	) as AbilityTaskWaitGameplayEvent
 
 
-## @composer
 func wait_target_data() -> AbilityTaskWaitTargetData:
 	return _own(AbilityTaskWaitTargetData.create(self)) as AbilityTaskWaitTargetData
 
 
 ## Answer this ability's own request for targets.
-## @composer
 ## The providers this ability is aiming with, so it can call them off.
 ##
 ## A list rather than one: an ability that asks for a point and then a direction
@@ -1120,7 +1090,6 @@ func submit_target_data(data: GameplayAbilityTargetData) -> void:
 ## that outlived the ability that started it is the shape of bug this whole
 ## lifecycle is for: a preview left on screen, and something waiting on a
 ## confirm that is never coming.
-## @composer
 func aim_with(provider: GameplayTargetProvider) -> void:
 	if provider == null or not is_active:
 		return
@@ -1135,7 +1104,6 @@ func aim_with(provider: GameplayTargetProvider) -> void:
 ## The area is handed in because an engine that built one would be choosing a
 ## game's collision layers, shape and placement - three decisions it cannot
 ## make and should not guess at.
-## @composer
 func wait_overlap(
 	area: Node, filter: GameplayTargetFilter = null
 ) -> AbilityTaskWaitOverlap:
@@ -1147,7 +1115,6 @@ func wait_overlap(
 ## A zero direction means any direction and the speed alone decides; a real
 ## one asks for movement along it, which is how a dash waits for the dash
 ## rather than for any motion at all.
-## @composer
 func wait_velocity_change(
 	direction: Vector3 = Vector3.ZERO, min_magnitude: float = 0.0
 ) -> AbilityTaskWaitVelocityChange:
@@ -1157,7 +1124,6 @@ func wait_velocity_change(
 
 
 ## Wait until this ability lands an effect on somebody else.
-## @composer
 func wait_effect_applied_to_target(
 	query: GameplayEffectQuery = null
 ) -> AbilityTaskWaitEffectAppliedToTarget:
@@ -1171,7 +1137,6 @@ func wait_effect_applied_to_target(
 ## Ended by name from outside, which is the point: an animation, a listener or
 ## another ability can end a wind-up without holding the task that is the
 ## wind-up. Two states with different names run at once.
-## @composer
 func start_ability_state(state_name: StringName) -> AbilityTaskAbilityState:
 	return _own(
 		AbilityTaskAbilityState.create(self, state_name)
@@ -1179,13 +1144,11 @@ func start_ability_state(state_name: StringName) -> AbilityTaskAbilityState:
 
 
 ## End every state of this name. Answers how many there were.
-## @composer
 func end_ability_state(state_name: StringName) -> int:
 	return end_task(state_name)
 
 
 ## Call off every state of this name. Answers how many there were.
-## @composer
 func cancel_ability_state(state_name: StringName) -> int:
 	return cancel_task(state_name)
 
@@ -1195,13 +1158,11 @@ func cancel_ability_state(state_name: StringName) -> int:
 ## Every one, not the first: three tasks called "channel" are the channel, and
 ## ending one of them would leave the ability half in a state it declared it
 ## had left.
-## @composer
 func end_task(instance_name: StringName) -> int:
 	return _finish_named(instance_name, true)
 
 
 ## Call off every task this ability owns by that name.
-## @composer
 func cancel_task(instance_name: StringName) -> int:
 	return _finish_named(instance_name, false)
 

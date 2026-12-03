@@ -291,7 +291,6 @@ func uses_channel_folded_contracts() -> bool:
 ## Incremental on purpose: a loadout going on must not re-initialise the
 ## attributes already here, because initialising re-seeds current from base
 ## and a kit should not heal anybody.
-## @composer
 func register_attribute_set(authored: AttributeSet) -> RegisteredAttributeSetHandle:
 	var taken: AttributeSet = attributes.adopt_attribute_set(authored, not share_attributes)
 	if taken == null:
@@ -301,7 +300,6 @@ func register_attribute_set(authored: AttributeSet) -> RegisteredAttributeSetHan
 
 ## Let go of a set this component adopted. False for a receipt from somebody
 ## else's component, which is the case a shared loadout Resource makes real.
-## @composer
 func unregister_attribute_set(handle: RegisteredAttributeSetHandle) -> bool:
 	if handle == null or not handle.is_valid() or handle.owner_asc != self:
 		return false
@@ -353,7 +351,6 @@ func _process(delta: float) -> void:
 
 ## Advance turn-based effects. Called by an external turn manager; the frame
 ## loop never consumes turns.
-## @composer
 func advance_turn(turns: int = 1) -> void:
 	scheduler.advance_turn(turns)
 
@@ -494,7 +491,6 @@ func init_ability_actor_info(owner: Node, avatar: Node = null, controller: Node 
 ## The avatar when there is one, the owner when the avatar has been freed,
 ## and the parent when nobody set either - which is every project that never
 ## thinks about avatars, and is what this answered before there were any.
-## @composer
 func get_effect_target() -> Node:
 	if actor_info != null and is_instance_valid(actor_info.avatar):
 		return actor_info.avatar
@@ -575,7 +571,6 @@ func _grants_are_off() -> bool:
 
 
 ## Play a one-shot cue on this entity through the global manager.
-## @composer
 func execute_cue(params: GameplayCueParams) -> void:
 	if params == null or _cues_are_off():
 		return
@@ -609,7 +604,6 @@ func activate_persistent_cue(params: GameplayCueParams) -> GameplayCueHandle:
 ##
 ## Everything on this entity, including cues an ability started - which is the
 ## point of it being on the component rather than on either of them.
-## @composer
 func remove_all_gameplay_cues() -> void:
 	var manager: CueManagerScript = _cue_manager()
 	if manager != null:
@@ -624,22 +618,18 @@ func deactivate_persistent_cue(handle: GameplayCueHandle, params: GameplayCuePar
 
 
 #region Attributes
-## @composer
 func get_attribute(attribute_name: StringName) -> AttributeData:
 	return attributes.find(attribute_name)
 
 
-## @composer
 func has_attribute(attribute_name: StringName) -> bool:
 	return attributes.has(attribute_name)
 
 
-## @composer
 func get_attribute_base(attribute_name: StringName) -> float:
 	return attributes.get_base_value(attribute_name)
 
 
-## @composer
 func get_attribute_current(attribute_name: StringName) -> float:
 	return attributes.get_current_value(attribute_name)
 
@@ -647,14 +637,13 @@ func get_attribute_current(attribute_name: StringName) -> float:
 ## What this attribute would read if only channels 0..`through_channel` had
 ## run - the reading a magnitude wants when it is meant to see an attribute
 ## before the last stages of its own composition are applied.
-## @composer
 func get_attribute_up_to_channel(
 	attribute_name: StringName, through_channel: int
 ) -> float:
 	return attributes.value_up_to_channel(attribute_name, through_channel)
 
 
-## For `GameplayNetReplication.apply()` only - the authoritative jump, emitted at most once - R7-02. Not `@composer`.
+## For `GameplayNetReplication.apply()` only - the authoritative jump, emitted at most once - R7-02.
 func apply_replicated_attribute(
 	attribute_name: StringName, has_base: bool, new_base: float, has_current: bool, new_current: float
 ) -> void:
@@ -667,7 +656,6 @@ func apply_replicated_attribute(
 
 ## The one durable-mutation path for gameplay code. No gameplay code writes
 ## `current_value`.
-## @composer
 func set_attribute_base(
 	attribute_name: StringName, new_base_value: float, source_spec: GameplayEffectSpec = null
 ) -> AttributeMutationResult:
@@ -683,7 +671,6 @@ func set_attribute_base(
 	return result
 
 
-## @composer
 func apply_attribute_base_delta(
 	attribute_name: StringName, amount: float, source_spec: GameplayEffectSpec = null
 ) -> AttributeMutationResult:
@@ -705,7 +692,6 @@ func initialize_attribute_overrides(overrides: Dictionary[StringName, float]) ->
 ## The one entry point every application reaches, self-application included.
 ## `self` is always the target, so an unresolved SOURCE gets one last chance
 ## - `context.instigator` - before a required capture refuses.
-## @composer
 func apply_effect_spec_result(spec: GameplayEffectSpec) -> GameplayEffectApplicationResult:
 	var result: GameplayEffectApplicationResult
 	if spec == null:
@@ -718,7 +704,6 @@ func apply_effect_spec_result(spec: GameplayEffectSpec) -> GameplayEffectApplica
 	return result
 
 ## F2 wrapper: the active effect a successful application produced, or null.
-## @composer
 func apply_effect_spec(spec: GameplayEffectSpec) -> ActiveGameplayEffect:
 	return apply_effect_spec_result(spec).active_effect
 
@@ -726,8 +711,6 @@ func apply_effect_spec(spec: GameplayEffectSpec) -> ActiveGameplayEffect:
 ## Captures are prepared here, on the shared spec, before it is copied - taken
 ## later, inside the copy's own apply, a SOURCE+SNAPSHOT would be one target's
 ## read, not the shared one every target needs.
-## @composer
-## @composer_name: Apply Spec To Target, With Result
 func apply_effect_spec_to_target_result(
 	spec: GameplayEffectSpec,
 	target_asc: AbilitySystemComponent,
@@ -746,13 +729,11 @@ func apply_effect_spec_to_target_result(
 		effect_applied_to_target.emit(target_asc, spec)
 	return result
 
-## @composer
 func apply_effect_spec_to_target(
 	spec: GameplayEffectSpec, target_asc: AbilitySystemComponent
 ) -> ActiveGameplayEffect:
 	return apply_effect_spec_to_target_result(spec, target_asc).active_effect
 
-## @composer
 func apply_gameplay_effect_result(
 	effect: GameplayEffect, source_asc: AbilitySystemComponent = null, effect_level: float = 1.0
 ) -> GameplayEffectApplicationResult:
@@ -764,30 +745,24 @@ func apply_gameplay_effect_result(
 	spec.source_asc = source_asc
 	return apply_effect_spec_result(spec)
 
-## @composer
 func apply_gameplay_effect(
 	effect: GameplayEffect, source_asc: AbilitySystemComponent = null, effect_level: float = 1.0
 ) -> ActiveGameplayEffect:
 	return apply_gameplay_effect_result(effect, source_asc, effect_level).active_effect
 
 
-## @composer
 func remove_active_effect(active_effect: ActiveGameplayEffect) -> void:
 	effects.remove(active_effect)
 
-## @composer
 func get_active_effect(handle: GameplayEffectHandle) -> ActiveGameplayEffect:
 	return effects.handles.resolve(handle)
 
-## @composer
 func find_active_effects(query: GameplayEffectQuery) -> Array[ActiveGameplayEffect]:
 	return effects.handles.find(query)
 
-## @composer
 func find_active_effect_handles(query: GameplayEffectQuery) -> Array[GameplayEffectHandle]:
 	return effects.handles.find_handles(query)
 
-## @composer
 func count_active_effects(query: GameplayEffectQuery) -> int:
 	return effects.handles.count(query)
 
@@ -796,7 +771,6 @@ func count_active_effects(query: GameplayEffectQuery) -> int:
 ## The five doors the phase names. What each of them means is
 ## `GameplayEffectMutations`: this is the surface, and a surface with the work
 ## in it is a component that grows every time anything new can be done.
-## @composer
 func set_active_effect_level(
 	handle: GameplayEffectHandle, level: float
 ) -> GameplayEffectMutationResult:
@@ -804,7 +778,6 @@ func set_active_effect_level(
 	return _timed(handle, GameplayEffectMutations.set_level(effects, handle, level))
 
 
-## @composer
 func set_active_effect_stack_count(
 	handle: GameplayEffectHandle, count: int
 ) -> GameplayEffectMutationResult:
@@ -812,22 +785,18 @@ func set_active_effect_stack_count(
 	return _timed(handle, GameplayEffectMutations.set_stack_count(effects, handle, count))
 
 
-## @composer
 func remove_active_effect_stacks(
 	handle: GameplayEffectHandle, count: int
 ) -> GameplayEffectMutationResult:
 	return GameplayEffectMutations.remove_stacks(effects, handle, count)
 
 
-## @composer
-## @composer_name: Set A Caller-Supplied Value
 func update_active_effect_set_by_caller(
 	handle: GameplayEffectHandle, tag: StringName, value: float
 ) -> GameplayEffectMutationResult:
 	return GameplayEffectMutations.update_set_by_caller(effects, handle, tag, value)
 
 
-## @composer
 func set_active_effect_duration(
 	handle: GameplayEffectHandle, seconds: float
 ) -> GameplayEffectMutationResult:
@@ -851,31 +820,24 @@ func _timed(
 	return done
 
 
-## @composer
 func remove_active_effects(query: GameplayEffectQuery) -> int:
 	return effects.handles.remove_matching(query)
 
-## @composer
 func remove_active_effect_by_handle(handle: GameplayEffectHandle) -> bool:
 	return effects.handles.remove_by_handle(handle)
 
-## @composer
 func get_effect_duration_remaining(handle: GameplayEffectHandle) -> float:
 	return effects.handles.duration_remaining(handle)
 
-## @composer
 func get_effect_turns_remaining(handle: GameplayEffectHandle) -> int:
 	return effects.handles.turns_remaining(handle)
 
-## @composer
 func remove_effects_with_tag(tag: StringName) -> void:
 	effects.remove_effects_with_tag(tag)
 
-## @composer
 func remove_effects_from_source(source_node: Node) -> void:
 	effects.remove_effects_from_source(source_node)
 
-## @composer
 func get_active_effects() -> Array[ActiveGameplayEffect]:
 	return effects.active_effects()
 
@@ -883,19 +845,16 @@ func get_active_effects() -> Array[ActiveGameplayEffect]:
 ## Whether every attribute this cost touches can pay it in full from its
 ## durable base. `GameplayEffectEvaluator.can_afford()` carries the why, and
 ## runs the very request a commit runs, so a preview cannot disagree with it.
-## @composer
 func can_afford_cost(effect: GameplayEffect, effect_level: float = 1.0) -> bool:
 	return GameplayEffectEvaluator.can_afford(effect, effect_level, self)
 #endregion
 
 
 #region Tags
-## @composer
 func add_tag(tag: StringName) -> void:
 	emit_tag_change(tag, tags.add(tag), tags.count_exact(tag))
 
 
-## @composer
 func remove_tag(tag: StringName) -> void:
 	emit_tag_change(tag, tags.remove(tag), tags.count_exact(tag))
 
@@ -906,7 +865,6 @@ func remove_tag(tag: StringName) -> void:
 ## reference count, and everything watching it - a passive's requirement, an
 ## immunity, a trigger - is watching the signals those emit. Writing the
 ## field would move the number without telling anybody.
-## @composer
 func set_tag_count(tag: StringName, count: int) -> void:
 	var wanted: int = maxi(count, 0)
 	var held: int = tags.count_exact(tag)
@@ -918,40 +876,33 @@ func set_tag_count(tag: StringName, count: int) -> void:
 		held -= 1
 
 
-## @composer
 func clear_tag(tag: StringName) -> void:
 	emit_tag_change(tag, tags.clear(tag), 0)
 
 
-## @composer
 func has_tag_exact(tag: StringName) -> bool:
 	return tags.has_exact(tag)
 
 
-## @composer
 func has_tag(tag: StringName) -> bool:
 	return tags.has(tag)
 
 
-## @composer
 func has_any_tags(query: Array[StringName]) -> bool:
 	return tags.has_any(query)
 
 
-## @composer
 func has_all_tags(query: Array[StringName]) -> bool:
 	return tags.has_all(query)
 
 
 ## Seconds left on a tag, or INF when something grants it with no end.
-## @composer
 func get_tag_duration_remaining(tag: StringName) -> float:
 	return effects.tag_duration_remaining(tag)
 
 
 ## Turns left on a tag. Seconds and turns are different units and get different
 ## questions, so a UI cannot count a turn-based debuff down in seconds.
-## @composer
 func get_tag_turns_remaining(tag: StringName) -> int:
 	return effects.tag_turns_remaining(tag)
 #endregion
@@ -961,7 +912,6 @@ func get_tag_turns_remaining(tag: StringName) -> int:
 ## Grant an ability from its scene - the one way an ability is ever granted.
 ## prepare -> commit under the hood; a failed prepare frees whatever it
 ## instantiated rather than leaving a Node nobody owns.
-## @composer
 func give_ability(
 	ability_scene: PackedScene,
 	level: float = 1.0,
@@ -977,7 +927,6 @@ func give_ability(
 ##
 ## The three-argument call above is what most grants are and it is unchanged.
 ## This is for the ones that also name an InputMap action.
-## @composer
 func give_ability_with_options(
 	ability_scene: PackedScene, options: GameplayAbilityGrantOptions
 ) -> GameplayAbilityHandle:
@@ -992,13 +941,11 @@ func give_ability_with_options(
 ## long as one activation lasts; the grant outlives every one of them, and a
 ## caller holding an instance to remember which ability it meant is holding the
 ## shorter-lived of the two.
-## @composer
 func get_ability_spec(handle: GameplayAbilityHandle) -> GameplayAbilitySpec:
 	return ability_runtime.get_spec(handle)
 
 
 ## Take a grant back. False when the handle names nothing here.
-## @composer
 func remove_ability_handle(
 	handle: GameplayAbilityHandle,
 	policy: AbilityRuntime.AbilityRemovalPolicy = AbilityRuntime.AbilityRemovalPolicy.CANCEL_IMMEDIATELY
@@ -1012,7 +959,6 @@ func remove_ability_handle(
 ## and a caller that has to guess which will guess wrong on the one that
 ## matters. A null context is an activation with nothing to say about itself,
 ## which is most of them.
-## @composer
 func try_activate_ability_handle(
 	handle: GameplayAbilityHandle, context: GameplayAbilityActivationContext = null
 ) -> GameplayAbilityActivationResult:
@@ -1020,7 +966,6 @@ func try_activate_ability_handle(
 
 
 ## Whether what a handle names could start right now.
-## @composer
 func can_activate_ability_handle(
 	handle: GameplayAbilityHandle, emit_failure: bool = false
 ) -> bool:
@@ -1030,7 +975,6 @@ func can_activate_ability_handle(
 
 
 ## Route an input slot to a grant. False when it was never granted here.
-## @composer
 func bind_ability_handle_to_input(
 	handle: GameplayAbilityHandle, input_id: int, unbind_others: bool = true
 ) -> bool:
@@ -1045,8 +989,7 @@ func bind_ability_handle_to_input(
 ## Deprecated: use remove_ability_handle(). Kept for a caller holding the
 ## running instance, and holding nothing of its own - every one of these three
 ## resolves the grant behind the instance and asks the door above.
-## @composer
-## @composer_deprecated: use remove_ability_handle(): a grant outlives its instance
+## Deprecated: use remove_ability_handle(): a grant outlives its instance
 func remove_ability(ability: GameplayAbility) -> void:
 	remove_ability_handle(ability.get_ability_handle() if ability != null else null)
 
@@ -1054,15 +997,13 @@ func remove_ability(ability: GameplayAbility) -> void:
 ## Deprecated: use can_activate_ability_handle(). The instance it was handed is
 ## the one a refusal names, because that is the one the caller is waiting to
 ## hear about.
-## @composer
-## @composer_deprecated: use can_activate_ability_handle() for the same reason
+## Deprecated: use can_activate_ability_handle() for the same reason
 func can_activate_ability(ability: GameplayAbility, emit_failure: bool = false) -> bool:
 	return ability_runtime.can_activate_spec(
 		ability.current_spec if ability != null else null, ability, emit_failure
 	)
 
 
-## @composer
 func cancel_abilities_with_tags(cancel_tags: Array[StringName]) -> void:
 	ability_runtime.cancel_with_tags(cancel_tags)
 
@@ -1071,7 +1012,6 @@ func cancel_abilities_with_tags(cancel_tags: Array[StringName]) -> void:
 ##
 ## The activation result, not a handle: the grant is gone either way, and
 ## what a caller needs to know is why it did not start.
-## @composer
 func give_ability_and_activate_once(
 	scene: PackedScene,
 	level: float = 1.0,
@@ -1083,31 +1023,26 @@ func give_ability_and_activate_once(
 
 ## Retire this grant once nothing is still running it. False when the handle
 ## names nothing here.
-## @composer
 func set_remove_ability_on_end(handle: GameplayAbilityHandle) -> bool:
 	return ability_runtime.remove_ability_on_end(handle)
 
 
 ## Every grant on this component.
-## @composer
 func get_ability_specs() -> Array[GameplayAbilitySpec]:
 	return ability_runtime.specs()
 
 
 ## What this grant's cooldown is doing right now.
-## @composer
 func get_ability_cooldown_state(handle: GameplayAbilityHandle) -> AbilityCooldownState:
 	return ability_runtime.get_ability_cooldown_state(handle)
 
 
 ## Which input slots are held down, as this component understands it.
-## @composer
 func get_held_inputs() -> Array[int]:
 	return ability_runtime.held_inputs()
 
 
 ## Cancel every activation whose ability matches, leaving `excluding` alone.
-## @composer
 func cancel_abilities_matching(
 	query: GameplayTagQuery, excluding: GameplayAbilitySpec = null
 ) -> void:
@@ -1115,7 +1050,6 @@ func cancel_abilities_matching(
 
 
 ## Cancel every activation in flight, for whatever reason is given.
-## @composer
 func cancel_all_abilities(
 	reason: GameplayAbilityTask.CancelReason = GameplayAbilityTask.CancelReason.ABILITY_ABORTED
 ) -> void:
@@ -1123,7 +1057,6 @@ func cancel_all_abilities(
 
 
 ## Retire every grant. Activations in flight are cancelled first.
-## @composer
 func clear_all_abilities() -> void:
 	ability_runtime.clear()
 
@@ -1132,7 +1065,6 @@ func clear_all_abilities() -> void:
 ## Over a snapshot of the grants: an activation can grant or retire another
 ## ability, and a loop reading the live list while that happens is reading a
 ## list that moved under it.
-## @composer
 func try_activate_abilities_by_query(
 	query: GameplayTagQuery
 ) -> Array[GameplayAbilityHandle]:
@@ -1144,26 +1076,22 @@ func try_activate_abilities_by_query(
 
 
 ## Every grant whose effective tags match, in the order they were granted.
-## @composer
 func find_ability_specs(query: GameplayTagQuery) -> Array[GameplayAbilitySpec]:
 	return ability_runtime.queries.specs_matching(query)
 
 
 ## The first grant bound to this input slot.
-## @composer
 func find_ability_spec_by_input(input_id: int) -> GameplayAbilitySpec:
 	return ability_runtime.queries.spec_for_input(input_id)
 
 
 ## The first grant of this ability script, which is what "by class" means in
 ## a language where a class is a script.
-## @composer
 func find_ability_spec_by_script(script: Script) -> GameplayAbilitySpec:
 	return ability_runtime.queries.spec_for_script(script)
 
 
 ## Retire every grant bound to this slot, and say how many went.
-## @composer
 func clear_abilities_with_input(input_id: int) -> int:
 	return ability_runtime.queries.clear_specs_with_input(input_id)
 
@@ -1172,26 +1100,22 @@ func clear_abilities_with_input(input_id: int) -> int:
 ##
 ## Counted: a cutscene and a stun that both block, and one that ends, leave
 ## the other's block standing. A flag would have ended both.
-## @composer
 func block_abilities_with_query(query: GameplayTagQuery) -> void:
 	ability_runtime.queries.block_with_query(query)
 
 
 ## Take one block back.
-## @composer
 func unblock_abilities_with_query(query: GameplayTagQuery) -> void:
 	ability_runtime.queries.unblock_with_query(query)
 
 
 ## Whether an outstanding external block covers this grant. Not the same
 ## question as whether another ability is blocking it.
-## @composer
 func is_ability_blocked(spec: GameplayAbilitySpec) -> bool:
 	return ability_runtime.queries.blocked_externally(spec)
 
 
 ## Which effect granted this ability, when one did.
-## @composer
 func find_effect_handle_that_granted(
 	handle: GameplayAbilityHandle
 ) -> GameplayEffectHandle:
@@ -1202,16 +1126,13 @@ func find_effect_handle_that_granted(
 ##
 ## The runtime refuses and says so; the facade used to drop the answer, so a
 ## caller binding an ungranted ability found out only when the press reached no one.
-## @composer
-## @composer_deprecated: use bind_ability_handle_to_input(): a binding is on the grant
+## Deprecated: use bind_ability_handle_to_input(): a binding is on the grant
 func bind_ability_to_input(
 	ability: GameplayAbility, input_id: int, unbind_others: bool = true
 ) -> bool:
 	return ability_runtime.bind_to_input(ability, input_id, unbind_others)
 
 
-## @composer
-## @composer_name: Input Pressed
 func ability_local_input_pressed(input_id: int) -> void:
 	ability_runtime.input_pressed(input_id)
 
@@ -1221,18 +1142,14 @@ func ability_local_input_pressed(input_id: int) -> void:
 ## Beside the slot, not instead of it. A grant that carries both is reachable
 ## two ways and is still one grant, so a project migrating from slots to
 ## actions can do it one ability at a time.
-## @composer
 func ability_local_input_action_pressed(action: StringName) -> void:
 	ability_runtime.input_action_pressed(action)
 
 
-## @composer
 func ability_local_input_action_released(action: StringName) -> void:
 	ability_runtime.input_action_released(action)
 
 
-## @composer
-## @composer_name: Input Released
 func ability_local_input_released(input_id: int) -> void:
 	ability_runtime.input_released(input_id)
 	if input_id == generic_confirm_input_id and input_id != -1:
@@ -1247,7 +1164,6 @@ func ability_local_input_released(input_id: int) -> void:
 ## that ends the ability on confirm has to be able to, and a provider that
 ## confirmed first would have handed target data to an ability about to stop.
 ## A provider that already finished hears nothing - it is not waiting.
-## @composer
 func input_confirm() -> void:
 	generic_confirmed.emit()
 	ability_runtime.tasks.input_confirm()
@@ -1265,7 +1181,6 @@ func input_confirm() -> void:
 ## The signal is emitted either way. A no arrived and a game listening for
 ## one is entitled to know; what this addon owns - the tasks and the aiming
 ## providers - is what the policy actually governs.
-## @composer
 func input_cancel(from_remote: bool = false) -> void:
 	generic_cancelled.emit()
 	var deaf: Array[GameplayAbility] = (
@@ -1286,17 +1201,14 @@ func register_ability_task(task: GameplayAbilityTask) -> GameplayAbilityTask:
 ## These two stay addressed by instance, and are not deprecated for it: a task
 ## belongs to one activation and target data is delivered into one, so there is
 ## no grant-shaped question either of them could be asked instead.
-## @composer
 func cancel_ability_tasks(ability: GameplayAbility, reason: GameplayAbilityTask.CancelReason) -> void:
 	ability_runtime.cancel_tasks_for_ability(ability, reason)
 
 
-## @composer
 func submit_ability_target_data(ability: GameplayAbility, data: GameplayAbilityTargetData) -> void:
 	ability_runtime.submit_target_data(ability, data)
 
 
-## @composer
 func send_gameplay_event(event: GameplayEventData) -> void:
 	# A task already waiting for this event hears it before it can wake a
 	# sleeping ability that would then wait for the same one.

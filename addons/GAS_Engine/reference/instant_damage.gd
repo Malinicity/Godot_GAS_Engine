@@ -3,10 +3,6 @@
 ## The shortest complete ability there is: pay, ask where, apply, finish. Every
 ## other reference here is this with one more idea in it.
 ##
-## Written by hand before it was ever opened in the Composer. That order is the
-## point - if the Composer cannot read an ability a person wrote naturally, the
-## subset it understands is wrong, not the file.
-##
 ## @meta_addon: GAS_Engine
 ## @meta_license: GAS_Engine Community Use License 1.0
 extends GameplayAbility

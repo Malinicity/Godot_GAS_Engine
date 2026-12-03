@@ -1,18 +1,4 @@
-## The six abilities that ship with the engine, held to both halves of what they
-## are for: a person can read them, and the Composer can open them.
-##
-## They were written by hand first and opened in the Composer afterwards, in that
-## order and never the other. An example bent into a shape the tool already
-## handles proves nothing about the tool - the exam only means something if the
-## file was written the way a person writes one and the tool had to cope.
-##
-## It did not cope, the first time. Three of the six would not open at all, and
-## what those three had in common turned out to be a call in an argument list, a
-## statement wrapped across lines, and a property being set - which is to say,
-## ordinary GDScript. The subset was wrong, not the files.
-##
-## Nothing here depends on a game. Every one of these runs against a plain ASC
-## fixture, which is the same claim the engine makes about itself.
+## The reference abilities execute against a plain ASC fixture.
 ##
 ## @meta_license: GAS_Engine Community Use License 1.0
 extends GutTest
@@ -24,10 +10,6 @@ const CueProbe = preload("res://test/fixtures/cue_probe.gd")
 const CueManagerScript = preload("res://addons/GAS_Engine/managers/gameplay_cue_manager.gd")
 
 const REFERENCE: String = "res://addons/GAS_Engine/reference/%s.gd"
-const ABILITIES: Array[String] = [
-	"instant_damage", "timed_buff", "sweeping_volley",
-	"costly_strike", "confirmed_blast", "cued_dash",
-]
 
 const HEALTH: StringName = &"health"
 const MANA: StringName = &"mana"
@@ -45,7 +27,6 @@ const LANDING: StringName = &"Cue.Dash.Land"
 const SWEEP_RADIUS: float = 64.0
 const BODY_RADIUS: float = 8.0
 const TOLERANCE: float = 0.0001
-const TASK: StringName = &"GameplayAbilityTask"
 
 var caster: ASCFixture = null
 
@@ -60,124 +41,11 @@ func after_each() -> void:
 	caster = null
 
 
-#region What the files say
+#region Runtime behavior
 func _path(ability_name: String) -> String:
 	return REFERENCE % ability_name
 
 
-func _source(ability_name: String) -> String:
-	return FileAccess.get_file_as_string(_path(ability_name))
-
-
-func _graph(ability_name: String) -> ComposerGraph:
-	return ComposerReader.read(_source(ability_name), _path(ability_name))
-
-
-## The exam itself. Six files a person wrote, and the tool opens all of them.
-func test_the_composer_opens_every_reference_ability() -> void:
-	for ability_name: String in ABILITIES:
-		var graph: ComposerGraph = _graph(ability_name)
-
-		assert_true(
-			graph.is_editable(), "%s: %s" % [ability_name, graph.blocked_reason()]
-		)
-		assert_gt(ComposerProjection.statements(graph).size(), 0, "%s draws something" % ability_name)
-
-
-## Every line of every body belongs to exactly one node.
-##
-## The check that a graph is a view of the file rather than a summary of it. A
-## line nothing claims is a line the canvas does not show, and a line two nodes
-## claim is a line a save would write twice.
-func test_no_line_of_a_reference_ability_is_lost_or_claimed_twice() -> void:
-	for ability_name: String in ABILITIES:
-		var lines: PackedStringArray = _source(ability_name).split("\n")
-		var body: ComposerSpan = ComposerSubset.body_span(lines)
-		var claimed: Dictionary[int, StringName] = {}
-
-		for node: ComposerNode in ComposerProjection.statements(_graph(ability_name)):
-			for line: int in range(node.span.first_line, node.span.last_line + 1):
-				assert_false(
-					claimed.has(line), "%s line %d is claimed once" % [ability_name, line]
-				)
-				claimed[line] = node.id
-
-		for line: int in range(body.first_line, body.last_line + 1):
-			assert_true(
-				claimed.has(line), "%s line %d belongs to a node" % [ability_name, line]
-			)
-
-
-## Opening and saving without editing gives the file back byte for byte.
-##
-## The whole promise in one assertion. Everything else the Composer does is
-## worthless if opening a person's ability can cost them a line of it, and the
-## six files here are the only inputs to this that were not written to be easy.
-func test_saving_an_unedited_reference_ability_changes_nothing() -> void:
-	for ability_name: String in ABILITIES:
-		var source: String = _source(ability_name)
-		var graph: ComposerGraph = ComposerReader.read(source, _path(ability_name))
-
-		var saved: ComposerWriter.Result = ComposerWriter.apply(graph, source)
-
-		assert_true(saved.is_ok(), "%s: %s" % [ability_name, saved.refusal])
-		assert_eq(saved.text, source, "%s came back byte for byte" % ability_name)
-
-
-## The calls on the ability system are drawn as the calls they are.
-##
-## `owner_asc.apply_gameplay_effect(...)` is how two thirds of the catalog is
-## actually written, and until the receiver was resolved none of it matched: the
-## node was keyed by `owner_asc.apply_gameplay_effect`, which no catalog has ever
-## heard of, so every argument on the card was numbered instead of named.
-func test_a_call_on_the_ability_system_is_named_by_the_catalog() -> void:
-	var graph: ComposerGraph = _graph("timed_buff")
-	var applied: ComposerNode = null
-	for node: ComposerNode in ComposerProjection.statements(graph):
-		if node.type_id == &"apply_gameplay_effect":
-			applied = node
-
-	assert_not_null(applied, "the call was found by its method, not its receiver")
-	assert_eq(applied.receiver, "owner_asc", "and the receiver was kept")
-	assert_eq(applied.title, "Apply Gameplay Effect", "named for what it does")
-	assert_eq(applied.fields[0].label, "Effect", "with the engine's own argument names")
-	assert_eq(applied.fields[2].label, "Effect Level", "all three of them")
-#endregion
-
-
-#region What the catalog claims about them
-## Every call the catalog says suspends returns a task.
-##
-## A task is the thing an ability waits on, so that is what suspending looks
-## like from the outside. The list is a decision and stays a decision - a game
-## answers it for its own calls - but the engine's half of it is held against the
-## engine. `apply_effect_to_targets` was on the list and returns a result: the
-## card said `await` over a call that does not suspend, and a node placed from
-## the palette would have printed one into somebody's file.
-func test_every_call_the_catalog_says_suspends_returns_a_task() -> void:
-	for entry: ComposerCatalog.Entry in ComposerCatalog.all().values():
-		var returned: StringName = _returns(entry)
-		assert_eq(
-			entry.awaits, ComposerTypes.inherits(returned, TASK),
-			"%s returns %s" % [entry.type_id, returned]
-		)
-
-
-## What a catalog entry's method gives back, read off the engine.
-func _returns(entry: ComposerCatalog.Entry) -> StringName:
-	var script: GDScript = load(entry.source) as GDScript
-	for described: Dictionary in script.get_script_method_list():
-		var name: String = described["name"]
-		if StringName(name) != entry.type_id:
-			continue
-		var returned: Dictionary = described["return"]
-		var declared: String = returned["class_name"]
-		return StringName(declared)
-	return &""
-#endregion
-
-
-#region And every one of them plays
 func _instance(ability_name: String, fields: Dictionary) -> GameplayAbility:
 	var ability: GameplayAbility = (load(_path(ability_name)) as GDScript).new()
 	for field: String in fields:

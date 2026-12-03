@@ -45,7 +45,6 @@ var scoped: Array[GameplayExecutionScopedModifier] = []
 ## answers the unadjusted value, which is right: a calculation that declared no
 ## adjustments is not affected by this, and one that reads around them is
 ## reading the world rather than its own scope.
-## @composer
 func captured(definition: GameplayAttributeCaptureDefinition) -> AttributeCaptureResult:
 	var read: AttributeCaptureResult = spec.resolve_capture(definition, source_asc, target_asc)
 	if not read.is_ok() or definition == null:
@@ -61,7 +60,6 @@ func captured(definition: GameplayAttributeCaptureDefinition) -> AttributeCaptur
 ## entity's own profile of it - never a second formula written here, which is
 ## the difference between a scoped modifier and a calculation doing its own
 ## multiplication.
-## @composer
 func adjust(attribute_name: StringName, value: float) -> float:
 	var writes: Array[AttributeModifierContribution] = _writes_for(attribute_name)
 	if writes.is_empty():

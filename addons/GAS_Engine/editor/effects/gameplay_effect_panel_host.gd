@@ -3,10 +3,8 @@
 ##
 ## Held by the addon's one EditorPlugin rather than registered as a plugin of
 ## its own. It was its own plugin once, and nothing registered it, so the panel
-## was never there. Answering `_handles()` from the addon's plugin instead would
-## be worse: a plugin that handles an object is asked to be its main screen, and
-## that plugin's main screen is the Composer. The Inspector announcing what it
-## edits is the same moment, without handing the window to the wrong screen.
+## was never there. The Inspector announces the resource it is editing, so
+## the panel can follow it without claiming ownership of the main screen.
 ##
 ## Through `adopt` rather than `open`, because the Inspector already has the
 ## Resource in hand: loading it again by path would hand the panel a second copy,
@@ -56,7 +54,7 @@ func detach() -> void:
 		if _plugin != null:
 			_plugin.remove_control_from_bottom_panel(screen)
 		screen.queue_free()
-	screen = null
+		screen = null
 	_plugin = null
 
 

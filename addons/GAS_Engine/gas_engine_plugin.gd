@@ -1,4 +1,4 @@
-## The editor plugin: the Ability Composer, the tag inspector, and one-time
+## The editor plugin: inspector tools, runtime debugger, and one-time
 ## project seeding.
 ##
 ## `project.godot` declares the GameplayCueManager autoload directly so a clean
@@ -27,41 +27,14 @@ const PLUGIN_DISPLAY_NAME: String = GASEngineProjectSettings.ADDON_NAME
 const PLUGIN_ICON_PATH: String = "res://addons/GAS_Engine/icons/gas_engine.svg"
 
 
-## The screen names itself; the menu that opens it says the same word by
-## reading it rather than by agreeing to spell it the same way.
-const COMPOSER_MENU: String = ComposerTopBar.COMPOSER_TAB
-const SCRIPT_SCREEN: String = "Script"
-
 ## The editor's word that something on disk is not where it was.
 const FILES_MOVED: StringName = &"filesystem_changed"
-const MENU_SIZE: Vector2i = Vector2i(520, 420)
-const SCRIPT_FILTER: String = "*.gd"
 const EFFECT_FILTER: String = "*.tres"
 const EFFECT_FILTER_NAME: String = "GameplayEffect"
 const EFFECT_MENU: String = "Create Gameplay Effect"
 const NEW_EFFECT_NAME: String = "new_effect.tres"
 const CREATE_EFFECT_TITLE: String = "Create Gameplay Effect asset"
 const EFFECT_REFUSED: String = "GAS_Engine: no effect asset was created - %s"
-const RESOURCE_PREFIX: String = "res://"
-const BROWSE_INSTEAD: String = "Browse…"
-const LOOK_AGAIN: String = "Re-scan abilities"
-const NEW_ABILITY_NAME: String = "new_ability.gd"
-const CREATE_ABILITY_TITLE: String = "Create Gameplay Ability (script and scene)"
-const NONE_FOUND: String = (
-	"This project has no abilities yet. A script that extends GameplayAbility "
-	+ "is one; there are six to copy from in addons/GAS_Engine/reference/."
-)
-const SCRIPT_FILTER_NAME: String = "GDScript"
-## What the log says when the Composer was asked for and had nothing to draw.
-##
-## It carries the way out, not just the complaint. It also reads differently
-## from the bare "GAS_Engine: %s" it replaced, on purpose: that line was
-## identical before and after the screen learned to answer, so somebody reading
-## the console could not tell a fixed plugin from a stale one.
-const COMPOSER_REFUSED: String = (
-	"GAS_Engine: the Ability Composer has nothing to draw - %s. Open an ability "
-	+ "in the Script editor, then choose Ability Composer again."
-)
 ## Hears what a running game says about its entities.
 ##
 ## An EditorDebuggerPlugin is the only thing that can: what is happening in a
@@ -171,13 +144,6 @@ const EXAMPLE_TAGS: Array[String] = [
 ## singleton by hand lost it simply by turning the plugin off.
 var _owns_cue_manager_autoload: bool = false
 
-var _composer_instance: ComposerScreen = null
-var _composer_unsaved_dialog: ComposerUnsavedDialog = null
-var _pending_composer_open_path: String = ""
-
-## What the open-ability menu is currently offering, in the order it offers
-## it, so an id coming back means the same file it named.
-var _choices: PackedStringArray = PackedStringArray()
 var _tag_inspector: EditorInspectorPlugin = null
 var _attribute_inspector: EditorInspectorPlugin = null
 var _query_inspector: EditorInspectorPlugin = null
@@ -220,37 +186,15 @@ func _enter_tree() -> void:
 	_query_inspector = GameplayTagQueryInspectorPlugin.new()
 	add_inspector_plugin(_query_inspector)
 
-	var main_screen: Control = EditorInterface.get_editor_main_screen()
-
-	_composer_instance = ComposerScreen.new()
-	_composer_instance.visible = false
-	_composer_instance.code_requested.connect(_on_code_requested)
-	_composer_instance.go_to_line.connect(_on_go_to_line)
-	_composer_instance.open_requested.connect(_offer_abilities.bind(""))
-	_composer_instance.create_requested.connect(_ask_for_new_ability)
-	main_screen.add_child(_composer_instance)
-
-	_composer_unsaved_dialog = ComposerUnsavedDialog.new()
-	main_screen.add_child(_composer_unsaved_dialog)
-	_composer_unsaved_dialog.save_chosen.connect(_accept_pending_after_save)
-	_composer_unsaved_dialog.discard_chosen.connect(_accept_pending_after_discard)
-	_composer_unsaved_dialog.cancel_chosen.connect(_cancel_pending_open)
-
-	# The editor already knows when a file appeared, moved or was deleted, so
-	# the remembered list is dropped on its word rather than on a guess about
-	# how long an answer stays true.
-	ComposerLibrary.listen_to(EditorInterface.get_resource_filesystem(), FILES_MOVED)
 	GameplayAttributeCatalog.listen_to(
 		EditorInterface.get_resource_filesystem(), FILES_MOVED
 	)
 
-	add_tool_menu_item(COMPOSER_MENU, _open_composer)
 	add_tool_menu_item(EFFECT_MENU, _ask_for_new_effect)
 	_effect_panel = GameplayEffectPanelHost.new()
 	_effect_panel.attach(self, EditorInterface.get_inspector())
 	_runtime_debugger = GasRuntimeDebuggerPlugin.new()
 	add_debugger_plugin(_runtime_debugger)
-	_make_visible(false)
 
 
 ## Take back only what this plugin added.
@@ -267,7 +211,6 @@ func _disable_plugin() -> void:
 
 
 func _exit_tree() -> void:
-	remove_tool_menu_item(COMPOSER_MENU)
 	remove_tool_menu_item(EFFECT_MENU)
 	if _effect_panel != null:
 		_effect_panel.detach()
@@ -275,9 +218,6 @@ func _exit_tree() -> void:
 	if _runtime_debugger != null:
 		remove_debugger_plugin(_runtime_debugger)
 		_runtime_debugger = null
-	ComposerLibrary.stop_listening_to(
-		EditorInterface.get_resource_filesystem(), FILES_MOVED
-	)
 	GameplayAttributeCatalog.stop_listening_to(
 		EditorInterface.get_resource_filesystem(), FILES_MOVED
 	)
@@ -288,136 +228,12 @@ func _exit_tree() -> void:
 	if _query_inspector != null:
 		remove_inspector_plugin(_query_inspector)
 
-	if _composer_instance != null and _composer_instance.has_unsaved_changes():
-		var recovery_path: String = ComposerRecovery.write(
-			_composer_instance.open_path(), _composer_instance.printed()
-		)
-		if recovery_path.is_empty():
-			push_error(
-				"GAS_Engine: Composer had unsaved changes and could not write a recovery copy."
-			)
-		else:
-			push_warning(
-				"GAS_Engine: Composer preserved unsaved changes at " + recovery_path
-			)
-
-	if _composer_unsaved_dialog != null:
-		_composer_unsaved_dialog.queue_free()
-		_composer_unsaved_dialog = null
-
-	if _composer_instance != null:
-		_composer_instance.queue_free()
-		_composer_instance = null
-
-	_pending_composer_open_path = ""
 #endregion
-
-
-#region The Ability Composer
-## Draw whatever ability the script editor currently has open.
-##
-## The script editor is asked rather than a picker of our own: a person who has
-## an ability open and wants to see it drawn has already said which one, and
-## making them say it again in a dialog is a step that exists only because the
-## tool did not look.
-func _open_composer() -> void:
-	var script: Script = EditorInterface.get_script_editor().get_current_script()
-	var opened: ComposerHost.Opened = ComposerHost.open(
-		script.resource_path if script != null else ""
-	)
-	if opened.is_ok():
-		_show_composer()
-		_draw_ability_at(opened.graph.source_path)
-		return
-
-	# Whatever was open is not an ability, which is not a reason to refuse.
-	# Somebody who chose Ability Composer asked for their abilities; go and find
-	# them rather than explain what they should have opened first.
-	_offer_abilities(opened.refusal)
-
-
-func _show_composer() -> void:
-	EditorInterface.set_main_screen_editor(PLUGIN_DISPLAY_NAME)
-	_make_visible(true)
-
-
-## Put the project's abilities in front of somebody, and get out of the way.
-##
-## One ability is opened rather than offered: a menu with a single item is a
-## question with one answer, and asking it is the friction this exists to
-## remove. Several are offered as a list. None means the project has no
-## abilities yet, which is worth saying plainly - it is not the same as the
-## Composer being unable to find them.
-func _offer_abilities(reason: String) -> void:
-	var found: PackedStringArray = ComposerLibrary.abilities_in_project()
-	if found.is_empty():
-		push_warning(COMPOSER_REFUSED % reason)
-		_show_composer()
-		_composer_instance.show_refusal(NONE_FOUND)
-		return
-	if found.size() == 1:
-		_draw_ability_at(found[0])
-		return
-
-	_show_composer()
-	_choices = found
-	var menu: PopupMenu = PopupMenu.new()
-	for at: String in found:
-		menu.add_item(String(at).trim_prefix(RESOURCE_PREFIX))
-	menu.add_separator()
-	menu.add_item(LOOK_AGAIN)
-	menu.add_item(BROWSE_INSTEAD)
-	menu.id_pressed.connect(_on_ability_chosen)
-	menu.close_requested.connect(menu.queue_free)
-	EditorInterface.get_base_control().add_child(menu)
-	menu.popup_centered(MENU_SIZE)
-
-
-## The last item is the way out of a list that did not have it: the scan reads
-## `extends` and resolves it, and an ability reached by some route it cannot see
-## would otherwise be an ability nobody can open.
-func _on_ability_chosen(chosen: int) -> void:
-	if chosen >= 0 and chosen < _choices.size():
-		_draw_ability_at(_choices[chosen])
-		return
-	if chosen == _choices.size() + 1:
-		# The list is remembered between openings, so this is the button that
-		# makes an ability written a moment ago appear without restarting.
-		ComposerLibrary.forget()
-		_offer_abilities("")
-		return
-	_ask_for_an_ability()
-
-
-## Browse for an ability by hand, when the list did not have it.
-##
-## The Composer draws whatever the Script editor has open, which is right when
-## somebody is already looking at an ability and wrong as the only way in: a
-## person who picks Ability Composer from the Tools menu has asked for the
-## Composer, not for a lecture about what they should have opened.
-## One builder, because opening an ability and choosing where to put a new one
-## differ only in the mode and in who is told about the choice.
-func _ability_picker(
-	mode: EditorFileDialog.FileMode, chosen: Callable
-) -> EditorFileDialog:
-	var picker: EditorFileDialog = EditorFileDialog.new()
-	picker.file_mode = mode
-	picker.access = EditorFileDialog.ACCESS_RESOURCES
-	picker.add_filter(SCRIPT_FILTER, SCRIPT_FILTER_NAME)
-	picker.file_selected.connect(chosen)
-	picker.canceled.connect(picker.queue_free)
-	return picker
 
 
 func _show_picker(picker: EditorFileDialog) -> void:
 	EditorInterface.get_base_control().add_child(picker)
 	picker.popup_file_dialog()
-
-
-func _ask_for_an_ability() -> void:
-	_show_picker(
-		_ability_picker(EditorFileDialog.FILE_MODE_OPEN_FILE, _draw_ability_at)
-	)
 
 
 ## Choose where a new GameplayEffect asset will live.
@@ -447,115 +263,6 @@ func _create_effect_at(asset_path: String) -> void:
 	EditorInterface.edit_resource(load(asset_path))
 
 
-## Choose where a new GameplayAbility script will live.
-func _ask_for_new_ability() -> void:
-	var picker: EditorFileDialog = _ability_picker(
-		EditorFileDialog.FILE_MODE_SAVE_FILE, _create_ability_at
-	)
-	picker.title = CREATE_ABILITY_TITLE
-	picker.current_file = NEW_ABILITY_NAME
-	_show_picker(picker)
-
-
-## Create the script and the scene beside it, and open the script in Composer.
-##
-## The title says both, because the picker only ever shows one filename and only
-## warns about overwriting that one - so the second output is a file the person
-## never chose. Either of them already existing refuses the whole thing and says
-## which, on the screen they are already looking at.
-func _create_ability_at(source_path: String) -> void:
-	var refusal: String = ComposerAbilityTemplate.create(source_path)
-	if not refusal.is_empty():
-		push_warning(COMPOSER_REFUSED % refusal)
-		_show_composer()
-		_composer_instance.show_refusal(refusal)
-		return
-
-	EditorInterface.get_resource_filesystem().scan()
-	_draw_ability_at(source_path)
-
-
-## Draw the file that was chosen, or say why it cannot be drawn - on the screen
-## the person is already looking at, which is the Composer.
-func _draw_ability_at(source_path: String) -> void:
-	if (
-		_composer_instance != null
-		and _composer_instance.has_unsaved_changes()
-	):
-		_pending_composer_open_path = source_path
-		_show_unsaved_composer_dialog()
-		return
-
-	_open_composer_path_now(source_path)
-
-
-func _open_composer_path_now(source_path: String) -> void:
-	var opened: ComposerHost.Opened = ComposerHost.open(source_path)
-	if not opened.is_ok():
-		push_warning(COMPOSER_REFUSED % opened.refusal)
-		_composer_instance.show_refusal(opened.refusal)
-		return
-	_composer_instance.open(opened.source, opened.graph.source_path)
-
-
-func _show_unsaved_composer_dialog() -> void:
-	if _composer_unsaved_dialog == null:
-		return
-	_composer_unsaved_dialog.popup_centered()
-
-
-func _accept_pending_after_save() -> void:
-	if _composer_instance == null:
-		return
-	var result: ComposerWriter.Result = await _composer_instance.save()
-	if not result.is_ok():
-		push_warning(COMPOSER_REFUSED % result.refusal.message)
-		return
-	var next_path: String = _pending_composer_open_path
-	_pending_composer_open_path = ""
-	_open_composer_path_now(next_path)
-
-
-func _accept_pending_after_discard() -> void:
-	if _composer_instance == null:
-		return
-	await _composer_instance.discard_unsaved_changes()
-	var next_path: String = _pending_composer_open_path
-	_pending_composer_open_path = ""
-	_open_composer_path_now(next_path)
-
-
-func _cancel_pending_open() -> void:
-	_pending_composer_open_path = ""
-
-
-## The Code chip: the same ability, in the editor that shows it as text.
-##
-## The ability stays loaded here, so coming back to this screen shows what the
-## person left rather than starting them over. They are two views of one file,
-## and neither is a copy of the other.
-## A finding in the Output panel is a place in the file, so go there.
-##
-## The card is revealed by the screen; the line is this plugin's half, because
-## the script editor is something only a plugin can reach. A finding with no
-## line - one about the file rather than about anything in it - takes nobody
-## anywhere, which is right: there is no line to be at.
-func _on_go_to_line(line: int) -> void:
-	if line <= 0 or _composer_instance == null:
-		return
-	var script: Script = load(_composer_instance.open_path()) as Script
-	if script == null:
-		return
-	EditorInterface.edit_script(script, line - 1)
-
-
-func _on_code_requested(source_path: String) -> void:
-	if not source_path.is_empty():
-		var script: Script = load(source_path) as Script
-		if script != null:
-			EditorInterface.edit_script(script)
-	EditorInterface.set_main_screen_editor(SCRIPT_SCREEN)
-#endregion
 
 
 #region Project seeding
@@ -579,11 +286,6 @@ func ensure_project_sources() -> void:
 #endregion
 
 
-#region Main Screen Integration
-func _has_main_screen() -> bool:
-	return true
-
-
 func _get_plugin_name() -> String:
 	return PLUGIN_DISPLAY_NAME
 
@@ -592,7 +294,3 @@ func _get_plugin_icon() -> Texture2D:
 	return GASEditorTheme.icon(PLUGIN_ICON_PATH)
 
 
-func _make_visible(next_visible: bool) -> void:
-	if _composer_instance != null:
-		_composer_instance.visible = next_visible
-#endregion

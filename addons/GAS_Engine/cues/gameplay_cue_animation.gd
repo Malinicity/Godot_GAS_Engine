@@ -20,7 +20,6 @@ class_name GameplayCueAnimation extends RefCounted
 ## Silent when the node is not part of an ability system: an animation playing
 ## on a prop that has no ASC is an ordinary thing, and an error every frame of
 ## it would be noise rather than information.
-## @composer
 static func fire(target: Node, tag: StringName) -> void:
 	if target == null or not is_instance_valid(target) or tag == &"":
 		return

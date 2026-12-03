@@ -39,7 +39,6 @@ var _hits: Array[TargetHit] = []
 ##
 ## Returns whether the hit was accepted. A caller that ignores the return value
 ## still cannot corrupt the payload: a rejected hit adds nothing at all.
-## @composer
 func append_physics_hit(hit_dict: Dictionary) -> bool:
 	var hit: TargetHit = TargetHit.try_from_physics_hit(hit_dict)
 	if hit == null:
@@ -53,7 +52,6 @@ func append_physics_hit(hit_dict: Dictionary) -> bool:
 ##
 ## The space is read from the node's actual type rather than from an untyped
 ## position argument, so a 2D node can never be recorded as a 3D hit.
-## @composer
 func append_node(node: Node) -> bool:
 	if node == null:
 		return false
@@ -86,7 +84,6 @@ func append_node(node: Node) -> bool:
 
 
 ## Append every node of an overlap query.
-## @composer
 func append_overlap(nodes: Array[Node]) -> int:
 	var accepted: int = 0
 	for node: Node in nodes:
@@ -104,7 +101,6 @@ func append_overlap(nodes: Array[Node]) -> int:
 ##
 ## A mismatched position and normal are refused rather than half-recorded,
 ## the same way a physics hit is.
-## @composer
 func append_location(position: Variant, normal: Variant = null) -> bool:
 	var hit: TargetHit = TargetHit.at_location(position, normal)
 	if hit == null:
@@ -118,7 +114,6 @@ func append_location(position: Variant, normal: Variant = null) -> bool:
 ## Asked by whoever is about to apply an effect: aiming at a place and
 ## aiming at nobody are different, and an ability that got no actors wants
 ## to know which of the two happened.
-## @composer
 func has_locations() -> bool:
 	for hit: TargetHit in _hits:
 		if hit.collider == null and hit.has_position:
@@ -146,7 +141,6 @@ func _record(hit: TargetHit) -> void:
 ## freed Node compares equal to null in Godot, so a caller looping over these
 ## and skipping nulls was already skipping it - and a caller counting them was
 ## being told an ability hit one more thing than it did.
-## @composer
 func get_target_nodes() -> Array[Node]:
 	var alive: Array[Node] = []
 	for node: Node in _target_nodes:
@@ -156,14 +150,12 @@ func get_target_nodes() -> Array[Node]:
 
 
 ## Every registered hit, as a copy, for multi-hit and AoE processing.
-## @composer
 func get_all_hits() -> Array[TargetHit]:
 	return _hits.duplicate()
 
 
 ## Only the hits belonging to one node, for precision calculations such as
 ## "did this particular bullet hit the head shape?".
-## @composer
 func get_hits_for_node(node: Node) -> Array[TargetHit]:
 	var specific: Array[TargetHit] = []
 	for hit: TargetHit in _hits:
@@ -177,7 +169,6 @@ func get_hits_for_node(node: Node) -> Array[TargetHit]:
 ## A cue plays in one place. A target struck by two of an area effect's
 ## traces is still one target being hit, and the first is the one the
 ## targeting reported first - not an invented average of two surfaces.
-## @composer
 func first_hit_for(node: Node) -> TargetHit:
 	var hits: Array[TargetHit] = get_hits_for_node(node)
 	return hits[0] if not hits.is_empty() else null
@@ -200,7 +191,6 @@ func first_hit_for(node: Node) -> TargetHit:
 ##
 ## `only` null keeps everything, which is the copy an application needs when it
 ## was aimed at one thing to begin with.
-## @composer
 func copied(only: Node = null) -> Self:
 	var theirs: Self = Self.new()
 	for node: Node in _target_nodes:
@@ -214,7 +204,6 @@ func copied(only: Node = null) -> Self:
 
 
 ## Whether anything it aimed at is still there to be hit.
-## @composer
 func has_targets() -> bool:
 	return not get_target_nodes().is_empty()
 #endregion
@@ -223,7 +212,6 @@ func has_targets() -> bool:
 #region Mutators
 ## Remove a node and every hit that belongs to it. Used by channelled and aura
 ## abilities when a target physically leaves the area.
-## @composer
 func force_remove_target(node: Node) -> void:
 	_target_nodes.erase(node)
 	for index: int in range(_hits.size() - 1, -1, -1):
@@ -231,7 +219,6 @@ func force_remove_target(node: Node) -> void:
 			_hits.remove_at(index)
 
 
-## @composer
 func clear() -> void:
 	_target_nodes.clear()
 	_hits.clear()
