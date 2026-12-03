@@ -54,7 +54,7 @@ func detach() -> void:
 		if _plugin != null:
 			_plugin.remove_control_from_bottom_panel(screen)
 		screen.queue_free()
-		screen = null
+	screen = null
 	_plugin = null
 
 
