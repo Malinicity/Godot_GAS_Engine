@@ -15,8 +15,10 @@ import subprocess
 import sys
 import tempfile
 
+import engine_cli
 import engine_evidence
 import project_invariants
+from _gatelib import VERIFY_SCRIPT, gate_io
 
 ROOT = Path(__file__).resolve().parent.parent
 RECEIPTS = ROOT / "artifacts/gates/full"
@@ -127,7 +129,7 @@ def find_godot(explicit: str | None) -> str:
         if not path.is_file():
             raise ValueError("Godot executable not found: " + str(path))
         return str(path.resolve())
-    for name in ("godot", "godot4"):
+    for name in (engine_cli.GODOT_NAME, "godot4"):
         found = shutil.which(name)
         if found:
             return found
@@ -171,14 +173,14 @@ def run_engine(godot: str, stage: str, args: list[str], config: bytes,
     log = console.read_text(encoding="utf-8", errors="replace")
     if engine_log.is_file():
         log += "\n" + engine_log.read_text(encoding="utf-8", errors="replace")
-    faults = log_faults(log, stage == "gut-suite")
+    faults = log_faults(log, stage == engine_evidence.GUT_SUITE)
     if code != 0:
         faults.append("process exit code " + str(code))
     if before != engine_evidence.fingerprint():
         faults.append("covered sources changed during execution")
     if not log.strip():
         faults.append("no engine output")
-    if stage == "godot-import" and "Godot Engine" not in log:
+    if stage == engine_evidence.GODOT_IMPORT and "Godot Engine" not in log:
         faults.append("missing Godot startup evidence")
     passed = not faults
     detail = "Clean process exit; see local verbose logs." if passed else "; ".join(faults)
@@ -188,7 +190,7 @@ def run_engine(godot: str, stage: str, args: list[str], config: bytes,
 
 
 def verify_gates(skip_engine: bool) -> bool:
-    command = ["pwsh", "-NoProfile", "-File", "tooling/verify.ps1", "-TaskId", "full"]
+    command = ["pwsh", "-NoProfile", "-File", VERIFY_SCRIPT]
     if skip_engine:
         command.append("-SkipEngineStages")
     return subprocess.run(command, cwd=ROOT).returncode == 0
@@ -199,7 +201,7 @@ def main() -> int:
     parser.add_argument("--godot")
     parser.add_argument("--remove-local-project")
     parser.add_argument("--timeout", type=int, default=300)
-    parser.add_argument("--repair-only", action="store_true")
+    parser.add_argument("--repair-only", action=gate_io.STORE_TRUE)
     args = parser.parse_args()
     os.chdir(ROOT)
     if args.timeout <= 0:
@@ -217,9 +219,9 @@ def main() -> int:
         for name in engine_evidence.STAGES.values():
             (RECEIPTS / name).unlink(missing_ok=True)
         static = verify_gates(True)
-        imported = run_engine(godot, "godot-import", ["--editor", "--import"],
+        imported = run_engine(godot, engine_evidence.GODOT_IMPORT, [engine_cli.EDITOR_FLAG, engine_cli.IMPORT_FLAG],
                               config, args.timeout)
-        suite = run_engine(godot, "gut-suite", ["res://test/gut_headless_runner.tscn"],
+        suite = run_engine(godot, engine_evidence.GUT_SUITE, ["res://test/gut_headless_runner.tscn"],
                            config, args.timeout)
         # Never advertise a Full pass if the engine stages or the initial
         # policy checks failed. Recheck the current fingerprints in the gate.

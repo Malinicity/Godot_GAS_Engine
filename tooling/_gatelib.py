@@ -26,4 +26,6 @@ from lib import gate_io  # noqa: E402,F401
 RECEIPTS = Path("artifacts/parity")
 RECEIPT_GLOB = "*.md"
 
-__all__ = ["gate_io", "RECEIPTS", "RECEIPT_GLOB"]
+VERIFY_SCRIPT = "tooling/verify.ps1"
+
+__all__ = ["gate_io", "RECEIPTS", "RECEIPT_GLOB", "VERIFY_SCRIPT"]

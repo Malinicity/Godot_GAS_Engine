@@ -29,7 +29,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from _gatelib import gate_io  # noqa: E402
+from _gatelib import VERIFY_SCRIPT, gate_io  # noqa: E402
 
 SEAL_PATH = Path("artifacts/gates/T0/final-policy-hashes.txt")
 
@@ -43,7 +43,7 @@ CHECK, WRITE = "check", "write"
 SEALED_GLOBS = (
     "tooling/" + gate_io.CONFIG_FILENAME,
     "tooling/*.py",
-    "tooling/verify.ps1",
+    VERIFY_SCRIPT,
     "tooling/gates/*.py",
     "tooling/gates/*.json",
     "tooling/gates/lib/*.py",

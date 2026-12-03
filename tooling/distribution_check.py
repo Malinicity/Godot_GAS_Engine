@@ -31,6 +31,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from engine_cli import EDITOR_FLAG, IMPORT_FLAG
+
 ROOT = Path(__file__).resolve().parent.parent
 
 #: The permanently-authorised Godot on this machine. Overridable, because the
@@ -255,7 +257,7 @@ def consumer_project(into: Path) -> None:
 def check(where: Path) -> list[Step]:
     steps: list[Step] = []
 
-    _, imported = run(where, ["--import"])
+    _, imported = run(where, [IMPORT_FLAG])
     steps.append(
         Step(
             "cold import, no cache",
@@ -264,7 +266,7 @@ def check(where: Path) -> list[Step]:
         )
     )
 
-    _, edited = run(where, ["--editor", "--quit"])
+    _, edited = run(where, [EDITOR_FLAG, "--quit"])
     steps.append(
         Step(
             "editor opens and closes",

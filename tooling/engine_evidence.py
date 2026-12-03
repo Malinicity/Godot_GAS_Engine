@@ -35,9 +35,11 @@ COVERED: tuple[str, ...] = ("*.gd", "*.tscn", "project.godot", "README.md")
 
 ## Which receipt belongs to which stage. The chain asks for the verdict and is
 ## told; it does not know these names.
+GODOT_IMPORT = "godot-import"
+GUT_SUITE = "gut-suite"
 STAGES: dict[str, str] = {
-	"godot-import": "mcp-godot-import.txt",
-	"gut-suite": "mcp-gut.txt",
+	GODOT_IMPORT: "mcp-godot-import.txt",
+	GUT_SUITE: "mcp-gut.txt",
 }
 
 VERDICT_PREFIX = "RESULT: "

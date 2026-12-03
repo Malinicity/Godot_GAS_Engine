@@ -6,6 +6,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from engine_cli import GODOT_NAME
+
 PRODUCT = "GAS_Engine"
 ADDON_ROOT = "addons/GAS_Engine"
 PLUGIN_CFG = ADDON_ROOT + "/plugin.cfg"
@@ -30,8 +32,8 @@ COMMAND_PARSER = ADDON_ROOT + "/integrations/dialogic/dialogic_gas_command_parse
 #: contained one of these, so each one still matches.
 FORBIDDEN = (
     "arhalies",
-    "godot" + "gas",
-    "godot" + "_gas",
+    GODOT_NAME + "gas",
+    GODOT_NAME + "_gas",
 )
 
 #: `.log` is here because the release receipt set is half log files, and the
