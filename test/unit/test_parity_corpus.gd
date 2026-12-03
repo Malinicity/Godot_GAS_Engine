@@ -130,7 +130,7 @@ func _spoiled() -> Array:
 			"an operation nobody can author",
 			func(case: GameplayParityCase) -> void:
 				case.expected_authoring = &"no_such_operation",
-			"not on the palette",
+			"not a callable AbilitySystemComponent method",
 		],
 	]
 

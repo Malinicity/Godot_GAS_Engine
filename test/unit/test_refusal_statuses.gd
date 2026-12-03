@@ -170,8 +170,8 @@ func test_a_live_magnitude_reading_another_attribute_is_allowed() -> void:
 
 
 #region Unknown modifier operation
-## The `_:` branch of the operation match, in both the evaluator and the
-## composer. It only fires for an Operation value neither knows - which a
+## The `_:` branch of the operation match in the evaluator.
+## It only fires for an unknown Operation value - which a
 ## designer cannot author, but a migration that renumbers the enum, or a
 ## resource saved by a newer version of the addon, can produce. A guard for a
 ## state that "cannot happen" is exactly the kind nothing exercises.

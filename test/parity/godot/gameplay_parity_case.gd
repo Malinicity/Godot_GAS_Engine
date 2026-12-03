@@ -67,8 +67,8 @@ var expected_order: Array[StringName] = []
 ## See GameplayParityRunner.IDENTITY_RULES.
 var expected_identity: StringName = &""
 
-## A named rule about what a person can author, checked the same way.
-## See GameplayParityRunner.AUTHORING_RULES.
+## A callable AbilitySystemComponent method, or engine plumbing.
+## See GameplayParityRunner.ENGINE_PLUMBING.
 var expected_authoring: StringName = &""
 #endregion
 

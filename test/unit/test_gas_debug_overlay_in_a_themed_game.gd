@@ -6,7 +6,6 @@
 ## right. In a game whose theme says 96 - the sandbox's does - its heading and
 ## its table came out at 96, and a panel anchored to half a 1920 by 1080 screen
 ## measured 1193 by 1408, with room for eight of that game's nine attributes.
-## It is the defect the Composer had, one folder over.
 ##
 ## A game's theme is stood in for by Godot's fallback theme, raised to 96 for the
 ## types the overlay draws. Not the root window's: the overlay is a CanvasLayer,

@@ -36,9 +36,8 @@ func test_the_tracked_file_carries_the_project_s_tags() -> void:
 ## Read, then written again, gives the file back unchanged.
 ##
 ## The check that would catch a reader and a writer drifting apart: if reading
-## dropped a tag, or writing ordered them differently, this stops matching. It
-## is the same guarantee the Composer holds over an ability, for the same
-## reason - a tool that rewrites your file has to give it back.
+## dropped a tag, or writing ordered them differently, this stops matching.
+## A tool that rewrites your file has to give it back.
 func test_reading_the_file_and_rendering_it_again_is_the_same_file() -> void:
 	var found: Array[StringName] = GameplayTagGenerator.tags_in_file()
 
