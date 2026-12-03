@@ -34,12 +34,16 @@ class ScriptedProvider extends GameplayTargetProvider:
 
 func before_each() -> void:
 	bench = Bench.built(self)
+	autofree(bench.fixture.owner)
+	autofree(bench.body)
 	fixture = bench.fixture
 	body = bench.body
 	ability = bench.ability
 
 
 func after_each() -> void:
+	fixture.asc.cleanup()
+	await wait_process_frames(2)
 	bench = null
 	fixture = null
 	body = null

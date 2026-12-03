@@ -1,0 +1,236 @@
+#!/usr/bin/env python3
+"""Run the complete local verification chain without a CI service.
+
+Close other Godot instances using this project first. All generated logs and
+fresh receipts stay in artifacts/gates/full, which is ignored by Git.
+"""
+from __future__ import annotations
+
+import argparse
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+import engine_evidence
+import project_invariants
+
+ROOT = Path(__file__).resolve().parent.parent
+RECEIPTS = ROOT / "artifacts/gates/full"
+PROJECT = ROOT / project_invariants.PROJECT_FILE
+VERDICT = re.compile(
+    r"^GAS_ENGINE_GUT_RESULT: PASS passed=([1-9][0-9]*) failed=0 pending=0 orphans=0\s*$",
+    re.MULTILINE,
+)
+FAULTS = {
+    "script errors": r"SCRIPT ERROR:|Parse Error:|Failed to load script",
+    "ObjectDB leaks": r"[1-9][0-9]* ObjectDB instances? (?:were|was) leaked",
+    "resource leaks": r"[1-9][0-9]* resources? still in use at exit",
+    "unfreed test children": r"Test script has [1-9][0-9]* unfreed children|Test script still has children",
+    "nested projects": r"Detected another project\.godot",
+}
+
+
+def repair_warning_contract(source: str) -> str:
+    """Add omitted settings; refuse conflicts, duplicate keys or strict mode."""
+    lines = source.splitlines()
+    sections = [i for i, line in enumerate(lines) if line.strip() == "[debug]"]
+    if len(sections) > 1:
+        raise ValueError("duplicate [debug] sections")
+    if "STRICT-TYPING-PASS ACTIVE" in source:
+        raise ValueError("finish the strict typing pass first")
+    if sections:
+        start = sections[0]
+        end = next(
+            (i for i in range(start + 1, len(lines))
+             if lines[i].strip().startswith("[")), len(lines)
+        )
+    else:
+        start = len(lines)
+        lines.extend(["[debug]", ""])
+        end = len(lines)
+    missing = []
+    for required in project_invariants.STRICT_WARNING_LINES:
+        key, value = required.split("=", 1)
+        matches = [
+            line.split("=", 1)[1].strip()
+            for line in lines[start + 1:end]
+            if "=" in line and line.split("=", 1)[0].strip() == key
+        ]
+        if len(matches) > 1 or (matches and matches[0] != value):
+            raise ValueError("conflicting warning setting: " + key)
+        if not matches:
+            missing.append(required)
+    if not missing:
+        return source
+    lines[end:end] = missing + [""]
+    return "\n".join(lines).rstrip("\n") + "\n"
+
+
+def atomic_write(path: Path, data: bytes) -> None:
+    """Replace the configuration without leaving a truncated file on error."""
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as output:
+        temporary = Path(output.name)
+        output.write(data)
+    try:
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def repair_project() -> bytes:
+    original = PROJECT.read_bytes()
+    repaired = repair_warning_contract(original.decode("utf-8"))
+    canonical = repaired.encode("utf-8")
+    if canonical != original:
+        atomic_write(PROJECT, canonical)
+        print("Restored omitted GDScript warning settings.", flush=True)
+    return canonical
+
+
+def remove_local_project(relative: str) -> None:
+    """Delete only an explicitly requested, ignored nested project in docs."""
+    candidate = Path(relative)
+    if candidate.is_absolute() or ".." in candidate.parts:
+        raise ValueError("use a relative path below docs")
+    path = ROOT / candidate
+    docs = ROOT / "docs"
+    if not path.exists():
+        print("Local project already absent:", candidate)
+        return
+    if (not path.resolve().is_relative_to(docs.resolve())
+            or path.resolve() == docs.resolve()
+            or path.resolve() != path.absolute()
+            or path.is_symlink() or getattr(path, "is_junction", lambda: False)()):
+        raise ValueError("refusing unsafe or redirected directory")
+    if not (path / "project.godot").is_file():
+        raise ValueError("not a nested Godot project")
+    relative_git = candidate.as_posix() + "/"
+    tracked = subprocess.check_output(
+        ["git", "ls-files", "--", relative_git], cwd=ROOT, text=True
+    )
+    ignored = subprocess.run(
+        ["git", "check-ignore", "-q", "--", relative_git], cwd=ROOT
+    )
+    if tracked.strip() or ignored.returncode != 0:
+        raise ValueError("refusing to delete tracked or non-ignored content")
+    shutil.rmtree(path)
+    print("Removed explicitly selected ignored project:", candidate, flush=True)
+
+
+def find_godot(explicit: str | None) -> str:
+    if explicit:
+        path = Path(explicit).expanduser()
+        if not path.is_file():
+            raise ValueError("Godot executable not found: " + str(path))
+        return str(path.resolve())
+    for name in ("godot", "godot4"):
+        found = shutil.which(name)
+        if found:
+            return found
+    steam = Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)"))
+    installed = steam / "Steam/steamapps/common/Godot Engine/godot.windows.opt.tools.64.exe"
+    if installed.is_file():
+        return str(installed)
+    raise ValueError("Godot not found; supply --godot with the executable path")
+
+
+def log_faults(log: str, suite: bool) -> list[str]:
+    failures = [name for name, pattern in FAULTS.items() if re.search(pattern, log, re.I)]
+    if suite:
+        verdicts = re.findall(r"^GAS_ENGINE_GUT_RESULT:.*$", log, re.MULTILINE)
+        if not verdicts or any(not VERDICT.fullmatch(line) for line in verdicts):
+            failures.append("missing or failing GUT verdict")
+    return failures
+
+
+def run_engine(godot: str, stage: str, args: list[str], config: bytes,
+               timeout: int) -> bool:
+    """Keep the exact pre-run config and require fresh, clean process output."""
+    console = RECEIPTS / (stage + "-console.log")
+    engine_log = RECEIPTS / (stage + ".log")
+    engine_log.unlink(missing_ok=True)
+    before = engine_evidence.fingerprint()
+    code = -1
+    try:
+        with console.open("wb") as output:
+            code = subprocess.run(
+                [godot, "--headless", "--verbose", "--path", str(ROOT),
+                 "--log-file", str(engine_log), *args],
+                cwd=ROOT, stdout=output, stderr=subprocess.STDOUT, timeout=timeout
+            ).returncode
+    except subprocess.TimeoutExpired:
+        print(stage + ": timed out", flush=True)
+    finally:
+        if PROJECT.read_bytes() != config:
+            (RECEIPTS / (stage + "-project-rewrite.txt")).write_bytes(PROJECT.read_bytes())
+            atomic_write(PROJECT, config)
+    log = console.read_text(encoding="utf-8", errors="replace")
+    if engine_log.is_file():
+        log += "\n" + engine_log.read_text(encoding="utf-8", errors="replace")
+    faults = log_faults(log, stage == "gut-suite")
+    if code != 0:
+        faults.append("process exit code " + str(code))
+    if before != engine_evidence.fingerprint():
+        faults.append("covered sources changed during execution")
+    if not log.strip():
+        faults.append("no engine output")
+    if stage == "godot-import" and "Godot Engine" not in log:
+        faults.append("missing Godot startup evidence")
+    passed = not faults
+    detail = "Clean process exit; see local verbose logs." if passed else "; ".join(faults)
+    engine_evidence.record(RECEIPTS, stage, "PASS" if passed else "FAIL", detail)
+    print(stage + ": " + ("PASS" if passed else "FAIL") + " - " + detail, flush=True)
+    return passed
+
+
+def verify_gates(skip_engine: bool) -> bool:
+    command = ["pwsh", "-NoProfile", "-File", "tooling/verify.ps1", "-TaskId", "full"]
+    if skip_engine:
+        command.append("-SkipEngineStages")
+    return subprocess.run(command, cwd=ROOT).returncode == 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--godot")
+    parser.add_argument("--remove-local-project")
+    parser.add_argument("--timeout", type=int, default=300)
+    parser.add_argument("--repair-only", action="store_true")
+    args = parser.parse_args()
+    os.chdir(ROOT)
+    if args.timeout <= 0:
+        parser.error("timeout must be positive")
+    try:
+        if args.remove_local_project:
+            remove_local_project(args.remove_local_project)
+        config = repair_project()
+        if args.repair_only:
+            return 0
+        godot = find_godot(args.godot)
+        if not shutil.which("pwsh"):
+            raise ValueError("PowerShell 7 (pwsh) is required")
+        RECEIPTS.mkdir(parents=True, exist_ok=True)
+        for name in engine_evidence.STAGES.values():
+            (RECEIPTS / name).unlink(missing_ok=True)
+        static = verify_gates(True)
+        imported = run_engine(godot, "godot-import", ["--editor", "--import"],
+                              config, args.timeout)
+        suite = run_engine(godot, "gut-suite", ["res://test/gut_headless_runner.tscn"],
+                           config, args.timeout)
+        # Never advertise a Full pass if the engine stages or the initial
+        # policy checks failed. Recheck the current fingerprints in the gate.
+        passed = static and imported and suite and verify_gates(False)
+        print("GAS_ENGINE_LOCAL_VERIFY_" + ("PASS" if passed else "FAIL"), flush=True)
+        print("Local evidence:", RECEIPTS)
+        return 0 if passed else 1
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        print("GAS_ENGINE_LOCAL_VERIFY_FAIL:", error, file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

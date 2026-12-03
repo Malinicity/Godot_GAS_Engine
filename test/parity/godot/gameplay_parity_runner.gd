@@ -74,7 +74,7 @@ static func run(case: GameplayParityCase, host: Node) -> GameplayParityResult:
 	_check_identity(case, fixture, result)
 	_check_authoring(case, fixture, result)
 
-	fixture.owner.queue_free()
+	fixture.destroy()
 	return result
 
 

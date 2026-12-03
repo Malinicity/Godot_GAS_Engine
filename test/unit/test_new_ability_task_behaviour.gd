@@ -32,6 +32,8 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	asc.cleanup()
+	await wait_process_frames(2)
 	bench = null
 	fixture = null
 	asc = null
@@ -213,6 +215,8 @@ func test_a_spawn_the_ability_asked_to_keep_stays() -> void:
 	await wait_frames(2)
 
 	assert_true(is_instance_valid(put_there), "it stayed, because it was asked to")
+	if is_instance_valid(put_there):
+		autofree(put_there)
 
 
 ## A condition already true is not waited a frame for.

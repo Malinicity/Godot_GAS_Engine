@@ -26,6 +26,11 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	for child: Node in target.get_children():
+		var cue: GameplayCueNotifyTemplate = child as GameplayCueNotifyTemplate
+		if cue != null:
+			cue.clear_spawned()
+	await wait_process_frames(2)
 	target = null
 
 

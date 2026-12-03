@@ -726,6 +726,14 @@ Domain contracts avoid generic dictionaries where a closed type can express the 
 
 ## Verification
 
+On a local machine with Python, PowerShell 7 and Godot installed, run:
+
+```powershell
+python tooling/local_verify.py
+```
+
+Use `--godot` to supply an explicit executable path if discovery fails. Close the editor before running. The driver restores omitted warning settings without overwriting conflicting values, preserves the pre-run project configuration across Godot's rewrites, runs the import and full GUT suite as synchronous processes, saves verbose output and checks process exit, verdicts and shutdown diagnostics. It invokes the existing quality gates and records fresh engine evidence in the ignored `artifacts/gates/full/` directory. No hosted runner or CI is needed. `--repair-only` restores missing warning settings without running Godot. An explicitly selected ignored nested project under `docs/` can be removed using `--remove-local-project <relative-path>`; tracked directories are refused. A functional test pass alone does not certify resource cleanup.
+
 The repository itself is the executable specification: important gameplay rules are expected to have tests rather than exist only as comments or documentation claims.
 
 ```bash

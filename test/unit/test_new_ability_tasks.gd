@@ -36,6 +36,8 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	asc.cleanup()
+	await wait_process_frames(2)
 	bench = null
 	fixture = null
 	asc = null

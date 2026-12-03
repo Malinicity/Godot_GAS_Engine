@@ -32,11 +32,19 @@ const RESULT_PATH: String = "user://gut/last-run.txt"
 
 ## Prefix a caller can grep for in the debug output.
 const RESULT_PREFIX: String = "GAS_ENGINE_GUT_RESULT:"
+const HEADLESS_DISPLAY: String = "headless"
 
 var _runner: Node = null
 
 
 func _ready() -> void:
+	if FileAccess.file_exists(RESULT_PATH):
+		var removed: Error = DirAccess.remove_absolute(RESULT_PATH)
+		if removed != OK:
+			push_error("could not remove the previous GUT result")
+			if DisplayServer.get_name() == HEADLESS_DISPLAY:
+				get_tree().quit(1)
+			return
 	_start_suite()
 
 
@@ -209,7 +217,8 @@ func _asserted_nothing(test: Object) -> bool:
 func _report(
 	passes: int, failures: int, pending: int, note: String, orphans: int = -1
 ) -> void:
-	var verdict: String = "PASS" if failures == 0 and passes > 0 else "FAIL"
+	var clean: bool = failures == 0 and pending == 0 and passes > 0 and orphans == 0
+	var verdict: String = "PASS" if clean else "FAIL"
 	var line: String = (
 		RESULT_PREFIX + " " + verdict
 		+ " passed=" + str(passes)
@@ -217,16 +226,30 @@ func _report(
 		+ " pending=" + str(pending)
 		+ " orphans=" + (str(orphans) if orphans >= 0 else "unknown")
 	)
-	print(line)
-	_write_result(verdict, line, note)
+	var written: bool = _write_result(verdict, line, note)
+	if written:
+		print(line)
+	if DisplayServer.get_name() == HEADLESS_DISPLAY:
+		_finish_headless.call_deferred(0 if clean and written else 1)
 
 
-func _write_result(verdict: String, line: String, note: String) -> void:
+## Leave the end_run signal stack before destroying GUT. Flush deferred frees
+## before the process exits; the persisted verdict remains available to callers.
+func _finish_headless(exit_code: int) -> void:
+	if is_instance_valid(_runner):
+		_runner.queue_free()
+	_runner = null
+	await get_tree().process_frame
+	await get_tree().process_frame
+	get_tree().quit(exit_code)
+
+
+func _write_result(verdict: String, line: String, note: String) -> bool:
 	DirAccess.make_dir_recursive_absolute(RESULT_PATH.get_base_dir())
 	var file: FileAccess = FileAccess.open(RESULT_PATH, FileAccess.WRITE)
 	if file == null:
 		printerr("could not write the GUT result to " + RESULT_PATH)
-		return
+		return false
 	# Stamped so a stale file is visible. A previous Godot process holding the
 	# session made two runs silently not happen, and the old file read as a
 	# fresh pass both times.
@@ -234,4 +257,7 @@ func _write_result(verdict: String, line: String, note: String) -> void:
 	file.store_line("written: " + Time.get_datetime_string_from_system(true))
 	file.store_line(line)
 	file.store_line("detail: " + note)
+	file.flush()
+	var written: bool = file.get_error() == OK
 	file.close()
+	return written
