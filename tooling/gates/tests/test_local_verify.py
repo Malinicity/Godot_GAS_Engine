@@ -57,6 +57,7 @@ class ProcessEvidenceTests(unittest.TestCase):
             "ERROR: 82 resources still in use at exit",
             "Test script has 3 unfreed children",
             "SCRIPT ERROR: Parse Error: invalid script",
+            "ERROR: BUG: Unreferenced static string to 0: _skip_save_",
             "Detected another project.godot at res://docs/example",
         ):
             with self.subTest(warning=warning):

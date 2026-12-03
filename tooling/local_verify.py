@@ -29,6 +29,7 @@ VERDICT = re.compile(
 )
 FAULTS = {
     "script errors": r"SCRIPT ERROR:|Parse Error:|Failed to load script",
+    "engine internal errors": r"ERROR: BUG:",
     "ObjectDB leaks": r"[1-9][0-9]* ObjectDB instances? (?:were|was) leaked",
     "resource leaks": r"[1-9][0-9]* resources? still in use at exit",
     "unfreed test children": r"Test script has [1-9][0-9]* unfreed children|Test script still has children",
@@ -157,6 +158,7 @@ def run_engine(godot: str, stage: str, args: list[str], config: bytes,
     engine_log.unlink(missing_ok=True)
     before = engine_evidence.fingerprint()
     code = -1
+    interrupted = False
     try:
         with console.open("wb") as output:
             code = subprocess.run(
@@ -166,6 +168,8 @@ def run_engine(godot: str, stage: str, args: list[str], config: bytes,
             ).returncode
     except subprocess.TimeoutExpired:
         print(stage + ": timed out", flush=True)
+    except KeyboardInterrupt:
+        interrupted = True
     finally:
         if PROJECT.read_bytes() != config:
             (RECEIPTS / (stage + "-project-rewrite.txt")).write_bytes(PROJECT.read_bytes())
@@ -174,7 +178,9 @@ def run_engine(godot: str, stage: str, args: list[str], config: bytes,
     if engine_log.is_file():
         log += "\n" + engine_log.read_text(encoding="utf-8", errors="replace")
     faults = log_faults(log, stage == engine_evidence.GUT_SUITE)
-    if code != 0:
+    if interrupted:
+        faults.append("execution interrupted by operator")
+    elif code != 0:
         faults.append("process exit code " + str(code))
     if before != engine_evidence.fingerprint():
         faults.append("covered sources changed during execution")
@@ -186,6 +192,8 @@ def run_engine(godot: str, stage: str, args: list[str], config: bytes,
     detail = "Clean process exit; see local verbose logs." if passed else "; ".join(faults)
     engine_evidence.record(RECEIPTS, stage, "PASS" if passed else "FAIL", detail)
     print(stage + ": " + ("PASS" if passed else "FAIL") + " - " + detail, flush=True)
+    if interrupted:
+        raise KeyboardInterrupt
     return passed
 
 
@@ -229,6 +237,10 @@ def main() -> int:
         print("GAS_ENGINE_LOCAL_VERIFY_" + ("PASS" if passed else "FAIL"), flush=True)
         print("Local evidence:", RECEIPTS)
         return 0 if passed else 1
+    except KeyboardInterrupt:
+        print("GAS_ENGINE_LOCAL_VERIFY_FAIL: interrupted", file=sys.stderr)
+        print("Local evidence:", RECEIPTS)
+        return 130
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         print("GAS_ENGINE_LOCAL_VERIFY_FAIL:", error, file=sys.stderr)
         return 1

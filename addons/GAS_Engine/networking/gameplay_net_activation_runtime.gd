@@ -17,7 +17,13 @@ var _net_ref: WeakRef = null
 
 var net: GameplayNetworkRuntime:
 	get:
-		return _net_ref.get_ref() as GameplayNetworkRuntime if _net_ref != null else null
+		if _net_ref == null:
+			return null
+		var candidate: Variant = _net_ref.get_ref()
+		if candidate is GameplayNetworkRuntime:
+			var resolved: GameplayNetworkRuntime = candidate
+			return resolved
+		return null
 	set(value):
 		_net_ref = weakref(value) if value != null else null
 

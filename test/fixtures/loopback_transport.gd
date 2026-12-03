@@ -22,7 +22,13 @@ var peer_id: int = 0
 var _other_ref: WeakRef = null
 var other: LoopbackTransport:
 	get:
-		return _other_ref.get_ref() as LoopbackTransport if _other_ref != null else null
+		if _other_ref == null:
+			return null
+		var candidate: Variant = _other_ref.get_ref()
+		if candidate is LoopbackTransport:
+			var resolved: LoopbackTransport = candidate
+			return resolved
+		return null
 	set(value):
 		_other_ref = weakref(value) if value != null else null
 

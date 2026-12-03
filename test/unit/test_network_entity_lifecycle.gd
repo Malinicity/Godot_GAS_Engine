@@ -391,7 +391,7 @@ func test_network_collaborators_do_not_keep_their_owner_alive() -> void:
 	var collaborator: GameplayNetStateRuntime = runtime.state
 	runtime = null
 
-	assert_null(owner_ref.get_ref(), "a collaborator is not the owner")
+	assert_true(owner_ref.get_ref() == null, "a collaborator is not the owner")
 	assert_null(collaborator.net, "the borrowed reference expired")
 
 
@@ -403,7 +403,7 @@ func test_dispose_drops_the_pending_batch_and_releases_the_runtime() -> void:
 	runtime.dispose()
 	assert_false(runtime.is_batching(), "no pending batch survives teardown")
 	runtime = null
-	assert_null(owner_ref.get_ref(), "dispose leaves no ownership cycle")
+	assert_true(owner_ref.get_ref() == null, "dispose leaves no ownership cycle")
 
 
 func test_loopback_ends_do_not_keep_each_other_alive() -> void:
@@ -412,6 +412,6 @@ func test_loopback_ends_do_not_keep_each_other_alive() -> void:
 	var right: WeakRef = weakref(pair[1])
 	pair.clear()
 
-	assert_null(left.get_ref(), "the first end was released")
-	assert_null(right.get_ref(), "the second end was released")
+	assert_true(left.get_ref() == null, "the first end was released")
+	assert_true(right.get_ref() == null, "the second end was released")
 #endregion
