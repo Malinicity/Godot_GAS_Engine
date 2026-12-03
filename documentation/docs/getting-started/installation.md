@@ -39,7 +39,7 @@ Enabling the plugin does four things:
 1. **Registers the `GameplayCueManager` autoload** (`res://addons/GAS_Engine/managers/gameplay_cue_manager.gd`). If your project already declares an autoload with that name pointing somewhere else, GAS_Engine leaves it alone and prints a warning.
 2. **Creates the project registries** in `res://gas_engine/` when they do not exist yet: `gameplay_tags.gd`, seeded with a handful of `Example.*` tags, and `gameplay_cues.gd`, with no bindings. Existing files are never rewritten.
 3. **Registers the project settings** under `gas_engine/`.
-4. **Adds the editor tools**: the Ability Composer, **Project → Tools → Create Gameplay Effect** with the **Gameplay Effect** bottom panel, the tag, tag query and attribute pickers in the Inspector, and a **GAS_Engine** tab in the Debugger dock.
+4. **Adds the editor tools**: **Project → Tools → Create Gameplay Effect** with the **Gameplay Effect** bottom panel, the tag, tag query and attribute pickers in the Inspector, and a **GAS_Engine** tab in the Debugger dock.
 
 Nothing else needs configuring before you write your first ability.
 
@@ -47,7 +47,7 @@ Nothing else needs configuring before you write your first ability.
 
 ## Step 3: Verify the installation
 
-1. Choose **Project → Tools → Ability Composer**. A new project has no abilities, so the Composer says so and points you at `addons/GAS_Engine/reference/`.
+1. Confirm that **Project → Tools → Create Gameplay Effect** is available.
 2. Open **Project → Project Settings → Globals → Autoload** and check that `GameplayCueManager` is listed.
 3. Check that `res://gas_engine/gameplay_tags.gd` and `res://gas_engine/gameplay_cues.gd` exist.
 

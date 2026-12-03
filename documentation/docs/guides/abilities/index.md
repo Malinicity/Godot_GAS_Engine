@@ -37,7 +37,6 @@ func _activate_ability() -> bool:
 | `commit_ability()` | Pays every cost and starts every cooldown as one transaction. |
 | The return value | With `auto_end_on_activate_return` (the default), returning ends the ability. |
 
-The **Ability Composer** creates the script and the scene together from **New ability**, and draws the body as a graph. See [Ability Composer](../ability-composer/index.md).
 
 ## The lifecycle
 

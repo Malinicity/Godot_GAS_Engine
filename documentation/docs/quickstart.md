@@ -246,4 +246,3 @@ The other tabs - **Active effects**, **Abilities**, **Tags** - stay empty for no
 - Understand the model behind these calls in [Core concepts](getting-started/core-concepts.md).
 - Give the fireball a mana cost and a cooldown with [Costs and cooldowns](guides/abilities/costs-and-cooldowns.md).
 - Turn the damage into a burn that ticks with [Duration and periodic effects](guides/gameplay-effects/duration-and-periodic-effects.md).
-- Open `fireball.gd` in the [Ability Composer](guides/ability-composer/index.md) and see it drawn as a graph.

@@ -191,17 +191,3 @@ Each entry is a symptom, why it happens, and what to do instead.
 **Cause:** the project registries were written by the older engine and lack a newer declaration.
 
 **Fix:** re-render them. See [Updating GAS_Engine](../getting-started/installation.md#updating-gas_engine).
-
-## Ability Composer
-
-### An ability opens read-only
-
-**Cause:** its script has no `_activate_ability()` of its own.
-
-**Fix:** open the script that declares it. See [Abilities with no body of their own](ability-composer/what-the-composer-can-draw.md#abilities-with-no-body-of-their-own).
-
-### Part of an ability cannot be edited in the Composer
-
-**Cause:** it is a kept region - a loop, an inline function, a local without a written type.
-
-**Fix:** write the type, or move the region into a helper method. See [Kept regions](ability-composer/what-the-composer-can-draw.md#kept-regions).

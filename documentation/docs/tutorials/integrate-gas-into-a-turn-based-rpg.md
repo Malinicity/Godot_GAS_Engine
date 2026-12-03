@@ -337,9 +337,6 @@ cooldown_tag = &"Cooldown.Punch"
 cooldown_turns = 4
 ```
 
-:::info Hook-based abilities in the Composer
-Subclasses such as `MeleeAttackAbility` override `_perform()` and `_payload()` and inherit `_activate_ability()`, so they open read-only in the Ability Composer. `BattlerAbility` itself, which declares the body, is the one to open. See [What the Composer can draw](../guides/ability-composer/what-the-composer-can-draw.md#abilities-with-no-body-of-their-own).
-:::
 
 ## Step 4: The round
 

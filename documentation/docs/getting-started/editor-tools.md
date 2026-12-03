@@ -8,19 +8,6 @@ description: Everything the GAS_Engine plugin adds to the Godot editor, and wher
 
 Enabling the GAS_Engine plugin adds a small, focused set of tools to the Godot editor. None of them is required at runtime, and nothing under `addons/GAS_Engine/editor/` can be reached by a running game.
 
-## The Ability Composer
-
-A visual editor for abilities that is a view of the `.gd` file itself.
-
-| How to open it | What happens |
-|---|---|
-| **Project → Tools → Ability Composer** | Draws the ability open in the Script editor, or offers the project's abilities. |
-| The **GAS_Engine** tab at the top of the editor | Shows the Composer main screen. |
-
-When several abilities exist, a menu lists them, followed by **Re-scan abilities** (for a file created a moment ago) and **Browse…** (to pick a file by hand). When the project has no ability yet, the Composer says so and points at `addons/GAS_Engine/reference/`.
-
-The Composer is covered in its own section, starting at [Ability Composer](../guides/ability-composer/index.md).
-
 ## Create Gameplay Effect
 
 **Project → Tools → Create Gameplay Effect** asks where to save a new effect and writes a blank `GameplayEffect` resource (an `INSTANT` effect with nothing in it) as a `.tres`. The new resource opens in the Inspector and in the Gameplay Effect panel.

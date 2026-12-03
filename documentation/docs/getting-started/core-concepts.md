@@ -114,9 +114,9 @@ GAS_Engine is designed so that a mistake is refused loudly rather than half-appl
 - **Results, not booleans.** Applications return `GameplayEffectApplicationResult`, commits return `AbilityCommitResult`, activations return `GameplayAbilityActivationResult`, target applications return `GameplayTargetApplicationResult`.
 - **Atomic failure.** An application that cannot be evaluated - division by zero, a non-finite value, an unknown attribute, a refused requirement - leaves no modifier, tag, cue or event behind.
 
-## Code and the Ability Composer
+## Ability authoring
 
-The `.gd` file is always the ability. The [Ability Composer](../guides/ability-composer/index.md) is a visual editor that draws that file as a graph and writes your edits back into it; there is no second representation to keep in sync. You can move between the script editor and the Composer freely.
+Abilities are authored in typed GDScript by extending `GameplayAbility`. The script defines behavior and the ability scene is granted to the runtime.
 
 ## Where to go next
 

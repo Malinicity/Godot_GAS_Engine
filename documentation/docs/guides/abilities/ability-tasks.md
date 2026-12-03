@@ -242,4 +242,3 @@ await landed.completed()
 
 End the task with `succeed()` or `cancel(reason)`. `register_ability_task()` returns `null` for a task with no `owner_ability`.
 
-To make a custom task available as a node in the Ability Composer, see [Custom nodes](../ability-composer/custom-nodes.md).

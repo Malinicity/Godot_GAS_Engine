@@ -34,7 +34,7 @@ The repository's own test suite runs on GUT `v9.7.1`, vendored under `addons/gut
 
 ## Documentation
 
-The manual lives in [`documentation/`](documentation/README.md): getting started, one guide per subsystem, and end-to-end tutorials, covering the runtime API and the Ability Composer alike. This README is the overview; the manual is where each claim below is explained in full.
+The manual lives in [`documentation/`](documentation/README.md): getting started, one guide per subsystem, and end-to-end tutorials, covering the runtime API and editor tools. This README is the overview; the manual is where each claim below is explained in full.
 
 | Start with | For |
 |---|---|
@@ -240,7 +240,6 @@ The effect above is built in GDScript so the whole example fits in one file. An 
 
 - The [manual](documentation/README.md) explains every subsystem, with tutorials.
 - `addons/GAS_Engine/reference/` holds six complete abilities, written by hand and commented - see [Examples](#examples).
-- The **Ability Composer** draws any ability as a graph, and writes your edits back to the same file. Choose it from **Project → Tools** and it finds your abilities for you.
 - The rest of this document explains what each subsystem guarantees, and why.
 
 ## Editor tools
@@ -249,7 +248,6 @@ Everything here is editor-only: nothing under `addons/GAS_Engine/editor/` is rea
 
 | Tool | What it does |
 |---|---|
-| **Ability Composer** - **Project → Tools → Ability Composer**, or the **GAS_Engine** tab at the top of the editor | Draws an ability's `_activate_ability()` as a graph and writes edits back to the same `.gd`. See [Ability Composer](#ability-composer). |
 | **Project → Tools → Create Gameplay Effect** | Writes a blank `GameplayEffect` asset and opens it. |
 | **Gameplay Effect** bottom panel | Follows the Inspector. For the effect it has open: timing, stacking, a row per modifier, its components and cues, the asset validator's findings, and a save button. |
 | Inspector pickers | A tag editor for tag properties, a tree editor for tag queries, and an attribute picker that offers the attributes the project declares and flags a name nothing declares. |
@@ -415,10 +413,8 @@ unchanged, and each harness ends with a line a runner can read:
 | --- | --- |
 | `gas_probe` | Two arenas played from the game's real main scene, through the seams a player uses, to `combat_finished`. |
 | `gas_contract_probe` | Damage and overkill, a downed target refused, healing and its ceiling, a cost refused and a cost paid, a cooldown counted in turns, buffs stacking and withdrawn to exactly base, and a swing cancelled mid-cast - on real battlers, through the game's own `Battler.act()`. |
-| `composer_game_probe` | The game's abilities and the reference abilities read and printed back byte for byte, and an ability made through the Composer given to a battler and run. |
 | `gas_overlay_probe` | The runtime overlay over the game's own theme, while paused and with the watched battler freed. |
 | `dialogic_bridge_probe` | Real Dialogic timelines driving the bridge. |
-| `composer_harness`, `composer_smoke` | The Composer in a real window; the smoke with pushed mouse and keyboard input. |
 | `gas_editor_probe` | The Gameplay Effect panel and the Debugger tab inside a real editor, with the game running. |
 
 A played fight is not reproducible round for round - accuracy is rolled off a
@@ -658,67 +654,9 @@ A writer then adds a signal event whose argument is a dictionary. `bridge` addre
 
 The signal bus is shared with the rest of the game. A message addressed to another bridge or another channel is ignored without a word; one addressed to this bridge that is malformed — no channel, an unknown command, a tag that is not a tag, a magnitude that is not a number — is refused, and `command_rejected` says which.
 
-## Ability Composer
-
-The Composer is a visual editor for abilities that is a **view of the code**, not a second way to author them. There is no JSON, no cached graph, no `.tres`, no interpreter: the `.gd` file is the ability, and the canvas is read out of it every time it is opened. Opening an ability and saving it without changing anything gives the file back byte for byte, comments and formatting included.
-
-Open it from **Project → Tools → Ability Composer**. It finds the abilities in your project for you — every script whose base chain reaches `GameplayAbility`, however many classes deep — and offers them; if you have exactly one, it simply opens it. Whatever the Script editor has open is drawn straight away when it is an ability, so moving between the two views costs nothing. The **Code** button in the top bar takes you back to the same file as text.
-
-The list is kept between openings and refreshed whenever the editor reports a change on disk, with **Re-scan abilities** in the picker for anything that misses and **Browse** for a file you would rather point at yourself.
-
-**New ability** writes an ability's script and, beside it, the scene `give_ability()` takes. Values are edited in the Composer's own Inspector; an execution cable is the order of statements in the file, a data cable is a typed local passed as an argument, and branches and matches are drawn from `if` and `match`. The **Output** panel lists everything wrong with the open ability, each row at a line - an ability with errors still saves, so a half-finished one can be put down and picked up later. Opening another ability with unsaved changes asks first, and closing the editor writes a recovery copy.
-
-### What it can draw
-
-An ability body is drawn when every line of it is one of these:
-
-- a call to an engine method, with whatever it takes between its brackets;
-- an assignment — to a local with a written type, or to a property;
-- `await` on a signal, or on an ability task through the task -
-  `await wait_delay(1.5).completed()`, which is what the palette writes. An
-  `await` on the call itself does not wait (it takes the task and carries on),
-  and the Output panel says so on that card;
-- `if` / `elif` / `else`;
-- `match`, with arms that are one name, one written-out value, or `_`;
-- `return`;
-- `super()`;
-- `pass`.
-
-Anything else is **kept**: it stays in the file byte for byte, is drawn as one card that cannot be edited, and the Output panel gives the line and the reason. Nothing around it is locked — the rest of the ability stays editable:
-
-- `for` and `while` — a loop has no single place on a canvas, so the whole loop is one kept card;
-- an inline `func` or `lambda` — code the graph cannot show;
-- `assert` and `breakpoint` — a debugger statement has no node;
-- `continue` and `break` — loop keywords;
-- two calls side by side, such as `open() + shut()` — neither one is the statement;
-- a local without a written type, such as `var level := 1.0` — a port shows the type of what flows through it, and inferring one would let the canvas and the file disagree until somebody ran the game.
-
-Move a kept statement into a helper method of the same script and call the helper, and the call is drawn. Only an ability with no `_activate_ability()` of its own — one that inherits the body and overrides hooks — opens read-only, because there is nothing of its own to draw.
-
-### Putting a node down
-
-Click a call in the palette to write it after whatever is selected, or drag it
-onto the canvas and drop it where you want it — a drop onto a card writes after
-that card, a drop onto empty canvas writes at the end. Space opens a finder that
-searches the same vocabulary by typing.
-
-Click a group's header to open it, and click it again to close it.
-
-### What is on the palette
-
-Every method of `GameplayAbility`, `AbilitySystemComponent`, `GameplayTargetingService`, `AbilityTaskFactory` and `GameplayAbilityTargetData` whose doc comment carries an `## @composer` annotation, read from those scripts rather than listed anywhere. `## @composer: Group` files it under a named group, `## @composer_name:` gives it a title, and `## @composer_deprecated:` keeps it offered but marked with what to use instead. Methods the runtime only uses internally carry no annotation and are not offered. An annotated method added to the engine appears the next time the editor starts; one that is renamed takes its node with it.
-
-A game can offer calls of its own through `ComposerCatalog.register(method, group, path, suspends)`, and they are admitted on exactly the same terms the engine's own are. There are no privileged nodes: every node prints as its own call and reads back the same way, so a custom one needs a signature and nothing else.
-
-### It never reaches a running game
-
-Nothing outside `addons/GAS_Engine/editor/` names anything inside it, so there is no path by which a running game loads any part of the Composer. That is checked by the test suite rather than promised here.
-
-The [Ability Composer guide](documentation/docs/guides/ability-composer/index.md) covers every gesture, menu and key, and the [tutorial](documentation/docs/tutorials/build-an-ability-in-the-composer.md) builds an ability in it from scratch.
-
 ## Examples
 
-- **`addons/GAS_Engine/reference/`** - six complete abilities, written by hand and commented, each adding one idea to the last: an instant hit (`instant_damage.gd`), a paid strike (`costly_strike.gd`), a timed buff (`timed_buff.gd`), an aimed-then-confirmed blast (`confirmed_blast.gd`), an area sweep (`sweeping_volley.gd`), and one that fires cues (`cued_dash.gd`). All six open in the Ability Composer.
+- **`addons/GAS_Engine/reference/`** - six complete abilities, written by hand and commented, each adding one idea to the last: an instant hit (`instant_damage.gd`), a paid strike (`costly_strike.gd`), a timed buff (`timed_buff.gd`), an aimed-then-confirmed blast (`confirmed_blast.gd`), an area sweep (`sweeping_volley.gd`), and one that fires cues (`cued_dash.gd`).
 - **`examples/action_sample/`** - a 3D hero with a loadout: an instant strike, a channel with a persistent cue, and an aimed ground slam with a reticle and a preset, three dummies to hit, and the runtime overlay. Play `examples/action_sample/main.tscn` inside this repository; it also runs as a project of its own, and as an authority and a client over ENet. Its [README](examples/action_sample/README.md) and the [walkthrough](documentation/docs/tutorials/action-sample-walkthrough.md) explain it.
 
 ## Repository layout

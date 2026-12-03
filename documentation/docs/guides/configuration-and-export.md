@@ -75,4 +75,4 @@ The reason is Godot's exporter: it keeps files by following resource dependencie
 | `gas.ignore_costs`, `gas.ignore_cooldowns` | Work | Refused, and inert even if set. |
 | `SUPPRESS_CUES`, `SUPPRESS_ABILITY_GRANTS` | Work | Work |
 | Snapshots and trace events for the editor's Debugger tab | Sent while running from the editor | Never attached |
-| Ability Composer, asset validator, inspector pickers | Editor only | Never loaded |
+| Asset validator, inspector pickers and effect authoring | Editor only | Never loaded |

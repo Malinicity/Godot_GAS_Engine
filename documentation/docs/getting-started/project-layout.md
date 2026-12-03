@@ -30,7 +30,7 @@ res://
 | `cooldowns/` | `AbilityCooldownState`, the snapshot a UI draws a cooldown from. |
 | `cues/` | Cue notifies, handlers, parameters, bindings, and the ready-made templates in `notifies/`. |
 | `debug/` | `GasDebugOverlay`, `GasDebugCommands`, `GasDebugOptions`, `GasDebugChannel`, attribute history. |
-| `editor/` | Editor-only: the Ability Composer, effect asset creation and the Gameplay Effect panel, inspector pickers, the Debugger tab, diagnostics. |
+| `editor/` | Editor-only: effect asset creation and the Gameplay Effect panel, inspector pickers, the Debugger tab, diagnostics. |
 | `effects/` | `GameplayEffect`, specs, active effects, queries, `components/` and `executions/`. |
 | `events/` | `GameplayEventData` and event dispatch. |
 | `gameplay_tag/` | Tag queries, the registry, the generator, redirects and restrictions. |
@@ -45,7 +45,7 @@ res://
 | `utilities/` | Project settings and source-file helpers. |
 
 :::info The editor boundary
-Nothing outside `addons/GAS_Engine/editor/` references anything inside it, so no part of the Composer or the other editor tools can be loaded by a running game. The engine's test suite enforces this.
+Nothing outside `addons/GAS_Engine/editor/` references anything inside it, so no part of the editor tools can be loaded by a running game. The engine's test suite enforces this.
 :::
 
 ## The `gas_engine` folder
@@ -130,7 +130,7 @@ res://game/
 
 ## Reference abilities
 
-`addons/GAS_Engine/reference/` contains six complete abilities, each written by hand and commented, and each one idea larger than the last. They all open in the Ability Composer.
+`addons/GAS_Engine/reference/` contains six complete abilities, each written by hand and commented, and each one idea larger than the last.
 
 | File | Idea |
 |---|---|
