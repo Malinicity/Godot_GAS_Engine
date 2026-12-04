@@ -250,7 +250,7 @@ func test_query_collaborators_do_not_keep_their_coordinator_alive() -> void:
 	semantics.registry = runtime.grants
 	var watched: WeakRef = weakref(runtime)
 	runtime = null
-	assert_null(watched.get_ref(), "read collaborators do not own the coordinator")
+	assert_true(watched.get_ref() == null, "read collaborators do not own the coordinator")
 	assert_same(reader.registry, semantics.registry)
 	assert_not_null(cooldown)
 	assert_null(reader.spec_for_input(0))
@@ -313,8 +313,8 @@ func test_remaining_collaborators_do_not_retain_coordinators() -> void:
 	var effect_ref: WeakRef = weakref(effects)
 	abilities = null
 	effects = null
-	assert_null(ability_ref.get_ref())
-	assert_null(effect_ref.get_ref())
+	assert_true(ability_ref.get_ref() == null, "ability coordinator was released")
+	assert_true(effect_ref.get_ref() == null, "effect coordinator was released")
 	assert_same(policies.lifecycle, lifecycle)
 	assert_same(inhibition.membership, stacking.membership)
 
