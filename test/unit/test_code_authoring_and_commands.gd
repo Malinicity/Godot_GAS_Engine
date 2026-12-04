@@ -6,7 +6,6 @@ const Fixture = preload("res://test/fixtures/asc_fixture.gd")
 const ActorScript = preload("res://test/fixtures/probe_ability.gd")
 const ExecutionScript = preload("res://test/fixtures/code_execution_ability.gd")
 const RemoteScript = preload("res://test/fixtures/code_remote_ability.gd")
-const Queue = GameplayAbilityCommandQueue
 const ACTION: StringName = &"test_code_cast"
 
 var fixture: ASCFixture = null
@@ -58,7 +57,6 @@ func test_code_per_execution_creates_distinct_instances_without_a_scene() -> voi
 func test_unsupported_sources_are_refused_without_registering_a_grant() -> void:
 	assert_false(asc.give_ability_script(null).is_valid())
 	assert_false(asc.give_ability_script(Fixture).is_valid())
-	assert_false(asc.give_ability_script(RemoteScript).is_valid())
 	assert_true(asc.get_ability_specs().is_empty())
 
 
@@ -76,44 +74,44 @@ func test_binding_exists_before_grant_observers_are_called() -> void:
 
 func test_queue_orders_activation_then_removal_and_keeps_receipts() -> void:
 	var handle: GameplayAbilityHandle = asc.give_ability_script(ActorScript)
-	var first: Queue.Receipt = asc.command_queue.enqueue_activate(handle)
-	var second: Queue.Receipt = asc.command_queue.enqueue_remove(handle)
-	assert_eq(first.status, Queue.Status.QUEUED)
+	var first: GameplayAbilityCommandQueue.Receipt = asc.command_queue.enqueue_activate(handle)
+	var second: GameplayAbilityCommandQueue.Receipt = asc.command_queue.enqueue_remove(handle)
+	assert_eq(first.status, GameplayAbilityCommandQueue.Status.QUEUED)
 	assert_gt(second.sequence, first.sequence)
 	assert_eq(asc.command_queue.flush(asc), 2)
-	assert_eq(first.status, Queue.Status.SUCCEEDED)
+	assert_eq(first.status, GameplayAbilityCommandQueue.Status.SUCCEEDED)
 	assert_gt(first.activation_id, 0)
-	assert_eq(second.status, Queue.Status.SUCCEEDED)
+	assert_eq(second.status, GameplayAbilityCommandQueue.Status.SUCCEEDED)
 	assert_null(asc.get_ability_spec(handle))
 
 
 func test_reentrant_submission_is_processed_only_by_the_next_flush() -> void:
 	var handle: GameplayAbilityHandle = asc.give_ability_script(ActorScript)
-	var submitted: Array[Queue.Receipt] = []
+	var submitted: Array[GameplayAbilityCommandQueue.Receipt] = []
 	var recursive: Array[int] = []
 	asc.ability_activated.connect(func(_handle: GameplayAbilityHandle, _ability: GameplayAbility) -> void:
 		submitted.append(asc.command_queue.enqueue_remove(handle))
 		recursive.append(asc.command_queue.flush(asc))
 	)
-	var initial: Queue.Receipt = asc.command_queue.enqueue_activate(handle)
+	var initial: GameplayAbilityCommandQueue.Receipt = asc.command_queue.enqueue_activate(handle)
 	assert_eq(asc.command_queue.flush(asc), 1)
-	assert_eq(initial.status, Queue.Status.SUCCEEDED)
+	assert_eq(initial.status, GameplayAbilityCommandQueue.Status.SUCCEEDED)
 	assert_eq(recursive, [0] as Array[int])
-	assert_eq(submitted[0].status, Queue.Status.QUEUED)
+	assert_eq(submitted[0].status, GameplayAbilityCommandQueue.Status.QUEUED)
 	assert_not_null(asc.get_ability_spec(handle))
 	assert_eq(asc.command_queue.flush(asc), 1)
-	assert_eq(submitted[0].status, Queue.Status.SUCCEEDED)
+	assert_eq(submitted[0].status, GameplayAbilityCommandQueue.Status.SUCCEEDED)
 
 
 func test_budget_and_cleanup_settle_every_pending_receipt() -> void:
 	var handle: GameplayAbilityHandle = asc.give_ability_script(ActorScript)
-	var first: Queue.Receipt = asc.command_queue.enqueue_activate(handle)
-	var second: Queue.Receipt = asc.command_queue.enqueue_activate(handle)
+	var first: GameplayAbilityCommandQueue.Receipt = asc.command_queue.enqueue_activate(handle)
+	var second: GameplayAbilityCommandQueue.Receipt = asc.command_queue.enqueue_activate(handle)
 	assert_eq(asc.command_queue.flush(asc, 1), 1)
-	assert_eq(first.status, Queue.Status.SUCCEEDED)
-	assert_eq(second.status, Queue.Status.QUEUED)
+	assert_eq(first.status, GameplayAbilityCommandQueue.Status.SUCCEEDED)
+	assert_eq(second.status, GameplayAbilityCommandQueue.Status.QUEUED)
 	asc.cleanup()
-	assert_eq(second.status, Queue.Status.CANCELLED)
+	assert_eq(second.status, GameplayAbilityCommandQueue.Status.CANCELLED)
 	assert_eq(asc.command_queue.pending_count(), 0)
 
 
@@ -122,26 +120,107 @@ func test_queue_copies_handle_identity_and_refuses_stale_handles() -> void:
 	var copied: GameplayAbilityHandle = GameplayAbilityHandle.new()
 	copied.id = handle.id
 	copied.owner_instance_id = handle.owner_instance_id
-	var receipt: Queue.Receipt = asc.command_queue.enqueue_activate(copied)
+	var receipt: GameplayAbilityCommandQueue.Receipt = asc.command_queue.enqueue_activate(copied)
 	copied.id = 999999
 	assert_eq(asc.command_queue.flush(asc), 1)
-	assert_eq(receipt.status, Queue.Status.SUCCEEDED)
+	assert_eq(receipt.status, GameplayAbilityCommandQueue.Status.SUCCEEDED)
 	asc.remove_ability_handle(handle)
-	var stale: Queue.Receipt = asc.command_queue.enqueue_activate(handle)
+	var stale: GameplayAbilityCommandQueue.Receipt = asc.command_queue.enqueue_activate(handle)
 	asc.command_queue.flush(asc)
-	assert_eq(stale.status, Queue.Status.REFUSED)
+	assert_eq(stale.status, GameplayAbilityCommandQueue.Status.REFUSED)
 	assert_eq(stale.activation.status, GameplayAbilityActivationResult.Status.SPEC_NOT_FOUND)
 
 
 func test_queue_is_bounded_and_terminal_close_refuses_new_work() -> void:
-	var queue: GameplayAbilityCommandQueue = Queue.new()
+	var queue: GameplayAbilityCommandQueue = GameplayAbilityCommandQueue.new()
 	var handle: GameplayAbilityHandle = asc.give_ability_script(ActorScript)
-	var first: Queue.Receipt = queue.enqueue_activate(handle)
-	for index: int in range(Queue.CAPACITY - 1):
+	var first: GameplayAbilityCommandQueue.Receipt = queue.enqueue_activate(handle)
+	for index: int in range(GameplayAbilityCommandQueue.CAPACITY - 1):
 		queue.enqueue_activate(handle)
-	assert_eq(queue.pending_count(), Queue.CAPACITY)
-	assert_eq(queue.enqueue_activate(handle).status, Queue.Status.FULL)
+	assert_eq(queue.pending_count(), GameplayAbilityCommandQueue.CAPACITY)
+	assert_eq(queue.enqueue_activate(handle).status, GameplayAbilityCommandQueue.Status.FULL)
 	queue.close()
-	assert_eq(first.status, Queue.Status.CANCELLED)
+	assert_eq(first.status, GameplayAbilityCommandQueue.Status.CANCELLED)
 	assert_eq(queue.pending_count(), 0)
-	assert_eq(queue.enqueue_activate(handle).status, Queue.Status.CLOSED)
+	assert_eq(queue.enqueue_activate(handle).status, GameplayAbilityCommandQueue.Status.CLOSED)
+
+
+func test_code_network_definition_uses_granted_policy() -> void:
+	var handle: GameplayAbilityHandle = asc.give_ability_script(RemoteScript)
+	assert_true(handle.is_valid())
+	var spec: GameplayAbilitySpec = asc.get_ability_spec(handle)
+	assert_eq(spec.definition.source_resource(), RemoteScript)
+	assert_eq(GameplayNetAbilityPolicy.execution_of(RemoteScript, asc), GameplayAbility.NetExecutionPolicy.SERVER_INITIATED)
+	assert_eq(GameplayNetAbilityPolicy.execution_of(RemoteScript), GameplayAbility.NetExecutionPolicy.LOCAL_ONLY)
+	var registry: GameplayNetRegistry = GameplayNetRegistry.new()
+	var named: GameplayNetDefinitionId = registry.register_definition(spec.definition.source_resource())
+	assert_true(named.is_valid())
+	assert_eq(registry.definition_for(named), RemoteScript)
+
+
+func test_snapshot_rejects_replacement_of_frozen_fields() -> void:
+	var handle: GameplayAbilityHandle = asc.give_ability_script(ActorScript)
+	var snapshot: GameplayAbilityDefinitionSnapshot = asc.get_ability_spec(handle).definition
+	snapshot.net_execution_policy = GameplayAbility.NetExecutionPolicy.SERVER_INITIATED
+	snapshot.ability_script = ExecutionScript
+	assert_eq(snapshot.net_execution_policy, GameplayAbility.NetExecutionPolicy.LOCAL_ONLY)
+	assert_eq(snapshot.ability_script, ActorScript)
+	assert_true(snapshot.ability_tags.is_read_only())
+	assert_true(snapshot.costs.is_read_only())
+
+
+func test_delayed_event_obeys_fifo_and_simulation_time() -> void:
+	var handle: GameplayAbilityHandle = asc.give_ability_script(ActorScript)
+	var seen: Array[float] = []
+	asc.gameplay_event_received.connect(func(event: GameplayEventData) -> void:
+		seen.append(event.magnitude)
+	)
+	var event: GameplayAbilityCommandQueue.Receipt = asc.command_queue.enqueue_self_event(&"Event.Queued", 3.0, 1.0)
+	var later: GameplayAbilityCommandQueue.Receipt = asc.command_queue.enqueue_activate(handle)
+	assert_eq(asc.command_queue.flush(asc), 0)
+	asc.command_queue.advance_time(0.5)
+	assert_eq(asc.command_queue.flush(asc), 0)
+	asc.command_queue.advance_time(0.5)
+	assert_eq(asc.command_queue.flush(asc), 2)
+	assert_eq(event.status, GameplayAbilityCommandQueue.Status.SUCCEEDED)
+	assert_eq(later.status, GameplayAbilityCommandQueue.Status.SUCCEEDED)
+	assert_eq(seen, [3.0] as Array[float])
+
+
+func test_trace_keeps_causal_parent_and_does_not_expose_storage() -> void:
+	var handle: GameplayAbilityHandle = asc.give_ability_script(ActorScript)
+	asc.ability_activated.connect(func(_handle: GameplayAbilityHandle, _ability: GameplayAbility) -> void:
+		asc.command_queue.enqueue_remove(handle)
+	)
+	var original: GameplayAbilityCommandQueue.Receipt = asc.command_queue.enqueue_activate(handle)
+	asc.command_queue.flush(asc)
+	asc.command_queue.flush(asc)
+	var trace: Array[GameplayAbilityCommandQueue.TraceEntry] = asc.command_queue.recent_trace()
+	assert_eq(trace.size(), 2)
+	assert_eq(trace[1].parent_sequence, original.sequence)
+	trace[0].sequence = -1
+	assert_eq(asc.command_queue.recent_trace()[0].sequence, original.sequence)
+
+
+func test_seeded_queue_model_matches_fifo_flush_and_cleanup() -> void:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 190713
+	var handle: GameplayAbilityHandle = asc.give_ability_script(ActorScript)
+	var expected: Array[GameplayAbilityCommandQueue.Receipt] = []
+	for step: int in range(128):
+		match rng.randi_range(0, 2):
+			0:
+				expected.append(asc.command_queue.enqueue_activate(handle))
+			1:
+				var budget: int = rng.randi_range(1, 5)
+				var count: int = mini(expected.size(), budget)
+				assert_eq(asc.command_queue.flush(asc, budget), count)
+				for index: int in range(count):
+					var done: GameplayAbilityCommandQueue.Receipt = expected.pop_front()
+					assert_eq(done.status, GameplayAbilityCommandQueue.Status.SUCCEEDED)
+			2:
+				asc.command_queue.cancel_pending()
+				for receipt: GameplayAbilityCommandQueue.Receipt in expected:
+					assert_eq(receipt.status, GameplayAbilityCommandQueue.Status.CANCELLED)
+				expected.clear()
+		assert_eq(asc.command_queue.pending_count(), expected.size())

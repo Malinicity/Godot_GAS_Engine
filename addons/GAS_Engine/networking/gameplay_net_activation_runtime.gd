@@ -81,7 +81,7 @@ func _author(
 ## apart would have to guess whether anything had happened yet.
 func start(asc: AbilitySystemComponent, definition: Resource) -> GameplayNetAuthority.Start:
 	var spec_policy: GameplayAbility.NetExecutionPolicy = (
-		GameplayNetAbilityPolicy.execution_of(definition)
+		GameplayNetAbilityPolicy.execution_of(definition, asc)
 	)
 	var decided: GameplayNetAuthority.Start = (
 		GameplayNetAuthority.authority_start(spec_policy) if net.is_authority()
@@ -103,7 +103,7 @@ func start(asc: AbilitySystemComponent, definition: Resource) -> GameplayNetAuth
 	# activated. The press crosses instead and the authority decides what
 	# activating it means, which is the only arrangement in which letting go
 	# can end the run the press started.
-	if GameplayNetAbilityPolicy.replicates_input_directly(definition):
+	if GameplayNetAbilityPolicy.replicates_input_directly(definition, asc):
 		net.requests.press(asc, id, definition)
 		return decided
 	# A request carries a key whichever way it was started. The predicting
@@ -205,15 +205,16 @@ func _why_not(
 	)
 	if not net.registry.is_owned_by(message.entity, asking):
 		return GameplayNetworkRuntime.REASON_NOT_OWNED
+	var asc: AbilitySystemComponent = net.registry.asc_for(message.entity)
 	var where: GameplayAbility.NetExecutionPolicy = (
-		GameplayNetAbilityPolicy.execution_of(definition)
+		GameplayNetAbilityPolicy.execution_of(definition, asc)
 	)
 	if not GameplayNetAuthority.honours_request(true, where):
 		return GameplayNetworkRuntime.REASON_POLICY
 	# And what this ability accepts from somebody else, which is a different
 	# question from where it runs.
 	if not GameplayNetAuthority.accepts_remote_start(
-		GameplayNetAbilityPolicy.security_of(definition)
+		GameplayNetAbilityPolicy.security_of(definition, asc)
 	):
 		return GameplayNetworkRuntime.REASON_POLICY
 	return &""
@@ -237,7 +238,7 @@ func answer(
 	made.activation = GameplayNetActivationId.of(id, _runs[id.value])
 	made.definition = asked.definition
 	made.prediction_key = asked.prediction_key
-	made.to_peer = from_peer if from_peer > 0 else asked.prediction_key.peer
+	made.to_peer = from_peer if from_peer > 0 else (asked.prediction_key.peer if asked.prediction_key != null else net.registry.owner_of(id))
 	net.publish(made)
 	return made.activation
 #endregion

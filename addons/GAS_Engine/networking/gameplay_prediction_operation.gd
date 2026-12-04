@@ -60,6 +60,8 @@ var key: GameplayPredictionKey = null
 ## rules about which direction a cost goes in.
 var attribute: StringName = &""
 var applied_delta: float = 0.0
+var _attribute_receipt: GameplayAttributeRollback = null
+var _expected_base: float = 0.0
 
 ## For COOLDOWN: the effect the client applied to itself, to be taken off again.
 var effect_handle: GameplayEffectHandle = null
@@ -103,6 +105,21 @@ static func attribute_delta(
 	under: GameplayPredictionKey, attribute_name: StringName, delta: float
 ) -> GameplayPredictionOperation:
 	return _of(Kind.ATTRIBUTE_DELTA, under, attribute_name, delta)
+
+
+## Exact-value prediction: capture before mutation, then record the actual
+## committed value after clamps. The legacy delta API remains supported.
+static func attribute_write(
+	under: GameplayPredictionKey, before: GameplayAttributeRollback, committed_base: float
+) -> GameplayPredictionOperation:
+	if before == null or not is_finite(committed_base):
+		return null
+	var made: GameplayPredictionOperation = _of(
+		Kind.ATTRIBUTE_DELTA, under, before.attribute_name, committed_base - before.base_before
+	)
+	made._attribute_receipt = before
+	made._expected_base = committed_base
+	return made
 
 
 static func cooldown(
@@ -193,6 +210,8 @@ func reverse(asc: AbilitySystemComponent) -> bool:
 
 
 func _take_back_the_change(asc: AbilitySystemComponent) -> bool:
+	if _attribute_receipt != null:
+		return _attribute_receipt.restore_if_unchanged(asc, _expected_base)
 	if attribute == &"" or is_zero_approx(applied_delta):
 		return false
 	asc.set_attribute_base(attribute, asc.get_attribute_base(attribute) - applied_delta)

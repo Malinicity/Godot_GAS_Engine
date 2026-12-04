@@ -346,6 +346,7 @@ func _wire_runtimes() -> void:
 
 
 func _process(delta: float) -> void:
+	command_queue.advance_time(delta)
 	command_queue.flush(self)
 	scheduler.advance_time(delta)
 	ability_runtime.advance_time(delta)

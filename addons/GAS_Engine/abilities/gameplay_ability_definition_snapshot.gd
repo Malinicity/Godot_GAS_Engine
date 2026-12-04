@@ -13,96 +13,163 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayAbilityDefinitionSnapshot extends RefCounted
 
+## Scalar values and array membership are sealed after capture. Native
+## Resource objects remain identity-bearing and are copied from the probe.
+var _sealed: bool = false
+
 var ability_scene: PackedScene = null
-## Captured for both sources; a null scene denotes a code-authored grant.
+	set(value):
+		if not _sealed:
+			ability_scene = value
 var ability_script: GDScript = null
+	set(value):
+		if not _sealed:
+			ability_script = value
 var ability_name: String = ""
+	set(value):
+		if not _sealed:
+			ability_name = value
 var instancing_policy: GameplayAbility.InstancingPolicy = GameplayAbility.InstancingPolicy.PER_ACTOR
-
-## Whether returning from `_activate_ability()` ends the ability, and
-## whether activating it again while it runs replaces the activation in
-## flight. Frozen with everything else the runtime decides by: an author
-## who changed either of these after the grant would be changing what a
-## running ability does, from outside it.
+	set(value):
+		if not _sealed:
+			instancing_policy = value
 var auto_end_on_activate_return: bool = true
+	set(value):
+		if not _sealed:
+			auto_end_on_activate_return = value
 var retrigger_while_active: bool = false
+	set(value):
+		if not _sealed:
+			retrigger_while_active = value
 var activation_policy: GameplayAbility.ActivationPolicy = GameplayAbility.ActivationPolicy.MANUAL
-## The action this grant answers, frozen with everything else it is decided by.
+	set(value):
+		if not _sealed:
+			activation_policy = value
 var input_action: StringName = &""
-
-## Where this grant is allowed to run. Frozen with the rest, so what a client
-## may ask for is decided at grant time rather than by whatever the scene on
-## disk says while a match is in progress.
-## What the authority accepts from a remote machine, frozen with the rest.
+	set(value):
+		if not _sealed:
+			input_action = value
 var net_security_policy: GameplayAbility.NetSecurityPolicy = (
 	GameplayAbility.NetSecurityPolicy.CLIENT_OR_SERVER
 )
-
-## Whether this activation's own state reaches the peer that owns it.
+	set(value):
+		if not _sealed:
+			net_security_policy = value
 var replication_policy: GameplayAbility.ReplicationPolicy = (
 	GameplayAbility.ReplicationPolicy.REPLICATE_NO
 )
-
-## Whether a remote request to call it off is honoured.
+	set(value):
+		if not _sealed:
+			replication_policy = value
 var server_respects_remote_cancellation: bool = false
-
-## Whether the input crosses rather than the activation it would cause.
+	set(value):
+		if not _sealed:
+			server_respects_remote_cancellation = value
 var replicate_input_directly: bool = false
-
+	set(value):
+		if not _sealed:
+			replicate_input_directly = value
 var net_execution_policy: GameplayAbility.NetExecutionPolicy = (
 	GameplayAbility.NetExecutionPolicy.LOCAL_ONLY
 )
-
-## Task 15's complete tag semantics - see GameplayAbility for what each means.
+	set(value):
+		if not _sealed:
+			net_execution_policy = value
 var ability_tags: Array[StringName] = []
+	set(value):
+		if not _sealed:
+			ability_tags = value
 var activation_required_query: GameplayTagQuery = null
+	set(value):
+		if not _sealed:
+			activation_required_query = value
 var activation_blocked_query: GameplayTagQuery = null
+	set(value):
+		if not _sealed:
+			activation_blocked_query = value
 var activation_owned_tags: Array[StringName] = []
+	set(value):
+		if not _sealed:
+			activation_owned_tags = value
 var cancel_abilities_query: GameplayTagQuery = null
+	set(value):
+		if not _sealed:
+			cancel_abilities_query = value
 var allow_self_cancel: bool = false
+	set(value):
+		if not _sealed:
+			allow_self_cancel = value
 var block_abilities_query: GameplayTagQuery = null
-## Frozen with the rest: an author who edited these after the grant would be
-## changing who is allowed to trigger a running grant, from outside it.
+	set(value):
+		if not _sealed:
+			block_abilities_query = value
 var source_required_query: GameplayTagQuery = null
+	set(value):
+		if not _sealed:
+			source_required_query = value
 var source_blocked_query: GameplayTagQuery = null
+	set(value):
+		if not _sealed:
+			source_blocked_query = value
 var target_required_query: GameplayTagQuery = null
+	set(value):
+		if not _sealed:
+			target_required_query = value
 var target_blocked_query: GameplayTagQuery = null
-
-## Only consulted for ON_GAMEPLAY_EVENT. See GameplayAbilityEventTrigger.
+	set(value):
+		if not _sealed:
+			target_blocked_query = value
 var gameplay_event_triggers: Array[GameplayAbilityEventTrigger] = []
-
+	set(value):
+		if not _sealed:
+			gameplay_event_triggers = value
 var costs: Array[GameplayAbilityCost] = []
-## The two other ways a price can be written. Frozen with everything else:
-## an author who swapped the cost effect after the grant would be changing
-## what a running ability charges, from outside it.
+	set(value):
+		if not _sealed:
+			costs = value
 var cost_effect: GameplayEffect = null
+	set(value):
+		if not _sealed:
+			cost_effect = value
 var custom_costs: Array[GameplayAbilityCustomCost] = []
+	set(value):
+		if not _sealed:
+			custom_costs = value
 var cooldown_effect: GameplayEffect = null
+	set(value):
+		if not _sealed:
+			cooldown_effect = value
 var shared_cooldown_effects: Array[GameplayEffect] = []
+	set(value):
+		if not _sealed:
+			shared_cooldown_effects = value
 var shared_cooldown_tags: Array[StringName] = []
+	set(value):
+		if not _sealed:
+			shared_cooldown_tags = value
+
+
+func source_resource() -> Resource:
+	if ability_scene != null:
+		return ability_scene
+	return ability_script
+
+
+func _seal() -> void:
+	ability_tags.make_read_only()
+	activation_owned_tags.make_read_only()
+	gameplay_event_triggers.make_read_only()
+	costs.make_read_only()
+	custom_costs.make_read_only()
+	shared_cooldown_effects.make_read_only()
+	shared_cooldown_tags.make_read_only()
+	_sealed = true
 
 
 ## Read a snapshot from a validated probe instance. The probe is only read,
 ## never mutated or freed by this.
 static func _duplicate_resource(value: Resource) -> Resource:
 	return value.duplicate(true) if value != null else null
-
-
-## Every Resource in an untyped array, copied; everything else passed through.
-##
-## The `as` the strict typing pass will not take is written as an assignment
-## after the `is` instead: a cast from Variant is unchecked, and this file is
-## depended on by most of the addon, so one unsafe cast here fails to compile a
-## hundred other scripts.
-static func _duplicate_resource_array(values: Array) -> Array:
-	var result: Array = []
-	for value: Variant in values:
-		if value is Resource:
-			var resource: Resource = value
-			result.append(resource.duplicate(true))
-		else:
-			result.append(value)
-	return result
 
 
 ## Whether a remote machine ending this activation is honoured.
@@ -200,6 +267,7 @@ static func from_probe(scene: PackedScene, probe: GameplayAbility) -> GameplayAb
 			copied_cooldowns[effect] = copy
 		snapshot.shared_cooldown_effects.append(copy)
 	snapshot.shared_cooldown_tags = probe.shared_cooldown_tags.duplicate()
+	snapshot._seal()
 	return snapshot
 
 #: Every field this snapshot copies off the probe, and therefore every field a

@@ -59,14 +59,13 @@ static func _valid_policy(definition: GameplayAbilityDefinitionSnapshot) -> bool
 		and definition.instancing_policy == GameplayAbility.InstancingPolicy.PER_EXECUTION
 	):
 		return false
-	# The current wire adapter names scenes. Do not silently advertise a script
-	# source as a replicated ability until that adapter supports script ids.
-	if definition.ability_scene == null:
-		return (
-			definition.net_execution_policy == GameplayAbility.NetExecutionPolicy.LOCAL_ONLY
-			and definition.replication_policy == GameplayAbility.ReplicationPolicy.REPLICATE_NO
-			and not definition.replicate_input_directly
-		)
+	# Networked code definitions need a stable path shared by every peer.
+	if definition.ability_scene == null and (
+		definition.net_execution_policy != GameplayAbility.NetExecutionPolicy.LOCAL_ONLY
+		or definition.replication_policy != GameplayAbility.ReplicationPolicy.REPLICATE_NO
+		or definition.replicate_input_directly
+	):
+		return definition.ability_script != null and not definition.ability_script.resource_path.is_empty()
 	return true
 
 

@@ -126,7 +126,7 @@ func press(
 ## not replicate its input, because there is no release for it to have.
 func release(asc: AbilitySystemComponent, definition: Resource) -> bool:
 	if net.is_authority() or not GameplayNetAbilityPolicy.replicates_input_directly(
-		definition
+		definition, asc
 	):
 		return false
 	var id: GameplayNetEntityId = net.registry.entity_for(asc)
@@ -136,9 +136,7 @@ func release(asc: AbilitySystemComponent, definition: Resource) -> bool:
 
 
 static func _slot_for(asc: AbilitySystemComponent, definition: Resource) -> int:
-	var spec: GameplayAbilitySpec = asc.ability_runtime.queries.spec_for_scene(
-		definition as PackedScene
-	)
+	var spec: GameplayAbilitySpec = asc.ability_runtime.queries.spec_for_source(definition)
 	return spec.input_id if spec != null else GameplayNetMessage.NO_INPUT
 
 
@@ -282,7 +280,7 @@ static func _input_grant(asc: AbilitySystemComponent, definition: Resource, slot
 	for spec: GameplayAbilitySpec in asc.get_ability_specs():
 		if spec.definition == null or spec.pending_remove or spec.input_id != slot:
 			continue
-		if spec.definition.ability_scene != definition:
+		if spec.definition.source_resource() != definition:
 			continue
 		if matched != null:
 			return null

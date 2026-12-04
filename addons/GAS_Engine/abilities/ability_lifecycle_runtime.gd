@@ -150,6 +150,7 @@ func try_activate_with(
 	result.instance = instance
 	instance._prepare_runtime_activation(context, activation)
 	var started: int = instance.activation_id
+	result.activation_id = started
 
 	result.status = GameplayAbilityActivationResult.Status.SUCCESS
 	spec.last_activation_result = result

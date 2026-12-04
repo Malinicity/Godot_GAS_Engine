@@ -246,7 +246,7 @@ static func _drop_tags_not_in(state: GameplayNetState, asc: AbilitySystemCompone
 static func _scene_of(spec: GameplayAbilitySpec) -> Resource:
 	if spec == null or spec.definition == null:
 		return null
-	return spec.definition.ability_scene
+	return spec.definition.source_resource()
 
 
 ## One reading of a running effect, or null when its definition cannot be named

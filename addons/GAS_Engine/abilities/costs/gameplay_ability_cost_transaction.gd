@@ -13,9 +13,7 @@ var _owner: AbilitySystemComponent = null
 var _grant: GameplayAbilitySpec = null
 var _activation: int = 0
 var _was_active: bool = false
-var _before: Dictionary[StringName, AttributeBaseMutation] = {}
-var _identity: Dictionary[StringName, AttributeData] = {}
-var _current_before: Dictionary[StringName, float] = {}
+var _before: Dictionary[StringName, GameplayAttributeRollback] = {}
 
 
 func begin(ability: GameplayAbility) -> void:
@@ -40,17 +38,9 @@ func capture_attributes() -> void:
 	if not is_instance_valid(_owner):
 		return
 	for name: StringName in _owner.attributes.all_attribute_names():
-		var attribute: AttributeData = _owner.attributes.find(name)
-		if attribute == null:
-			continue
-		var receipt: AttributeBaseMutation = AttributeBaseMutation.new()
-		receipt.attribute_name = name
-		receipt.old_base_value = attribute.base_value
-		receipt.requested_base_value = attribute.base_value
-		receipt.committed_base_value = attribute.base_value
-		_before[name] = receipt
-		_identity[name] = attribute
-		_current_before[name] = attribute.current_value
+		var receipt: GameplayAttributeRollback = GameplayAttributeRollback.capture(_owner, name)
+		if receipt != null:
+			_before[name] = receipt
 
 
 func prepared(cost: GameplayAbilityPreparedCustomCost) -> void:
@@ -101,26 +91,16 @@ func _restore_attributes() -> bool:
 		return false
 	var restored: bool = true
 	var changed: bool = false
-	for name: StringName in _before:
-		if _owner.attributes.find(name) != _identity[name]:
+	for receipt: GameplayAttributeRollback in _before.values():
+		var mutation: AttributeMutationResult = receipt.restore_base(_owner)
+		if mutation == null or not mutation.is_ok():
 			restored = false
 			continue
-		var receipt: AttributeBaseMutation = _before[name]
-		var mutation: AttributeMutationResult = _owner.attributes.commit_base_write(receipt)
-		if not mutation.is_ok():
-			restored = false
 		changed = changed or mutation.base_changed
 	if changed:
 		_owner.effects.recompose_and_emit(null)
-	if not is_instance_valid(_owner):
-		return false
-	for name: StringName in _before:
-		if _owner.attributes.find(name) != _identity[name]:
-			restored = false
-			continue
-		if not is_equal_approx(_identity[name].base_value, _before[name].committed_base_value):
-			restored = false
-		if not is_equal_approx(_identity[name].current_value, _current_before[name]):
+	for receipt: GameplayAttributeRollback in _before.values():
+		if not receipt.restored(_owner):
 			restored = false
 	return restored
 
@@ -131,7 +111,5 @@ func finish() -> void:
 	committed_custom_costs.clear()
 	applied_cooldowns.clear()
 	_before.clear()
-	_identity.clear()
-	_current_before.clear()
 	_grant = null
 	_owner = null

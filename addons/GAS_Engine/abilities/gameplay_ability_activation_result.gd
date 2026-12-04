@@ -28,6 +28,8 @@ enum Status {
 var status: GameplayAbilityActivationResult.Status = Status.SPEC_NOT_FOUND
 var handle: GameplayAbilityHandle = null
 var instance: GameplayAbility = null
+## Captured before publication, never read from a reused Node after callbacks.
+var activation_id: int = 0
 
 
 func is_ok() -> bool:

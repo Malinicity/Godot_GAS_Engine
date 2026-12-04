@@ -189,10 +189,14 @@ func deaf_to_remote_cancellation() -> Array[GameplayAbility]:
 ## names a definition and never a handle: the slot a press is about is the
 ## one this machine's own grant was bound to.
 func spec_for_scene(scene: PackedScene) -> GameplayAbilitySpec:
-	if scene == null:
+	return spec_for_source(scene)
+
+
+func spec_for_source(source: Resource) -> GameplayAbilitySpec:
+	if source == null:
 		return null
 	for spec: GameplayAbilitySpec in ability_runtime.specs():
-		if spec.definition != null and spec.definition.ability_scene == scene:
+		if spec.definition != null and spec.definition.source_resource() == source:
 			return spec
 	return null
 
