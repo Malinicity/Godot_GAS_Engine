@@ -119,7 +119,7 @@ func test_a_per_execution_instance_is_retired_exactly_once() -> void:
 
 	# queue_free lands at the end of the frame, so the Node is gone by the
 	# next one and nothing released it a second time on the way.
-	await wait_frames(2)
+	await wait_process_frames(2)
 	assert_false(is_instance_id_valid(id), "the Node went with it")
 
 

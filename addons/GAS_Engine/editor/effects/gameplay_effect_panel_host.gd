@@ -62,9 +62,7 @@ func detach() -> void:
 func show_effect(effect: GameplayEffect) -> bool:
 	if screen == null or effect == null:
 		return false
-	screen.document.adopt(effect)
-	screen.refresh()
-	return true
+	return screen.document.adopt(effect)
 
 
 ## The Inspector moved on. Anything but an effect leaves the panel showing what

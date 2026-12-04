@@ -101,23 +101,34 @@ func show_what_is_there() -> void:
 
 
 func _on_attribute_named(named: String) -> void:
+	if is_queued_for_deletion():
+		return
 	var reference: GameplayAttributeRef = GameplayAttributeRef.new()
 	reference.attribute_name = StringName(named)
 	document.set_modifier_attribute(index, reference)
 
 
 func _on_operation_chosen(chosen: int) -> void:
+	if is_queued_for_deletion():
+		return
 	document.set_modifier_operation(index, chosen as GameplayEffectModifier.Operation)
 
 
 func _on_amount_typed(typed: float) -> void:
+	if is_queued_for_deletion():
+		return
 	document.set_modifier_amount(index, typed)
 
 
 func _on_channel_typed(typed: float) -> void:
+	if is_queued_for_deletion():
+		return
 	document.set_modifier_channel(index, int(typed))
-	show_what_is_there()
+	if not is_queued_for_deletion():
+		show_what_is_there()
 
 
 func _on_remove_pressed() -> void:
+	if is_queued_for_deletion():
+		return
 	document.remove_modifier(index)

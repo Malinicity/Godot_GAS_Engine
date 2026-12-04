@@ -96,7 +96,7 @@ func test_the_overlay_draws_its_text_at_its_own_size_whatever_the_game_s_theme_s
 ## Anchored to half the screen, it has to fit in half the screen.
 func test_the_panel_needs_no_more_than_half_the_screen_it_was_measured_on() -> void:
 	var overlay: GasDebugOverlay = _overlay()
-	await wait_frames(2)
+	await wait_process_frames(2)
 	var panel: Control = overlay.get_node("Panel") as Control
 
 	assert_lte(panel.get_combined_minimum_size().x, HALF_THE_MEASURED_SCREEN, "its tabs and table fit the half it was given")

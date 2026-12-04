@@ -48,9 +48,7 @@ func _ready() -> void:
 
 ## Open an effect and show it.
 func open(path: String) -> bool:
-	var opened: bool = document.open(path)
-	refresh()
-	return opened
+	return document.open(path)
 
 
 func save() -> bool:
@@ -164,9 +162,13 @@ func _show_header() -> void:
 
 ## Replace the children of one list with the rows it should have.
 func _show_list(into: VBoxContainer, rows: Array[Control]) -> void:
-	for existing: Node in into.get_children():
-		into.remove_child(existing)
+	# Retired rows stay owned by the list until deferred destruction. They
+	# must not take part in layout or dispatch edits during that interval.
+	for existing: Control in into.get_children():
+		if existing.is_queued_for_deletion():
+			continue
 		existing.queue_free()
+		existing.hide()
 	for row: Control in rows:
 		into.add_child(row)
 
@@ -219,12 +221,18 @@ func _removable(text: String, index: int, is_component: bool) -> Control:
 	row.add_child(label)
 	var remove: Button = Button.new()
 	remove.text = EffectModifierRow.REMOVE_TEXT
-	if is_component:
-		remove.pressed.connect(func() -> void: document.remove_component(index))
-	else:
-		remove.pressed.connect(func() -> void: document.remove_cue(index))
+	remove.pressed.connect(_on_remove_row.bind(row, index, is_component))
 	row.add_child(remove)
 	return row
+
+
+func _on_remove_row(row: Control, index: int, is_component: bool) -> void:
+	if row.is_queued_for_deletion():
+		return
+	if is_component:
+		document.remove_component(index)
+	else:
+		document.remove_cue(index)
 
 
 ## What the engine would say about this effect, as it is now.

@@ -200,7 +200,7 @@ func test_a_spawn_is_taken_back_when_the_ability_is_cancelled() -> void:
 	var put_there: Node = task.spawned
 
 	ability.end_ability(true)
-	await wait_frames(2)
+	await wait_process_frames(2)
 
 	assert_false(is_instance_valid(put_there), "and it is taken back out")
 
@@ -212,7 +212,7 @@ func test_a_spawn_the_ability_asked_to_keep_stays() -> void:
 	var put_there: Node = task.spawned
 
 	ability.end_ability(true)
-	await wait_frames(2)
+	await wait_process_frames(2)
 
 	assert_true(is_instance_valid(put_there), "it stayed, because it was asked to")
 	if is_instance_valid(put_there):

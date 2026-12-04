@@ -134,7 +134,7 @@ func test_an_affordable_ability_pays_and_ends_after_its_wait() -> void:
 	assert_false(result.instance.is_active)
 ```
 
-Tasks advance on the component's `_process`, so real frames must pass for a wait to finish - `wait_seconds()` and `wait_frames()` provide them.
+Tasks advance on the component's `_process`, so real frames must pass for a wait to finish - `wait_seconds()` and `wait_process_frames()` provide them. Use `wait_physics_frames()` for physics-driven behavior.
 
 ### What is worth a unit test
 

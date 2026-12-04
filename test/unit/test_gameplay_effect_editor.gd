@@ -1,14 +1,8 @@
 ## Authoring an effect: what the editor may do to one, and the promise that
 ## opening and saving it changes nothing on its own.
 ##
-## Everything here drives the document rather than the screen, which is the
-## point of the split: what an edit means is a question with a right answer, and
-## a question with a right answer should be answerable without standing up a
-## window.
-##
-## The effect files these tests read are written by the tests, into `user://`,
-## and deleted afterwards. A `.tres` checked into the repository as a fixture
-## would be a case expressible in GDScript stored as data instead.
+## Tests exercise the document and its screen projection. Fixture effects are
+## written to user:// and removed after each test.
 ##
 ## @meta_license: GAS_Engine Community Use License 1.0
 extends GutTest
@@ -50,10 +44,7 @@ func _serialised(effect: GameplayEffect) -> Dictionary:
 
 ## One Resource, described by what it stores rather than by what it is.
 ##
-## Recursive, because an effect's interesting content is nested Resources -
-## the modifiers, their magnitudes, the components - and a reloaded one is a
-## different object every time. Comparing the objects would compare identity,
-## which is guaranteed to differ and says nothing about the effect.
+## Compare nested Resource contents, not instance identity.
 func _described(value: Variant, depth: int) -> Dictionary:
 	var said: Dictionary = {}
 	if not value is Resource:
@@ -316,9 +307,7 @@ func test_every_edit_announces_itself() -> void:
 #region The screen is a projection
 ## The screen shows what the document holds, and shows it again after an edit.
 ##
-## The whole reason the screen keeps no state of its own: a row list built once
-## and patched afterwards is a list that goes stale the first time an edit
-## nobody thought about changes what is in it.
+## Replacement must also retire old rows without losing ownership.
 func test_the_screen_shows_what_the_document_holds() -> void:
 	var screen: GameplayEffectEditor = GameplayEffectEditor.new()
 	add_child_autofree(screen)
@@ -328,9 +317,18 @@ func test_the_screen_shows_what_the_document_holds() -> void:
 	assert_eq(_rows_on(screen), 0, "nothing to show yet")
 
 	screen.document.add_modifier()
+	var retired: EffectModifierRow = _first_row(screen)
+	var retired_id: int = retired.get_instance_id()
 	screen.document.add_modifier()
 
-	assert_eq(_rows_on(screen), 2, "two rows, without anybody asking it to redraw")
+	assert_eq(_rows_on(screen), 2, "two active rows without another redraw request")
+	assert_true(retired.is_queued_for_deletion())
+	assert_eq(retired.get_parent(), screen._modifiers, "owned until destruction")
+	assert_false(retired.visible)
+	retired._on_remove_pressed()
+	assert_eq(screen.document.effect.modifiers.size(), 2, "retired row cannot edit")
+	await wait_process_frames(2)
+	assert_false(is_instance_id_valid(retired_id), "retired row was destroyed")
 
 
 ## A row shows the modifier's own values rather than what somebody typed.
@@ -409,6 +407,8 @@ func _menu_on(screen: GameplayEffectEditor) -> EffectComponentMenu:
 func _descendants(of: Node) -> Array[Node]:
 	var found: Array[Node] = []
 	for child: Node in of.get_children():
+		if child.is_queued_for_deletion():
+			continue
 		found.append(child)
 		found.append_array(_descendants(child))
 	return found

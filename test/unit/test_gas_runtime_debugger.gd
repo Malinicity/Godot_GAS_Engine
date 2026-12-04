@@ -344,12 +344,7 @@ func test_the_component_announces_a_grant_a_commit_and_a_cue() -> void:
 
 
 #region The door itself
-## The plugin is registered and taken back, and it routes to the log.
-##
-## Asserted against source, for the same reason the log exists: an
-## EditorDebuggerPlugin refuses to be instantiated outside the editor, so
-## nothing headless can watch it register anything. What this catches is the
-## registration going missing, which would leave a game talking to nobody.
+## Source check only: EditorDebuggerPlugin cannot be instantiated headless.
 const WIRED: Array = [
 	["the plugin is registered", "add_debugger_plugin(_runtime_debugger)"],
 	["and taken back on the way out", "remove_debugger_plugin(_runtime_debugger)"],
@@ -364,10 +359,7 @@ func test_the_editor_registers_the_debugger_and_takes_it_back() -> void:
 
 const DEBUGGER_PLUGIN: String = "res://addons/GAS_Engine/editor/debugger/gas_runtime_debugger_plugin.gd"
 
-## Each run of the game gets a tab in the Debugger dock, drawn on the main thread.
-##
-## The plugin kept a log and drew nothing, so everything a game reported reached
-## an editor with no screen for it.
+## Each run gets a Debugger dock tab, drawn on the main thread.
 const TAB_WIRED: Array = [
 	["each run of the game gets a tab", "session.add_session_tab(panel)"],
 	["a new run starts that tab from nothing", "log_for(session_id).forget()"],
@@ -424,12 +416,21 @@ func test_repeated_watch_reuses_the_connection_and_timer() -> void:
 	assert_true(channel.watch(asc))
 	assert_eq(channel._snapshot_timer, timer)
 	assert_true(asc.ability_granted.is_connected(channel._on_ability_granted))
-	channel.stop()
+	var other: ASCFixture = Fixture.create()
+	add_child_autofree(other.owner)
+	assert_true(channel.watch(other.asc))
+	var replacement: Timer = channel._snapshot_timer
+	assert_true(replacement != timer)
 	assert_false(asc.ability_granted.is_connected(channel._on_ability_granted))
+	assert_true(other.asc.ability_granted.is_connected(channel._on_ability_granted))
 	assert_true(timer.is_stopped())
+	channel.stop()
+	assert_false(other.asc.ability_granted.is_connected(channel._on_ability_granted))
+	assert_true(replacement.is_stopped())
 	channel.stop()
 	await wait_process_frames(2)
 	assert_false(is_instance_valid(timer))
+	assert_false(is_instance_valid(replacement))
 
 
 func test_watched_entity_frees_its_timer_in_the_same_frame() -> void:
