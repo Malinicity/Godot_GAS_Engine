@@ -110,7 +110,10 @@ func test_composition_has_stable_entity_local_runtime_identity() -> void:
 	assert_null(asc.effects.owner_asc)
 	assert_null(asc.events.delivery)
 	assert_false(delivery.is_available())
-	assert_null(asc.ability_runtime.instancing.ability_runtime)
+	assert_null(asc.ability_runtime.instancing.registry)
+	assert_null(asc.ability_runtime.lifecycle.registry)
+	assert_null(asc.effects.inhibition.commands)
+	assert_null(asc.effects.stacking.commands)
 
 
 func test_terminal_request_from_reset_callback_finishes_after_reset() -> void:
@@ -215,7 +218,12 @@ func test_grant_registry_owns_identity_order_and_terminal_state() -> void:
 	assert_true(registry.register(first))
 	assert_true(registry.register(second))
 	assert_false(registry.register(first))
-	assert_eq(registry.snapshot(), [first, second] as Array[GameplayAbilitySpec])
+	var ordered: Array[GameplayAbilitySpec] = registry.snapshot()
+	assert_eq(ordered.size(), 2)
+	if ordered.size() != 2:
+		return
+	assert_same(ordered[0], first)
+	assert_same(ordered[1], second)
 	var foreign: GameplayAbilityHandle = GameplayAbilityHandle.new()
 	foreign.owner_instance_id = 72
 	foreign.id = first.handle.id
@@ -264,17 +272,74 @@ func test_effect_chain_uses_port_and_stops_after_retirement() -> void:
 	var delivery: RecordingChainDelivery = RecordingChainDelivery.new()
 	var chain: GameplayEffectChainRuntime = GameplayEffectChainRuntime.new()
 	chain.delivery = delivery
-	var child: GameplayEffect = EffectFactory.infinite([] as Array[GameplayEffectModifier])
-	var conditional: GameplayEffectConditionalEffect = EffectFactory.conditional_effect(child)
-	var parent: GameplayEffect = EffectFactory.with_additional_effects(
-		EffectFactory.infinite([] as Array[GameplayEffectModifier]), [conditional, conditional]
+	var modifiers: Array[GameplayEffectModifier] = []
+	var child_effect: GameplayEffect = EffectFactory.infinite(modifiers)
+	var conditional: GameplayEffectConditionalEffect = EffectFactory.conditional_effect(child_effect)
+	var conditionals: Array[GameplayEffectConditionalEffect] = [conditional, conditional]
+	var parent_effect: GameplayEffect = EffectFactory.with_additional_effects(
+		EffectFactory.infinite(modifiers), conditionals
 	)
-	var spec: GameplayEffectSpec = GameplayEffectSpec.new(parent, null, 2.0)
+	var spec: GameplayEffectSpec = GameplayEffectSpec.new(parent_effect, null, 2.0)
 	spec.chain_depth = 3
 	spec.source_tags_snapshot = [&"Caster.Probe"]
 	chain.fire_on_application(spec)
 	assert_eq(delivery.submitted.size(), 1)
+	if delivery.submitted.size() != 1:
+		return
 	assert_eq(delivery.submitted[0].chain_depth, 4)
 	assert_eq(delivery.submitted[0].level, 2.0)
-	assert_same(delivery.submitted[0].effect_def, child)
+	assert_same(delivery.submitted[0].effect_def, child_effect)
 	assert_eq(delivery.submitted[0].source_tags_snapshot, spec.source_tags_snapshot)
+
+
+func test_remaining_collaborators_do_not_retain_coordinators() -> void:
+	var abilities: AbilityRuntime = AbilityRuntime.new()
+	var effects: GameplayEffectRuntime = GameplayEffectRuntime.new()
+	var instancing: AbilityInstancingRuntime = abilities.instancing
+	var lifecycle: AbilityLifecycleRuntime = abilities.lifecycle
+	var policies: AbilityActivationPolicyRuntime = abilities.policies
+	var inhibition: GameplayEffectInhibitionRuntime = effects.inhibition
+	var stacking: GameplayEffectStackingRuntime = effects.stacking
+	instancing.registry = abilities.grants
+	lifecycle.registry = abilities.grants
+	lifecycle.instancing = instancing
+	lifecycle.gate = abilities.gate
+	policies.lifecycle = lifecycle
+	policies.registry = abilities.grants
+	inhibition.membership = effects.membership
+	stacking.membership = effects.membership
+	stacking.operations = effects.operations
+	var ability_ref: WeakRef = weakref(abilities)
+	var effect_ref: WeakRef = weakref(effects)
+	abilities = null
+	effects = null
+	assert_null(ability_ref.get_ref())
+	assert_null(effect_ref.get_ref())
+	assert_same(policies.lifecycle, lifecycle)
+	assert_same(inhibition.membership, stacking.membership)
+
+
+func test_active_membership_preserves_order_and_index_on_restore() -> void:
+	var registry: GameplayEffectActiveRegistry = GameplayEffectActiveRegistry.new()
+	var modifiers: Array[GameplayEffectModifier] = []
+	var definition: GameplayEffect = EffectFactory.infinite(modifiers)
+	var first: ActiveGameplayEffect = ActiveGameplayEffect.new(GameplayEffectSpec.new(definition), 1)
+	var second: ActiveGameplayEffect = ActiveGameplayEffect.new(GameplayEffectSpec.new(definition), 2)
+	registry.append(first)
+	registry.append(second)
+	assert_eq(registry.index.filed_count(), 2)
+	var position: int = registry.extract(first)
+	assert_eq(position, 0)
+	assert_false(registry.contains(first))
+	assert_eq(registry.index.filed_count(), 1)
+	registry.restore(first, position)
+	assert_true(registry.contains(first))
+	assert_eq(registry.index.filed_count(), 2)
+	var ordered: Array[ActiveGameplayEffect] = registry.snapshot()
+	assert_eq(ordered.size(), 2)
+	if ordered.size() == 2:
+		assert_same(ordered[0], first)
+		assert_same(ordered[1], second)
+	registry.clear()
+	assert_eq(registry.index.filed_count(), 0)
+	assert_eq(registry.size(), 0)

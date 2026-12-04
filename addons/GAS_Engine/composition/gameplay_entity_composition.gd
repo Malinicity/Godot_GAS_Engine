@@ -19,6 +19,7 @@ var debug_channel: GasDebugChannel = GasDebugChannel.new()
 var _command_target: GodotAbilityCommandTarget = GodotAbilityCommandTarget.new()
 var _event_delivery: GodotGameplayEventDelivery = GodotGameplayEventDelivery.new()
 var _chain_delivery: GodotEffectChainDelivery = GodotEffectChainDelivery.new()
+var _effect_commands: GodotEffectLifecycleCommands = GodotEffectLifecycleCommands.new()
 var _wired: bool = false
 var _disposed: bool = false
 var _resetting: bool = false
@@ -47,8 +48,27 @@ func _wire(owner: AbilitySystemComponent) -> void:
 	effects.live_magnitudes.owner_asc = owner
 	effects.live_magnitudes.attributes = attributes
 	effects.handles.owner_asc = owner
-	effects.inhibition.effects = effects
-	effects.stacking.effects = effects
+	_effect_commands.bind(owner)
+	effects.operations.owner_asc = owner
+	effects.operations.attributes = attributes
+	effects.operations.refusal_log = effects.refusal_log
+	effects.operations.cue_params = effects.cue_params
+	effects.inhibition.owner_asc = owner
+	effects.inhibition.membership = effects.membership
+	effects.inhibition.tags = tags
+	effects.inhibition.attributes = attributes
+	effects.inhibition.live_magnitudes = effects.live_magnitudes
+	effects.inhibition.cue_params = effects.cue_params
+	effects.inhibition.commands = _effect_commands
+	effects.stacking.owner_asc = owner
+	effects.stacking.membership = effects.membership
+	effects.stacking.attributes = attributes
+	effects.stacking.live_magnitudes = effects.live_magnitudes
+	effects.stacking.refusal_log = effects.refusal_log
+	effects.stacking.components = effects.components
+	effects.stacking.chain = effects.chain
+	effects.stacking.operations = effects.operations
+	effects.stacking.commands = _effect_commands
 	_chain_delivery.bind(owner)
 	effects.chain.delivery = _chain_delivery
 	effects.cue_params.owner_asc = owner
@@ -62,12 +82,24 @@ func _wire(owner: AbilitySystemComponent) -> void:
 	ability_runtime.tags = tags
 	ability_runtime.tasks.owner_asc = owner
 	ability_runtime.instancing.owner_asc = owner
-	ability_runtime.instancing.ability_runtime = ability_runtime
+	ability_runtime.instancing.registry = ability_runtime.grants
+	ability_runtime.instancing.retirement_ready.connect(owner.remove_ability_handle)
 	ability_runtime.tag_semantics.owner_asc = owner
 	ability_runtime.tag_semantics.registry = ability_runtime.grants
-	ability_runtime.policies.ability_runtime = ability_runtime
+	ability_runtime.gate.owner_asc = owner
+	ability_runtime.gate.tags = tags
+	ability_runtime.gate.queries = ability_runtime.queries
+	ability_runtime.gate.tag_semantics = ability_runtime.tag_semantics
+	ability_runtime.lifecycle.owner_asc = owner
+	ability_runtime.lifecycle.registry = ability_runtime.grants
+	ability_runtime.lifecycle.gate = ability_runtime.gate
+	ability_runtime.lifecycle.instancing = ability_runtime.instancing
+	ability_runtime.policies.registry = ability_runtime.grants
+	ability_runtime.policies.lifecycle = ability_runtime.lifecycle
+	ability_runtime.policies.gate = ability_runtime.gate
+	ability_runtime.policies.tags = tags
+	ability_runtime.policies.tag_semantics = ability_runtime.tag_semantics
 	ability_runtime.policies.bind_to(owner)
-	ability_runtime.lifecycle.ability_runtime = ability_runtime
 	ability_runtime.queries.registry = ability_runtime.grants
 
 	_event_delivery.bind(owner)
@@ -134,6 +166,7 @@ func dispose(owner: AbilitySystemComponent) -> void:
 	ability_runtime.dispose()
 	effects.dispose()
 	_chain_delivery.bind(null)
+	_effect_commands.bind(null)
 
 	attributes.owner_node = null
 	actor_info.clear()

@@ -13,22 +13,16 @@ class_name AbilityRuntime extends RefCounted
 
 ## Why an activation was refused. Closed, so a switch cannot silently miss one.
 enum ActivationError {
-	NONE,
-	ALREADY_ACTIVE,
-	ON_COOLDOWN,
-	BLOCKED_TAG,
-	MISSING_TAG,
-	INSUFFICIENT_RESOURCES,
-	INTERNAL_ERROR,
-	## Marked for AFTER_ACTIVE_END removal.
-	PENDING_REMOVAL,
-	## Refused by another spec's block_abilities_query, or a block effect.
-	BLOCKED_BY_ACTIVE_ABILITY,
-	## Refused by a block somebody outside the ability system asked for -
-	## a cutscene, a stun applied by game code, a menu. Distinct from the
-	## one above because nothing about the granted abilities explains it,
-	## and a UI saying "another ability is blocking this" would be wrong.
-	BLOCKED_EXTERNALLY,
+	NONE = GameplayAbilityActivationVerdict.Code.NONE,
+	ALREADY_ACTIVE = GameplayAbilityActivationVerdict.Code.ALREADY_ACTIVE,
+	ON_COOLDOWN = GameplayAbilityActivationVerdict.Code.ON_COOLDOWN,
+	BLOCKED_TAG = GameplayAbilityActivationVerdict.Code.BLOCKED_TAG,
+	MISSING_TAG = GameplayAbilityActivationVerdict.Code.MISSING_TAG,
+	INSUFFICIENT_RESOURCES = GameplayAbilityActivationVerdict.Code.INSUFFICIENT_RESOURCES,
+	INTERNAL_ERROR = GameplayAbilityActivationVerdict.Code.INTERNAL_ERROR,
+	PENDING_REMOVAL = GameplayAbilityActivationVerdict.Code.PENDING_REMOVAL,
+	BLOCKED_BY_ACTIVE_ABILITY = GameplayAbilityActivationVerdict.Code.BLOCKED_BY_ACTIVE_ABILITY,
+	BLOCKED_EXTERNALLY = GameplayAbilityActivationVerdict.Code.BLOCKED_EXTERNALLY,
 }
 
 ## remove_ability()'s timing: right away, or once nothing is still running.
@@ -54,12 +48,14 @@ var policies: AbilityActivationPolicyRuntime = AbilityActivationPolicyRuntime.ne
 var lifecycle: AbilityLifecycleRuntime = AbilityLifecycleRuntime.new()
 
 var cooldowns: AbilityCooldownRuntime = AbilityCooldownRuntime.new()
+var gate: AbilityActivationGate = AbilityActivationGate.new()
 
 ## Finding grants, and the blocks asked for from outside the ability system.
 var queries: AbilityQueryRuntime = AbilityQueryRuntime.new()
 
 var grants: GameplayAbilityGrantRegistry = GameplayAbilityGrantRegistry.new()
 var _held_inputs: Array[int] = []
+var _retiring: Array[GameplayAbilitySpec] = []
 
 
 #region Grant pipeline
@@ -223,6 +219,9 @@ func remove(ability: GameplayAbility) -> void:
 
 
 func _retire(spec: GameplayAbilitySpec, request_reevaluation: bool = true) -> void:
+	if _retiring.has(spec):
+		return
+	_retiring.append(spec)
 	# First: a reevaluation reentered from an abort below must see
 	# PENDING_REMOVAL and never restart what this is tearing down.
 	spec.pending_remove = true
@@ -244,6 +243,7 @@ func _retire(spec: GameplayAbilitySpec, request_reevaluation: bool = true) -> vo
 		tasks.cancel_for_ability(execution, GameplayAbilityTask.CancelReason.ABILITY_REMOVED)
 	spec.active_instances.clear()
 	grants.forget(spec)
+	_retiring.erase(spec)
 	if request_reevaluation:
 		policies.request_reevaluation()
 
@@ -285,14 +285,26 @@ func dispose() -> void:
 
 	tasks.owner_asc = null
 
+	if is_instance_valid(owner_asc) and instancing.retirement_ready.is_connected(owner_asc.remove_ability_handle):
+		instancing.retirement_ready.disconnect(owner_asc.remove_ability_handle)
 	instancing.owner_asc = null
-	instancing.ability_runtime = null
-
+	instancing.registry = null
 	tag_semantics.owner_asc = null
 
 	policies.unbind()
-	policies.ability_runtime = null
-	lifecycle.ability_runtime = null
+	policies.lifecycle = null
+	policies.gate = null
+	policies.tags = null
+	policies.tag_semantics = null
+	policies.registry = null
+	lifecycle.owner_asc = null
+	lifecycle.registry = null
+	lifecycle.gate = null
+	lifecycle.instancing = null
+	gate.owner_asc = null
+	gate.tags = null
+	gate.queries = null
+	gate.tag_semantics = null
 	grants.close()
 
 	owner_asc = null
@@ -303,59 +315,16 @@ func dispose() -> void:
 #region Activation gate
 ## Whether a spec may activate, and why not - a reason, not a bare bool.
 func activation_error(spec: GameplayAbilitySpec) -> AbilityRuntime.ActivationError:
-	if spec == null or spec.definition == null:
-		return ActivationError.INTERNAL_ERROR
-	if spec.pending_remove:
-		return ActivationError.PENDING_REMOVAL
-	# Before cost and cooldown: a caller told "you cannot afford it" while a
-	# cutscene is what is really stopping them would go and find the money.
-	if queries.blocked_externally(spec):
-		return ActivationError.BLOCKED_EXTERNALLY
-	# PER_EXECUTION keeps per_actor_instance null by construction, never refused here.
-	var instance: GameplayAbility = spec.per_actor_instance
-	if (
-		instance != null
-		and (instance.is_lifecycle_busy() or (instance.is_active and not spec.definition.retrigger_while_active))
-	):
-		return ActivationError.ALREADY_ACTIVE
-	if query_matches_runtime(spec.definition.activation_blocked_query, tags):
-		return ActivationError.BLOCKED_TAG
-	if AbilityCooldownRuntime.gates(spec, tags):
-		return ActivationError.ON_COOLDOWN
-	var required: GameplayTagQuery = spec.definition.activation_required_query
-	if required != null and not required.is_empty() and not required.matches_runtime(tags):
-		return ActivationError.MISSING_TAG
-	if tag_semantics.blocked_by_active_ability(spec):
-		return ActivationError.BLOCKED_BY_ACTIVE_ABILITY
-	# After the ability's own declaration, never instead of it: the table adds
-	# restrictions and can never turn a refusal into an allow.
-	var by_relationship: AbilityRuntime.ActivationError = _relationship_refusal(spec)
-	if by_relationship != ActivationError.NONE:
-		return by_relationship
-	if owner_asc != null and not spec.definition.costs.is_empty():
-		# The same resolver commit_ability() uses - never disagrees.
-		var resolved: GameplayResolvedCost = GameplayAbilityCostResolver.resolve(
-			spec.definition.costs, owner_asc, spec.level
-		)
-		if resolved.status == GameplayResolvedCost.Status.INSUFFICIENT_RESOURCES:
-			return ActivationError.INSUFFICIENT_RESOURCES
-		if resolved.status != GameplayResolvedCost.Status.OK:
-			return ActivationError.INTERNAL_ERROR
-	return ActivationError.NONE
+	return int(gate.activation_error(spec)) as AbilityRuntime.ActivationError
 
 
 ## What the component's relationship table says about this grant, if it has one.
-func _relationship_refusal(spec: GameplayAbilitySpec) -> AbilityRuntime.ActivationError:
-	if owner_asc == null or owner_asc.ability_tag_relationships == null:
-		return ActivationError.NONE
-	return owner_asc.ability_tag_relationships.refusal_for(
-		effective_ability_tags(spec), tags
-	)
+
 
 
 ## Public: AbilityActivationPolicyRuntime needs the same check.
 static func query_matches_runtime(query: GameplayTagQuery, runtime: GameplayTagRuntime) -> bool:
-	return query != null and not query.is_empty() and query.matches_runtime(runtime)
+	return GameplayTagQuery.matches_configured(query, runtime)
 
 
 ## Whether whoever caused this activation qualifies for the spec's source
@@ -372,16 +341,7 @@ static func query_matches_runtime(query: GameplayTagQuery, runtime: GameplayTagR
 func source_gate_error(
 	spec: GameplayAbilitySpec, event: GameplayEventData
 ) -> AbilityRuntime.ActivationError:
-	if spec == null or spec.definition == null or event == null:
-		return ActivationError.NONE
-	var blocked: GameplayTagQuery = spec.definition.source_blocked_query
-	var required: GameplayTagQuery = spec.definition.source_required_query
-	var carried: Array[StringName] = event.instigator_tags
-	if blocked != null and not blocked.is_empty() and blocked.matches_tags(carried):
-		return ActivationError.BLOCKED_TAG
-	if required != null and not required.is_empty() and not required.matches_tags(carried):
-		return ActivationError.MISSING_TAG
-	return ActivationError.NONE
+	return int(gate.source_gate_error(spec, event)) as AbilityRuntime.ActivationError
 
 
 func can_activate(spec: GameplayAbilitySpec) -> bool:
@@ -423,7 +383,7 @@ func reevaluate_passives() -> void:
 
 ## See AbilityActivationPolicyRuntime.active_requirements_error().
 func active_requirements_error(spec: GameplayAbilitySpec) -> AbilityRuntime.ActivationError:
-	return policies.active_requirements_error(spec)
+	return int(policies.active_requirements_error(spec)) as AbilityRuntime.ActivationError
 
 
 ## The canonical activation entry point - input, event routing and passives
@@ -455,7 +415,18 @@ func give_and_activate_once(
 	source: GameplayAbilitySource = null,
 	context: GameplayEffectContext = null
 ) -> GameplayAbilityActivationResult:
-	return lifecycle.give_and_activate_once(scene, level, source, context)
+	var handle: GameplayAbilityHandle = give_ability(scene, level, -1, source)
+	if not handle.is_valid():
+		var refused: GameplayAbilityActivationResult = GameplayAbilityActivationResult.new()
+		refused.status = GameplayAbilityActivationResult.Status.INVALID_DEFINITION
+		return refused
+
+	var result: GameplayAbilityActivationResult = try_activate(handle, context)
+	if result.is_ok():
+		remove_ability(handle, AbilityRuntime.AbilityRemovalPolicy.AFTER_ACTIVE_END)
+	else:
+		remove_ability(handle)
+	return result
 
 
 ## See AbilityTagSemanticsRuntime.effective_ability_tags().
@@ -568,7 +539,7 @@ func _press(spec: GameplayAbilitySpec) -> void:
 		spec.definition != null
 		and spec.definition.instancing_policy == GameplayAbility.InstancingPolicy.PER_EXECUTION
 	):
-		instancing.activate_spec(spec)
+		try_activate(spec.handle)
 
 
 func input_released(input_id: int) -> void:

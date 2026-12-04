@@ -44,13 +44,13 @@ var refusal_log: GameplayEffectRefusalLog = GameplayEffectRefusalLog.new()
 ## cycle cannot recurse forever.
 const MAX_EFFECT_CHAIN_DEPTH: int = 32
 
-## What is active, arranged for the two questions asked most often.
-##
-## Fed by the five statements below that change `_active` and by nothing else,
-## so there is one maintenance list rather than one per question.
-var index: GameplayEffectActiveIndex = GameplayEffectActiveIndex.new()
+## One membership owner, with the old index API retained as a read view.
+var membership: GameplayEffectActiveRegistry = GameplayEffectActiveRegistry.new()
+var index: GameplayEffectActiveIndex:
+	get:
+		return membership.index
 
-var _active: Array[ActiveGameplayEffect] = []
+var operations: GodotEffectOperations = GodotEffectOperations.new()
 var _next_application_order: int = 0
 
 
@@ -58,7 +58,7 @@ var _next_application_order: int = 0
 ## Every active effect, as a copy - a caller looping while removing must not
 ## see the live array skip an effect.
 func active_effects() -> Array[ActiveGameplayEffect]:
-	return _active.duplicate()
+	return membership.snapshot()
 
 
 ## The live array, not a copy - the scheduler walks it every frame and a copy
@@ -66,18 +66,18 @@ func active_effects() -> Array[ActiveGameplayEffect]:
 ## walking, or walk backwards by index; the purge transaction does the second,
 ## the handle registry only reads. Anything else wants `active_effects()`.
 func live_active_effects() -> Array[ActiveGameplayEffect]:
-	return _active
+	return membership.live_view()
 
 
 ## Whether this exact application is still registered.
 ## Scheduler/callback code uses identity, never an index captured before a
 ## reentrant removal.
 func contains_active(active: ActiveGameplayEffect) -> bool:
-	return active != null and _active.has(active)
+	return membership.contains(active)
 
 
 func active_count() -> int:
-	return _active.size()
+	return membership.size()
 
 
 ## AbilitySystemComponent.emit_tag_change() calls this after its own public
@@ -101,26 +101,21 @@ func on_owner_tags_changed() -> void:
 ## GameplayEffectPurgeTransaction alone, reversible until the incoming
 ## effect's own outcome is known.
 func extract_active(active: ActiveGameplayEffect) -> int:
-	var at: int = _active.find(active)
-	if at >= 0:
-		_active.remove_at(at)
-		index.drop(active)
-	return at
+	return membership.extract(active)
 
 
 ## Undo extract_active: reinsert at `at_index`, clamped so a stale index
 ## from a since-shrunk registry still lands somewhere.
 func restore_active(active: ActiveGameplayEffect, at_index: int) -> void:
-	_active.insert(clampi(at_index, 0, _active.size()), active)
-	index.add(active)
+	membership.restore(active, at_index)
 
 
 func tag_duration_remaining(tag: StringName) -> float:
-	return GameplayEffectTimingQueries.tag_duration_remaining(tag, _active)
+	return GameplayEffectTimingQueries.tag_duration_remaining(tag, membership.live_view())
 
 
 func tag_turns_remaining(tag: StringName) -> int:
-	return GameplayEffectTimingQueries.tag_turns_remaining(tag, _active)
+	return GameplayEffectTimingQueries.tag_turns_remaining(tag, membership.live_view())
 #endregion
 
 
@@ -224,35 +219,18 @@ func _is_immune_to(spec: GameplayEffectSpec) -> bool:
 func evaluate_spec(
 	spec: GameplayEffectSpec, order: int, effect_handle: GameplayEffectHandle = null
 ) -> GameplayEffectEvaluationResult:
-	var request: GameplayEffectEvaluator.Request = GameplayEffectEvaluator.Request.new()
-	request.spec = spec
-	request.attributes = attributes
-	request.owner_asc = owner_asc
-	request.application_order = order
-	request.mode = _mode_for(spec)
-	request.source_asc = spec.source_asc
-	request.effect_handle = effect_handle
-	return GameplayEffectEvaluator.evaluate(request)
+	return operations.evaluate_spec(spec, order, effect_handle)
 
 
 ## INSTANT and periodic effects transform the durable value once; DURATION
 ## and INFINITE register contributions - never both, or a periodic
 ## contributor would compound itself on every tick.
 static func _mode_for(spec: GameplayEffectSpec) -> GameplayEffectEvaluator.Mode:
-	if spec.effect_def.policy == GameplayEffect.DurationPolicy.INSTANT:
-		return GameplayEffectEvaluator.Mode.BASE_MUTATION
-	if spec.period > 0.0:
-		return GameplayEffectEvaluator.Mode.BASE_MUTATION
-	return GameplayEffectEvaluator.Mode.CONTRIBUTION
+	return GodotEffectOperations.mode_for(spec)
 
 
 func report_refusal(evaluation: GameplayEffectEvaluationResult) -> void:
-	refusal_log.record(GameplayEffectApplicationResult.failure(
-		GameplayEffectApplicationResult.Status.EVALUATION_FAILED, null, evaluation.status, evaluation.error_attribute_name
-	))
-	if owner_asc == null:
-		return
-	owner_asc.effect_application_refused.emit(evaluation.status, evaluation.error_attribute_name)
+	operations.report_refusal(evaluation)
 
 
 ## Builds and logs one refusal result in the same place, so it can never
@@ -288,8 +266,7 @@ func _commit(
 		active.handle = handles.new_handle()
 		handles.register(active)
 		active.component_states = spec.prepared_component_states()
-		_active.append(active)
-		index.add(active)
+		membership.append(active)
 		# Decides the starting inhibited/attached state - an ongoing_query
 		# already unsatisfied registers inhibited from the start.
 		inhibition.initialize(active)
@@ -342,11 +319,10 @@ func expire(active: ActiveGameplayEffect) -> void:
 func remove(
 	active: ActiveGameplayEffect, reason: ActiveGameplayEffect.RemovalReason = ActiveGameplayEffect.RemovalReason.EXPLICIT
 ) -> void:
-	if active == null or not _active.has(active):
+	if active == null or not membership.contains(active):
 		return
 	_detach(active)
-	_active.erase(active)
-	index.drop(active)
+	membership.erase(active)
 	recompose_and_emit(null)
 	chain.fire_on_removal(active, reason)
 	if owner_asc != null:
@@ -385,7 +361,7 @@ func discard_receipts(active: ActiveGameplayEffect) -> void:
 ## Snapshots matching effects first, then removes - so removing while
 ## iterating the live array cannot skip an effect the removal itself shifts.
 func remove_matching(query: GameplayEffectQuery) -> int:
-	var matched: Array[ActiveGameplayEffect] = handles.find(query, _active)
+	var matched: Array[ActiveGameplayEffect] = handles.find(query, membership.live_view())
 	for active: ActiveGameplayEffect in matched:
 		remove(active)
 	return matched.size()
@@ -428,14 +404,13 @@ func remove_effects_from_source(source_node: Node) -> void:
 ## then recomposes once. Idempotent - a second call emits nothing. Never
 ## fires an Additional Effects chain - ASC_CLEANUP is not a gameplay removal.
 func cleanup() -> void:
-	if _active.is_empty():
+	if membership.size() == 0:
 		return
 
-	var removed: Array[ActiveGameplayEffect] = _active.duplicate()
+	var removed: Array[ActiveGameplayEffect] = membership.snapshot()
 	for active: ActiveGameplayEffect in removed:
 		_detach(active)
-	_active.clear()
-	index.clear()
+	membership.clear()
 
 	recompose_and_emit(null)
 	if owner_asc != null:
@@ -463,8 +438,24 @@ func dispose() -> void:
 
 	handles.owner_asc = null
 
-	inhibition.effects = null
-	stacking.effects = null
+	inhibition.owner_asc = null
+	inhibition.tags = null
+	inhibition.attributes = null
+	inhibition.live_magnitudes = null
+	inhibition.cue_params = null
+	inhibition.commands = null
+	stacking.owner_asc = null
+	stacking.attributes = null
+	stacking.live_magnitudes = null
+	stacking.refusal_log = null
+	stacking.components = null
+	stacking.chain = null
+	stacking.operations = null
+	stacking.commands = null
+	operations.owner_asc = null
+	operations.attributes = null
+	operations.refusal_log = null
+	operations.cue_params = null
 	chain.delivery = null
 	cue_params.owner_asc = null
 	cue_params.attributes = null
@@ -476,7 +467,7 @@ func dispose() -> void:
 
 
 func recompose_and_emit(source_spec: GameplayEffectSpec) -> void:
-	GodotAttributePublication.recompose(attributes, owner_asc, source_spec)
+	operations.recompose_and_emit(source_spec)
 
 
 ## Fires post_gameplay_effect_execute for every base mutation the evaluation
@@ -486,9 +477,7 @@ func recompose_and_emit(source_spec: GameplayEffectSpec) -> void:
 ## or refresh's own base mutations get the identical post-commit treatment
 ## without a second copy of this loop.
 func notify_execute_hooks(mutations: Array[AttributeBaseMutation]) -> void:
-	for staged: AttributeBaseMutation in mutations:
-		if staged.execute_data != null:
-			attributes.notify_gameplay_effect_execute(staged.execute_data)
+	operations.notify_execute_hooks(mutations)
 #endregion
 
 
@@ -498,14 +487,10 @@ func notify_execute_hooks(mutations: Array[AttributeBaseMutation]) -> void:
 ## `effect_handle` is null for INSTANT (no handle exists) or when there is no
 ## active effect behind this call yet.
 func play_cues(
-	bindings: Array[GameplayCueBinding],
-	spec: GameplayEffectSpec,
+	bindings: Array[GameplayCueBinding], spec: GameplayEffectSpec,
 	effect_handle: GameplayEffectHandle = null
 ) -> void:
-	if owner_asc == null:
-		return
-	for binding: GameplayCueBinding in bindings:
-		owner_asc.execute_cue(cue_params_for(binding.cue_tag, spec, effect_handle, binding))
+	operations.play_cues(bindings, spec, effect_handle)
 
 
 ## The parameters one cue of this application receives.
@@ -513,24 +498,18 @@ func play_cues(
 ## Delegated: what a cue is told is its own question, and it grew three
 ## decisions the moment a binding could name an attribute to read.
 func cue_params_for(
-	cue_tag: StringName,
-	spec: GameplayEffectSpec,
-	effect_handle: GameplayEffectHandle = null,
-	binding: GameplayCueBinding = null
+	cue_tag: StringName, spec: GameplayEffectSpec,
+	effect_handle: GameplayEffectHandle = null, binding: GameplayCueBinding = null
 ) -> GameplayCueParams:
-	return cue_params.params_for(cue_tag, spec, effect_handle, binding)
+	return operations.cue_params_for(cue_tag, spec, effect_handle, binding)
 
 
 func dispatch_events(spec: GameplayEffectSpec) -> void:
-	if owner_asc == null:
-		return
-	owner_asc.dispatch_effect_events(spec)
+	operations.dispatch_events(spec)
 
 
 func notify_received(spec: GameplayEffectSpec) -> void:
-	if owner_asc == null:
-		return
-	owner_asc.effect_received.emit(owner_asc.find_source_asc(spec), spec)
+	operations.notify_received(spec)
 
 
 ## Play the cues and fire the events of one periodic tick. Called by the

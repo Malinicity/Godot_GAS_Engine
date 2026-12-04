@@ -17,7 +17,11 @@ class_name AbilityActivationPolicyRuntime extends RefCounted
 ## GameplayEffectInhibitionRuntime.MAX_REQUIREMENT_REEVALUATION_PASSES.
 const MAX_PASSIVE_REEVALUATION_PASSES: int = 64
 
-var ability_runtime: AbilityRuntime = null
+var registry: GameplayAbilityGrantRegistry = null
+var lifecycle: AbilityLifecycleRuntime = null
+var gate: AbilityActivationGate = null
+var tags: GameplayTagRuntime = null
+var tag_semantics: AbilityTagSemanticsRuntime = null
 
 ## How many teardowns are holding reevaluation off right now.
 ##
@@ -100,9 +104,9 @@ func unbind() -> void:
 ## An acquisition edge. Only OWNED_TAG_ADDED triggers care, and losing the
 ## tag again never cancels what one of them started.
 func _on_tag_added(tag: StringName) -> void:
-	if is_suspended() or ability_runtime == null:
+	if is_suspended() or registry == null or lifecycle == null:
 		return
-	for spec: GameplayAbilitySpec in ability_runtime.specs():
+	for spec: GameplayAbilitySpec in registry.snapshot():
 		if _declares_trigger(spec, GameplayAbilityEventTrigger.Source.OWNED_TAG_ADDED, tag):
 			_wake(spec)
 	_drain()
@@ -112,9 +116,9 @@ func _on_tag_added(tag: StringName) -> void:
 ## cancels on the way down, because the tag is the condition the ability runs
 ## under rather than the thing that started it.
 func _on_tag_presence_changed(tag: StringName, present: bool) -> void:
-	if is_suspended() or ability_runtime == null:
+	if is_suspended() or registry == null or lifecycle == null:
 		return
-	for spec: GameplayAbilitySpec in ability_runtime.specs():
+	for spec: GameplayAbilitySpec in registry.snapshot():
 		if not _declares_trigger(
 			spec, GameplayAbilityEventTrigger.Source.OWNED_TAG_PRESENT, tag
 		):
@@ -183,8 +187,8 @@ func _drain() -> void:
 		var batch: Array[GameplayAbilitySpec] = _woken.duplicate()
 		_woken.clear()
 		for spec: GameplayAbilitySpec in batch:
-			if ability_runtime != null and ability_runtime.get_spec(spec.handle) != null:
-				ability_runtime.try_activate(spec.handle)
+			if registry != null and lifecycle != null and registry.resolve(spec.handle) != null:
+				lifecycle.try_activate(spec.handle)
 	if not _woken.is_empty():
 		push_warning(
 			"GAS_Engine: a tag trigger kept waking itself; stopped after "
@@ -213,7 +217,7 @@ func _end_by_requirement(spec: GameplayAbilitySpec) -> void:
 #region Grant-time activation
 ## Called once, right after a spec is registered and can be found by handle.
 func on_spec_granted(spec: GameplayAbilitySpec) -> void:
-	if spec == null or spec.definition == null:
+	if lifecycle == null or registry == null or spec == null or spec.definition == null:
 		return
 	match spec.definition.activation_policy:
 		GameplayAbility.ActivationPolicy.ON_GRANTED:
@@ -225,7 +229,7 @@ func on_spec_granted(spec: GameplayAbilitySpec) -> void:
 	# at the next transition: an ability declared "while burning" on a
 	# character that is already burning would otherwise wait for it to stop
 	# and start again.
-	if _present_trigger_satisfied(spec, ability_runtime.tags):
+	if _present_trigger_satisfied(spec, tags):
 		_wake(spec)
 		_drain()
 
@@ -235,7 +239,7 @@ func on_spec_granted(spec: GameplayAbilitySpec) -> void:
 ## never retried by reevaluate(), which only ever looks at PASSIVE specs.
 ## try_activate() itself already no-ops on a gate refusal.
 func _activate_once(spec: GameplayAbilitySpec) -> void:
-	ability_runtime.try_activate(spec.handle)
+	lifecycle.try_activate(spec.handle)
 #endregion
 
 
@@ -258,6 +262,8 @@ func request_reevaluation() -> void:
 ## another ability's block_abilities_query), and that only extends the
 ## current pass loop rather than recursing into a nested one.
 func reevaluate() -> void:
+	if registry == null or lifecycle == null or gate == null:
+		return
 	if _reevaluating:
 		_dirty = true
 		return
@@ -274,7 +280,7 @@ func reevaluate() -> void:
 
 
 func _reevaluate_one_pass() -> void:
-	for spec: GameplayAbilitySpec in ability_runtime.specs():
+	for spec: GameplayAbilitySpec in registry.snapshot():
 		if spec.definition == null or spec.definition.activation_policy != GameplayAbility.ActivationPolicy.PASSIVE:
 			continue
 		_reevaluate_one_spec(spec)
@@ -283,18 +289,20 @@ func _reevaluate_one_pass() -> void:
 ## PASSIVE + PER_EXECUTION is refused at grant time, so a passive's spec
 ## always has a per_actor_instance once committed.
 func _reevaluate_one_spec(spec: GameplayAbilitySpec) -> void:
+	if gate == null or lifecycle == null or registry.resolve(spec.handle) != spec:
+		return
 	var instance: GameplayAbility = spec.per_actor_instance
 	if instance == null or not is_instance_valid(instance):
 		return
 	if instance.is_active:
-		if active_requirements_error(spec) != AbilityRuntime.ActivationError.NONE:
+		if active_requirements_error(spec) != GameplayAbilityActivationVerdict.Code.NONE:
 			instance.abort_ability(GameplayAbilityTask.CancelReason.CANCEL_TAG)
 		return
 	if _attempted_this_cycle.has(spec):
 		return
-	if ability_runtime.activation_error(spec) == AbilityRuntime.ActivationError.NONE:
+	if gate.activation_error(spec) == GameplayAbilityActivationVerdict.Code.NONE:
 		_attempted_this_cycle.append(spec)
-		ability_runtime.try_activate(spec.handle)
+		lifecycle.try_activate(spec.handle)
 #endregion
 
 
@@ -302,17 +310,17 @@ func _reevaluate_one_spec(spec: GameplayAbilitySpec) -> void:
 ## What would cancel an already-running passive - never ALREADY_ACTIVE (it
 ## is), never cost/cooldown (continuity is not a purchase, only the
 ## required/blocked queries and block-by-active-ability are).
-func active_requirements_error(spec: GameplayAbilitySpec) -> AbilityRuntime.ActivationError:
-	if spec == null or spec.definition == null:
-		return AbilityRuntime.ActivationError.INTERNAL_ERROR
+func active_requirements_error(spec: GameplayAbilitySpec) -> GameplayAbilityActivationVerdict.Code:
+	if tag_semantics == null or spec == null or spec.definition == null:
+		return GameplayAbilityActivationVerdict.Code.INTERNAL_ERROR
 	if spec.pending_remove:
-		return AbilityRuntime.ActivationError.PENDING_REMOVAL
-	if AbilityRuntime.query_matches_runtime(spec.definition.activation_blocked_query, ability_runtime.tags):
-		return AbilityRuntime.ActivationError.BLOCKED_TAG
+		return GameplayAbilityActivationVerdict.Code.PENDING_REMOVAL
+	if GameplayTagQuery.matches_configured(spec.definition.activation_blocked_query, tags):
+		return GameplayAbilityActivationVerdict.Code.BLOCKED_TAG
 	var required: GameplayTagQuery = spec.definition.activation_required_query
-	if required != null and not required.is_empty() and not required.matches_runtime(ability_runtime.tags):
-		return AbilityRuntime.ActivationError.MISSING_TAG
-	if ability_runtime.tag_semantics.blocked_by_active_ability(spec):
-		return AbilityRuntime.ActivationError.BLOCKED_BY_ACTIVE_ABILITY
-	return AbilityRuntime.ActivationError.NONE
+	if required != null and not required.is_empty() and not required.matches_runtime(tags):
+		return GameplayAbilityActivationVerdict.Code.MISSING_TAG
+	if tag_semantics.blocked_by_active_ability(spec):
+		return GameplayAbilityActivationVerdict.Code.BLOCKED_BY_ACTIVE_ABILITY
+	return GameplayAbilityActivationVerdict.Code.NONE
 #endregion

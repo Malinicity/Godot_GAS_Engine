@@ -20,6 +20,11 @@ func is_empty() -> bool:
 	return root == null
 
 
+## A configured nonempty query is the only kind that can impose a block.
+static func matches_configured(query: GameplayTagQuery, runtime: GameplayTagRuntime) -> bool:
+	return query != null and not query.is_empty() and query.matches_runtime(runtime)
+
+
 ## True against a live runtime's currently active tags.
 func matches_runtime(runtime: GameplayTagRuntime) -> bool:
 	if runtime == null:

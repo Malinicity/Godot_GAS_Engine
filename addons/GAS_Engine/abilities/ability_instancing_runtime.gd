@@ -13,9 +13,10 @@ class_name AbilityInstancingRuntime extends RefCounted
 
 var owner_asc: AbilitySystemComponent = null
 
-## Back-reference for the one question only the owning runtime can answer:
-## whether a spec is currently allowed to activate at all.
-var ability_runtime: AbilityRuntime = null
+## The scene-facing composition connects this request to the retirement use case.
+signal retirement_ready(handle: GameplayAbilityHandle)
+
+var registry: GameplayAbilityGrantRegistry = null
 
 
 ## Prepare either source without registering or parenting its probe.
@@ -153,14 +154,6 @@ func release_execution_instance(spec: GameplayAbilitySpec, ability: GameplayAbil
 	ability.queue_free()
 
 
-## Start a spec running through whatever its instancing policy means by that -
-## a thin pass-through to the canonical AbilityRuntime.try_activate(), which
-## gates, resolves/creates the instance and starts it in one place.
-func activate_spec(spec: GameplayAbilitySpec, context: GameplayEffectContext = null) -> void:
-	if ability_runtime != null:
-		ability_runtime.try_activate(spec.handle, context)
-
-
 #region Pending removal (REMOVE_ON_ACTIVE_END)
 ## `spec` retires once every activation currently in flight ends, or
 ## immediately if none is - the Task 14 ability-grant removal policy that
@@ -169,7 +162,7 @@ func mark_pending_removal(spec: GameplayAbilitySpec) -> void:
 	if spec == null:
 		return
 	if spec.active_count <= 0:
-		ability_runtime.remove_ability(spec.handle)
+		retirement_ready.emit(spec.handle)
 		return
 	spec.pending_remove = true
 	var callback: Callable = _on_pending_removal_instance_ended.bind(spec)
@@ -186,6 +179,6 @@ func _running_instances(spec: GameplayAbilitySpec) -> Array[GameplayAbility]:
 
 
 func _on_pending_removal_instance_ended(_was_cancelled: bool, spec: GameplayAbilitySpec) -> void:
-	if spec.pending_remove and spec.active_count <= 0 and ability_runtime.get_spec(spec.handle) == spec:
-		ability_runtime.remove_ability(spec.handle)
+	if spec.pending_remove and spec.active_count <= 0 and registry != null and registry.resolve(spec.handle) == spec:
+		retirement_ready.emit(spec.handle)
 #endregion

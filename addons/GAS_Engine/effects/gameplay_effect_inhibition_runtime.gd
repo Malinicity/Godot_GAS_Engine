@@ -18,7 +18,13 @@ class_name GameplayEffectInhibitionRuntime extends RefCounted
 ## otherwise oscillate forever within one reevaluation.
 const MAX_REQUIREMENT_REEVALUATION_PASSES: int = 64
 
-var effects: GameplayEffectRuntime = null
+var owner_asc: AbilitySystemComponent = null
+var membership: GameplayEffectActiveRegistry = null
+var tags: GameplayTagRuntime = null
+var attributes: GameplayAttributeRuntime = null
+var live_magnitudes: GameplayLiveMagnitudeRegistry = null
+var cue_params: GameplayCueParamsRuntime = null
+var commands: GameplayEffectLifecyclePort = null
 
 ## >0 while application/removal/inhibit/uninhibit is mid-mutation - a tag
 ## change from inside one of those (e.g. granting a tag mid-commit) only
@@ -65,15 +71,15 @@ func end_state_mutation() -> void:
 ## the only thing left out.
 func _deferred_first_pass() -> Array[ActiveGameplayEffect]:
 	if _dirty_unscoped:
-		return effects.active_effects()
+		return membership.snapshot()
 	var wanted: Dictionary[ActiveGameplayEffect, bool] = {}
 	for tag: StringName in _dirty_tags:
-		for active: ActiveGameplayEffect in effects.index.requirement_dependents(tag):
+		for active: ActiveGameplayEffect in membership.index.requirement_dependents(tag):
 			wanted[active] = true
 	var first: Array[ActiveGameplayEffect] = []
 	if wanted.is_empty():
 		return first
-	for active: ActiveGameplayEffect in effects.live_active_effects():
+	for active: ActiveGameplayEffect in membership.live_view():
 		if wanted.has(active):
 			first.append(active)
 	return first
@@ -88,7 +94,7 @@ func on_owner_tags_changed() -> void:
 		_dirty = true
 		_dirty_unscoped = true
 		return
-	_reevaluate(effects.active_effects())
+	_reevaluate(membership.snapshot())
 
 
 ## One tag moved, and only what is about it can have changed its answer.
@@ -106,7 +112,7 @@ func on_owner_tag_changed(tag: StringName) -> void:
 		_dirty = true
 		_dirty_tags[tag] = true
 		return
-	_reevaluate(effects.index.requirement_dependents(tag))
+	_reevaluate(membership.index.requirement_dependents(tag))
 
 
 ## 1. reentrant call while already reevaluating -> mark dirty, return.
@@ -133,7 +139,7 @@ func _reevaluate(first_pass: Array[ActiveGameplayEffect]) -> void:
 			break
 		# Everything, from here on. The first pass could be narrowed to what the
 		# tag was about; a pass after something transitioned cannot.
-		over = effects.active_effects()
+		over = membership.snapshot()
 
 	if not converged:
 		_freeze_as_inhibited_and_diagnose(last_pass_changed)
@@ -142,7 +148,7 @@ func _reevaluate(first_pass: Array[ActiveGameplayEffect]) -> void:
 		# restart a reevaluation that just proved it cannot converge.
 		_forget_what_moved()
 
-	effects.recompose_and_emit(null)
+	GodotAttributePublication.recompose(attributes, owner_asc, null)
 	_reevaluating = false
 	end_state_mutation()
 
@@ -162,7 +168,7 @@ func _reevaluate_one_pass(over: Array[ActiveGameplayEffect]) -> Array[ActiveGame
 	for active: ActiveGameplayEffect in over:
 		# The list was taken before any of this ran, and a transition can remove
 		# an effect further down it.
-		if not effects.contains_active(active):
+		if not membership.contains(active):
 			continue
 		if _apply_removal_if_due(active):
 			changed.append(active)
@@ -176,9 +182,9 @@ func _apply_removal_if_due(active: ActiveGameplayEffect) -> bool:
 	var query: GameplayTagQuery = active.get_effect_def().get_removal_query()
 	if query == null or query.is_empty():
 		return false
-	if effects.owner_asc == null or not query.matches_runtime(effects.owner_asc.tags):
+	if owner_asc == null or not query.matches_runtime(tags):
 		return false
-	effects.remove(active)
+	commands.remove_effect(active)
 	return true
 
 
@@ -194,7 +200,7 @@ func _ongoing_satisfied(active: ActiveGameplayEffect) -> bool:
 	var query: GameplayTagQuery = active.get_effect_def().get_ongoing_query()
 	if query == null or query.is_empty():
 		return true
-	return effects.owner_asc != null and query.matches_runtime(effects.owner_asc.tags)
+	return owner_asc != null and query.matches_runtime(tags)
 
 
 ## A cycle that never stabilizes forces every still-oscillating effect
@@ -208,13 +214,13 @@ func _freeze_as_inhibited_and_diagnose(implicated: Array[ActiveGameplayEffect]) 
 		"GAS_Engine: ongoing-requirement reevaluation did not converge within "
 		+ str(MAX_REQUIREMENT_REEVALUATION_PASSES) + " passes; leaving affected effects inhibited."
 	)
-	var still_active: Array[ActiveGameplayEffect] = effects.active_effects()
+	var still_active: Array[ActiveGameplayEffect] = membership.snapshot()
 	for active: ActiveGameplayEffect in implicated:
 		if not still_active.has(active):
 			continue
 		set_inhibited(active, true)
-		if effects.owner_asc != null and active.handle != null:
-			effects.owner_asc.effect_requirement_cycle_aborted.emit(active.handle)
+		if owner_asc != null and active.handle != null:
+			owner_asc.effect_requirement_cycle_aborted.emit(active.handle)
 #endregion
 
 
@@ -224,8 +230,8 @@ func set_inhibited(active: ActiveGameplayEffect, new_inhibited: bool) -> void:
 		return
 	active.inhibited = new_inhibited
 	set_attached(active, not new_inhibited)
-	if effects.owner_asc != null and active.handle != null:
-		effects.owner_asc.active_effect_inhibition_changed.emit(active.handle, new_inhibited)
+	if owner_asc != null and active.handle != null:
+		owner_asc.active_effect_inhibition_changed.emit(active.handle, new_inhibited)
 #endregion
 
 
@@ -246,7 +252,7 @@ func initialize(active: ActiveGameplayEffect) -> void:
 func finalize_purged(active: ActiveGameplayEffect) -> void:
 	if active == null:
 		return
-	effects.live_magnitudes.disconnect_bindings_for(active)
+	live_magnitudes.disconnect_bindings_for(active)
 	_deactivate_persistent_cues(active)
 	active.state_attached = false
 
@@ -263,29 +269,29 @@ func set_attached(active: ActiveGameplayEffect, attached: bool) -> void:
 	else:
 		_detach(active)
 	active.state_attached = attached
-	effects.recompose_and_emit(active.spec)
+	GodotAttributePublication.recompose(attributes, owner_asc, active.spec)
 	end_state_mutation()
 
 
 func _attach(active: ActiveGameplayEffect) -> void:
 	for tag: StringName in active.granted_tags:
-		var change: GameplayTagRuntime.Change = effects.tags.add(tag)
-		if effects.owner_asc != null:
-			effects.owner_asc.emit_tag_change(tag, change, effects.tags.count_exact(tag))
-	effects.attributes.add_contributions(active.contributed_modifiers)
-	if GameplayEffectRuntime._mode_for(active.spec) == GameplayEffectEvaluator.Mode.CONTRIBUTION:
-		effects.live_magnitudes.create_bindings_for(active)
+		var change: GameplayTagRuntime.Change = tags.add(tag)
+		if owner_asc != null:
+			owner_asc.emit_tag_change(tag, change, tags.count_exact(tag))
+	attributes.add_contributions(active.contributed_modifiers)
+	if GodotEffectOperations.mode_for(active.spec) == GameplayEffectEvaluator.Mode.CONTRIBUTION:
+		live_magnitudes.create_bindings_for(active)
 	_resume_periodic_clock(active)
 	_activate_persistent_cues(active)
 
 
 func _detach(active: ActiveGameplayEffect) -> void:
 	for tag: StringName in active.granted_tags:
-		var change: GameplayTagRuntime.Change = effects.tags.remove(tag)
-		if effects.owner_asc != null:
-			effects.owner_asc.emit_tag_change(tag, change, effects.tags.count_exact(tag))
-	effects.live_magnitudes.disconnect_bindings_for(active)
-	effects.attributes.remove_contributions_of(active.application_order)
+		var change: GameplayTagRuntime.Change = tags.remove(tag)
+		if owner_asc != null:
+			owner_asc.emit_tag_change(tag, change, tags.count_exact(tag))
+	live_magnitudes.disconnect_bindings_for(active)
+	attributes.remove_contributions_of(active.application_order)
 	_deactivate_persistent_cues(active)
 
 
@@ -294,13 +300,13 @@ func _detach(active: ActiveGameplayEffect) -> void:
 ## appends new ones onto an array `_deactivate_persistent_cues` already
 ## emptied.
 func _activate_persistent_cues(active: ActiveGameplayEffect) -> void:
-	if effects.owner_asc == null:
+	if owner_asc == null:
 		return
 	for binding: GameplayCueBinding in active.get_effect_def().get_persistent_cue_bindings():
-		var params: GameplayCueParams = effects.cue_params_for(
+		var params: GameplayCueParams = cue_params.params_for(
 			binding.cue_tag, active.spec, active.handle, binding
 		)
-		active.persistent_cue_handles.append(effects.owner_asc.activate_persistent_cue(params))
+		active.persistent_cue_handles.append(owner_asc.activate_persistent_cue(params))
 
 
 ## Ends and pools every persistent cue this effect is currently running,
@@ -308,15 +314,15 @@ func _activate_persistent_cues(active: ActiveGameplayEffect) -> void:
 ## one place either reaches. Paired by index with the bindings that started
 ## them, which `_activate_persistent_cues` builds in the same order.
 func _deactivate_persistent_cues(active: ActiveGameplayEffect) -> void:
-	if effects.owner_asc != null:
+	if owner_asc != null:
 		var bindings: Array[GameplayCueBinding] = active.get_effect_def().get_persistent_cue_bindings()
 		for i: int in active.persistent_cue_handles.size():
 			var ending: GameplayCueBinding = bindings[i] if i < bindings.size() else null
 			var tag: StringName = ending.cue_tag if ending != null else &""
-			var params: GameplayCueParams = effects.cue_params_for(
+			var params: GameplayCueParams = cue_params.params_for(
 				tag, active.spec, active.handle, ending
 			)
-			effects.owner_asc.deactivate_persistent_cue(active.persistent_cue_handles[i], params)
+			owner_asc.deactivate_persistent_cue(active.persistent_cue_handles[i], params)
 	active.persistent_cue_handles.clear()
 
 
@@ -337,7 +343,7 @@ func _resume_periodic_clock(active: ActiveGameplayEffect) -> void:
 			# gone by under inhibition, so an effect inhibited for a fifth of
 			# its period executed there and did nothing here - a difference
 			# neither reading looked wrong for.
-			effects.run_periodic_tick(active)
+			commands.tick(active)
 			active.restart_period_clock()
 		GameplayEffect.PeriodInhibitionPolicy.RESET_PERIOD_ON_UNINHIBIT:
 			active.restart_period_clock()

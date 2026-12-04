@@ -23,6 +23,8 @@ APPLICATION_FORBIDDEN = ENGINE_DEPENDENCIES | frozenset({
     "AbilitySystemComponent", "AbilityRuntime", "AbilitySystemLocator",
     "GodotAbilityCommandTarget", "GodotGameplayEventDelivery",
     "GodotEffectChainDelivery", "GodotAttributePublication", "GameplayEffectRuntime",
+    "GodotEffectLifecycleCommands", "GodotEffectOperations", "AbilityActivationGate",
+    "GodotAbilityActivationPublication",
 })
 
 
@@ -62,6 +64,11 @@ class HexagonalBoundaryTests(unittest.TestCase):
     def test_migrated_collaborators_do_not_depend_on_owning_coordinator(self) -> None:
         boundaries = {
             "abilities/ability_query_runtime.gd": "AbilityRuntime",
+            "abilities/ability_instancing_runtime.gd": "AbilityRuntime",
+            "abilities/ability_activation_policy_runtime.gd": "AbilityRuntime",
+            "abilities/ability_lifecycle_runtime.gd": "AbilityRuntime",
+            "effects/gameplay_effect_inhibition_runtime.gd": "GameplayEffectRuntime",
+            "effects/gameplay_effect_stacking_runtime.gd": "GameplayEffectRuntime",
             "abilities/ability_tag_semantics_runtime.gd": "AbilityRuntime",
             "abilities/ability_cooldown_runtime.gd": "AbilityRuntime",
             "effects/gameplay_effect_handle_registry.gd": "GameplayEffectRuntime",
