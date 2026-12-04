@@ -309,13 +309,16 @@ class DeferredProbe extends GameplayAbility:
 	signal old_gate
 	signal new_gate
 	var runs: int = 0
+	var returns: Array[int] = []
 
 	func _activate_ability() -> bool:
 		runs += 1
 		if runs == 1:
 			await old_gate
+			returns.append(1)
 			return false
 		await new_gate
+		returns.append(2)
 		return true
 
 
@@ -346,9 +349,11 @@ func test_old_coroutine_cannot_end_the_replacement_activation() -> void:
 	assert_eq(ability.runs, 2, "both invocation bodies started")
 	assert_true(ability.is_activation_current(new_id), "replacement is running before the old return")
 	ability.old_gate.emit()
+	assert_eq(ability.returns, [1] as Array[int], "the old body really resumed")
 	assert_eq(ability.activation_id, new_id, "an obsolete return cannot change the identity")
 	assert_true(ability.is_activation_current(new_id), "an obsolete return cannot end the replacement")
 	ability.new_gate.emit()
+	assert_eq(ability.returns, [1, 2] as Array[int], "both bodies returned")
 	assert_false(ability.is_active, "the replacement ends only on its own return")
 
 

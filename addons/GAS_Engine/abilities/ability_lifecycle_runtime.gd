@@ -25,15 +25,6 @@ func next_activation_id() -> int:
 	return _activations
 
 
-## A suspended body belongs to this invocation, not the reused ability Node.
-## The completion Callable binds the activation id by value before the body
-## runs. If the instance was freed, the callback is invalid and is discarded.
-static func execute_body(instance: GameplayAbility, completion: Callable) -> void:
-	var outcome: Variant = await instance._activate_ability()
-	if completion.is_valid():
-		completion.call(outcome)
-
-
 #region Canonical activation
 ## Resolve, gate, instantiate and start - returns the moment activation
 ## begins, never waiting for `_activate_ability()` to finish. A channelled

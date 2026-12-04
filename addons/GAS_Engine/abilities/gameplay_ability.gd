@@ -444,7 +444,7 @@ func _prepare_runtime_activation(
 
 func _execute_runtime_activation() -> void:
 	if is_active:
-		AbilityLifecycleRuntime.execute_body(self, _finish_runtime_activation.bind(activation_id))
+		_run_activation(activation_id)
 
 
 func _begin_runtime_activation(context: GameplayEffectContext) -> void:
@@ -464,9 +464,11 @@ func _ends_when_activation_returns() -> bool:
 	return auto_end_on_activate_return
 
 
-## A continuation receives its immutable identity from the launch, never
-## from the mutable ability when an awaited body returns.
-func _finish_runtime_activation(outcome: Variant, started: int) -> void:
+## The invocation's identity is a value parameter, not a local copied from
+## the mutable member in an awaiting function. Keep the await on the ability:
+## a detached static coroutine does not reliably resume on Godot 4.7.2.
+func _run_activation(started: int) -> void:
+	var outcome: Variant = await _activate_ability()
 	if not is_activation_current(started):
 		return
 	var success: bool = outcome is bool and outcome
