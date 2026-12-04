@@ -342,11 +342,14 @@ func test_old_coroutine_cannot_end_the_replacement_activation() -> void:
 	ability.abort_ability()
 	ability._begin_runtime_activation(null)
 	var new_id: int = ability.activation_id
-	assert_ne(old_id, new_id)
+	assert_ne(old_id, new_id, "the replacement has its own activation identity")
+	assert_eq(ability.runs, 2, "both invocation bodies started")
+	assert_true(ability.is_activation_current(new_id), "replacement is running before the old return")
 	ability.old_gate.emit()
-	assert_true(ability.is_activation_current(new_id))
+	assert_eq(ability.activation_id, new_id, "an obsolete return cannot change the identity")
+	assert_true(ability.is_activation_current(new_id), "an obsolete return cannot end the replacement")
 	ability.new_gate.emit()
-	assert_false(ability.is_active)
+	assert_false(ability.is_active, "the replacement ends only on its own return")
 
 
 func test_commit_listener_cannot_pay_again_during_the_first_commit() -> void:

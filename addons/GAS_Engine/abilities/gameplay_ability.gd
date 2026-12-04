@@ -280,7 +280,8 @@ var _reported_drift: bool = false
 var _last_activation_succeeded: bool = false
 
 
-## Why this activation happened, set by the runtime as it starts.
+## Why the last activation happened. Replaced at the next start, including a
+## direct activation with no event, so callers can inspect a completed run.
 var _activation_context: GameplayAbilityActivationContext = null
 
 
@@ -443,7 +444,7 @@ func _prepare_runtime_activation(
 
 func _execute_runtime_activation() -> void:
 	if is_active:
-		_run_activation()
+		AbilityLifecycleRuntime.execute_body(self, _finish_runtime_activation.bind(activation_id))
 
 
 func _begin_runtime_activation(context: GameplayEffectContext) -> void:
@@ -463,9 +464,9 @@ func _ends_when_activation_returns() -> bool:
 	return auto_end_on_activate_return
 
 
-func _run_activation() -> void:
-	var started: int = activation_id
-	var outcome: Variant = await _activate_ability()
+## A continuation receives its immutable identity from the launch, never
+## from the mutable ability when an awaited body returns.
+func _finish_runtime_activation(outcome: Variant, started: int) -> void:
 	if not is_activation_current(started):
 		return
 	var success: bool = outcome is bool and outcome
@@ -795,7 +796,6 @@ func end_ability(
 		if current_spec != null and is_instance_valid(owner_asc):
 			owner_asc.ability_runtime_ended.emit(current_spec.handle, self, was_cancelled, reason)
 	current_context = null
-	_activation_context = null
 	ability_ended.emit(was_cancelled)
 	_ending = false
 	if is_instance_valid(owner_asc):

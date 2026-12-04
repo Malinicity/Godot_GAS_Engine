@@ -137,6 +137,15 @@ func test_activating_from_an_event_by_hand_carries_it_too() -> void:
 		0.0001,
 		"carrying what it was activated for"
 	)
+
+## Reusing the same grant replaces the last payload rather than keeping an
+## event from a previous activation.
+func test_a_direct_reactivation_replaces_the_previous_event() -> void:
+	var spec: GameplayAbilitySpec = _called()
+	asc.ability_runtime.try_activate_from_event(spec.handle, _blow(17.0))
+	assert_not_null(spec.per_actor_instance.get_activation_event())
+	asc.ability_runtime.try_activate(spec.handle)
+	assert_null(spec.per_actor_instance.get_activation_event())
 #endregion
 
 
