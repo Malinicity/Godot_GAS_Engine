@@ -224,16 +224,40 @@ signal gameplay_effect_removal_finished(active_effect: ActiveGameplayEffect, rea
 # global name already), so this alias is the type.
 const CueManagerScript = preload("res://addons/GAS_Engine/managers/gameplay_cue_manager.gd")
 
-var attributes: GameplayAttributeRuntime = GameplayAttributeRuntime.new()
-var tags: GameplayTagRuntime = GameplayTagRuntime.new()
-var effects: GameplayEffectRuntime = GameplayEffectRuntime.new()
-var scheduler: GameplayEffectScheduler = GameplayEffectScheduler.new()
-var ability_runtime: AbilityRuntime = AbilityRuntime.new()
-var command_queue: GameplayAbilityCommandQueue = GameplayAbilityCommandQueue.new()
-var events: GameplayEventRuntime = GameplayEventRuntime.new()
+var _composition: GameplayEntityComposition = GameplayEntityComposition.new()
 
-## Who these abilities belong to, and who they happen to.
-var actor_info: GameplayAbilityActorInfo = GameplayAbilityActorInfo.new()
+## Stable views of the entity's composed graph.
+var attributes: GameplayAttributeRuntime:
+	get:
+		return _composition.attributes
+
+var tags: GameplayTagRuntime:
+	get:
+		return _composition.tags
+
+var effects: GameplayEffectRuntime:
+	get:
+		return _composition.effects
+
+var scheduler: GameplayEffectScheduler:
+	get:
+		return _composition.scheduler
+
+var ability_runtime: AbilityRuntime:
+	get:
+		return _composition.ability_runtime
+
+var command_queue: GameplayAbilityCommandQueue:
+	get:
+		return _composition.command_queue
+
+var events: GameplayEventRuntime:
+	get:
+		return _composition.events
+
+var actor_info: GameplayAbilityActorInfo:
+	get:
+		return _composition.actor_info
 
 ## The one way this component talks to another machine, or null.
 ##
@@ -250,30 +274,24 @@ var network: GameplayNetworkRuntime = null
 
 ## Set once, by dispose(). A second teardown must not run: the first one
 ## already severed the references the second would walk.
-var _disposed: bool = false
+var _disposed: bool:
+	get:
+		return _composition.is_disposed()
 
 #region Lifecycle
 ## Says what happens here to whoever is debugging, and nothing at all when
 ## nobody is. See GasDebugChannel: it listens to this component's own signals
 ## rather than being reported to from inside the runtimes, so there is one
 ## description of what happened rather than two that can disagree.
-var debug_channel: GasDebugChannel = GasDebugChannel.new()
+var debug_channel: GasDebugChannel:
+	get:
+		return _composition.debug_channel
+	set(value):
+		_composition.debug_channel = value
 
 
 func _ready() -> void:
-	_wire_runtimes()
-	# The entity this component hangs under, unless somebody said otherwise
-	# before it entered the tree. Owner and avatar both, which is what every
-	# project that never thinks about avatars gets and always got.
-	if actor_info.owner == null:
-		actor_info.initialize(get_parent(), get_parent())
-	_adopt_attribute_sets()
-	# Every entity is inspectable while something is listening, and none of them
-	# has to be wired up for it: a debugger somebody has to remember to attach is
-	# a debugger that is not attached the one time it was needed. `watch()`
-	# answers false and connects nothing when nothing is listening, which is
-	# every exported build.
-	debug_channel.watch(self)
+	_composition.start(self)
 
 
 ## Whether this component answers by the channel-folded contracts where they differ.
@@ -311,45 +329,8 @@ func _adopt_attribute_sets() -> void:
 	attributes.set_attribute_sets(attribute_sets, not share_attributes)
 
 
-func _wire_runtimes() -> void:
-	attributes.owner_node = self
-
-	effects.owner_asc = self
-	effects.attributes = attributes
-	effects.tags = tags
-	effects.live_magnitudes.owner_asc = self
-	effects.live_magnitudes.effects = effects
-	effects.handles.owner_asc = self
-	effects.handles.runtime = effects
-	effects.inhibition.effects = effects
-	effects.stacking.effects = effects
-	effects.chain.effects = effects
-	effects.cue_params.effects = effects
-
-	scheduler.effects = effects
-
-	ability_runtime.owner_asc = self
-	ability_runtime.tags = tags
-	ability_runtime.tasks.owner_asc = self
-	ability_runtime.instancing.owner_asc = self
-	ability_runtime.instancing.ability_runtime = ability_runtime
-	ability_runtime.tag_semantics.owner_asc = self
-	ability_runtime.tag_semantics.ability_runtime = ability_runtime
-	ability_runtime.policies.ability_runtime = ability_runtime
-	ability_runtime.policies.bind_to(self)
-	ability_runtime.lifecycle.ability_runtime = ability_runtime
-	ability_runtime.cooldowns.ability_runtime = ability_runtime
-	ability_runtime.queries.ability_runtime = ability_runtime
-
-	events.owner_asc = self
-	events.ability_runtime = ability_runtime
-
-
 func _process(delta: float) -> void:
-	command_queue.advance_time(delta)
-	command_queue.flush(self)
-	scheduler.advance_time(delta)
-	ability_runtime.advance_time(delta)
+	_composition.advance_time(delta)
 
 
 ## Advance turn-based effects. Called by an external turn manager; the frame
@@ -368,36 +349,12 @@ func advance_turn(turns: int = 1) -> void:
 ## saying clean and no effects to contradict it, and the second cleanup returned
 ## before aborting anything. Cleanup owns four things; the shortcut asked one.
 func cleanup() -> void:
-	command_queue.cancel_pending()
-	ability_runtime.abort_all(GameplayAbilityTask.CancelReason.ASC_CLEANUP)
-	effects.cleanup()
-	ability_runtime.clear()
-	tags.clear_all()
-	attributes.clear_contributions()
-	command_queue.cancel_pending()
+	_composition.cleanup(self)
 
 
 ## Terminal teardown. cleanup() remains a reusable reset for a live ASC.
 func dispose() -> void:
-	if _disposed:
-		return
-
-	command_queue.close()
-	cleanup()
-	debug_channel.stop()
-
-	scheduler.effects = null
-
-	events.owner_asc = null
-	events.ability_runtime = null
-
-	ability_runtime.dispose()
-	effects.dispose()
-
-	attributes.owner_node = null
-	actor_info.clear()
-	network = null
-	_disposed = true
+	_composition.dispose(self)
 
 
 func _notification(what: int) -> void:

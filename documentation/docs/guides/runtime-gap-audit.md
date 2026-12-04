@@ -6,8 +6,8 @@ The baseline log included 18 warnings and 18 errors from deliberately invalid in
 
 | Gap | Current implementation and remaining boundary |
 |---|---|
-| 01 Hexagonal dependencies | Instancing adapter, command ingress, task composition and attribute compensation separated. Full package dependency inversion remains open. |
-| 02 ASC composition | Existing facade and delegated runtimes; explicit queue flush. Full facade decomposition remains open. |
+| 01 Hexagonal dependencies | Combined with GAP-02: canonical tag state and typed command output port separated into physical layers; full package dependency inversion remains open. See [architecture review](hexagonal-architecture-audit.md). |
+| 02 ASC composition | Combined with GAP-01: dedicated entity composition root owns construction, wiring, frame order, reset and disposal; existing facade retains compatibility and residual use cases. Full facade decomposition remains open. |
 | 03 Activation context | Independent execution owners, monotonic activation IDs, captured result identity. Authored raw awaits remain cooperative. |
 | 04 Definitions | Field replacements refused after capture, array membership read-only. Native nested resources remain mutable identity-bearing objects. |
 | 05 Task cancellation/composition | Scoped cancellation and ALL/ANY groups sharing registry and terminal cleanup. |

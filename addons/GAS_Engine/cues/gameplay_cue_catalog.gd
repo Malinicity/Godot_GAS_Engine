@@ -19,7 +19,7 @@ const CueGenerator = preload("res://addons/GAS_Engine/cues/gameplay_cue_generato
 const CueNotify = preload("res://addons/GAS_Engine/cues/gameplay_cue_notify.gd")
 const CueHandler = preload("res://addons/GAS_Engine/cues/gameplay_cue_handler.gd")
 const CueFlags = preload("res://addons/GAS_Engine/cues/gameplay_cue_flags.gd")
-const TagFamily = preload("res://addons/GAS_Engine/gameplay_tag/gameplay_tag_family.gd")
+const TagFamily = preload("res://addons/GAS_Engine/domain/tags/gameplay_tag_family.gd")
 
 const MISSING: String = "GAS_Engine: cue %s names a scene that will not load: %s"
 

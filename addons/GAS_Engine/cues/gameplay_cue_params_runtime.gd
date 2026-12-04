@@ -15,7 +15,7 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayCueParamsRuntime extends RefCounted
 
-## Wired alongside everything else in AbilitySystemComponent._wire_runtimes().
+## Wired alongside everything else in GameplayEntityComposition._wire().
 var effects: GameplayEffectRuntime = null
 
 

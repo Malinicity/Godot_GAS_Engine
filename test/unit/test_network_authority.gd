@@ -396,4 +396,10 @@ func test_disposing_the_component_lets_go_of_the_runtime() -> void:
 	asc.dispose()
 
 	assert_null(asc.network)
+	var id: GameplayNetEntityId = GameplayNetEntityId.of(1)
+	assert_null(server.registry.asc_for(id))
+	assert_eq(server.registry.entity_count(), 0)
+	var replacement: AbilitySystemComponent = _asc("Replacement")
+	assert_true(server.attach(replacement, id, OWNING_PEER))
+	assert_same(server.registry.asc_for(id), replacement)
 #endregion

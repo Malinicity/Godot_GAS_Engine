@@ -115,24 +115,32 @@ func _admit(request: Request, valid: bool) -> Receipt:
 ## Work submitted from callbacks belongs to the next flush. A recursive
 ## flush cannot drain it. A cleanup cancels the remaining epoch immediately.
 func flush(owner: AbilitySystemComponent, budget: int = FRAME_BUDGET) -> int:
-	if _closed or _flushing or not is_instance_valid(owner) or budget <= 0:
+	var target: GodotAbilityCommandTarget = GodotAbilityCommandTarget.new()
+	target.bind(owner)
+	return flush_to(target, budget)
+
+
+## Application execution depends on a typed port, not a scene node.
+func flush_to(target: GameplayCommandExecutionPort, budget: int = FRAME_BUDGET) -> int:
+	if _closed or _flushing or target == null or not target.is_available() or budget <= 0:
 		return 0
-	if _owner_id != 0 and owner.get_instance_id() != _owner_id:
+	var identity: int = target.entity_identity()
+	if identity == 0 or (_owner_id != 0 and identity != _owner_id):
 		return 0
-	_owner_id = owner.get_instance_id()
+	_owner_id = identity
 	_flushing = true
 	var epoch: int = _epoch
 	var count: int = mini(_waiting.size(), mini(budget, CAPACITY))
 	var executed: int = 0
 	while executed < count and epoch == _epoch and not _waiting.is_empty():
-		if not is_instance_valid(owner):
+		if not target.is_available() or target.entity_identity() != _owner_id:
 			cancel_pending()
 			break
 		if _waiting[0].due_at > _clock:
 			break
 		var request: Request = _waiting.pop_front()
 		_executing_sequence = request.receipt.sequence
-		_execute(request, owner)
+		_execute(request, target)
 		_record(request.receipt)
 		_executing_sequence = 0
 		executed += 1
@@ -140,25 +148,28 @@ func flush(owner: AbilitySystemComponent, budget: int = FRAME_BUDGET) -> int:
 	return executed
 
 
-static func _execute(request: Request, owner: AbilitySystemComponent) -> void:
+static func _execute(request: Request, target: GameplayCommandExecutionPort) -> void:
 	var receipt: Receipt = request.receipt
 	match request.kind:
 		Kind.ACTIVATE:
-			var result: GameplayAbilityActivationResult = owner.try_activate_ability_handle(request.handle)
+			var result: GameplayAbilityActivationResult = target.activate(request.handle)
+			if result == null:
+				receipt.status = Status.REFUSED
+				return
 			receipt.activation = result
 			receipt.status = Status.SUCCEEDED if result.is_ok() else Status.REFUSED
 			receipt.activation_id = result.activation_id
 		Kind.REMOVE:
-			var removed: bool = owner.remove_ability_handle(request.handle, request.removal)
+			var policy: GameplayCommandExecutionPort.Retirement = (
+				GameplayCommandExecutionPort.Retirement.AFTER_ACTIVE_END
+				if request.removal == AbilityRuntime.AbilityRemovalPolicy.AFTER_ACTIVE_END
+				else GameplayCommandExecutionPort.Retirement.IMMEDIATE
+			)
+			var removed: bool = target.retire(request.handle, policy)
 			receipt.status = Status.SUCCEEDED if removed else Status.REFUSED
 		Kind.SELF_EVENT:
-			var event: GameplayEventData = GameplayEventData.new()
-			event.event_tag = request.event_tag
-			event.magnitude = request.magnitude
-			event.instigator = owner.get_effect_target()
-			event.target = event.instigator
-			owner.send_gameplay_event(event)
-			receipt.status = Status.SUCCEEDED
+			var sent: bool = target.send_self_event(request.event_tag, request.magnitude)
+			receipt.status = Status.SUCCEEDED if sent else Status.REFUSED
 
 
 func pending_count() -> int:

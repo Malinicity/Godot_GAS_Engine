@@ -18,7 +18,7 @@ var attributes: GameplayAttributeRuntime = null
 var tags: GameplayTagRuntime = null
 
 ## Collaborators below are all wired alongside everything else in
-## AbilitySystemComponent._wire_runtimes().
+## GameplayEntityComposition._wire().
 ## Keeps a persistent contribution's LIVE-captured magnitude current.
 var live_magnitudes: GameplayLiveMagnitudeRegistry = GameplayLiveMagnitudeRegistry.new()
 ## Orchestrates a spec's GameplayEffectComponent hooks: preflight, prepare,
