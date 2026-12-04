@@ -10,7 +10,8 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name AbilityTagSemanticsRuntime extends RefCounted
 
-var owner_asc: AbilitySystemComponent = null
+var rules: GameplayAbilityRulePort = null
+var effects: GameplayEffectActiveRegistry = null
 var registry: GameplayAbilityGrantRegistry = null
 
 
@@ -46,9 +47,9 @@ func blocked_by_active_ability(spec: GameplayAbilitySpec) -> bool:
 		for from_table: GameplayTagQuery in _rows_about(other, true):
 			if from_table.matches_tags(candidate_tags):
 				return true
-	if owner_asc == null:
+	if effects == null:
 		return false
-	for active: ActiveGameplayEffect in owner_asc.effects.active_effects():
+	for active: ActiveGameplayEffect in effects.snapshot():
 		if active.inhibited:
 			continue
 		var block_query: GameplayTagQuery = active.get_effect_def().get_block_ability_tags_query()
@@ -132,11 +133,9 @@ func cancel_conflicting_abilities(spec: GameplayAbilitySpec) -> void:
 ## What the component's relationship table says a spec of this kind blocks, or
 ## cancels. Empty when there is no table, which is the ordinary case.
 func _rows_about(spec: GameplayAbilitySpec, blocking: bool) -> Array[GameplayTagQuery]:
-	if owner_asc == null or owner_asc.ability_tag_relationships == null:
+	if rules == null or not rules.is_available():
 		return [] as Array[GameplayTagQuery]
-	var carried: Array[StringName] = effective_ability_tags(spec)
-	var table: GameplayAbilityTagRelationships = owner_asc.ability_tag_relationships
-	return table.blocks_for(carried) if blocking else table.cancels_for(carried)
+	return rules.relationship_queries(effective_ability_tags(spec), blocking)
 #endregion
 
 
@@ -144,11 +143,10 @@ func _rows_about(spec: GameplayAbilitySpec, blocking: bool) -> Array[GameplayTag
 ## Granted/retired once per definition, never once per PER_EXECUTION
 ## instance - `grant` is the caller's own active_count 0<->1 transition.
 func set_activation_owned_tags(spec: GameplayAbilitySpec, grant: bool) -> void:
-	if owner_asc == null or spec == null or spec.definition == null:
+	if rules == null or spec == null or spec.definition == null:
 		return
 	for tag: StringName in spec.definition.activation_owned_tags:
-		if grant:
-			owner_asc.add_tag(tag)
-		else:
-			owner_asc.remove_tag(tag)
+		if rules == null or not rules.is_available():
+			break
+		rules.change_owned_tag(tag, grant)
 #endregion

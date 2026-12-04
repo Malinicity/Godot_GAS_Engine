@@ -3,7 +3,7 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name AbilityActivationGate extends RefCounted
 
-var owner_asc: AbilitySystemComponent = null
+var rules: GameplayAbilityRulePort = null
 var tags: GameplayTagRuntime = null
 var queries: AbilityQueryRuntime = null
 var tag_semantics: AbilityTagSemanticsRuntime = null
@@ -39,22 +39,21 @@ func activation_error(spec: GameplayAbilitySpec) -> GameplayAbilityActivationVer
 	var by_relationship: GameplayAbilityActivationVerdict.Code = _relationship_refusal(spec)
 	if by_relationship != GameplayAbilityActivationVerdict.Code.NONE:
 		return by_relationship
-	if owner_asc != null and not spec.definition.costs.is_empty():
-		# The same resolver commit_ability() uses - never disagrees.
-		var resolved: GameplayResolvedCost = GameplayAbilityCostResolver.resolve(
-			spec.definition.costs, owner_asc, spec.level
-		)
-		if resolved.status == GameplayResolvedCost.Status.INSUFFICIENT_RESOURCES:
+	if not spec.definition.costs.is_empty():
+		if rules == null or not rules.is_available():
+			return GameplayAbilityActivationVerdict.Code.INTERNAL_ERROR
+		var status: GameplayResolvedCost.Status = rules.cost_status(spec.definition.costs, spec.level)
+		if status == GameplayResolvedCost.Status.INSUFFICIENT_RESOURCES:
 			return GameplayAbilityActivationVerdict.Code.INSUFFICIENT_RESOURCES
-		if resolved.status != GameplayResolvedCost.Status.OK:
+		if status != GameplayResolvedCost.Status.OK:
 			return GameplayAbilityActivationVerdict.Code.INTERNAL_ERROR
 	return GameplayAbilityActivationVerdict.Code.NONE
 
 
 func _relationship_refusal(spec: GameplayAbilitySpec) -> GameplayAbilityActivationVerdict.Code:
-	if owner_asc == null or owner_asc.ability_tag_relationships == null:
+	if rules == null or not rules.is_available():
 		return GameplayAbilityActivationVerdict.Code.NONE
-	return owner_asc.ability_tag_relationships.verdict_for(
+	return rules.relationship_verdict(
 		AbilityTagSemanticsRuntime.effective_ability_tags(spec), tags
 	)
 

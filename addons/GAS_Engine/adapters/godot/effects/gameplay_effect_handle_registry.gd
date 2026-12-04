@@ -11,7 +11,9 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayEffectHandleRegistry extends RefCounted
 
-var owner_asc: AbilitySystemComponent = null
+var tags: GameplayTagRuntime = null
+var _owner_identity: int = 0
+var _closed: bool = false
 
 var _by_id: Dictionary[int, ActiveGameplayEffect] = {}
 var _next_id: int = 1
@@ -19,28 +21,28 @@ var _next_id: int = 1
 
 func new_handle() -> GameplayEffectHandle:
 	var handle: GameplayEffectHandle = GameplayEffectHandle.new()
-	handle.owner_instance_id = owner_asc.get_instance_id() if owner_asc != null else 0
+	if _closed or _owner_identity == 0:
+		return handle
+	handle.owner_instance_id = _owner_identity
 	handle.id = _next_id
 	_next_id += 1
 	return handle
 
 
 func register(active: ActiveGameplayEffect) -> void:
-	if active != null and active.handle != null:
+	if active != null and _owns(active.handle) and not _by_id.has(active.handle.id):
 		_by_id[active.handle.id] = active
 
 
 func forget(active: ActiveGameplayEffect) -> void:
-	if active != null and active.handle != null:
+	if active != null and _owns(active.handle) and resolve(active.handle) == active:
 		_by_id.erase(active.handle.id)
 
 
 ## Never resolves a handle from another ASC, even one that happens to share
 ## the same numeric id - owner_instance_id is checked first.
 func resolve(handle: GameplayEffectHandle) -> ActiveGameplayEffect:
-	if handle == null or not handle.is_valid() or owner_asc == null:
-		return null
-	if handle.owner_instance_id != owner_asc.get_instance_id():
+	if not _owns(handle):
 		return null
 	return _by_id.get(handle.id)
 
@@ -48,7 +50,7 @@ func resolve(handle: GameplayEffectHandle) -> ActiveGameplayEffect:
 func find(query: GameplayEffectQuery, active_effects: Array[ActiveGameplayEffect]) -> Array[ActiveGameplayEffect]:
 	var matched: Array[ActiveGameplayEffect] = []
 	for active: ActiveGameplayEffect in active_effects:
-		if query == null or query.matches(active, owner_asc):
+		if query == null or query.matches_with_tags(active, tags):
 			matched.append(active)
 	return matched
 
@@ -83,3 +85,19 @@ func turns_remaining(handle: GameplayEffectHandle) -> int:
 	if active.get_effect_def().policy != GameplayEffect.DurationPolicy.TURN_BASED:
 		return 0
 	return active.spec.remaining_turns
+
+
+func bind_owner(identity: int) -> void:
+	if not _closed and _owner_identity == 0:
+		_owner_identity = identity
+
+
+func _owns(handle: GameplayEffectHandle) -> bool:
+	return not _closed and handle != null and handle.is_valid() and handle.owner_instance_id == _owner_identity
+
+
+func close() -> void:
+	_closed = true
+	_owner_identity = 0
+	_by_id.clear()
+	tags = null

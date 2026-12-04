@@ -1,6 +1,6 @@
 # Runtime gap review
 
-Last full verified baseline: `5ef27f8b`. `fb9b29b8`: 211 self-tests, clean Godot import and GUT; full verifier stopped on one stale parity reference. That reference is repaired and HEX-010 synchronous lifecycle publication adapters are implemented; new full acceptance pending.
+Last full verified baseline: `e9423227` (212 gate self-tests, 15 parity receipts, clean Godot import/GUT, full verifier PASS). HEX-009/010 validated; HEX-002 scheduler, handle identity and rule-port migration pending local verification.
 
 The baseline log included 18 warnings and 18 errors from deliberately invalid inputs, bounded reentrancy, suppression, migration and filesystem failures. The tag registry also attempted a redundant rollback write on failure. The registry now stages the candidate and publishes only after successful persistence; the GUT runner refuses unhandled diagnostics, and negative tests assert their specific errors and warnings. Production diagnostics remain enabled. No Graph Core or new UI work is authorized.
 

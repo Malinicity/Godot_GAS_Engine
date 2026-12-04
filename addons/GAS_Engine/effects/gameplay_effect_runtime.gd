@@ -206,7 +206,7 @@ func _is_immune_to(spec: GameplayEffectSpec) -> bool:
 		if active.inhibited:
 			continue
 		var query: GameplayEffectQuery = active.get_effect_def().get_immunity_query()
-		if query != null and query.matches_incoming(spec, owner_asc):
+		if query != null and query.matches_incoming_with_tags(spec, tags):
 			return true
 	return false
 
@@ -432,7 +432,7 @@ func dispose() -> void:
 	live_magnitudes.owner_asc = null
 	live_magnitudes.attributes = null
 
-	handles.owner_asc = null
+	handles.close()
 
 	inhibition.owner_asc = null
 	inhibition.tags = null

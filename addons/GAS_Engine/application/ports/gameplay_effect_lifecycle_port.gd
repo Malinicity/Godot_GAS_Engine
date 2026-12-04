@@ -12,3 +12,7 @@ func remove_effect(
 
 func tick(_active: ActiveGameplayEffect) -> void:
 	pass
+
+
+func expire(_active: ActiveGameplayEffect) -> void:
+	pass

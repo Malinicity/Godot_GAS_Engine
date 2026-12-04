@@ -176,3 +176,18 @@ class HexagonalBoundaryTests(unittest.TestCase):
             with self.subTest(script=filename):
                 source = (ADDON / filename).read_text(encoding="utf-8")
                 self.assertIsNone(direct.search(mask_source(source)))
+
+
+    def test_scheduler_and_rule_collaborators_do_not_address_scene_facade(self) -> None:
+        for filename in (
+            "adapters/godot/effects/gameplay_effect_scheduler.gd",
+            "adapters/godot/effects/gameplay_effect_handle_registry.gd",
+            "adapters/godot/ability_activation_gate.gd",
+            "adapters/godot/abilities/ability_tag_semantics_runtime.gd",
+            "adapters/godot/godot_effect_lifecycle_commands.gd",
+        ):
+            with self.subTest(script=filename):
+                source = (ADDON / filename).read_text(encoding="utf-8")
+                self.assertFalse(identifiers(source) & {"AbilitySystemComponent", "owner_asc"})
+        scheduler = (ADDON / "adapters/godot/effects/gameplay_effect_scheduler.gd").read_text(encoding="utf-8")
+        self.assertNotIn("GameplayEffectRuntime", identifiers(scheduler))

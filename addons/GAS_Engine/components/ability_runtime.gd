@@ -33,6 +33,7 @@ enum AbilityRemovalPolicy {
 
 var owner_asc: AbilitySystemComponent = null
 var tags: GameplayTagRuntime = null
+var active_effect_membership: GameplayEffectActiveRegistry = null
 var tasks: AbilityTaskRuntime = AbilityTaskRuntime.new()
 
 ## How a spec's instancing policy turns into a running Node.
@@ -288,7 +289,8 @@ func dispose() -> void:
 		instancing.retirement_ready.disconnect(owner_asc.remove_ability_handle)
 	instancing.owner_asc = null
 	instancing.registry = null
-	tag_semantics.owner_asc = null
+	tag_semantics.rules = null
+	tag_semantics.effects = null
 
 	policies.unbind()
 	policies.lifecycle = null
@@ -300,7 +302,7 @@ func dispose() -> void:
 	lifecycle.registry = null
 	lifecycle.gate = null
 	lifecycle.instancing = null
-	gate.owner_asc = null
+	gate.rules = null
 	gate.tags = null
 	gate.queries = null
 	gate.tag_semantics = null
@@ -308,6 +310,7 @@ func dispose() -> void:
 
 	owner_asc = null
 	tags = null
+	active_effect_membership = null
 #endregion
 
 
@@ -451,9 +454,9 @@ static func get_cooldown_tags(spec: GameplayAbilitySpec) -> Array[StringName]:
 
 ## See AbilityCooldownRuntime.get_ability_cooldown_state().
 func get_ability_cooldown_state(handle: GameplayAbilityHandle) -> AbilityCooldownState:
-	if owner_asc == null:
+	if active_effect_membership == null:
 		return AbilityCooldownState.new()
-	return cooldowns.get_ability_cooldown_state(get_spec(handle), tags, owner_asc.effects.live_active_effects())
+	return cooldowns.get_ability_cooldown_state(get_spec(handle), tags, active_effect_membership.live_view())
 #endregion
 
 

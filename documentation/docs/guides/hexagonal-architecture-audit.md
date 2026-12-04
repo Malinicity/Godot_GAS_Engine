@@ -5,15 +5,15 @@ Baseline: `81c6cba654e80cf7bdf3f9eb4dc5d398b3c312c6`, verified locally (148 scri
 | Finding | Evidence at baseline | Disposition |
 | --- | --- | --- |
 | HEX-001 composition inside ASC | ASC constructs runtimes and wires collaborators in _wire_runtimes | Extracted composition root |
-| HEX-002 inverse dependencies | AbilityRuntime, GameplayEffectRuntime and event runtime hold ASC references | Open; staged migration |
+| HEX-002 inverse dependencies | AbilityRuntime, GameplayEffectRuntime and event runtime hold ASC references | Open: scheduler, handle registry, rule access and cooldown cross-runtime lookup inverted; remaining legacy runtime contracts require migration |
 | HEX-003 cycles | Ability/effect collaborators store back-references and depend on explicit disposal | Closed for twelve identified direct collaborator reverse edges; full local verifier PASS on 345f6e52 |
 | HEX-004 domain I/O | GameplayTagRuntime resolves redirects through generated-file reader | Canonical tag count state separated |
 | HEX-005 command execution | Queue _execute directly addresses ASC | Typed output port and Godot target; compatibility flush remains |
 | HEX-006 lifecycle in facade | _ready, _process, cleanup and dispose own wiring and teardown | Moved to composition root |
 | HEX-007 non-value contracts | Activation result retains running instance | Value receipt separated from legacy scene lookup; verified on 5ef27f8b |
 | HEX-008 network ownership | ASC disposal clears pointer without forgetting registry entry | Route disposal through network detach |
-| HEX-009 mixed directories | Existing feature folders mix domain, application and adapters | Relocated 33 implementations; Godot and GUT PASS on fb9b29b8; stale parity path repaired; full acceptance pending |
-| HEX-010 publication order | Direct signal emission inside effect and ability collaborators | Synchronous Godot lifecycle publication adapters extracted; full acceptance pending; shared transactions remain GAP-08 |
+| HEX-009 mixed directories | Existing feature folders mix domain, application and adapters | Relocated 33 implementations; full verifier PASS on e9423227, pinned compatibility paths documented |
+| HEX-010 publication order | Direct signal emission inside effect and ability collaborators | Synchronous Godot lifecycle publication adapters validated on e9423227; shared transactions remain GAP-08 |
 
 ## Physical boundaries established
 
@@ -106,3 +106,9 @@ Remaining feature folders contain compatibility-facing Resources, Nodes and mixe
 The local verifier on `fb9b29b8dc5acd3c450272b3a666df20af3dbc5d` reports 211 gate self-tests, sealed policy, Godot import and GUT PASS. Full verification stopped at parity: GATE_F6_1 named the pre-relocation ability tag semantics script. The reference now names the same existing cancel_matching_query implementation at its new location. All 305 references across the 15 parity documents were checked for existing paths; this was the only missing path. The old test claims and sealed policy are unchanged. Later gates still need to execute.
 
 HEX-010 extracts synchronous ability and effect publication adapters from the lifecycle, commit, application, stacking, inhibition, live magnitude, periodic execution, ordinary removal, cleanup and purge commit paths. It preserves the order of existing notifications and the explicit post-publication reentrancy checks. The paired removal signals share one implementation and the second emission rechecks scene-owner validity. Attribute recomposition and staged purge attribute notifications share the same adapter. No deferred signals or new event bus: activation observers must be able to cancel before the authored body executes, and effect-removal observers must read the original receipts before disposal. The new GUT test covers registered membership at addition, absent membership at removal, signal order and retained receipts. The lexical dependency self-test forbids direct owner ASC signal emission from migrated collaborators. Existing ASC facade signals, task-local signals, network signals and cue playback remain at their boundaries. This is extraction of the output boundary, not a claim of globally atomic transactions or full inversion of all use cases; those remain GAP-08 and HEX-002. Current local acceptance pending. No Graph Core or UI changes.
+
+## HEX-002: scheduler, identity and ability-rule dependencies
+
+The full local verifier on `e9423227967916b2dfb7e11449fc2ed83ec682b0` passed 212 self-tests, 15 parity receipts, zero blocking findings, current import and GUT, and git diff check. HEX-009 and HEX-010 are validated for their documented scope.
+
+This batch injects membership and typed lifecycle commands into the scheduler, removes the ASC lookup from the command adapter (weak runtime binding), and releases scheduler diagnostics at reset/disposal. The effect handle registry binds scalar entity identity, rejects foreign/replacement rows and closes terminally; query matching uses explicit tag state while public ASC-taking wrappers remain. The ability gate and tag semantics use a typed rule port and the shared active-effect membership; cooldown inspection no longer traverses ASC.effects. Composition owns injection and retirement. Contract tests exercise scheduling with a fake port, weak coordinator ownership and foreign handle rejection. Existing scene-facing signatures and synchronous callback order remain; internal scheduler.effects is replaced by membership/commands. The legacy resource definitions, effect evaluator/components, ability execution/instantiation, cue/attribute publication, prediction and networking still contain concrete engine-facing dependencies. This is not full transitive closure of HEX-002. No graph/UI work.

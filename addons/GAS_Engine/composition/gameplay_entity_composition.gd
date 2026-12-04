@@ -20,6 +20,7 @@ var _command_target: GodotAbilityCommandTarget = GodotAbilityCommandTarget.new()
 var _event_delivery: GodotGameplayEventDelivery = GodotGameplayEventDelivery.new()
 var _chain_delivery: GodotEffectChainDelivery = GodotEffectChainDelivery.new()
 var _effect_commands: GodotEffectLifecycleCommands = GodotEffectLifecycleCommands.new()
+var _ability_rules: GodotAbilityRules = GodotAbilityRules.new()
 var _wired: bool = false
 var _disposed: bool = false
 var _resetting: bool = false
@@ -47,8 +48,9 @@ func _wire(owner: AbilitySystemComponent) -> void:
 	effects.tags = tags
 	effects.live_magnitudes.owner_asc = owner
 	effects.live_magnitudes.attributes = attributes
-	effects.handles.owner_asc = owner
-	_effect_commands.bind(owner)
+	effects.handles.bind_owner(owner.get_instance_id())
+	effects.handles.tags = tags
+	_effect_commands.bind(effects)
 	effects.operations.owner_asc = owner
 	effects.operations.attributes = attributes
 	effects.operations.refusal_log = effects.refusal_log
@@ -75,18 +77,22 @@ func _wire(owner: AbilitySystemComponent) -> void:
 	effects.cue_params.attributes = attributes
 	effects.cue_params.tags = tags
 
-	scheduler.effects = effects
+	scheduler.membership = effects.membership
+	scheduler.commands = _effect_commands
 
 	ability_runtime.owner_asc = owner
 	ability_runtime.grants.bind_owner(owner.get_instance_id())
 	ability_runtime.tags = tags
+	ability_runtime.active_effect_membership = effects.membership
+	_ability_rules.bind(owner)
 	ability_runtime.tasks.owner_asc = owner
 	ability_runtime.instancing.owner_asc = owner
 	ability_runtime.instancing.registry = ability_runtime.grants
 	ability_runtime.instancing.retirement_ready.connect(owner.remove_ability_handle)
-	ability_runtime.tag_semantics.owner_asc = owner
+	ability_runtime.tag_semantics.rules = _ability_rules
+	ability_runtime.tag_semantics.effects = effects.membership
 	ability_runtime.tag_semantics.registry = ability_runtime.grants
-	ability_runtime.gate.owner_asc = owner
+	ability_runtime.gate.rules = _ability_rules
 	ability_runtime.gate.tags = tags
 	ability_runtime.gate.queries = ability_runtime.queries
 	ability_runtime.gate.tag_semantics = ability_runtime.tag_semantics
@@ -138,6 +144,7 @@ func _reset() -> void:
 	command_queue.cancel_pending()
 	ability_runtime.abort_all(GameplayAbilityTask.CancelReason.ASC_CLEANUP)
 	effects.cleanup()
+	scheduler.reset_diagnostics()
 	ability_runtime.clear()
 	tags.clear_all()
 	attributes.clear_contributions()
@@ -158,12 +165,13 @@ func dispose(owner: AbilitySystemComponent) -> void:
 	_reset()
 	debug_channel.stop()
 
-	scheduler.effects = null
+	scheduler.dispose()
 
 	_event_delivery.bind(null)
 	events.delivery = null
 
 	ability_runtime.dispose()
+	_ability_rules.bind(null)
 	effects.dispose()
 	_chain_delivery.bind(null)
 	_effect_commands.bind(null)

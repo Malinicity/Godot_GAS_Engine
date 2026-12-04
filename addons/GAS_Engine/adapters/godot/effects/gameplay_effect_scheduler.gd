@@ -20,7 +20,8 @@ class_name GameplayEffectScheduler extends RefCounted
 ## in a single frame and freeze the game.
 const MAX_PERIODIC_CATCH_UP_TICKS_PER_FRAME: int = 64
 
-var effects: GameplayEffectRuntime = null
+var membership: GameplayEffectActiveRegistry = null
+var commands: GameplayEffectLifecyclePort = null
 
 ## Effects that reported a backlog last update, so the diagnostic is emitted
 ## once per effect rather than once per frame for as long as it lasts.
@@ -36,22 +37,23 @@ func advance_time(delta: float) -> void:
 	if not is_finite(delta) or delta < 0.0:
 		push_error("GAS_Engine: refused a non-finite or negative delta of " + str(delta))
 		return
-	if effects == null:
+	if membership == null or commands == null:
 		return
 
 	# Snapshot identities. A callback may remove an earlier element, remove
 	# itself, or add a new effect. Each identity present at the beginning is
 	# considered at most once; new effects begin on the next update.
-	var snapshot: Array[ActiveGameplayEffect] = effects.active_effects()
+	var snapshot: Array[ActiveGameplayEffect] = membership.snapshot()
 	for index: int in range(snapshot.size() - 1, -1, -1):
 		var active: ActiveGameplayEffect = snapshot[index]
-		if not effects.contains_active(active):
+		if not _contains(active):
 			continue
 		_advance_one(active, delta)
+	_prune_backlog()
 
 
 func _advance_one(active: ActiveGameplayEffect, delta: float) -> void:
-	if not effects.contains_active(active):
+	if not _contains(active):
 		return
 
 	var definition: GameplayEffect = active.get_effect_def()
@@ -69,7 +71,7 @@ func _advance_one(active: ActiveGameplayEffect, delta: float) -> void:
 		tick_delta = minf(delta, maxf(active.time_remaining, 0.0))
 
 	var backlog: int = _pay_ticks(active, tick_delta)
-	if not effects.contains_active(active):
+	if not _contains(active):
 		return
 
 	if policy != GameplayEffect.DurationPolicy.DURATION:
@@ -82,13 +84,13 @@ func _advance_one(active: ActiveGameplayEffect, delta: float) -> void:
 	# only long enough to pay that already-created debt. Later updates pass a
 	# zero tick horizon, so no post-expiry tick can be invented.
 	if active.time_remaining <= 0.0 and backlog <= 0:
-		effects.expire(active)
+		commands.expire(active)
 
 
 ## Run the ticks this effect owes, up to the per-update cap. Returns only debt
 ## that was already due inside the logical lifetime.
 func _pay_ticks(active: ActiveGameplayEffect, delta: float) -> int:
-	if not effects.contains_active(active):
+	if not _contains(active):
 		return 0
 
 	if not active.is_periodic():
@@ -107,16 +109,16 @@ func _pay_ticks(active: ActiveGameplayEffect, delta: float) -> int:
 	var paid: int = 0
 
 	for _tick: int in payable:
-		if not effects.contains_active(active):
+		if not _contains(active):
 			return 0
 		if active.inhibited:
 			_skip_ticks_while_inhibited(active, owed - paid)
 			return 0
 
-		effects.run_periodic_tick(active)
+		commands.tick(active)
 
 		# The callback may remove/inhibit this effect.
-		if not effects.contains_active(active):
+		if not _contains(active):
 			return 0
 
 		active.consume_ticks(1)
@@ -162,23 +164,26 @@ func _diagnose_backlog(active: ActiveGameplayEffect, backlog: int) -> void:
 ##
 ## Called by an external turn manager, never by the frame loop.
 func advance_turn(turns: int = 1) -> void:
-	if turns <= 0 or effects == null:
+	if turns <= 0 or membership == null or commands == null:
 		return
 	for _turn: int in turns:
+		if membership == null or commands == null:
+			break
 		_advance_single_turn()
+	_prune_backlog()
 
 
 func _advance_single_turn() -> void:
-	var snapshot: Array[ActiveGameplayEffect] = effects.active_effects()
+	var snapshot: Array[ActiveGameplayEffect] = membership.snapshot()
 	for index: int in range(snapshot.size() - 1, -1, -1):
 		var active: ActiveGameplayEffect = snapshot[index]
-		if not effects.contains_active(active):
+		if not _contains(active):
 			continue
 		_advance_one_turn(active)
 
 
 func _advance_one_turn(active: ActiveGameplayEffect) -> void:
-	if not effects.contains_active(active):
+	if not _contains(active):
 		return
 
 	var effect: GameplayEffect = active.get_effect_def()
@@ -187,23 +192,44 @@ func _advance_one_turn(active: ActiveGameplayEffect) -> void:
 
 	# tick_on_turn_start=true means before consuming the turn.
 	if active.is_periodic() and effect.tick_on_turn_start and not active.inhibited:
-		effects.run_periodic_tick(active)
-		if not effects.contains_active(active):
+		commands.tick(active)
+		if not _contains(active):
 			return
 		active.consume_ticks(1)
 
 	active.spec.remaining_turns -= 1
 
-	if not effects.contains_active(active):
+	if not _contains(active):
 		return
 
 	# tick_on_turn_start=false is explicitly the end-of-turn tick.
 	if active.is_periodic() and not effect.tick_on_turn_start and not active.inhibited:
-		effects.run_periodic_tick(active)
-		if not effects.contains_active(active):
+		commands.tick(active)
+		if not _contains(active):
 			return
 		active.consume_ticks(1)
 
 	if active.spec.remaining_turns <= 0:
-		effects.expire(active)
+		commands.expire(active)
 #endregion
+
+
+## A callback can retire the entity between two ticks.
+func _contains(active: ActiveGameplayEffect) -> bool:
+	return membership != null and commands != null and membership.contains(active)
+
+
+func _prune_backlog() -> void:
+	for index: int in range(_reported_backlog.size() - 1, -1, -1):
+		if not _contains(_reported_backlog[index]):
+			_reported_backlog.remove_at(index)
+
+
+func reset_diagnostics() -> void:
+	_reported_backlog.clear()
+
+
+func dispose() -> void:
+	reset_diagnostics()
+	membership = null
+	commands = null
