@@ -134,7 +134,8 @@ func cancel_conflicting_abilities(spec: GameplayAbilitySpec) -> void:
 ## cancels. Empty when there is no table, which is the ordinary case.
 func _rows_about(spec: GameplayAbilitySpec, blocking: bool) -> Array[GameplayTagQuery]:
 	if rules == null or not rules.is_available():
-		return [] as Array[GameplayTagQuery]
+		var empty: Array[GameplayTagQuery] = []
+		return empty
 	return rules.relationship_queries(effective_ability_tags(spec), blocking)
 #endregion
 
@@ -145,8 +146,10 @@ func _rows_about(spec: GameplayAbilitySpec, blocking: bool) -> Array[GameplayTag
 func set_activation_owned_tags(spec: GameplayAbilitySpec, grant: bool) -> void:
 	if rules == null or spec == null or spec.definition == null:
 		return
+	# Reacquire the port after each change: publication can dispose the owner.
 	for tag: StringName in spec.definition.activation_owned_tags:
-		if rules == null or not rules.is_available():
+		var port: GameplayOwnedTagPort = rules
+		if port == null or not port.is_available():
 			break
-		rules.change_owned_tag(tag, grant)
+		port.change_owned_tag(tag, grant)
 #endregion

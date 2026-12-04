@@ -2,11 +2,8 @@
 ## The gate and tag semantics need no concrete scene facade.
 ## @meta_addon: GAS_Engine
 ## @meta_license: GAS_Engine Community Use License 1.0
-class_name GameplayAbilityRulePort extends RefCounted
+class_name GameplayAbilityRulePort extends GameplayOwnedTagPort
 
-
-func is_available() -> bool:
-	return false
 
 
 func relationship_verdict(_carried: Array[StringName], _held: GameplayTagRuntime) -> GameplayAbilityActivationVerdict.Code:
@@ -14,12 +11,10 @@ func relationship_verdict(_carried: Array[StringName], _held: GameplayTagRuntime
 
 
 func relationship_queries(_carried: Array[StringName], _blocking: bool) -> Array[GameplayTagQuery]:
-	return [] as Array[GameplayTagQuery]
+	var empty: Array[GameplayTagQuery] = []
+	return empty
 
 
 func cost_status(_costs: Array[GameplayAbilityCost], _level: float) -> GameplayResolvedCost.Status:
 	return GameplayResolvedCost.Status.INVALID_DEFINITION
 
-
-func change_owned_tag(_tag: StringName, _grant: bool) -> void:
-	pass

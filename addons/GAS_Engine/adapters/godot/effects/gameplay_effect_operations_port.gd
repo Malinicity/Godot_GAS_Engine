@@ -1,17 +1,13 @@
 ## Effect evaluation and committed outputs; no concrete entity lookup.
 ## @meta_addon: GAS_Engine
 ## @meta_license: GAS_Engine Community Use License 1.0
-class_name GameplayEffectOperationsPort extends GameplayPurgePublicationPort
-
-
-func is_available() -> bool:
-	return false
+class_name GameplayEffectOperationsPort extends GameplayEffectStatePublicationPort
 
 
 static func mode_for(spec: GameplayEffectSpec) -> GameplayEffectEvaluator.Mode:
-	if spec.effect_def.policy == GameplayEffect.DurationPolicy.INSTANT or spec.period > 0.0:
-		return GameplayEffectEvaluator.Mode.BASE_MUTATION
-	return GameplayEffectEvaluator.Mode.CONTRIBUTION
+	return int(GameplayEffectWritePolicy.mode_for(
+		int(spec.effect_def.policy) as GameplayEffectTimingState.Policy, spec.period
+	)) as GameplayEffectEvaluator.Mode
 
 
 func build_request(_spec: GameplayEffectSpec) -> GameplayEffectComponentApplyRequest:
@@ -85,15 +81,7 @@ func publish_executed(_spec: GameplayEffectSpec, _active: ActiveGameplayEffect) 
 	pass
 
 
-func publish_stack_changed(_handle: GameplayEffectHandle, _before: int, _after: int) -> void:
-	pass
-
-
 func publish_refreshed(_active: ActiveGameplayEffect) -> void:
-	pass
-
-
-func publish_overflow(_handle: GameplayEffectHandle) -> void:
 	pass
 
 
@@ -105,21 +93,9 @@ func publish_tag_change(_tag: StringName, _change: GameplayTagRuntime.Change, _c
 	pass
 
 
-func publish_inhibition(_handle: GameplayEffectHandle, _inhibited: bool) -> void:
-	pass
-
-
-func publish_requirement_cycle(_handle: GameplayEffectHandle) -> void:
-	pass
-
-
 func attach_cues(_active: ActiveGameplayEffect) -> void:
 	pass
 
 
 func detach_cues(active: ActiveGameplayEffect) -> void:
 	active.persistent_cue_handles.clear()
-
-
-func dispose() -> void:
-	pass

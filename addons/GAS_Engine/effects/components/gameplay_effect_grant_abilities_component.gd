@@ -66,18 +66,14 @@ func _discard_all(state: GameplayEffectGrantAbilitiesState, target: GameplayEffe
 		target.discard_grant(prepared)
 
 
-## Frees a still-unconsumed probe directly rather than through
-## `discard_prepared_grant()` - this hook is not handed the ability runtime
-## that call needs, and freeing a never-treed probe is exactly what it does.
+## Resolve each unused preparation through its single disposal path.
 func discard_prepared(state: GameplayEffectComponentState) -> void:
 	var grant_state: GameplayEffectGrantAbilitiesState = state as GameplayEffectGrantAbilitiesState
 	if grant_state == null:
 		return
 	for prepared: PreparedAbilityGrant in grant_state.prepared_grants:
-		if prepared != null and not prepared.consumed:
-			prepared.consumed = true
-			if prepared.probe != null:
-				prepared.probe.free()
+		if prepared != null:
+			prepared.discard()
 
 
 func on_effect_applied(context: GameplayEffectComponentRuntimeContext) -> void:
@@ -118,10 +114,8 @@ func _unwind_finalization_failure(
 		target.retire_grant(handle)
 	for i: int in range(failed_at, state.prepared_grants.size()):
 		var prepared: PreparedAbilityGrant = state.prepared_grants[i]
-		if prepared != null and not prepared.consumed:
-			prepared.consumed = true
-			if prepared.probe != null:
-				prepared.probe.free()
+		if prepared != null:
+			prepared.discard()
 	target.retire_failed_effect(context.active_effect)
 
 

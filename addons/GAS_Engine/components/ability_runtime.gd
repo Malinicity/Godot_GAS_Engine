@@ -68,7 +68,7 @@ func prepare_ability_grant(
 
 ## Registers a validated preparation. Refuses a null/consumed/invalid one, without freeing anything.
 func commit_prepared_grant(prepared: PreparedAbilityGrant) -> GameplayAbilityHandle:
-	if prepared == null or prepared.consumed or not prepared.validation.is_ok():
+	if prepared == null or not prepared.can_commit():
 		return GameplayAbilityHandle.new()
 
 	var handle: GameplayAbilityHandle = grants.issue_handle()
@@ -110,11 +110,8 @@ func commit_prepared_grant(prepared: PreparedAbilityGrant) -> GameplayAbilityHan
 
 ## Free what a preparation instantiated, if never committed. Idempotent.
 func discard_prepared_grant(prepared: PreparedAbilityGrant) -> void:
-	if prepared == null or prepared.consumed:
-		return
-	prepared.consumed = true
-	if prepared.probe != null:
-		prepared.probe.free()
+	if prepared != null:
+		prepared.discard()
 
 
 ## Prepare, then commit if that succeeded, else an invalid handle. No other

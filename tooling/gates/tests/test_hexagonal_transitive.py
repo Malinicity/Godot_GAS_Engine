@@ -198,3 +198,36 @@ class HexagonalTransitiveTests(unittest.TestCase):
         self.assertIn("_membership.index as GameplayEffectActiveIndex", adapter)
         native = (ADDON / "effects/active_gameplay_effect.gd").read_text(encoding="utf-8")
         self.assertNotRegex(mask_source(native), r"\bvar\s+application_order\s*:")
+
+
+    def test_all_domain_and_application_roots_have_no_native_route(self) -> None:
+        from hexagonal_dependency_report import graph_of, native_path
+        graph = graph_of(ADDON)
+        roots = [path for path in graph if path.startswith(("domain/", "application/"))]
+        self.assertTrue(roots)
+        for path in roots:
+            with self.subTest(script=path):
+                self.assertEqual(native_path(graph, path), [], path)
+
+    def test_remaining_native_bridges_keep_typed_contracts_and_use_inner_policies(self) -> None:
+        bridges = {
+            "adapters/godot/abilities/gameplay_ability_instancing_port.gd": "GameplayGrantLifecyclePort",
+            "adapters/godot/abilities/gameplay_ability_rule_port.gd": "GameplayOwnedTagPort",
+            "adapters/godot/effects/gameplay_effect_component_target_port.gd": "GameplayEffectGrantRetirementPort",
+            "adapters/godot/effects/gameplay_effect_evaluation_port.gd": "GameplayEffectReadEnvironment",
+            "adapters/godot/effects/gameplay_effect_operations_port.gd": "GameplayEffectStatePublicationPort",
+        }
+        for path, parent in bridges.items():
+            source = (ADDON / path).read_text(encoding="utf-8")
+            self.assertIn("extends " + parent, source)
+            previous = ADDON / "application/ports" / Path(path).name
+            self.assertFalse(previous.exists())
+            self.assertTrue((ADDON / (path + ".uid")).is_file())
+        component = (ADDON / "effects/gameplay_effect_component_runtime.gd").read_text(encoding="utf-8")
+        self.assertIn("GameplayComponentPreparation.prepare(session)", component)
+        self.assertIn("GameplayComponentPreparation.discard(session)", component)
+        self.assertIn("extends GameplayComponentPreparationPort", component)
+        instancing = (ADDON / "adapters/godot/abilities/ability_instancing_runtime.gd").read_text(encoding="utf-8")
+        self.assertIn("begin_retirement(spec)", instancing)
+        self.assertIn("notify_if_retired(spec)", instancing)
+        self.assertIn("GameplayGrantPolicy.accepts_source(", instancing)

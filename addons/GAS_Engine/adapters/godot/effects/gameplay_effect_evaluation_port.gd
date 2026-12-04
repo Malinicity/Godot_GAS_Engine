@@ -1,11 +1,8 @@
 ## Evaluation-side contract for authored calculations and execute-hook context.
 ## @meta_addon: GAS_Engine
 ## @meta_license: GAS_Engine Community Use License 1.0
-class_name GameplayEffectEvaluationPort extends RefCounted
+class_name GameplayEffectEvaluationPort extends GameplayEffectReadEnvironment
 
-
-func target_reads() -> GameplayEvaluationReadPort:
-	return GameplayEvaluationReadPort.new()
 
 
 func magnitudes(spec: GameplayEffectSpec) -> GameplayMagnitudeContext:

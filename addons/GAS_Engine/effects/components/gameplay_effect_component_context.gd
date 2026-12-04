@@ -1,13 +1,12 @@
 ## Shared component callback identity and compatibility context.
 ## @meta_addon: GAS_Engine
 ## @meta_license: GAS_Engine Community Use License 1.0
-class_name GameplayEffectComponentContext extends RefCounted
+class_name GameplayEffectComponentContext extends GameplayComponentContextState
 
 var spec: GameplayEffectSpec = null
 var active_effect: ActiveGameplayEffect = null
 var target_asc: AbilitySystemComponent = null
 var target_port: GameplayEffectComponentTargetPort = null
-var component_index: int = -1
 var component_state: GameplayEffectComponentState = null
 
 

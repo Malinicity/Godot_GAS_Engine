@@ -31,7 +31,10 @@ class_name GameplayEffectEvaluator extends RefCounted
 ## BASE_MUTATION covers INSTANT and PERIODIC: the modifiers transform the
 ## durable value once and leave nothing behind. CONTRIBUTION covers DURATION and
 ## INFINITE: the modifiers join the aggregator and are removed with the effect.
-enum Mode { BASE_MUTATION, CONTRIBUTION }
+enum Mode {
+	BASE_MUTATION = GameplayEffectWritePolicy.Mode.BASE_MUTATION,
+	CONTRIBUTION = GameplayEffectWritePolicy.Mode.CONTRIBUTION,
+}
 
 
 ## The inputs one evaluation needs, as one typed value.

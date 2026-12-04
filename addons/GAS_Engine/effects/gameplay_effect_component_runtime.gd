@@ -64,27 +64,42 @@ func prepare_all(
 ) -> bool:
 	if request.spec == null or request.spec.effect_def == null:
 		return true
-	var components: Array[GameplayEffectComponent] = request.spec.effect_def.components
-	for component: GameplayEffectComponent in components:
+	var session: PreparationSession = PreparationSession.new()
+	session.request = request
+	session.components = request.spec.effect_def.components
+	session.states = states
+	return GameplayComponentPreparation.prepare(session)
+
+
+class PreparationSession extends GameplayComponentPreparationPort:
+	var request: GameplayEffectComponentApplyRequest = null
+	var components: Array[GameplayEffectComponent] = []
+	var states: Array[GameplayEffectComponentState] = []
+
+	func count() -> int:
+		return components.size()
+
+	func prepare_at(index: int) -> bool:
+		var component: GameplayEffectComponent = components[index]
 		if component == null:
 			states.append(null)
-			continue
+			return true
 		var prepared: GameplayEffectComponentPreparationResult = component.prepare_application(request)
 		if not prepared.is_ok():
-			_discard(components, states)
-			states.clear()
 			return false
 		states.append(prepared.state)
-	return true
+		return true
 
-
-func _discard(
-	components: Array[GameplayEffectComponent], states: Array[GameplayEffectComponentState]
-) -> void:
-	for index: int in range(states.size() - 1, -1, -1):
+	func discard_at(index: int) -> void:
 		var component: GameplayEffectComponent = components[index]
 		if component != null:
 			component.discard_prepared(states[index])
+
+	func prepared_count() -> int:
+		return states.size()
+
+	func clear_prepared() -> void:
+		states.clear()
 
 
 ## Discard every state prepare_all() built for `spec`, in reverse order -
@@ -94,7 +109,10 @@ func _discard(
 func discard_for(spec: GameplayEffectSpec) -> void:
 	if spec == null or spec.effect_def == null:
 		return
-	_discard(spec.effect_def.components, spec.prepared_component_states())
+	var session: PreparationSession = PreparationSession.new()
+	session.components = spec.effect_def.components
+	session.states = spec.prepared_component_states()
+	GameplayComponentPreparation.discard(session)
 	spec.set_prepared_component_states([])
 #endregion
 

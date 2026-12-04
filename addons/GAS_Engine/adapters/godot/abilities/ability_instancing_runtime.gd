@@ -49,19 +49,20 @@ func prepare_grant(
 
 
 static func _valid_policy(definition: GameplayAbilityDefinitionSnapshot) -> bool:
-	if (
-		definition.activation_policy == GameplayAbility.ActivationPolicy.PASSIVE
-		and definition.instancing_policy == GameplayAbility.InstancingPolicy.PER_EXECUTION
+	if not GameplayGrantPolicy.accepts_instancing(
+		definition.activation_policy == GameplayAbility.ActivationPolicy.PASSIVE,
+		definition.instancing_policy == GameplayAbility.InstancingPolicy.PER_EXECUTION
 	):
 		return false
-	# Networked code definitions need a stable path shared by every peer.
-	if definition.ability_scene == null and (
+	var networked: bool = (
 		definition.net_execution_policy != GameplayAbility.NetExecutionPolicy.LOCAL_ONLY
 		or definition.replication_policy != GameplayAbility.ReplicationPolicy.REPLICATE_NO
 		or definition.replicate_input_directly
-	):
-		return definition.ability_script != null and not definition.ability_script.resource_path.is_empty()
-	return true
+	)
+	return GameplayGrantPolicy.accepts_source(
+		definition.ability_scene != null, networked,
+		definition.ability_script != null and not definition.ability_script.resource_path.is_empty()
+	)
 
 
 static func _instantiate_source(scene: PackedScene, script: GDScript) -> Node:
@@ -151,12 +152,8 @@ func release_execution_instance(spec: GameplayAbilitySpec, ability: GameplayAbil
 ## immediately if none is - the Task 14 ability-grant removal policy that
 ## lets a running cast finish instead of being cut off.
 func mark_pending_removal(spec: GameplayAbilitySpec) -> void:
-	if spec == null:
+	if not begin_retirement(spec):
 		return
-	if spec.active_count <= 0:
-		retirement_ready.emit(spec.handle)
-		return
-	spec.pending_remove = true
 	var callback: Callable = _on_pending_removal_instance_ended.bind(spec)
 	for instance: GameplayAbility in _running_instances(spec):
 		if not instance.ability_ended.is_connected(callback):
@@ -171,8 +168,7 @@ func _running_instances(spec: GameplayAbilitySpec) -> Array[GameplayAbility]:
 
 
 func _on_pending_removal_instance_ended(_was_cancelled: bool, spec: GameplayAbilitySpec) -> void:
-	if spec.pending_remove and spec.active_count <= 0 and registry != null and registry.resolve(spec.handle) == spec:
-		retirement_ready.emit(spec.handle)
+	notify_if_retired(spec)
 #endregion
 
 

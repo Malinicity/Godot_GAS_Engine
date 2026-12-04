@@ -1,11 +1,7 @@
 ## Ability source and instance lifecycle port. Native scene operations are adapter responsibilities.
 ## @meta_addon: GAS_Engine
 ## @meta_license: GAS_Engine Community Use License 1.0
-class_name GameplayAbilityInstancingPort extends RefCounted
-
-signal retirement_ready(handle: GameplayAbilityHandle)
-
-var registry: GameplayAbilityGrantRegistry = null
+class_name GameplayAbilityInstancingPort extends GameplayGrantLifecyclePort
 
 
 func prepare_grant(
@@ -35,9 +31,6 @@ func deliver_input(_instance: GameplayAbility, _pressed: bool, _execution: bool)
 func mark_pending_removal(_spec: GameplayAbilitySpec) -> void:
 	pass
 
-
-func dispose() -> void:
-	registry = null
 
 
 func owns_instance(_instance: GameplayAbility) -> bool:

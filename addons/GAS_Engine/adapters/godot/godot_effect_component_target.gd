@@ -29,10 +29,8 @@ func prepare_grant(
 func discard_grant(prepared: PreparedAbilityGrant) -> void:
 	if is_available():
 		_owner.ability_runtime.discard_prepared_grant(prepared)
-	elif prepared != null and not prepared.consumed:
-		prepared.consumed = true
-		if is_instance_valid(prepared.probe):
-			prepared.probe.free()
+	elif prepared != null:
+		prepared.discard()
 
 
 func commit_grant(prepared: PreparedAbilityGrant) -> GameplayAbilityHandle:

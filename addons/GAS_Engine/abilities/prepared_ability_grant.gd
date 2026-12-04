@@ -8,21 +8,20 @@
 ##
 ## @meta_addon: GAS_Engine
 ## @meta_license: GAS_Engine Community Use License 1.0
-class_name PreparedAbilityGrant extends RefCounted
+class_name PreparedAbilityGrant extends GameplayPreparedGrantState
 
-var validation: AbilityGrantValidationResult = AbilityGrantValidationResult.new()
 
 ## The scene's own root instance, still unparented. Null when validation
 ## failed before instantiation produced anything to hold.
 var probe: GameplayAbility = null
 
 var definition: GameplayAbilityDefinitionSnapshot = null
-var level: float = 1.0
-var input_id: int = -1
-var input_action: StringName = &""
 var source: GameplayAbilitySource = null
 
-## True once commit_prepared_grant or discard_prepared_grant has resolved
-## this. Guards against consuming - or double-freeing - the same
-## preparation twice.
-var consumed: bool = false
+## The single native disposal path for an unconsumed preparation.
+func discard() -> void:
+	if not consume():
+		return
+	if is_instance_valid(probe):
+		probe.free()
+	probe = null

@@ -22,7 +22,8 @@ func relationship_verdict(carried: Array[StringName], held: GameplayTagRuntime) 
 
 func relationship_queries(carried: Array[StringName], blocking: bool) -> Array[GameplayTagQuery]:
 	if not is_available() or _owner.ability_tag_relationships == null:
-		return [] as Array[GameplayTagQuery]
+		var empty: Array[GameplayTagQuery] = []
+		return empty
 	var table: GameplayAbilityTagRelationships = _owner.ability_tag_relationships
 	return table.blocks_for(carried) if blocking else table.cancels_for(carried)
 
