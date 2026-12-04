@@ -111,16 +111,8 @@ func spec_for_script(script: Script) -> GameplayAbilitySpec:
 	if script == null:
 		return null
 	for spec: GameplayAbilitySpec in ability_runtime.specs():
-		if spec.definition == null or spec.definition.ability_scene == null:
-			continue
-		var state: SceneState = spec.definition.ability_scene.get_state()
-		if state.get_node_count() == 0:
-			continue
-		for index: int in state.get_node_property_count(0):
-			if state.get_node_property_name(0, index) != &"script":
-				continue
-			if state.get_node_property_value(0, index) == script:
-				return spec
+		if spec.definition != null and spec.definition.ability_script == script:
+			return spec
 	return null
 
 

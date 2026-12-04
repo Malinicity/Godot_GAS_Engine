@@ -1,4 +1,4 @@
-## Why preparing an ability grant refused, when it did.
+## Why preparing a scene- or script-authored ability grant refused.
 ##
 ## @meta_addon: GAS_Engine
 ## @meta_license: GAS_Engine Community Use License 1.0

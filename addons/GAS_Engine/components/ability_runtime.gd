@@ -65,45 +65,11 @@ var _held_inputs: Array[int] = []
 
 
 #region Grant pipeline
-## Instantiate `scene` once and validate it. Registers nothing until committed.
+## Scene authoring and code authoring share one preparation and grant path.
 func prepare_ability_grant(
 	scene: PackedScene, level: float, input_id: int, source: GameplayAbilitySource
 ) -> PreparedAbilityGrant:
-	var prepared: PreparedAbilityGrant = PreparedAbilityGrant.new()
-	prepared.level = level
-	prepared.input_id = input_id
-	prepared.source = source
-
-	if scene == null:
-		prepared.validation.status = AbilityGrantValidationResult.Status.SCENE_MISSING
-		return prepared
-
-	var instance: Node = scene.instantiate()
-	if instance == null:
-		prepared.validation.status = AbilityGrantValidationResult.Status.INSTANTIATION_FAILED
-		return prepared
-
-	var probe: GameplayAbility = instance as GameplayAbility
-	if probe == null:
-		# Never added to a tree, so an immediate free is safe.
-		instance.free()
-		prepared.validation.status = AbilityGrantValidationResult.Status.ROOT_NOT_GAMEPLAY_ABILITY
-		return prepared
-
-	var definition: GameplayAbilityDefinitionSnapshot = GameplayAbilityDefinitionSnapshot.from_probe(scene, probe)
-	# A passive is a continuous state; several auto PER_EXECUTION instances
-	# of it have no stable semantics, refused rather than forced to PER_ACTOR.
-	if (
-		definition.activation_policy == GameplayAbility.ActivationPolicy.PASSIVE
-		and definition.instancing_policy == GameplayAbility.InstancingPolicy.PER_EXECUTION
-	):
-		probe.free()
-		prepared.validation.status = AbilityGrantValidationResult.Status.INVALID_DEFINITION
-		return prepared
-
-	prepared.probe = probe
-	prepared.definition = definition
-	return prepared
+	return instancing.prepare_grant(scene, level, input_id, source)
 
 
 ## Registers a validated preparation. Refuses a null/consumed/invalid one, without freeing anything.
@@ -121,6 +87,7 @@ func commit_prepared_grant(prepared: PreparedAbilityGrant) -> GameplayAbilityHan
 	spec.definition = prepared.definition
 	spec.level = prepared.level
 	spec.input_id = prepared.input_id
+	spec.input_action = prepared.input_action if prepared.input_action != &"" else prepared.definition.input_action
 	spec.source = prepared.source
 
 	var probe: GameplayAbility = prepared.probe
@@ -173,30 +140,33 @@ func give_ability(
 	return give_ability_with_options(scene, options)
 
 
-## The same grant, said in full.
-##
-## The action is read off the ability itself when the caller did not name one,
-## so an ability that declares which action it answers works without every
-## grant repeating it - and a caller that does name one overrules the
-## declaration, which is how one ability is given twice on two actions.
+## Both source adapters use the same validation and commit pipeline.
 func give_ability_with_options(
 	scene: PackedScene, options: GameplayAbilityGrantOptions
 ) -> GameplayAbilityHandle:
-	var prepared: PreparedAbilityGrant = prepare_ability_grant(
-		scene, options.level, options.input_id, options.source
+	return _give_source(scene, options)
+
+
+func give_ability_script(
+	script: GDScript, options: GameplayAbilityGrantOptions = null
+) -> GameplayAbilityHandle:
+	return _give_source(script, options)
+
+
+func _give_source(
+	source_definition: Resource, options: GameplayAbilityGrantOptions
+) -> GameplayAbilityHandle:
+	if options == null:
+		options = GameplayAbilityGrantOptions.new()
+	var prepared: PreparedAbilityGrant = instancing.prepare_grant(
+		source_definition, options.level, options.input_id, options.source
 	)
 	if not prepared.validation.is_ok():
 		discard_prepared_grant(prepared)
 		return GameplayAbilityHandle.new()
-	var handle: GameplayAbilityHandle = commit_prepared_grant(prepared)
-	var spec: GameplayAbilitySpec = get_spec(handle)
-	if spec != null:
-		spec.input_action = (
-			options.input_action
-			if options.input_action != &""
-			else spec.definition.input_action
-		)
-	return handle
+	# A grant's complete binding exists before on_granted or any observer.
+	prepared.input_action = options.input_action
+	return commit_prepared_grant(prepared)
 #endregion
 
 

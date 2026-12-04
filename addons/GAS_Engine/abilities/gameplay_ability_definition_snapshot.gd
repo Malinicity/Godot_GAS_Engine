@@ -1,6 +1,6 @@
 ## A frozen reading of what an ability scene declares, taken once at grant time.
 ##
-## The `PackedScene` stays the one authoring source, but nothing after the
+## A PackedScene or GDScript supplies the authoring source, but nothing after the
 ## grant may keep a template Node around to answer it: holding one risks an
 ## orphan, and instantiating the scene fresh for every cooldown or event-
 ## routing query is wasted work for a question that does not need a live
@@ -14,6 +14,8 @@
 class_name GameplayAbilityDefinitionSnapshot extends RefCounted
 
 var ability_scene: PackedScene = null
+## Captured for both sources; a null scene denotes a code-authored grant.
+var ability_script: GDScript = null
 var ability_name: String = ""
 var instancing_policy: GameplayAbility.InstancingPolicy = GameplayAbility.InstancingPolicy.PER_ACTOR
 
@@ -117,6 +119,9 @@ func accepts_remote_termination() -> bool:
 static func from_probe(scene: PackedScene, probe: GameplayAbility) -> GameplayAbilityDefinitionSnapshot:
 	var snapshot: GameplayAbilityDefinitionSnapshot = GameplayAbilityDefinitionSnapshot.new()
 	snapshot.ability_scene = scene
+	var script: Variant = probe.get_script()
+	if script is GDScript:
+		snapshot.ability_script = script
 	snapshot.ability_name = probe.ability_name
 	snapshot.instancing_policy = probe.instancing_policy
 	snapshot.auto_end_on_activate_return = probe.auto_end_on_activate_return

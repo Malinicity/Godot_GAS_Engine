@@ -18,13 +18,89 @@ var owner_asc: AbilitySystemComponent = null
 var ability_runtime: AbilityRuntime = null
 
 
-## Build one running instance from a spec's frozen definition. The one place
-## a PackedScene is instantiated for anything other than the validating probe
-## a grant already consumed.
-func instantiate_ability(spec: GameplayAbilitySpec) -> GameplayAbility:
-	if spec == null or spec.definition == null or spec.definition.ability_scene == null:
+## Prepare either source without registering or parenting its probe.
+func prepare_grant(
+	source_definition: Resource, level: float, input_id: int, source: GameplayAbilitySource
+) -> PreparedAbilityGrant:
+	var prepared: PreparedAbilityGrant = PreparedAbilityGrant.new()
+	prepared.level = level
+	prepared.input_id = input_id
+	prepared.source = source
+	if source_definition == null:
+		prepared.validation.status = AbilityGrantValidationResult.Status.SCENE_MISSING
+		return prepared
+	var scene: PackedScene = source_definition as PackedScene
+	var script: GDScript = source_definition as GDScript
+	if scene == null and script == null:
+		prepared.validation.status = AbilityGrantValidationResult.Status.INVALID_DEFINITION
+		return prepared
+	var instance: Node = _instantiate_source(scene, script)
+	if instance == null:
+		prepared.validation.status = AbilityGrantValidationResult.Status.INSTANTIATION_FAILED
+		return prepared
+	var probe: GameplayAbility = instance as GameplayAbility
+	if probe == null:
+		instance.free()
+		prepared.validation.status = AbilityGrantValidationResult.Status.ROOT_NOT_GAMEPLAY_ABILITY
+		return prepared
+	var definition: GameplayAbilityDefinitionSnapshot = GameplayAbilityDefinitionSnapshot.from_probe(scene, probe)
+	if not _valid_policy(definition):
+		probe.free()
+		prepared.validation.status = AbilityGrantValidationResult.Status.INVALID_DEFINITION
+		return prepared
+	prepared.probe = probe
+	prepared.definition = definition
+	return prepared
+
+
+static func _valid_policy(definition: GameplayAbilityDefinitionSnapshot) -> bool:
+	if (
+		definition.activation_policy == GameplayAbility.ActivationPolicy.PASSIVE
+		and definition.instancing_policy == GameplayAbility.InstancingPolicy.PER_EXECUTION
+	):
+		return false
+	# The current wire adapter names scenes. Do not silently advertise a script
+	# source as a replicated ability until that adapter supports script ids.
+	if definition.ability_scene == null:
+		return (
+			definition.net_execution_policy == GameplayAbility.NetExecutionPolicy.LOCAL_ONLY
+			and definition.replication_policy == GameplayAbility.ReplicationPolicy.REPLICATE_NO
+			and not definition.replicate_input_directly
+		)
+	return true
+
+
+static func _instantiate_source(scene: PackedScene, script: GDScript) -> Node:
+	if scene != null:
+		return scene.instantiate()
+	if script == null or not script.can_instantiate():
 		return null
-	var node: Node = spec.definition.ability_scene.instantiate()
+	if not ClassDB.is_parent_class(script.get_instance_base_type(), &"Node"):
+		return null
+	if not _zero_argument_constructor(script):
+		return null
+	var built: Object = script.new()
+	return built as Node
+
+
+static func _zero_argument_constructor(script: GDScript) -> bool:
+	var cursor: Script = script
+	while cursor != null:
+		for method: Dictionary in cursor.get_script_method_list():
+			if method.get(&"name") != &"_init":
+				continue
+			var args: Array = method.get(&"args", [])
+			var defaults: Array = method.get(&"default_args", [])
+			return args.size() <= defaults.size()
+		cursor = cursor.get_base_script()
+	return true
+
+
+## Instantiate a fresh execution from the original source, not a live template.
+func instantiate_ability(spec: GameplayAbilitySpec) -> GameplayAbility:
+	if spec == null or spec.definition == null:
+		return null
+	var node: Node = _instantiate_source(spec.definition.ability_scene, spec.definition.ability_script)
 	var instance: GameplayAbility = node as GameplayAbility
 	if instance == null:
 		if node != null:

@@ -229,6 +229,7 @@ var tags: GameplayTagRuntime = GameplayTagRuntime.new()
 var effects: GameplayEffectRuntime = GameplayEffectRuntime.new()
 var scheduler: GameplayEffectScheduler = GameplayEffectScheduler.new()
 var ability_runtime: AbilityRuntime = AbilityRuntime.new()
+var command_queue: GameplayAbilityCommandQueue = GameplayAbilityCommandQueue.new()
 var events: GameplayEventRuntime = GameplayEventRuntime.new()
 
 ## Who these abilities belong to, and who they happen to.
@@ -345,6 +346,7 @@ func _wire_runtimes() -> void:
 
 
 func _process(delta: float) -> void:
+	command_queue.flush(self)
 	scheduler.advance_time(delta)
 	ability_runtime.advance_time(delta)
 
@@ -365,11 +367,13 @@ func advance_turn(turns: int = 1) -> void:
 ## saying clean and no effects to contradict it, and the second cleanup returned
 ## before aborting anything. Cleanup owns four things; the shortcut asked one.
 func cleanup() -> void:
+	command_queue.cancel_pending()
 	ability_runtime.abort_all(GameplayAbilityTask.CancelReason.ASC_CLEANUP)
 	effects.cleanup()
 	ability_runtime.clear()
 	tags.clear_all()
 	attributes.clear_contributions()
+	command_queue.cancel_pending()
 
 
 ## Terminal teardown. cleanup() remains a reusable reset for a live ASC.
@@ -377,6 +381,7 @@ func dispose() -> void:
 	if _disposed:
 		return
 
+	command_queue.close()
 	cleanup()
 	debug_channel.stop()
 
@@ -933,6 +938,16 @@ func give_ability_with_options(
 	if _grants_are_off():
 		return GameplayAbilityHandle.new()
 	return ability_runtime.give_ability_with_options(ability_scene, options)
+
+
+## Code-first local grant: a zero-argument GameplayAbility GDScript.
+## No scene file or runtime PackedScene is required.
+func give_ability_script(
+	script: GDScript, options: GameplayAbilityGrantOptions = null
+) -> GameplayAbilityHandle:
+	if _grants_are_off() or _disposed:
+		return GameplayAbilityHandle.new()
+	return ability_runtime.give_ability_script(script, options)
 
 
 ## What a handle was granted, or null when it names nothing here.

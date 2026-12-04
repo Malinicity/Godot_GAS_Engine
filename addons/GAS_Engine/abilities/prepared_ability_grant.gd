@@ -19,6 +19,7 @@ var probe: GameplayAbility = null
 var definition: GameplayAbilityDefinitionSnapshot = null
 var level: float = 1.0
 var input_id: int = -1
+var input_action: StringName = &""
 var source: GameplayAbilitySource = null
 
 ## True once commit_prepared_grant or discard_prepared_grant has resolved
