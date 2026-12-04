@@ -47,9 +47,8 @@ func params_for(
 	params.effect_level = spec.level
 	params.ability_level = _ability_level_behind(spec)
 	params.source_tags = spec.source_tags_snapshot.duplicate()
-	params.target_tags = (
-		tags.active_tags() if tags != null else ([] as Array[StringName])
-	)
+	if tags != null:
+		params.target_tags.assign(tags.active_tags())
 	if spec.context != null:
 		params.causer = spec.context.causer
 		params.source_object = spec.context.source_object

@@ -38,7 +38,7 @@ const COLLISION: String = (
 
 ## Keyed by the id's value rather than by the id object, because two ids for
 ## one entity are two objects and a dictionary would keep both.
-var _asc_by_entity: Dictionary[int, AbilitySystemComponent] = {}
+var _bindings: GodotNetEntityBindings = GodotNetEntityBindings.new()
 
 ## Scene bindings are local; the ledger owns all identity and routing decisions.
 var _registration: GameplayNetRegistrationLedger = GameplayNetRegistrationLedger.new()
@@ -81,9 +81,10 @@ func register_entity(
 ) -> bool:
 	if id == null or not id.is_valid() or not is_instance_valid(asc):
 		return false
-	if not _registration.register_entity(id.value, asc.get_instance_id(), owner_peer, replication_mode):
+	var token: int = _bindings.propose_token(asc)
+	if not _registration.register_entity(id.value, token, owner_peer, replication_mode):
 		return false
-	_asc_by_entity[id.value] = asc
+	_bindings.bind(id.value, asc, token)
 	return true
 
 
@@ -134,17 +135,14 @@ func clear_replication_mode(id: GameplayNetEntityId) -> bool:
 func forget_entity(id: GameplayNetEntityId) -> void:
 	if id == null:
 		return
-	_asc_by_entity.erase(id.value)
+	_bindings.forget(id.value)
 	_registration.forget_entity(id.value)
 
 
 ## Every component this registry currently names, for a runtime tearing itself
 ## down that has to tell each one it is no longer theirs.
 func registered_ascs() -> Array[AbilitySystemComponent]:
-	var found: Array[AbilitySystemComponent] = []
-	for asc: AbilitySystemComponent in _asc_by_entity.values():
-		found.append(asc)
-	return found
+	return _bindings.owners()
 
 
 ## The component an id names here, or null when this machine has none.
@@ -155,14 +153,13 @@ func registered_ascs() -> Array[AbilitySystemComponent]:
 func asc_for(id: GameplayNetEntityId) -> AbilitySystemComponent:
 	if id == null or not id.is_valid():
 		return null
-	var found: AbilitySystemComponent = _asc_by_entity.get(id.value)
-	return found if is_instance_valid(found) else null
+	return _bindings.resolve(id.value)
 
 
 func entity_for(asc: AbilitySystemComponent) -> GameplayNetEntityId:
 	if not is_instance_valid(asc):
 		return GameplayNetEntityId.new()
-	return GameplayNetEntityId.of(_registration.entity_of(asc.get_instance_id()))
+	return GameplayNetEntityId.of(_registration.entity_of(_bindings.existing_token(asc)))
 
 
 ## Which peer owns an entity, or NO_PEER when nobody does.
@@ -178,7 +175,7 @@ func is_owned_by(id: GameplayNetEntityId, by_peer: int) -> bool:
 
 
 func entity_count() -> int:
-	return _asc_by_entity.size()
+	return _bindings.count()
 #endregion
 
 
@@ -236,7 +233,7 @@ func net_effect_id(handle: GameplayEffectHandle) -> int:
 ## A registry holding components is a registry keeping a whole scene's worth of
 ## nodes reachable, which is the leak this addon has already had once.
 func clear() -> void:
-	_asc_by_entity.clear()
+	_bindings.clear()
 	_registration.clear()
 	_definition_by_id.clear()
 	_net_effect_by_handle.clear()

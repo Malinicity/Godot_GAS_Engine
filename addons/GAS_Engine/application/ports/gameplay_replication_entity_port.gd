@@ -9,7 +9,8 @@ func is_available() -> bool:
 
 
 func attribute_names() -> Array[StringName]:
-	return [] as Array[StringName]
+	var empty: Array[StringName] = []
+	return empty
 
 
 func base_value(_name: StringName) -> float:
@@ -21,7 +22,8 @@ func current_value(_name: StringName) -> float:
 
 
 func tag_names() -> Array[StringName]:
-	return [] as Array[StringName]
+	var empty: Array[StringName] = []
+	return empty
 
 
 func tag_count(_tag: StringName) -> int:
@@ -29,11 +31,13 @@ func tag_count(_tag: StringName) -> int:
 
 
 func grants() -> Array[GameplayAbilitySpec]:
-	return [] as Array[GameplayAbilitySpec]
+	var empty: Array[GameplayAbilitySpec] = []
+	return empty
 
 
 func active_effects() -> Array[ActiveGameplayEffect]:
-	return [] as Array[ActiveGameplayEffect]
+	var empty: Array[ActiveGameplayEffect] = []
+	return empty
 
 
 func write_attribute(

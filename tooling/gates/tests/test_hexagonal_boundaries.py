@@ -314,3 +314,45 @@ class HexagonalBoundaryTests(unittest.TestCase):
                         self.assertTrue(following.startswith("domain/"), (root, current, following))
                         seen.add(following)
                         pending.append(following)
+
+
+    def test_component_orchestration_uses_context_factory_not_scene_facade(self) -> None:
+        source = (ADDON / "effects/gameplay_effect_component_runtime.gd").read_text(encoding="utf-8")
+        names = identifiers(source)
+        self.assertIn("GameplayEffectComponentContextPort", names)
+        self.assertFalse(names & {
+            "AbilitySystemComponent", "owner_asc", "target_asc", "source_asc",
+            "GodotEffectComponentTarget", "GodotEffectComponentContexts",
+        })
+
+    def test_native_entity_bindings_do_not_use_object_ids_as_registration_tokens(self) -> None:
+        registry = (ADDON / "networking/gameplay_net_registry.gd").read_text(encoding="utf-8")
+        self.assertNotIn("get_instance_id", identifiers(registry))
+        self.assertIn("_bindings.propose_token(asc)", registry)
+        self.assertIn("_bindings.existing_token(asc)", registry)
+        bindings = (ADDON / "adapters/godot/networking/godot_net_entity_bindings.gd").read_text(encoding="utf-8")
+        self.assertIn("_next_token += 1", bindings)
+        self.assertIn("var scene: WeakRef", bindings)
+        self.assertIn("row.owner() == owner", bindings)
+
+    def test_dependency_report_detects_class_and_literal_load_edges(self) -> None:
+        from tempfile import TemporaryDirectory
+        from hexagonal_dependency_report import graph_of, native_path
+        with TemporaryDirectory() as directory:
+            addon = Path(directory)
+            for path in ("domain", "application", "adapters"):
+                (addon / path).mkdir()
+            (addon / "domain/value.gd").write_text(
+                "class_name Value extends RefCounted\n# Native\n", encoding="utf-8")
+            (addon / "application/use.gd").write_text(
+                "class_name Use extends RefCounted\nvar value: Value\n"
+                "const NativeScript = preload('res://addons/GAS_Engine/adapters/native.gd')\n",
+                encoding="utf-8")
+            (addon / "adapters/native.gd").write_text(
+                "class_name Native extends RefCounted\n", encoding="utf-8")
+            graph = graph_of(addon)
+            self.assertEqual(graph["domain/value.gd"], set())
+            self.assertEqual(graph["application/use.gd"],
+                             {"domain/value.gd", "adapters/native.gd"})
+            self.assertEqual(native_path(graph, "application/use.gd"),
+                             ["application/use.gd", "adapters/native.gd"])

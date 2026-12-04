@@ -85,8 +85,7 @@ func publish_purged_effect(active: ActiveGameplayEffect) -> void:
 	var inhibition: GameplayEffectInhibitionRuntime = _inhibition_ref.get_ref() as GameplayEffectInhibitionRuntime if _inhibition_ref != null else null
 	if inhibition != null:
 		inhibition.finalize_purged(active)
-	if components != null:
-		components.notify_removed(active.spec, active, owner_asc)
+	component_removed(active)
 	if chain != null:
 		chain.fire_on_removal(active, ActiveGameplayEffect.RemovalReason.CLEANSE)
 	GodotEffectPublication.removed(owner_asc, active, ActiveGameplayEffect.RemovalReason.CLEANSE)
@@ -101,7 +100,7 @@ func is_available() -> bool:
 
 
 func build_request(spec: GameplayEffectSpec) -> GameplayEffectComponentApplyRequest:
-	return components.build_request(spec, owner_asc) if components != null else null
+	return components.build_request(spec, GodotEffectComponentContexts.new(owner_asc)) if components != null else null
 
 
 func capture_target(spec: GameplayEffectSpec) -> bool:
@@ -110,17 +109,17 @@ func capture_target(spec: GameplayEffectSpec) -> bool:
 
 func component_applied(spec: GameplayEffectSpec, active: ActiveGameplayEffect) -> void:
 	if components != null:
-		components.notify_applied(spec, active, owner_asc)
+		components.notify_applied(spec, active, GodotEffectComponentContexts.new(owner_asc))
 
 
 func component_executed(spec: GameplayEffectSpec, active: ActiveGameplayEffect) -> void:
 	if components != null:
-		components.notify_executed(spec, active, owner_asc)
+		components.notify_executed(spec, active, GodotEffectComponentContexts.new(owner_asc))
 
 
 func component_removed(active: ActiveGameplayEffect) -> void:
 	if components != null:
-		components.notify_removed(active.spec, active, owner_asc)
+		components.notify_removed(active.spec, active, GodotEffectComponentContexts.new(owner_asc))
 
 
 func publish_added(active: ActiveGameplayEffect) -> void:

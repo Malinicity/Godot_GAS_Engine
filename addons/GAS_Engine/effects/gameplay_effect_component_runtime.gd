@@ -19,14 +19,9 @@ var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
 func build_request(
-	spec: GameplayEffectSpec, target_asc: AbilitySystemComponent
+	spec: GameplayEffectSpec, contexts: GameplayEffectComponentContextPort
 ) -> GameplayEffectComponentApplyRequest:
-	var request: GameplayEffectComponentApplyRequest = GameplayEffectComponentApplyRequest.new()
-	request.spec = spec
-	request.target_asc = target_asc
-	request.source_asc = spec.source_asc if spec != null else null
-	request.rng = rng
-	return request
+	return contexts.request_for(spec, rng)
 
 
 #region Preflight
@@ -106,21 +101,21 @@ func discard_for(spec: GameplayEffectSpec) -> void:
 
 #region Notifications
 func notify_applied(
-	spec: GameplayEffectSpec, active_effect: ActiveGameplayEffect, target_asc: AbilitySystemComponent
+	spec: GameplayEffectSpec, active_effect: ActiveGameplayEffect, contexts: GameplayEffectComponentContextPort
 ) -> void:
-	_notify_runtime(spec, active_effect, target_asc, func(c: GameplayEffectComponent, ctx: GameplayEffectComponentRuntimeContext) -> void: c.on_effect_applied(ctx))
+	_notify_runtime(spec, active_effect, contexts, func(c: GameplayEffectComponent, ctx: GameplayEffectComponentRuntimeContext) -> void: c.on_effect_applied(ctx))
 
 
 func notify_executed(
-	spec: GameplayEffectSpec, active_effect: ActiveGameplayEffect, target_asc: AbilitySystemComponent
+	spec: GameplayEffectSpec, active_effect: ActiveGameplayEffect, contexts: GameplayEffectComponentContextPort
 ) -> void:
-	_notify_runtime(spec, active_effect, target_asc, func(c: GameplayEffectComponent, ctx: GameplayEffectComponentRuntimeContext) -> void: c.on_effect_executed(ctx))
+	_notify_runtime(spec, active_effect, contexts, func(c: GameplayEffectComponent, ctx: GameplayEffectComponentRuntimeContext) -> void: c.on_effect_executed(ctx))
 
 
 func _notify_runtime(
 	spec: GameplayEffectSpec,
 	active_effect: ActiveGameplayEffect,
-	target_asc: AbilitySystemComponent,
+	contexts: GameplayEffectComponentContextPort,
 	callback: Callable
 ) -> void:
 	if spec == null or spec.effect_def == null:
@@ -133,17 +128,14 @@ func _notify_runtime(
 		var component: GameplayEffectComponent = components[index]
 		if component == null:
 			continue
-		var context: GameplayEffectComponentRuntimeContext = GameplayEffectComponentRuntimeContext.new()
-		context.spec = spec
-		context.active_effect = active_effect
-		context.target_asc = target_asc
-		context.component_index = index
-		context.component_state = states[index] if index < states.size() else null
+		var context: GameplayEffectComponentRuntimeContext = contexts.runtime_for(
+			spec, active_effect, index, states[index] if index < states.size() else null
+		)
 		callback.call(component, context)
 
 
 func notify_removed(
-	spec: GameplayEffectSpec, active_effect: ActiveGameplayEffect, target_asc: AbilitySystemComponent
+	spec: GameplayEffectSpec, active_effect: ActiveGameplayEffect, contexts: GameplayEffectComponentContextPort
 ) -> void:
 	if spec == null or spec.effect_def == null:
 		return
@@ -155,11 +147,8 @@ func notify_removed(
 		var component: GameplayEffectComponent = components[index]
 		if component == null:
 			continue
-		var context: GameplayEffectComponentRemovalContext = GameplayEffectComponentRemovalContext.new()
-		context.spec = spec
-		context.active_effect = active_effect
-		context.target_asc = target_asc
-		context.component_index = index
-		context.component_state = states[index] if index < states.size() else null
+		var context: GameplayEffectComponentRemovalContext = contexts.removal_for(
+			spec, active_effect, index, states[index] if index < states.size() else null
+		)
 		component.on_effect_removed(context)
 #endregion

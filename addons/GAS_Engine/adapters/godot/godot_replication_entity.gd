@@ -15,7 +15,10 @@ func is_available() -> bool:
 
 
 func attribute_names() -> Array[StringName]:
-	return _owner.attributes.all_attribute_names() if is_available() else [] as Array[StringName]
+	var found: Array[StringName] = []
+	if is_available():
+		found.assign(_owner.attributes.all_attribute_names())
+	return found
 
 
 func base_value(name: StringName) -> float:
@@ -27,7 +30,10 @@ func current_value(name: StringName) -> float:
 
 
 func tag_names() -> Array[StringName]:
-	return _owner.tags.active_tags() if is_available() else [] as Array[StringName]
+	var found: Array[StringName] = []
+	if is_available():
+		found.assign(_owner.tags.active_tags())
+	return found
 
 
 func tag_count(tag: StringName) -> int:
@@ -35,11 +41,17 @@ func tag_count(tag: StringName) -> int:
 
 
 func grants() -> Array[GameplayAbilitySpec]:
-	return _owner.get_ability_specs() if is_available() else [] as Array[GameplayAbilitySpec]
+	var found: Array[GameplayAbilitySpec] = []
+	if is_available():
+		found.assign(_owner.get_ability_specs())
+	return found
 
 
 func active_effects() -> Array[ActiveGameplayEffect]:
-	return _owner.get_active_effects() if is_available() else [] as Array[ActiveGameplayEffect]
+	var found: Array[ActiveGameplayEffect] = []
+	if is_available():
+		found.assign(_owner.get_active_effects())
+	return found
 
 
 func write_attribute(

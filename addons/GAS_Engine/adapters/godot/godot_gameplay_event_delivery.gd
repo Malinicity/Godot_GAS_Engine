@@ -32,12 +32,12 @@ func capture_missing_tags(event: GameplayEventData) -> void:
 ## Nothing at all stays empty: an absence is not a tag that matches nothing,
 ## and a query asked about the two gets different answers.
 static func _tags_of(node: Node) -> Array[StringName]:
-	if node == null or not is_instance_valid(node):
-		return [] as Array[StringName]
-	var asc: AbilitySystemComponent = AbilitySystemLocator.find_for_node(node)
-	if asc == null:
-		return [] as Array[StringName]
-	return asc.tags.active_tags()
+	var found: Array[StringName] = []
+	if is_instance_valid(node):
+		var asc: AbilitySystemComponent = AbilitySystemLocator.find_for_node(node)
+		if asc != null:
+			found.assign(asc.tags.active_tags())
+	return found
 
 
 ## Whether the ability behind this spec wants the event right now.
