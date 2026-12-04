@@ -197,6 +197,20 @@ def run_engine(godot: str, stage: str, args: list[str], config: bytes,
     return passed
 
 
+def run_suite_after_import(godot: str, config: bytes, timeout: int, imported: bool) -> bool:
+    """Never execute a suite on a project known to have failed import."""
+    stage = engine_evidence.GUT_SUITE
+    if imported:
+        return run_engine(godot, stage, ["res://test/gut_headless_runner.tscn"],
+                          config, timeout)
+    detail = "Not executed: Godot import failed."
+    for suffix in (".log", "-console.log", "-project-rewrite.txt"):
+        (RECEIPTS / (stage + suffix)).unlink(missing_ok=True)
+    engine_evidence.record(RECEIPTS, stage, "FAIL", detail)
+    print(stage + ": SKIPPED - " + detail, flush=True)
+    return False
+
+
 def verify_gates(skip_engine: bool) -> bool:
     command = ["pwsh", "-NoProfile", "-File", VERIFY_SCRIPT]
     if skip_engine:
@@ -229,8 +243,7 @@ def main() -> int:
         static = verify_gates(True)
         imported = run_engine(godot, engine_evidence.GODOT_IMPORT, [engine_cli.EDITOR_FLAG, engine_cli.IMPORT_FLAG],
                               config, args.timeout)
-        suite = run_engine(godot, engine_evidence.GUT_SUITE, ["res://test/gut_headless_runner.tscn"],
-                           config, args.timeout)
+        suite = run_suite_after_import(godot, config, args.timeout, imported)
         # Never advertise a Full pass if the engine stages or the initial
         # policy checks failed. Recheck the current fingerprints in the gate.
         passed = static and imported and suite and verify_gates(False)

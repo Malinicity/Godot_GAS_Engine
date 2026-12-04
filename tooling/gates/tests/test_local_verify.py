@@ -2,6 +2,8 @@
 """Negative and positive contracts for the local verification driver."""
 import sys
 import unittest
+from unittest.mock import patch
+from tempfile import TemporaryDirectory
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -65,6 +67,29 @@ class ProcessEvidenceTests(unittest.TestCase):
 
     def test_expected_domain_rejection_is_not_a_parse_error(self):
         self.assertEqual(driver.log_faults(self.PASS + "\nERROR: expected rejection", True), [])
+
+
+class ImportBoundaryTests(unittest.TestCase):
+    def test_failed_import_never_runs_gut_or_keeps_old_logs(self):
+        with TemporaryDirectory() as scratch:
+            receipts = Path(scratch)
+            old = receipts / (driver.engine_evidence.GUT_SUITE + ".log")
+            old.write_text("old evidence", encoding="utf-8")
+            with (
+                patch.object(driver, "RECEIPTS", receipts),
+                patch.object(driver, "run_engine") as run,
+                patch.object(driver.engine_evidence, "record") as record,
+            ):
+                self.assertFalse(driver.run_suite_after_import("engine", b"", 1, False))
+                run.assert_not_called()
+                self.assertFalse(old.exists())
+                self.assertEqual(record.call_args.args[1:3], (driver.engine_evidence.GUT_SUITE, "FAIL"))
+
+    def test_clean_import_runs_suite_and_returns_its_actual_result(self):
+        with patch.object(driver, "run_engine", return_value=False) as run:
+            self.assertFalse(driver.run_suite_after_import("engine", b"", 1, True))
+            run.assert_called_once_with("engine", driver.engine_evidence.GUT_SUITE,
+                                        ["res://test/gut_headless_runner.tscn"], b"", 1)
 
 
 if __name__ == "__main__":

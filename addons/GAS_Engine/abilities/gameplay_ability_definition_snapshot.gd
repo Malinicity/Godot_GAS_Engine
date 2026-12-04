@@ -17,133 +17,133 @@ class_name GameplayAbilityDefinitionSnapshot extends RefCounted
 ## Resource objects remain identity-bearing and are copied from the probe.
 var _sealed: bool = false
 
-var ability_scene: PackedScene = null
+var ability_scene: PackedScene = null:
 	set(value):
 		if not _sealed:
 			ability_scene = value
-var ability_script: GDScript = null
+var ability_script: GDScript = null:
 	set(value):
 		if not _sealed:
 			ability_script = value
-var ability_name: String = ""
+var ability_name: String = "":
 	set(value):
 		if not _sealed:
 			ability_name = value
-var instancing_policy: GameplayAbility.InstancingPolicy = GameplayAbility.InstancingPolicy.PER_ACTOR
+var instancing_policy: GameplayAbility.InstancingPolicy = GameplayAbility.InstancingPolicy.PER_ACTOR:
 	set(value):
 		if not _sealed:
 			instancing_policy = value
-var auto_end_on_activate_return: bool = true
+var auto_end_on_activate_return: bool = true:
 	set(value):
 		if not _sealed:
 			auto_end_on_activate_return = value
-var retrigger_while_active: bool = false
+var retrigger_while_active: bool = false:
 	set(value):
 		if not _sealed:
 			retrigger_while_active = value
-var activation_policy: GameplayAbility.ActivationPolicy = GameplayAbility.ActivationPolicy.MANUAL
+var activation_policy: GameplayAbility.ActivationPolicy = GameplayAbility.ActivationPolicy.MANUAL:
 	set(value):
 		if not _sealed:
 			activation_policy = value
-var input_action: StringName = &""
+var input_action: StringName = &"":
 	set(value):
 		if not _sealed:
 			input_action = value
 var net_security_policy: GameplayAbility.NetSecurityPolicy = (
 	GameplayAbility.NetSecurityPolicy.CLIENT_OR_SERVER
-)
+):
 	set(value):
 		if not _sealed:
 			net_security_policy = value
 var replication_policy: GameplayAbility.ReplicationPolicy = (
 	GameplayAbility.ReplicationPolicy.REPLICATE_NO
-)
+):
 	set(value):
 		if not _sealed:
 			replication_policy = value
-var server_respects_remote_cancellation: bool = false
+var server_respects_remote_cancellation: bool = false:
 	set(value):
 		if not _sealed:
 			server_respects_remote_cancellation = value
-var replicate_input_directly: bool = false
+var replicate_input_directly: bool = false:
 	set(value):
 		if not _sealed:
 			replicate_input_directly = value
 var net_execution_policy: GameplayAbility.NetExecutionPolicy = (
 	GameplayAbility.NetExecutionPolicy.LOCAL_ONLY
-)
+):
 	set(value):
 		if not _sealed:
 			net_execution_policy = value
-var ability_tags: Array[StringName] = []
+var ability_tags: Array[StringName] = []:
 	set(value):
 		if not _sealed:
 			ability_tags = value
-var activation_required_query: GameplayTagQuery = null
+var activation_required_query: GameplayTagQuery = null:
 	set(value):
 		if not _sealed:
 			activation_required_query = value
-var activation_blocked_query: GameplayTagQuery = null
+var activation_blocked_query: GameplayTagQuery = null:
 	set(value):
 		if not _sealed:
 			activation_blocked_query = value
-var activation_owned_tags: Array[StringName] = []
+var activation_owned_tags: Array[StringName] = []:
 	set(value):
 		if not _sealed:
 			activation_owned_tags = value
-var cancel_abilities_query: GameplayTagQuery = null
+var cancel_abilities_query: GameplayTagQuery = null:
 	set(value):
 		if not _sealed:
 			cancel_abilities_query = value
-var allow_self_cancel: bool = false
+var allow_self_cancel: bool = false:
 	set(value):
 		if not _sealed:
 			allow_self_cancel = value
-var block_abilities_query: GameplayTagQuery = null
+var block_abilities_query: GameplayTagQuery = null:
 	set(value):
 		if not _sealed:
 			block_abilities_query = value
-var source_required_query: GameplayTagQuery = null
+var source_required_query: GameplayTagQuery = null:
 	set(value):
 		if not _sealed:
 			source_required_query = value
-var source_blocked_query: GameplayTagQuery = null
+var source_blocked_query: GameplayTagQuery = null:
 	set(value):
 		if not _sealed:
 			source_blocked_query = value
-var target_required_query: GameplayTagQuery = null
+var target_required_query: GameplayTagQuery = null:
 	set(value):
 		if not _sealed:
 			target_required_query = value
-var target_blocked_query: GameplayTagQuery = null
+var target_blocked_query: GameplayTagQuery = null:
 	set(value):
 		if not _sealed:
 			target_blocked_query = value
-var gameplay_event_triggers: Array[GameplayAbilityEventTrigger] = []
+var gameplay_event_triggers: Array[GameplayAbilityEventTrigger] = []:
 	set(value):
 		if not _sealed:
 			gameplay_event_triggers = value
-var costs: Array[GameplayAbilityCost] = []
+var costs: Array[GameplayAbilityCost] = []:
 	set(value):
 		if not _sealed:
 			costs = value
-var cost_effect: GameplayEffect = null
+var cost_effect: GameplayEffect = null:
 	set(value):
 		if not _sealed:
 			cost_effect = value
-var custom_costs: Array[GameplayAbilityCustomCost] = []
+var custom_costs: Array[GameplayAbilityCustomCost] = []:
 	set(value):
 		if not _sealed:
 			custom_costs = value
-var cooldown_effect: GameplayEffect = null
+var cooldown_effect: GameplayEffect = null:
 	set(value):
 		if not _sealed:
 			cooldown_effect = value
-var shared_cooldown_effects: Array[GameplayEffect] = []
+var shared_cooldown_effects: Array[GameplayEffect] = []:
 	set(value):
 		if not _sealed:
 			shared_cooldown_effects = value
-var shared_cooldown_tags: Array[StringName] = []
+var shared_cooldown_tags: Array[StringName] = []:
 	set(value):
 		if not _sealed:
 			shared_cooldown_tags = value
