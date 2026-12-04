@@ -24,10 +24,10 @@ const CUE: StringName = &"Cue.Impact"
 ## sizes, set a little above what the layout produces: a change that grew one
 ## past them is a change somebody has to look at, and a text wire would be past
 ## every one of them by an order of magnitude.
-const MOST_FOR_A_CONFIRM: int = 6
-const MOST_FOR_A_REQUEST: int = 14
+const MOST_FOR_A_CONFIRM: int = 16
+const MOST_FOR_A_REQUEST: int = 24
 const MOST_FOR_A_READING: int = 80
-const MOST_FOR_A_DELTA: int = 24
+const MOST_FOR_A_DELTA: int = 34
 
 
 #region Getting there
@@ -362,6 +362,7 @@ func test_a_message_costs_bytes_not_text() -> void:
 	delta.state = GameplayNetState.delta()
 	delta.state.current_attributes[HEALTH] = 61.25
 	delta.sequence = 1235
+	delta.baseline_sequence = 1234
 
 	assert_lte(GameplayNetCodec.encode(confirm).size(), MOST_FOR_A_CONFIRM, "a confirm")
 	assert_lte(GameplayNetCodec.encode(request).size(), MOST_FOR_A_REQUEST, "a predicted request")

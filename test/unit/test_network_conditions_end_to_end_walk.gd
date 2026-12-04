@@ -337,10 +337,7 @@ func test_case_twelve_a_late_joiner_is_caught_up_before_it_is_kept_up() -> void:
 		"and the one that was not has moved nowhere: a delta is not something to "
 		+ "apply to a character you have never been told about"
 	)
-	assert_true(
-		refused.has(GameplayNetworkRuntime.REASON_NOTHING_TO_UPDATE),
-		"which is refused rather than applied halfway"
-	)
+	assert_true(refused.is_empty(), "a private delta is not delivered to the other peer")
 
 	server.snapshot_for(id, SECOND_PEER)
 

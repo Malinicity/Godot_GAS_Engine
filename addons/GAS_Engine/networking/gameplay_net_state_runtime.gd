@@ -1,20 +1,10 @@
-## What each peer has been told about each entity, and what it is told next.
-##
-## Three things that belong together and to nothing else: the reading a peer is
-## sent, the last one it was sent - which is the only way a delta can be
-## computed - and which reading it was, so that an older one arriving after a
-## newer one is ignored rather than putting a character back the way it was half
-## a second ago.
-##
-## Composed into GameplayNetworkRuntime the way GameplayNetRequestRuntime is.
-## The runtime is still the one door to a network.
-##
+## Per-recipient acknowledged baselines and staged state admission.
+## A transport acceptance is not a receiver acknowledgement. Until the latest
+## reading is acknowledged, the next replication tick sends a full snapshot.
 ## @meta_addon: GAS_Engine
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayNetStateRuntime extends RefCounted
 
-## The runtime owns this collaborator, never the other way around.
-## Valid while the owning runtime is alive; does not extend its lifetime.
 var _net_ref: WeakRef = null
 
 var net: GameplayNetworkRuntime:
@@ -29,44 +19,75 @@ var net: GameplayNetworkRuntime:
 	set(value):
 		_net_ref = weakref(value) if value != null else null
 
-## What each peer was last told about each entity, so a delta is what changed
-## since rather than what changed since anybody was told anything.
 var _told: Dictionary[String, GameplayNetState] = {}
-
-## Which reading this is, counted per entity by the authority.
+var _told_sequence: Dictionary[String, int] = {}
+var _pending: Dictionary[String, GameplayNetState] = {}
+var _pending_sequence: Dictionary[String, int] = {}
 var _counted: Dictionary[int, int] = {}
-
-## The newest reading applied per entity, so a late one is ignored.
 var _applied_sequence: Dictionary[int, int] = {}
+var _received: Dictionary[int, GameplayNetState] = {}
+var _applying: bool = false
 
 
-## Forget everything about one entity, or about all of them.
+static func _key(entity: int, recipient: int) -> String:
+	return "%d|%d" % [entity, recipient]
+
+
+func reset_delivery() -> void:
+	_told.clear()
+	_told_sequence.clear()
+	_pending.clear()
+	_pending_sequence.clear()
+	_applied_sequence.clear()
+	_received.clear()
+
+
 func forget(id: GameplayNetEntityId = null) -> void:
 	if id == null:
-		_told.clear()
+		reset_delivery()
 		_counted.clear()
-		_applied_sequence.clear()
 		return
 	_counted.erase(id.value)
 	_applied_sequence.erase(id.value)
-	for remembered: String in _told.keys():
+	_received.erase(id.value)
+	for remembered: String in _told_sequence.keys():
 		if remembered.begins_with("%d|" % id.value):
 			_told.erase(remembered)
+			_told_sequence.erase(remembered)
+	for remembered: String in _pending_sequence.keys():
+		if remembered.begins_with("%d|" % id.value):
+			_pending.erase(remembered)
+			_pending_sequence.erase(remembered)
 
 
-## Everything this peer may be told about an entity, as a message.
-##
-## A late joiner gets one of these and then deltas, and the two are the same
-## shape on purpose: a peer whose whole state is news and a peer whose news
-## is small are the same peer told different amounts.
+func forget_peer(peer: int) -> void:
+	for remembered: String in _told_sequence.keys():
+		if remembered.ends_with("|%d" % peer):
+			_told.erase(remembered)
+			_told_sequence.erase(remembered)
+	for remembered: String in _pending_sequence.keys():
+		if remembered.ends_with("|%d" % peer):
+			_pending.erase(remembered)
+			_pending_sequence.erase(remembered)
+	if not net.is_authority() and peer == GameplayNetworkRuntime.AUTHORITY_PEER:
+		_applied_sequence.clear()
+		_received.clear()
+
+
+func invalidate(message: GameplayNetMessage) -> void:
+	if not message.is_state():
+		return
+	var remembered: String = _key(message.entity.value, message.to_peer)
+	_told.erase(remembered)
+	_told_sequence.erase(remembered)
+	_pending.erase(remembered)
+	_pending_sequence.erase(remembered)
+
+
 func snapshot_for(id: GameplayNetEntityId, to_peer: int) -> GameplayNetMessage:
 	return _message(GameplayNetMessage.Kind.STATE_SNAPSHOT, id, to_peer)
 
 
-## What changed since that peer was last told, or null when nothing did.
-##
-## Null rather than an empty message, because a delta computed every frame is
-## mostly empty and sending one is bandwidth spent to say nothing happened.
 func delta_for(id: GameplayNetEntityId, to_peer: int) -> GameplayNetMessage:
 	return _message(GameplayNetMessage.Kind.STATE_DELTA, id, to_peer)
 
@@ -75,83 +96,171 @@ func _message(
 	kind: GameplayNetMessage.Kind, id: GameplayNetEntityId, to_peer: int
 ) -> GameplayNetMessage:
 	var asc: AbilitySystemComponent = net.registry.asc_for(id)
-	if asc == null or not GameplayNetAuthority.may_author(net.role):
+	if asc == null or not net.is_authority() or to_peer <= 0:
 		return null
-
-	# What this entity asked for, or the runtime's default when it asked for
-	# nothing: a boss and a villager are two different amounts of network, and a
-	# runtime with one setting makes a game choose the expensive one for both.
-	var mode: GameplayNetReplication.Mode = net.registry.replication_mode_for(
-		id, net.replication_mode
-	)
+	var mode: GameplayNetReplication.Mode = net.registry.replication_mode_for(id, net.replication_mode)
 	var now: GameplayNetState = GameplayNetReplication.snapshot_of(
 		asc, net.registry, mode, net.registry.is_owned_by(id, to_peer)
 	)
-	var remembered: String = "%d|%d" % [id.value, to_peer]
+	var remembered: String = _key(id.value, to_peer)
 	var sending: GameplayNetState = now
+	var baseline: int = 0
 	if kind == GameplayNetMessage.Kind.STATE_DELTA:
 		var before: GameplayNetState = _told.get(remembered)
-		if before == null:
-			return null
-		sending = GameplayNetReplication.delta_between(before, now)
-		if sending.is_empty():
-			return null
-
-	_told[remembered] = now.copied()
+		if before == null or _pending.has(remembered):
+			kind = GameplayNetMessage.Kind.STATE_SNAPSHOT
+		else:
+			sending = GameplayNetReplication.delta_between(before, now)
+			if sending.is_empty():
+				return null
+			baseline = _told_sequence[remembered]
 	_counted[id.value] = _counted.get(id.value, 0) + 1
 	var message: GameplayNetMessage = GameplayNetMessage.of(kind, id)
 	message.state = sending
 	message.sequence = _counted[id.value]
+	message.baseline_sequence = baseline
 	message.to_peer = to_peer
-	net.publish(message)
+	# The transport may deliver and acknowledge synchronously. Install the
+	# pending reading before publishing, and never promote it on send alone.
+	if net.transport != null:
+		_pending[remembered] = now.copied()
+		_pending_sequence[remembered] = message.sequence
+	else:
+		# Explicitly trusted in-process message_ready/receive mode.
+		_told[remembered] = now.copied()
+		_told_sequence[remembered] = message.sequence
+	if not net.publish(message):
+		invalidate(message)
+		return null
 	return message
 
 
-## Write a reading of an entity onto it, if it is news.
-##
-## `commit` false asks the same three questions - a known entity, a sequence
-## newer than the last one written, a delta with a snapshot under it - and
-## writes nothing - R7-01. A state reading can reach a batch the same way any
-## other message does, through `publish()`, and `would_apply` needs its
-## answer settled before an atomic batch applies anything, not discovered by
-## trying it after something else in the same batch already has.
-func apply(message: GameplayNetMessage, commit: bool = true) -> bool:
-	var asc: AbilitySystemComponent = net.registry.asc_for(message.entity)
-	if asc == null:
-		if commit:
-			net._refuse(message, GameplayNetworkRuntime.REASON_UNKNOWN_ENTITY)
+func acknowledge(message: GameplayNetMessage, from_peer: int) -> bool:
+	if not net.is_authority() or from_peer <= 0:
 		return false
-	if message.sequence <= _applied_sequence.get(message.entity.value, 0):
-		if commit:
-			net._refuse(message, GameplayNetworkRuntime.REASON_OUT_OF_ORDER)
+	var remembered: String = _key(message.entity.value, from_peer)
+	if _pending_sequence.get(remembered, 0) != message.sequence:
 		return false
-	if message.state.is_delta() and not _applied_sequence.has(message.entity.value):
-		if commit:
-			net._refuse(message, GameplayNetworkRuntime.REASON_NOTHING_TO_UPDATE)
+	var confirmed: GameplayNetState = _pending.get(remembered)
+	if confirmed == null:
 		return false
-	if not commit:
-		return true
-
-	GameplayNetReplication.apply(message.state, asc)
-	_applied_sequence[message.entity.value] = message.sequence
-	_announce_activations(message)
-	net.state_applied.emit(message.entity, message.state)
+	_told[remembered] = confirmed
+	_told_sequence[remembered] = message.sequence
+	_pending.erase(remembered)
+	_pending_sequence.erase(remembered)
 	return true
 
 
-## Say which of this entity's activations started and which stopped.
-##
-## Announced rather than applied: a client that started an ability because
-## the state said one was running would be a client running an ability the
-## authority never asked it to, which is the whole thing the authority is
-## for. What this is is a UI being told, and a UI is the reason an ability
-## says REPLICATE_YES at all.
-func _announce_activations(message: GameplayNetMessage) -> void:
+func _valid_next(message: GameplayNetMessage, previous: int) -> bool:
+	if not message.is_state() or message.state == null or message.sequence <= previous:
+		return false
+	if message.kind == GameplayNetMessage.Kind.STATE_DELTA:
+		return message.state.is_delta() and previous > 0 and message.baseline_sequence == previous
+	return not message.state.is_delta() and message.baseline_sequence == 0
+
+
+func apply(message: GameplayNetMessage, commit: bool = true) -> bool:
+	var asc: AbilitySystemComponent = net.registry.asc_for(message.entity)
+	var previous: int = _applied_sequence.get(message.entity.value, 0)
+	if asc == null or _applying or not _valid_next(message, previous):
+		if commit:
+			var reason: StringName = GameplayNetworkRuntime.REASON_UNKNOWN_ENTITY
+			if asc != null:
+				reason = GameplayNetworkRuntime.REASON_OUT_OF_ORDER if message.sequence <= previous else GameplayNetworkRuntime.REASON_NOTHING_TO_UPDATE
+			net._refuse(message, reason)
+		return false
+	if not commit:
+		return true
+	var staged: GameplayNetState = _merge(_received.get(message.entity.value), message.state)
+	if staged == null:
+		return false
+	return _commit(message, staged, asc)
+
+
+## Atomic multi-message state batches have one target. Stage every member
+## against the preceding staged sequence, and commit one consolidated reading.
+## Commands, multiple targets and arbitrary callbacks are not transactions.
+func apply_atomic(messages: Array[GameplayNetMessage]) -> bool:
+	if messages.is_empty() or _applying:
+		return false
+	var first: GameplayNetMessage = messages[0]
+	var id: int = first.entity.value
+	var asc: AbilitySystemComponent = net.registry.asc_for(first.entity)
+	if asc == null:
+		return false
+	var previous: int = _applied_sequence.get(id, 0)
+	var before: GameplayNetState = _received.get(id)
+	var staged: GameplayNetState = before
+	var full: bool = false
+	for member: GameplayNetMessage in messages:
+		if member.entity.value != id or not _valid_next(member, previous):
+			return false
+		staged = _merge(staged, member.state)
+		if staged == null:
+			return false
+		previous = member.sequence
+		full = full or not member.state.is_delta()
+	var consolidated: GameplayNetMessage = GameplayNetMessage.of(
+		GameplayNetMessage.Kind.STATE_SNAPSHOT if full else GameplayNetMessage.Kind.STATE_DELTA,
+		first.entity
+	)
+	consolidated.sequence = previous
+	consolidated.state = staged if full else GameplayNetReplication.delta_between(before, staged)
+	return _commit(consolidated, staged, asc)
+
+
+func _commit(message: GameplayNetMessage, staged: GameplayNetState, asc: AbilitySystemComponent) -> bool:
+	_applying = true
+	_applied_sequence[message.entity.value] = message.sequence
+	_received[message.entity.value] = staged
+	GameplayNetReplication.apply(message.state, asc)
 	for value: int in message.state.running_abilities:
-		net.activation_replicated.emit(
-			message.entity, GameplayNetDefinitionId.from_wire(value), true
-		)
+		net.activation_replicated.emit(message.entity, GameplayNetDefinitionId.from_wire(value), true)
 	for value: int in message.state.stopped_abilities:
-		net.activation_replicated.emit(
-			message.entity, GameplayNetDefinitionId.from_wire(value), false
-		)
+		net.activation_replicated.emit(message.entity, GameplayNetDefinitionId.from_wire(value), false)
+	net.state_applied.emit(message.entity, message.state)
+	_applying = false
+	if net.transport != null:
+		var ack: GameplayNetMessage = GameplayNetMessage.of(GameplayNetMessage.Kind.STATE_ACK, message.entity)
+		ack.sequence = message.sequence
+		net.publish(ack)
+	return true
+
+
+## Pure materialization; no callbacks while staging.
+static func _merge(before: GameplayNetState, change: GameplayNetState) -> GameplayNetState:
+	if not change.is_delta():
+		return change.copied()
+	if before == null:
+		return null
+	var result: GameplayNetState = before.copied()
+	result.attributes.merge(change.attributes, true)
+	result.current_attributes.merge(change.current_attributes, true)
+	result.tags.merge(change.tags, true)
+	for tag: StringName in change.removed_tags:
+		result.tags.erase(tag)
+	_merge_ids(result.abilities, change.abilities, change.revoked_abilities)
+	_merge_ids(result.running_abilities, change.running_abilities, change.stopped_abilities)
+	for tag: StringName in change.ended_cues:
+		result.cues.erase(tag)
+	for tag: StringName in change.cues:
+		if not result.cues.has(tag):
+			result.cues.append(tag)
+	for effect_id: int in change.ended_effects:
+		var ended: GameplayNetEffectState = result.effect(effect_id)
+		if ended != null:
+			result.effects.erase(ended)
+	for effect: GameplayNetEffectState in change.effects:
+		var replaced: GameplayNetEffectState = result.effect(effect.id)
+		if replaced != null:
+			result.effects.erase(replaced)
+		result.effects.append(effect.copied())
+	return result
+
+
+static func _merge_ids(into: Array[int], added: Array[int], removed: Array[int]) -> void:
+	for value: int in removed:
+		into.erase(value)
+	for value: int in added:
+		if not into.has(value):
+			into.append(value)

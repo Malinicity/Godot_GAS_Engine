@@ -187,7 +187,8 @@ func test_a_remote_release_is_asked_of_both_gates() -> void:
 		var lands: bool = row[3]
 
 		before_each()
-		var scene: PackedScene = _authored(security, respects)
+		var scene: PackedScene = _authored(security, respects, true)
+		asc.give_ability(scene, 1.0, A_SLOT)
 		authority.registry.register_definition(scene)
 
 		assert_eq(
@@ -208,8 +209,9 @@ func test_a_remote_release_is_asked_of_both_gates() -> void:
 ## implementation that mapped one policy onto the other could produce.
 func test_one_grant_accepts_a_press_and_refuses_the_release() -> void:
 	var scene: PackedScene = _authored(
-		GameplayAbility.NetSecurityPolicy.SERVER_ONLY_TERMINATION, true
+		GameplayAbility.NetSecurityPolicy.SERVER_ONLY_TERMINATION, true, true
 	)
+	asc.give_ability(scene, 1.0, A_SLOT)
 	authority.registry.register_definition(scene)
 
 	assert_true(authority.receive(_an_input_for(scene, true)), "the press landed")

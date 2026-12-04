@@ -37,6 +37,7 @@ const ASKED_OF_THE_AUTHORITY: Array[GameplayNetMessage.Kind] = [
 	GameplayNetMessage.Kind.GENERIC_CANCEL,
 	GameplayNetMessage.Kind.INPUT_PRESSED,
 	GameplayNetMessage.Kind.INPUT_RELEASED,
+	GameplayNetMessage.Kind.STATE_ACK,
 ]
 
 ## The kinds that travel in either direction.

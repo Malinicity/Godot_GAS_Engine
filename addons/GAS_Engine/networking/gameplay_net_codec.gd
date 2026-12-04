@@ -10,7 +10,7 @@
 ## name in it was written as a position in the shared table, the table's
 ## fingerprint follows, and a peer holding a different table refuses a protocol
 ## mismatch instead of reading every tag as some other tag. Then the kind in four
-## bits, the entity, six presence bits, and only the fields and the body those
+## bits, the entity, seven presence bits, and only the fields and the body those
 ## bits vouch for. A bare confirm is a handful of bytes.
 ##
 ## Nothing here decodes an object. Godot can put one in a packet and take it out
@@ -30,7 +30,7 @@ class_name GameplayNetCodec extends RefCounted
 
 ## What this codec speaks. Bumped whenever a bit changes meaning: a bit stream
 ## has no field an older reader can skip, so every change to the layout is one.
-const SCHEMA_VERSION: int = 2
+const SCHEMA_VERSION: int = 3
 
 ## Why a packet was not turned into a message. Named rather than logged: a
 ## caller that has to parse a sentence to find out is a caller that stops
@@ -50,9 +50,9 @@ const FLAG_SHARED_NAMES: int = 1
 const KIND_BITS: int = 4
 
 ## Which of a message's optional fields it carries, one bit each, in this order.
-enum Carries { DEFINITION, ACTIVATION, PREDICTION, SEQUENCE, BODY, PAYLOAD }
+enum Carries { DEFINITION, ACTIVATION, PREDICTION, SEQUENCE, BODY, PAYLOAD, BASELINE }
 
-const CARRIES_BITS: int = 6
+const CARRIES_BITS: int = 7
 
 ## Why the last decode answered null. Empty when it answered a message.
 ##
@@ -99,6 +99,7 @@ static func write_message(
 	if message == null or (inside_batch and message.kind == GameplayNetMessage.Kind.BATCH):
 		writer.fail()
 		return
+	message.ensure_sequence()
 	writer.write_bits(int(message.kind), KIND_BITS)
 	writer.write_signed(message.entity.value if message.entity != null else GameplayNetEntityId.NONE)
 
@@ -109,6 +110,7 @@ static func write_message(
 		message.sequence != 0,
 		_carries_body(message),
 		not message.payload.is_empty(),
+		message.baseline_sequence != 0,
 	]
 	var mask: int = 0
 	for index: int in carries.size():
@@ -127,6 +129,8 @@ static func write_message(
 		writer.write_signed(message.prediction_key.value)
 	if carries[Carries.SEQUENCE]:
 		writer.write_signed(message.sequence)
+	if carries[Carries.BASELINE]:
+		writer.write_signed(message.baseline_sequence)
 	if carries[Carries.BODY]:
 		_write_body(writer, message)
 	if carries[Carries.PAYLOAD]:
@@ -253,6 +257,8 @@ static func read_message(
 		made.prediction_key = GameplayPredictionKey.of(peer, guess)
 	if _has(mask, Carries.SEQUENCE):
 		made.sequence = reader.read_signed()
+	if _has(mask, Carries.BASELINE):
+		made.baseline_sequence = reader.read_signed()
 	if _has(mask, Carries.BODY):
 		_read_body(reader, made)
 	if _has(mask, Carries.PAYLOAD):

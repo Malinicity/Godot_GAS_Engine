@@ -42,7 +42,7 @@ Anything that carries packets without being a transport - a replay, a relay - ha
 - **Numbers.** Whole numbers are packed seven bits at a time, so a small count is one byte. Definition identities are 32 bits. Attributes, durations and magnitudes cross as 32-bit floats.
 - **Places.** A position is quantized to the centimetre, with only as many bits per component as the largest one needs, and falls back to full precision for a value too large for that to help. A normal is sixteen bits a component over `[-1, 1]`.
 - **Bounds.** Every list has a ceiling - 1023 entries per state list, 31 hits per aim, 64 messages per batch, 255 tags per snapshot - and a packet past one is refused rather than trimmed.
-- **Refusals.** A packet that does not read cleanly is refused whole with `malformed`: a count past its bound, a presence bit followed by the value that means nothing, text that is not valid UTF-8, a byte left over. A packet from another schema version is `unsupported_schema`. GAS_Engine 4.0.0 writes schema 2; a 3.x build wrote text, so its packets are refused the same way, and the two cannot share a session.
+- **Refusals.** A packet that does not read cleanly is refused whole with `malformed`: a count past its bound, a presence bit followed by the value that means nothing, text that is not valid UTF-8, a byte left over. A packet from another schema version is `unsupported_schema`. GAS_Engine 4.0.0 writes schema 3; a 3.x build wrote text, so its packets are refused the same way, and the two cannot share a session.
 
 | Message | Size |
 |---|---|
@@ -208,10 +208,15 @@ Cue bindings choose separately whether a cue is sent: `REPLICATED` or `LOCAL_ONL
 
 ## Batching and refusals
 
-Wrap several messages that must arrive together in `begin_batch()` and `end_batch()`; call `flush_deferred_batch()` from wherever you tick the network.
+Use `begin_batch()` and `end_batch()` for atomic admission of a single operation or a sequence of state readings of one entity. Those readings are staged and consolidated before application. Arbitrary gameplay callbacks and multiple entities cannot be rolled back; group independent commands with `begin_batch(false)` instead. Recipient groups are transmitted separately, and all members must share their wrapper's route. `message_ready` announces the wrapper, not its individual queued members. Call `flush_deferred_batch()` from wherever you tick the network.
 
 Every message that is not acted on is reported through `message_refused(message, reason)`. The reasons include `wrong_direction`, `unknown_entity`, `unknown_definition`, `not_owned`, `policy_refuses`, `already_applied`, `out_of_order`, `peer_mismatch`, `target_unknown`, `target_unreachable`, `target_invalid` and `activation_unknown`. A packet that never became a message is reported with `message` null and the codec's own reason: `malformed`, `incomplete`, `unsupported_schema` or `protocol_mismatch`. Log them: a refusal otherwise looks exactly like a lost packet.
 
 ## Next
 
 The [Multiplayer across two processes](../tutorials/multiplayer-across-two-processes.md) tutorial walks through a complete authority and client built from the action sample.
+
+
+### Protocol 3 delivery contract
+
+All packets use reliable delivery. The runtime assigns logical message sequences and keeps a bounded replay window per authenticated connection; retry the same message rather than minting a new one. A custom transport must emit `peer_departed` when a connection ends and must not deliver that connection's packets after departure. State deltas identify their exact baseline. With a bound transport, the sender promotes a baseline only on a matching receiver acknowledgement; subsequent replication ticks retry a full snapshot while the latest reading is unacknowledged. Direct in-process `message_ready`/`receive` use is a trusted synchronous path, not a lossy network adapter. Bind a transport for acknowledged replication. An input requires a unique real grant matching the named definition and slot and the grant's frozen direct-input/security policy; it is delivered only to that grant. Peers using schema 2 must upgrade together.

@@ -47,7 +47,7 @@ func after_each() -> void:
 #region Gathering
 ## Nothing leaves while a batch is open, and one packet leaves when it closes.
 func test_what_is_gathered_leaves_as_one_packet() -> void:
-	client.begin_batch()
+	client.begin_batch(false)
 	assert_true(client.is_batching(), "a batch is open")
 
 	client.send_generic_confirm(authority.entity)
@@ -72,19 +72,19 @@ func test_what_is_gathered_is_still_announced_here() -> void:
 		heard.append(message)
 	)
 
-	client.begin_batch()
+	client.begin_batch(false)
 	client.send_generic_confirm(authority.entity)
 	client.end_batch()
 
-	assert_eq(heard.size(), 2, "the confirm, and the batch that carried it")
+	assert_eq(heard.size(), 1, "only the wrapper leaves through the delivery signal")
 
 
 ## Two begins deep with something gathered at each, which is the state both
 ## the nesting rule and the flush door are about.
 func _nested_with_one_at_each_depth() -> void:
-	client.begin_batch()
+	client.begin_batch(false)
 	client.send_generic_confirm(authority.entity)
-	client.begin_batch()
+	client.begin_batch(false)
 	client.send_generic_cancel(authority.entity)
 
 
@@ -106,7 +106,7 @@ func test_a_nested_batch_is_one_batch() -> void:
 
 ## A batch nobody put anything in is not sent.
 func test_an_empty_batch_is_not_sent() -> void:
-	client.begin_batch()
+	client.begin_batch(false)
 
 	assert_false(client.end_batch(), "there was nothing to send")
 	assert_eq(wires[1].sent.size(), 0, "so nothing was")
@@ -139,7 +139,7 @@ func test_flushing_nothing_does_nothing() -> void:
 
 #region Applying
 ## Everything in a batch is applied.
-func test_everything_in_a_batch_is_applied() -> void:
+func test_everything_in_a_non_atomic_batch_is_applied() -> void:
 	var confirmed: Array[bool] = []
 	var cancelled: Array[bool] = []
 	authority.asc().generic_confirmed.connect(func() -> void: confirmed.append(true))
@@ -342,6 +342,7 @@ func test_atomicity_catches_an_aim_nobody_is_waiting_for() -> void:
 #region Getting there
 func _a_batch_of(kinds: Array) -> GameplayNetMessage:
 	var batch: GameplayNetBatch = GameplayNetBatch.new()
+	batch.atomic = false
 	for kind: GameplayNetMessage.Kind in kinds:
 		batch.messages.append(GameplayNetMessage.of(kind, authority.entity))
 	return _wrapping(batch)
@@ -364,3 +365,50 @@ func _a_request_for_nothing() -> GameplayNetMessage:
 	message.prediction_key = GameplayPredictionKey.of(OWNING_PEER, 1)
 	return message
 #endregion
+
+
+func _reading(sequence: int, health: float) -> GameplayNetMessage:
+	var made: GameplayNetMessage = GameplayNetMessage.of(GameplayNetMessage.Kind.STATE_SNAPSHOT, authority.entity)
+	made.sequence = sequence
+	made.state = GameplayNetState.snapshot()
+	made.state.attributes[&"health"] = health
+	made.state.current_attributes[&"health"] = health
+	return made
+
+
+func test_atomic_state_batch_rejects_descending_sequences_before_writing() -> void:
+	var batch: GameplayNetBatch = GameplayNetBatch.new()
+	batch.messages = [_reading(3, 20.0), _reading(2, 10.0)]
+	var asc: AbilitySystemComponent = client.registry.asc_for(authority.entity)
+	var original: float = asc.get_attribute_base(&"health")
+	assert_false(client.receive(_wrapping(batch)))
+	assert_eq(asc.get_attribute_base(&"health"), original)
+
+
+func test_atomic_state_batch_commits_one_consolidated_reading() -> void:
+	var batch: GameplayNetBatch = GameplayNetBatch.new()
+	var delta: GameplayNetMessage = GameplayNetMessage.of(GameplayNetMessage.Kind.STATE_DELTA, authority.entity)
+	delta.sequence = 2
+	delta.baseline_sequence = 1
+	delta.state = GameplayNetState.delta()
+	delta.state.attributes[&"health"] = 20.0
+	delta.state.current_attributes[&"health"] = 20.0
+	batch.messages = [_reading(1, 70.0), delta]
+	var heard: Array[GameplayNetState] = []
+	client.state_applied.connect(func(_id: GameplayNetEntityId, state: GameplayNetState) -> void: heard.append(state))
+	assert_true(client.receive(_wrapping(batch)))
+	assert_eq(heard.size(), 1)
+	assert_eq(client.registry.asc_for(authority.entity).get_attribute_base(&"health"), 20.0)
+
+
+func test_recipient_groups_keep_private_state_out_of_other_wrappers() -> void:
+	var heard: Array[GameplayNetMessage] = []
+	authority.runtime.message_ready.connect(func(message: GameplayNetMessage) -> void: heard.append(message))
+	authority.runtime.begin_batch()
+	authority.runtime.snapshot_for(authority.entity, OWNING_PEER)
+	authority.runtime.snapshot_for(authority.entity, NetBench.WATCHING_PEER)
+	assert_true(authority.runtime.end_batch())
+	assert_eq(heard.size(), 2)
+	for wrapper: GameplayNetMessage in heard:
+		assert_eq(wrapper.batch.messages.size(), 1)
+		assert_eq(wrapper.to_peer, wrapper.batch.messages[0].to_peer)

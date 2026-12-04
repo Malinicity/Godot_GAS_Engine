@@ -145,6 +145,10 @@ func _hand(message: GameplayNetMessage, from: GameplayNetworkRuntime) -> int:
 	var from_peer: int = from.peer if from != null else GameplayNetRegistry.NO_PEER
 	var handed: int = 0
 	for machine: GameplayNetworkRuntime in _machines:
+		if from != null and not from.is_authority() and not machine.is_authority():
+			continue
+		if message.to_peer != GameplayNetMessage.EVERYBODY and machine.peer != message.to_peer:
+			continue
 		machine.receive_packet(packet, from_peer)
 		delivered += 1
 		handed += 1

@@ -161,11 +161,11 @@ func honour_request(
 	if refusal != &"":
 		if apply:
 			net._refuse(message, refusal)
-			answer(GameplayNetMessage.Kind.ACTIVATION_REJECT, message)
+			answer(GameplayNetMessage.Kind.ACTIVATION_REJECT, message, from_peer)
 		return false
 	if not apply:
 		return true
-	var assigned: GameplayNetActivationId = answer(GameplayNetMessage.Kind.ACTIVATION_CONFIRM, message)
+	var assigned: GameplayNetActivationId = answer(GameplayNetMessage.Kind.ACTIVATION_CONFIRM, message, from_peer)
 	net.activation_requested.emit(message.entity, definition, message.prediction_key, assigned)
 	return true
 
@@ -227,13 +227,17 @@ func _why_not(
 ## The key is echoed rather than looked up: the machine that asked is the
 ## one holding the journal, and an answer that did not name the guess would
 ## leave a client with two casts in flight unwinding the wrong one.
-func answer(kind: GameplayNetMessage.Kind, asked: GameplayNetMessage) -> GameplayNetActivationId:
+func answer(
+	kind: GameplayNetMessage.Kind, asked: GameplayNetMessage,
+	from_peer: int = GameplayNetRegistry.NO_PEER
+) -> GameplayNetActivationId:
 	var id: GameplayNetEntityId = asked.entity
 	_runs[id.value] = _runs.get(id.value, 0) + 1
 	var made: GameplayNetMessage = GameplayNetMessage.of(kind, id)
 	made.activation = GameplayNetActivationId.of(id, _runs[id.value])
 	made.definition = asked.definition
 	made.prediction_key = asked.prediction_key
+	made.to_peer = from_peer if from_peer > 0 else asked.prediction_key.peer
 	net.publish(made)
 	return made.activation
 #endregion

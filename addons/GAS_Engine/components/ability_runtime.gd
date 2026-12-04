@@ -545,8 +545,6 @@ func held_inputs() -> Array[int]:
 
 ## An action was pressed, by name.
 ##
-## The same rules as a slot: the grants are snapshotted first, because a
-## sibling granted by this very press must not also receive it.
 func input_action_pressed(action: StringName) -> void:
 	_route_action(action, true)
 
@@ -569,28 +567,19 @@ func _route_action(action: StringName, pressed: bool) -> void:
 		if pressed:
 			_press(spec)
 		else:
-			_deliver_input(
-				spec,
-				func(a: GameplayAbility) -> void: a._input_released(owner_asc),
-				func(a: GameplayAbility) -> void: a._active_input_released(owner_asc)
-			)
+			_release_input(spec)
 
 
 func input_pressed(input_id: int) -> void:
 	if not _held_inputs.has(input_id):
 		_held_inputs.append(input_id)
-	# Formal tasks hear the transition before an active ability's ad hoc hooks
-	# - if a task ends the ability, the hook below no longer runs.
 	tasks.input_pressed(input_id)
-	# Snapshot: a sibling granted by this press must not also receive it.
 	for spec: GameplayAbilitySpec in _specs.duplicate():
 		if spec.input_id == input_id:
 			_press(spec)
 
 
-## One press reaching one grant, the same whether it arrived by slot or by
-## action name. Written once because it used to be written twice, and the copy
-## for actions had lost the half that starts a PER_EXECUTION grant.
+## One press reaching one grant.
 func _press(spec: GameplayAbilitySpec) -> void:
 	_deliver_input(
 		spec,
@@ -611,15 +600,38 @@ func input_released(input_id: int) -> void:
 	tasks.input_released(input_id)
 	for spec: GameplayAbilitySpec in _specs.duplicate():
 		if spec.input_id == input_id:
-			_deliver_input(
-				spec,
-				func(a: GameplayAbility) -> void: a._input_released(owner_asc),
-				func(a: GameplayAbility) -> void: a._active_input_released(owner_asc)
-			)
+			_release_input(spec)
 
 
-## PER_ACTOR's one instance, or a snapshot of every PER_EXECUTION instance
-## already running - never a fresh one, a transition does not start anything.
+func _release_input(spec: GameplayAbilitySpec) -> void:
+	_deliver_input(
+		spec,
+		func(a: GameplayAbility) -> void: a._input_released(owner_asc),
+		func(a: GameplayAbility) -> void: a._active_input_released(owner_asc)
+	)
+
+
+## A remote logical input belongs to one grant, not the local held-slot set.
+func remote_input(spec: GameplayAbilitySpec, pressed: bool) -> void:
+	if not _specs.has(spec):
+		return
+	for task: GameplayAbilityTask in tasks.active_tasks():
+		if task.is_finished() or not is_instance_valid(task.owner_ability):
+			continue
+		if task.owner_ability.current_spec != spec:
+			continue
+		if pressed:
+			task.handle_input_pressed(spec.input_id)
+		else:
+			task.handle_input_released(spec.input_id)
+	if not _specs.has(spec):
+		return
+	if pressed:
+		_press(spec)
+	else:
+		_release_input(spec)
+
+
 func _deliver_input(
 	spec: GameplayAbilitySpec, per_actor: Callable, per_execution: Callable
 ) -> void:

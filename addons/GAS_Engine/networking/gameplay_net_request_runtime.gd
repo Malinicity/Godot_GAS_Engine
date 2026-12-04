@@ -218,46 +218,47 @@ func honour_event(message: GameplayNetMessage, apply: bool = true) -> bool:
 	return true
 
 
-## An input a client sent, resolved to the grant the authority actually made.
-##
-## By stable definition rather than by the client own handle, which is the whole
-## reason the input crosses instead of the activation it would cause: an
-## authority resolving a client handle would be trusting a number that client
-## invented.
-##
-## `apply` false asks the same two questions - a known definition, a policy
-## that allows this peer to say so - and delivers nothing - R7-01.
+## Resolve the exact granted scene and slot, never dispatch globally by
+## a client-supplied binding. Ambiguous grants are refused.
 func honour_input(message: GameplayNetMessage, apply: bool = true) -> bool:
 	var definition: Resource = net.registry.definition_for(message.definition)
 	if definition == null:
 		if apply:
 			net._refuse(message, GameplayNetworkRuntime.REASON_UNKNOWN_DEFINITION)
 		return false
-
-	# A press starts and a release ends, so the two ask the security policy
-	# different questions. An ability the authority alone may start still
-	# accepts being let go of, and one the authority alone may end still
-	# accepts being pressed - which is why there are two answers and not one.
+	var asc: AbilitySystemComponent = net.registry.asc_for(message.entity)
+	var spec: GameplayAbilitySpec = _input_grant(asc, definition, message.input_id)
 	var pressed: bool = message.kind == GameplayNetMessage.Kind.INPUT_PRESSED
-	var allowed: bool = (
-		GameplayNetAuthority.accepts_remote_start(
-			GameplayNetAbilityPolicy.security_of(definition)
-		) if pressed
-		else GameplayNetAuthority.accepts_remote_end(
-			GameplayNetAbilityPolicy.security_of(definition),
-			GameplayNetAbilityPolicy.respects_remote_cancellation(definition)
-		)
-	)
-	if not allowed:
+	if spec == null or not _input_allowed(spec, pressed):
 		if apply:
 			net._refuse(message, GameplayNetworkRuntime.REASON_POLICY)
 		return false
-
-	if not apply:
-		return true
-	var asc: AbilitySystemComponent = net.registry.asc_for(message.entity)
-	if pressed:
-		asc.ability_local_input_pressed(message.input_id)
-	else:
-		asc.ability_local_input_released(message.input_id)
+	if apply:
+		asc.ability_runtime.remote_input(spec, pressed)
 	return true
+
+
+static func _input_grant(asc: AbilitySystemComponent, definition: Resource, slot: int) -> GameplayAbilitySpec:
+	if asc == null or slot < 0:
+		return null
+	var matched: GameplayAbilitySpec = null
+	for spec: GameplayAbilitySpec in asc.get_ability_specs():
+		if spec.definition == null or spec.pending_remove or spec.input_id != slot:
+			continue
+		if spec.definition.ability_scene != definition:
+			continue
+		if matched != null:
+			return null
+		matched = spec
+	return matched
+
+
+static func _input_allowed(spec: GameplayAbilitySpec, pressed: bool) -> bool:
+	var frozen: GameplayAbilityDefinitionSnapshot = spec.definition
+	if not frozen.replicate_input_directly:
+		return false
+	if pressed:
+		return GameplayNetAuthority.accepts_remote_start(frozen.net_security_policy)
+	return GameplayNetAuthority.accepts_remote_end(
+		frozen.net_security_policy, frozen.server_respects_remote_cancellation
+	)

@@ -151,7 +151,7 @@ func test_binding_a_second_transport_lets_go_of_the_first() -> void:
 ##     [what it is, the kind, whether it must arrive]
 func _reliability_cases() -> Array:
 	return [
-		["a snapshot", GameplayNetMessage.Kind.STATE_SNAPSHOT, false],
+		["a snapshot", GameplayNetMessage.Kind.STATE_SNAPSHOT, true],
 		["a delta", GameplayNetMessage.Kind.STATE_DELTA, true],
 		["a grant", GameplayNetMessage.Kind.GRANT, true],
 		["an activation request", GameplayNetMessage.Kind.ACTIVATION_REQUEST, true],
@@ -159,7 +159,7 @@ func _reliability_cases() -> Array:
 	]
 
 
-func test_only_a_snapshot_may_be_lost(
+func test_all_messages_require_reliable_delivery(
 	case: Array = use_parameters(_reliability_cases())
 ) -> void:
 	var described: String = case[0]
@@ -248,3 +248,43 @@ func _grant_something(runtime: GameplayNetworkRuntime) -> void:
 	)
 	assert_true(runtime.grant(id, scene), "the authority granted something")
 #endregion
+
+
+func test_snapshot_is_retried_until_receiver_acknowledges_it() -> void:
+	var id: GameplayNetEntityId = GameplayNetEntityId.of(ENTITY)
+	var source: ASCFixture = Fixture.create("StateSource")
+	var mirror: ASCFixture = Fixture.create("StateMirror")
+	add_child_autofree(source.owner)
+	add_child_autofree(mirror.owner)
+	authority.attach(source.asc, id, 2)
+	client.attach(mirror.asc, id, 2)
+	authority.set_transport(wires[0])
+	client.set_transport(wires[1])
+	wires[0].delivers = false
+	assert_null(authority.snapshot_for(id, 2), "failed send is not a delivered baseline")
+	wires[0].delivers = true
+	var retry: GameplayNetMessage = authority.delta_for(id, 2)
+	assert_not_null(retry)
+	assert_eq(retry.kind, GameplayNetMessage.Kind.STATE_SNAPSHOT)
+	source.set_base(&"health", 42.0)
+	var delta: GameplayNetMessage = authority.delta_for(id, 2)
+	assert_not_null(delta)
+	assert_eq(delta.kind, GameplayNetMessage.Kind.STATE_DELTA)
+	assert_eq(delta.baseline_sequence, retry.sequence)
+	assert_eq(mirror.asc.get_attribute_base(&"health"), 42.0)
+
+
+func test_distinct_identical_events_are_not_replays() -> void:
+	var id: GameplayNetEntityId = GameplayNetEntityId.of(ENTITY)
+	var source: ASCFixture = Fixture.create("InputSource")
+	add_child_autofree(source.owner)
+	authority.attach(source.asc, id, 2)
+	authority.set_transport(wires[0])
+	client.set_transport(wires[1])
+	var heard: Array[bool] = []
+	source.asc.generic_confirmed.connect(func() -> void: heard.append(true))
+	client.send_generic_confirm(id)
+	client.send_generic_confirm(id)
+	assert_eq(heard.size(), 2)
+	authority.receive_packet(wires[1].sent[0], 2)
+	assert_eq(heard.size(), 2, "replaying the first packet cannot execute it again")

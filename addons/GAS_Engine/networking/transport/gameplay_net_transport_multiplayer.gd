@@ -34,6 +34,7 @@ func bind(scene_multiplayer: SceneMultiplayer) -> bool:
 	# elsewhere is turning it off for this transport rather than inheriting it.
 	api.allow_object_decoding = false
 	api.peer_packet.connect(_on_peer_packet)
+	api.peer_disconnected.connect(_on_peer_departed)
 	return true
 
 
@@ -95,7 +96,14 @@ func _on_peer_packet(id: int, packet: PackedByteArray) -> void:
 	packet_received.emit(packet, id)
 
 
+func _on_peer_departed(id: int) -> void:
+	peer_departed.emit(id)
+
+
 func _unbind() -> void:
-	if api != null and api.peer_packet.is_connected(_on_peer_packet):
-		api.peer_packet.disconnect(_on_peer_packet)
+	if api != null:
+		if api.peer_packet.is_connected(_on_peer_packet):
+			api.peer_packet.disconnect(_on_peer_packet)
+		if api.peer_disconnected.is_connected(_on_peer_departed):
+			api.peer_disconnected.disconnect(_on_peer_departed)
 	api = null

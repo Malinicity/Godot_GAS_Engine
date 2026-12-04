@@ -55,6 +55,7 @@ enum Kind {
 
 	## Several of the above, applied together or not at all.
 	BATCH,
+	STATE_ACK,
 }
 
 ## The slot an input names when the grant was bound to none.
@@ -96,16 +97,21 @@ var batch: GameplayNetBatch = null
 ## Null for a cue that is only the game's own payload.
 var cue: GameplayCueWire = null
 
-## Which reading of an entity's state this is, counted by the authority.
-##
-## State is the one kind where arriving twice and arriving late are
-## different problems. Twice is harmless, because a delta carries values
-## rather than increments and writing the same value again changes nothing.
-## Late is not: an older reading applied after a newer one puts a character
-## back the way it was half a second ago, and nothing afterwards corrects it
-## until the next change to that same attribute. So a reading says which one
-## it is, and a receiver ignores anything it has already moved past.
+## State readings and acknowledgements use their state-stream sequence.
+## Other kinds use a unique logical message number. Retransmit the same
+## envelope to retry it; a new operation gets a new number.
 var sequence: int = 0
+var baseline_sequence: int = 0
+
+static var _next_sequence: int = 0
+
+
+func ensure_sequence() -> void:
+	if is_state() or kind == Kind.STATE_ACK or sequence > 0:
+		return
+	_next_sequence += 1
+	sequence = _next_sequence
+
 
 ## What `to_peer` says when a message is for everybody, which is Godot's own
 ## spelling of it and is why it is zero rather than something this addon chose.
@@ -214,5 +220,7 @@ func is_complete() -> bool:
 			return definition != null and definition.is_valid()
 		Kind.BATCH:
 			return batch != null
+		Kind.STATE_ACK:
+			return sequence > 0
 		_:
 			return true

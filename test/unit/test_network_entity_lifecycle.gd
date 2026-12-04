@@ -202,9 +202,10 @@ func test_a_reused_id_does_not_inherit_the_last_occupants_seen_messages() -> voi
 
 	var first_owner: AbilitySystemComponent = _asc("Fingerprinted First")
 	runtime.attach(first_owner, id, OWNING_PEER)
-	assert_true(runtime.receive(GameplayNetMessage.of(GameplayNetMessage.Kind.GENERIC_CONFIRM, id)))
+	var first_message: GameplayNetMessage = GameplayNetMessage.of(GameplayNetMessage.Kind.GENERIC_CONFIRM, id)
+	assert_true(runtime.receive(first_message))
 	assert_false(
-		runtime.receive(GameplayNetMessage.of(GameplayNetMessage.Kind.GENERIC_CONFIRM, id)),
+		runtime.receive(first_message),
 		"the repeat is refused, while it is still about the first occupant"
 	)
 
@@ -214,9 +215,10 @@ func test_a_reused_id_does_not_inherit_the_last_occupants_seen_messages() -> voi
 	var confirmed: Array[bool] = []
 	second_owner.generic_confirmed.connect(func() -> void: confirmed.append(true))
 
+	assert_false(runtime.receive(first_message), "a stale packet cannot reach the replacement")
 	assert_true(
 		runtime.receive(GameplayNetMessage.of(GameplayNetMessage.Kind.GENERIC_CONFIRM, id)),
-		"the identical message is news again for the new occupant"
+		"a new operation with the same content is news for the new occupant"
 	)
 	assert_eq(confirmed.size(), 1)
 	runtime.dispose()

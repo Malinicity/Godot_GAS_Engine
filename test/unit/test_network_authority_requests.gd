@@ -286,9 +286,11 @@ func test_an_event_message_carrying_no_event_is_refused() -> void:
 ## An input is resolved by the definition the authority granted, not by a
 ## handle the client made up.
 func test_an_input_is_resolved_by_definition_rather_than_by_a_handle() -> void:
-	var scene: PackedScene = AbilityFactory.net_ability(
-		GameplayAbility.NetExecutionPolicy.SERVER_INITIATED, A_PATH, ABILITY_TAG
-	)
+	var probe: ProbeAbility = Probe.build(ABILITY_TAG)
+	probe.net_execution_policy = GameplayAbility.NetExecutionPolicy.SERVER_INITIATED
+	probe.replicate_input_directly = true
+	var scene: PackedScene = AbilityFactory.packed_at(probe, A_PATH)
+	asc.give_ability(scene, 1.0, 4)
 	authority.registry.register_definition(scene)
 	client.registry.register_definition(scene)
 
@@ -298,6 +300,8 @@ func test_an_input_is_resolved_by_definition_rather_than_by_a_handle() -> void:
 	assert_eq(message.kind, GameplayNetMessage.Kind.INPUT_PRESSED, "a press")
 	assert_true(message.definition.is_valid(), "naming the definition")
 	assert_true(authority.receive(message), "and the authority accepted it")
+	var wrong: GameplayNetMessage = client.send_input(entity, scene, 5, true)
+	assert_false(authority.receive(wrong), "a different slot cannot be authorized by this definition")
 
 
 ## An input naming a definition the authority has never registered is refused.

@@ -161,21 +161,19 @@ var activation: GameplayNetActivationRuntime = GameplayNetActivationRuntime.new(
 
 var journal: GameplayPredictionJournal = GameplayPredictionJournal.new()
 
-## What has already been acted on.
-##
-## Not a sequence number: a message is identified by what it says, so applying
-## it twice is refused whether the duplicate arrived because the transport
-## repeated it, because it was reordered around something else, or because a
-## client retried a request it had not heard back about. A counter would only
-## catch the first of those.
-var _applied: Dictionary[String, bool] = {}
+## Bounded replay window per authenticated connection. Never evict a number
+## and later accept it again: numbers below the window are permanently stale
+## for that connection.
+const REPLAY_WINDOW: int = 1024
+const REASON_SEND_FAILED: StringName = &"send_failed"
+var _highest: Dictionary[int, int] = {}
+var _seen: Dictionary[int, Dictionary] = {}
 
-## Which fingerprints in `_applied` are about which entity, so forgetting an
-## entity can take its own fingerprints with it rather than leaving them to
-## collide with whoever is given that id next. `_applied` itself stays keyed
-## by fingerprint, unchanged, because that is the lookup every message makes;
-## this is the index the one caller that needs to walk it backwards uses.
-var _applied_by_entity: Dictionary[int, Array] = {}
+
+func forget_peer(id: int) -> void:
+	_highest.erase(id)
+	_seen.erase(id)
+	state.forget_peer(id)
 
 
 ## Start carrying messages over this transport, and stop using the last one.
@@ -184,18 +182,26 @@ var _applied_by_entity: Dictionary[int, Array] = {}
 ## the same signal, and every packet then arrived twice - which for an
 ## activation request is one ability activating twice.
 func set_transport(value: GameplayNetTransport) -> void:
-	if transport != null and transport.packet_received.is_connected(_on_packet_received):
+	if transport == value:
+		return
+	if transport != null:
 		transport.packet_received.disconnect(_on_packet_received)
+		transport.peer_departed.disconnect(forget_peer)
+	_highest.clear()
+	_seen.clear()
+	state.reset_delivery()
+	batching.discard()
 	transport = value
 	if transport != null:
 		transport.packet_received.connect(_on_packet_received)
+		transport.peer_departed.connect(forget_peer)
 
 
 #region Several messages that arrive together
 ## The rules live in GameplayNetBatchRuntime; these are the names a caller
 ## knows.
-func begin_batch() -> void:
-	batching.begin()
+func begin_batch(atomic: bool = true) -> void:
+	batching.begin(atomic)
 
 
 func end_batch() -> bool:
@@ -227,32 +233,36 @@ func flush_deferred_batch() -> bool:
 var names: GameplayNetNames = GameplayNetNames.from_project()
 
 
-## Announce a message, and put it on the wire when there is one.
-##
-## One funnel rather than a send beside each emit: there are four places that
-## produce a message and a fifth would be written without the send.
-func publish(message: GameplayNetMessage) -> void:
+## Gather before announcing: signal-based transports must see the wrapper
+## only, otherwise they would deliver every member twice.
+func publish(message: GameplayNetMessage) -> bool:
+	if message == null:
+		return false
+	message.ensure_sequence()
+	if not batching.route_is_safe(message):
+		_refuse(message, REASON_POLICY)
+		return false
+	if batching.gather(message):
+		return true
 	message_ready.emit(message)
 	if transport == null:
-		return
-	# Gathered rather than sent while a batch is open. Announced either way:
-	# a listener on this machine is watching what happened, not what left.
-	if batching.gather(message):
-		return
-	_send(message)
+		return true
+	return _send(message)
 
 
-## One message to whoever should hear it.
-##
-## An authority tells everybody, because state is about an entity rather than
-## about a conversation. A client tells the authority, because there is nobody
-## else it is entitled to say anything to.
-func _send(message: GameplayNetMessage) -> void:
+func _send(message: GameplayNetMessage) -> bool:
 	var packet: PackedByteArray = GameplayNetCodec.encode(message, names)
 	if packet.is_empty():
-		return
-	for id: int in _recipients(message):
-		transport.send(packet, id, _must_arrive(message))
+		_refuse(message, REASON_SEND_FAILED)
+		return false
+	var recipients: Array[int] = _recipients(message)
+	var sent: bool = not recipients.is_empty()
+	for id: int in recipients:
+		if not transport.send(packet, id, _must_arrive(message)):
+			sent = false
+	if not sent:
+		_refuse(message, REASON_SEND_FAILED)
+	return sent
 
 
 ## Who this message goes to.
@@ -270,14 +280,9 @@ func _recipients(message: GameplayNetMessage) -> Array[int]:
 	return transport.peers()
 
 
-## Whether losing this message matters.
-##
-## A snapshot may be dropped: the next one says everything the lost one did. A
-## delta may not - it carries what changed, and what changed is gone once the
-## packet is. Everything else is an event, and an event that never arrives is an
-## ability that never ran.
-func _must_arrive(message: GameplayNetMessage) -> bool:
-	return message.kind != GameplayNetMessage.Kind.STATE_SNAPSHOT
+## Every state baseline and its dependent deltas travel reliably.
+func _must_arrive(_message: GameplayNetMessage) -> bool:
+	return true
 
 
 ## A packet arrived. Whatever it decodes to goes through the one door.
@@ -363,9 +368,6 @@ func _purge_entity_bookkeeping(id: GameplayNetEntityId) -> void:
 	# id rather than left in the journal for whoever this id is reused for
 	# next to inherit a late answer against.
 	journal.forget_entity(id)
-	for seen: String in _applied_by_entity.get(id.value, []):
-		_applied.erase(seen)
-	_applied_by_entity.erase(id.value)
 
 
 ## Let go of everything. A runtime kept alive by a scene that has ended is a
@@ -384,8 +386,8 @@ func dispose() -> void:
 			asc.network = null
 	set_transport(null)
 	registry.clear()
-	_applied.clear()
-	_applied_by_entity.clear()
+	_highest.clear()
+	_seen.clear()
 	state.forget()
 	activation.clear()
 	batching.discard()
@@ -508,18 +510,33 @@ func _receive(message: GameplayNetMessage, from_peer: int) -> bool:
 
 	if message.is_state():
 		return state.apply(message)
-
-	var seen: String = _fingerprint(message)
-	if _applied.has(seen):
+	if message.kind == GameplayNetMessage.Kind.STATE_ACK:
+		return state.acknowledge(message, from_peer)
+	if from_peer == GameplayNetRegistry.NO_PEER:
+		message.ensure_sequence()
+	if not _reserve(message, from_peer):
 		_refuse(message, REASON_ALREADY_APPLIED)
 		return false
+	return _act_on(message, from_peer)
 
-	if not _act_on(message, from_peer):
+
+func _is_fresh(message: GameplayNetMessage, from_peer: int) -> bool:
+	var highest: int = _highest.get(from_peer, 0)
+	var seen: Dictionary = _seen.get(from_peer, {})
+	return message.sequence > maxi(0, highest - REPLAY_WINDOW) and not seen.has(message.sequence)
+
+
+func _reserve(message: GameplayNetMessage, from_peer: int) -> bool:
+	if not _is_fresh(message, from_peer):
 		return false
-	_applied[seen] = true
-	var carried: Array = _applied_by_entity.get(message.entity.value, [])
-	carried.append(seen)
-	_applied_by_entity[message.entity.value] = carried
+	var highest: int = maxi(_highest.get(from_peer, 0), message.sequence)
+	var seen: Dictionary = _seen.get(from_peer, {})
+	seen[message.sequence] = true
+	for number: int in seen.keys():
+		if number <= highest - REPLAY_WINDOW:
+			seen.erase(number)
+	_highest[from_peer] = highest
+	_seen[from_peer] = seen
 	return true
 
 
@@ -546,7 +563,11 @@ func _receive(message: GameplayNetMessage, from_peer: int) -> bool:
 ## `_why_not`, which is where a client's guess is unwound from - a request
 ## silently dropped here instead would leave that guess waiting for ever.
 func _identified(message: GameplayNetMessage, from_peer: int) -> bool:
-	if from_peer == GameplayNetRegistry.NO_PEER or not is_authority():
+	if from_peer == GameplayNetRegistry.NO_PEER:
+		return true
+	if not is_authority():
+		return from_peer == AUTHORITY_PEER
+	if message.kind == GameplayNetMessage.Kind.STATE_ACK:
 		return true
 	if message.kind == GameplayNetMessage.Kind.ACTIVATION_REQUEST:
 		return true
@@ -557,20 +578,7 @@ func _identified(message: GameplayNetMessage, from_peer: int) -> bool:
 	return registry.is_owned_by(message.entity, from_peer)
 
 
-## A reading of an entity's state, written on if it is news.
-##
-## Ordered rather than deduplicated. A state message is safe to apply twice -
-## it carries values, not increments - so what has to be refused is not the
-## repeat but the older reading arriving after a newer one, which would put a
-## character back the way it was and leave it there.
-##
-## And a delta before any snapshot is refused outright: a delta is what
-## changed, and a peer with nothing for it to have changed from would apply
-## half a character and believe it had all of one. That is the late joiner,
-## and the answer is that it is sent a snapshot first.
-##
-## `apply` false is `would_apply`'s door in, reusing each branch's own
-## question rather than a second copy of it that could disagree - R7-01.
+## Dispatch a message already admitted at the network boundary.
 func _act_on(
 	message: GameplayNetMessage, from_peer: int = GameplayNetRegistry.NO_PEER,
 	apply: bool = true
@@ -619,17 +627,15 @@ func _act_on(
 			return true
 
 
-## Whether this message would actually be applied, without doing it -
-## `would_accept`'s shallow shape/direction/identity checks plus the rest:
-## a duplicate, an unresolved definition, whatever only this kind's own
-## handler can answer - R7-01, so a batch's atomic promise can know every
-## member would apply before applying the first one. A state reading is
-## asked of `state` instead, since `_receive` routes it there before
-## `_act_on` ever sees one.
+## Pure admission check for the single-member atomic batch case.
 func would_apply(message: GameplayNetMessage, from_peer: int) -> bool:
 	if message.is_state():
 		return state.apply(message, false)
-	if _applied.has(_fingerprint(message)):
+	if message.kind == GameplayNetMessage.Kind.STATE_ACK:
+		return false
+	if from_peer == GameplayNetRegistry.NO_PEER:
+		message.ensure_sequence()
+	if not _is_fresh(message, from_peer):
 		return false
 	return _act_on(message, from_peer, false)
 
@@ -647,28 +653,6 @@ func _announce_grant(message: GameplayNetMessage, apply: bool = true) -> bool:
 	else:
 		ability_revoked_by_authority.emit(message.entity, definition)
 	return true
-
-
-## What makes two messages the same message.
-##
-## Everything that decides what acting on it would do, and nothing else: the
-## same grant sent twice is one grant, and a request retried because its answer
-## was lost is one request.
-##
-## A prediction key is a peer AND a number - AUD-07 - because each machine
-## counts its own guesses from one: peer 2's key 1 and peer 7's key 1 are two
-## different guesses, and a fingerprint that read only the number would let
-## the second collide with whatever the first had already done.
-func _fingerprint(message: GameplayNetMessage) -> String:
-	var parts: PackedStringArray = PackedStringArray([
-		str(message.kind),
-		str(message.entity.to_wire()),
-		str(message.definition.to_wire()) if message.definition != null else "",
-		str(message.activation.sequence) if message.activation != null else "",
-		str(message.prediction_key.peer) if message.prediction_key != null else "",
-		str(message.prediction_key.value) if message.prediction_key != null else "",
-	])
-	return "|".join(parts)
 
 
 func _refuse(message: GameplayNetMessage, reason: StringName) -> void:
