@@ -87,9 +87,7 @@ func resolve(context: GameplayMagnitudeContext) -> GameplayMagnitudeResult:
 	# The capture is resolved first even when the reading does not come from it,
 	# so a magnitude naming an attribute nobody has says so rather than quietly
 	# counting for nothing.
-	var captured: AttributeCaptureResult = context.spec.resolve_capture(
-		capture, context.source_asc, context.target_asc
-	)
+	var captured: AttributeCaptureResult = context.captured(capture)
 	if not captured.is_ok():
 		return GameplayMagnitudeResult.failure(_translate(captured.status))
 
@@ -123,9 +121,7 @@ func _requirements_hold(context: GameplayMagnitudeContext) -> bool:
 		if not source_requirements.matches_tags(context.spec.source_tags_snapshot):
 			return false
 	if target_requirements != null and not target_requirements.is_empty():
-		if context.target_asc == null:
-			return false
-		if not target_requirements.matches_runtime(context.target_asc.tags):
+		if not context.target_reads().matches(target_requirements):
 			return false
 	return true
 
@@ -170,23 +166,18 @@ func _bonus(context: GameplayMagnitudeContext) -> AttributeCaptureResult:
 ## else was applied.
 func _up_to_channel(context: GameplayMagnitudeContext) -> AttributeCaptureResult:
 	var made: AttributeCaptureResult = AttributeCaptureResult.new()
-	var asc: AbilitySystemComponent = _actor_asc(context)
-	if asc == null:
+	var reader: GameplayEvaluationReadPort = context.reader_for(capture.actor)
+	if not reader.is_available():
 		made.status = _missing_status()
 		return made
-	var reference: GameplayAttributeRef = capture.attribute_ref()
-	if asc.attributes.find_by_ref(reference) == null:
-		made.status = AttributeCaptureResult.Status.ATTRIBUTE_NOT_FOUND
-		return made
-	made.value = asc.attributes.value_up_to_channel(reference.attribute_name, final_channel, reference)
-	return made
+	return reader.read_channel(capture.attribute_ref(), final_channel)
 
 
 ## One of the two twins, resolved through the spec so a snapshot is honoured.
 func _twin_reading(
 	context: GameplayMagnitudeContext, value: GameplayAttributeCaptureDefinition.Value
 ) -> AttributeCaptureResult:
-	return context.spec.resolve_capture(_twin(value), context.source_asc, context.target_asc)
+	return context.captured(_twin(value))
 
 
 ## The capture this one names, read as BASE or as CURRENT instead.
@@ -208,12 +199,6 @@ func _twin(
 	else:
 		_current_twin = made
 	return made
-
-
-func _actor_asc(context: GameplayMagnitudeContext) -> AbilitySystemComponent:
-	if capture.actor == GameplayAttributeCaptureDefinition.Actor.SOURCE:
-		return context.source_asc
-	return context.target_asc
 
 
 func _missing_status() -> AttributeCaptureResult.Status:

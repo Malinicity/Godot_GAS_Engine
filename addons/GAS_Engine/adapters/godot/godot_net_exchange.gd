@@ -1,0 +1,112 @@
+## Weak network adapter; no transport facade dependency in state and batch algorithms.
+## @meta_addon: GAS_Engine
+## @meta_license: GAS_Engine Community Use License 1.0
+class_name GodotNetExchange extends GameplayNetExchangePort
+
+var _runtime: WeakRef = null
+
+
+func _init(runtime: GameplayNetworkRuntime) -> void:
+	_runtime = weakref(runtime) if runtime != null else null
+
+
+func _target() -> GameplayNetworkRuntime:
+	return _runtime.get_ref() as GameplayNetworkRuntime if _runtime != null else null
+
+
+func is_authority() -> bool:
+	var runtime: GameplayNetworkRuntime = _target()
+	return runtime != null and runtime.is_authority()
+
+
+func is_authority_peer(peer: int) -> bool:
+	return peer == GameplayNetworkRuntime.AUTHORITY_PEER
+
+
+func requires_ack() -> bool:
+	var runtime: GameplayNetworkRuntime = _target()
+	return runtime != null and runtime.transport != null
+
+
+func snapshot_for(id: GameplayNetEntityId, peer: int) -> GameplayNetState:
+	var runtime: GameplayNetworkRuntime = _target()
+	if runtime == null or not runtime.is_authority() or peer <= 0:
+		return null
+	var entity: GameplayReplicationEntityPort = resolve_entity(id)
+	if entity == null:
+		return null
+	var mode: GameplayNetReplication.Mode = runtime.registry.replication_mode_for(id, runtime.replication_mode)
+	return GameplayNetReplication.snapshot_from(entity, runtime.registry, mode, runtime.registry.is_owned_by(id, peer))
+
+
+func resolve_entity(id: GameplayNetEntityId) -> GameplayReplicationEntityPort:
+	var runtime: GameplayNetworkRuntime = _target()
+	if runtime == null:
+		return null
+	var owner: AbilitySystemComponent = runtime.registry.asc_for(id)
+	return GodotReplicationEntity.new(owner) if is_instance_valid(owner) else null
+
+
+func publish(message: GameplayNetMessage) -> bool:
+	var runtime: GameplayNetworkRuntime = _target()
+	return runtime != null and runtime.publish(message)
+
+
+func refuse_state(message: GameplayNetMessage, reason: GameplayNetExchangePort.StateRefusal) -> void:
+	var runtime: GameplayNetworkRuntime = _target()
+	if runtime == null:
+		return
+	match reason:
+		GameplayNetExchangePort.StateRefusal.UNKNOWN_ENTITY:
+			runtime._refuse(message, GameplayNetworkRuntime.REASON_UNKNOWN_ENTITY)
+		GameplayNetExchangePort.StateRefusal.OUT_OF_ORDER:
+			runtime._refuse(message, GameplayNetworkRuntime.REASON_OUT_OF_ORDER)
+		GameplayNetExchangePort.StateRefusal.NOTHING_TO_UPDATE:
+			runtime._refuse(message, GameplayNetworkRuntime.REASON_NOTHING_TO_UPDATE)
+
+
+func refuse_batch(message: GameplayNetMessage, reason: StringName) -> void:
+	var runtime: GameplayNetworkRuntime = _target()
+	if runtime != null:
+		runtime._refuse(message, reason)
+
+
+func notify_activation(entity: GameplayNetEntityId, definition: GameplayNetDefinitionId, running: bool) -> void:
+	var runtime: GameplayNetworkRuntime = _target()
+	if runtime != null:
+		runtime.activation_replicated.emit(entity, definition, running)
+
+
+func notify_state(entity: GameplayNetEntityId, state: GameplayNetState) -> void:
+	var runtime: GameplayNetworkRuntime = _target()
+	if runtime != null:
+		runtime.state_applied.emit(entity, state)
+
+
+func invalidate(message: GameplayNetMessage) -> void:
+	var runtime: GameplayNetworkRuntime = _target()
+	if runtime != null:
+		runtime.state.invalidate(message)
+
+
+func admits_envelope(message: GameplayNetMessage, peer: int) -> bool:
+	var runtime: GameplayNetworkRuntime = _target()
+	return (
+		runtime != null and GameplayNetAuthority.accepts(runtime.role, message)
+		and runtime._identified(message, peer) and runtime.registry.asc_for(message.entity) != null
+	)
+
+
+func would_apply(message: GameplayNetMessage, peer: int) -> bool:
+	var runtime: GameplayNetworkRuntime = _target()
+	return runtime != null and runtime.would_apply(message, peer)
+
+
+func receive(message: GameplayNetMessage, peer: int) -> bool:
+	var runtime: GameplayNetworkRuntime = _target()
+	return runtime != null and runtime.receive_from_peer(message, peer)
+
+
+func apply_atomic(messages: Array[GameplayNetMessage]) -> bool:
+	var runtime: GameplayNetworkRuntime = _target()
+	return runtime != null and runtime.state.apply_atomic(messages)

@@ -25,6 +25,10 @@ class_name GameplayExecutionPipeline extends RefCounted
 static func run(
 	spec: GameplayEffectSpec, target_asc: AbilitySystemComponent
 ) -> GameplayExecutionOutput:
+	return run_with(spec, GameplayMagnitudeContext.of(spec, spec.source_asc, target_asc))
+
+
+static func run_with(spec: GameplayEffectSpec, reading: GameplayMagnitudeContext) -> GameplayExecutionOutput:
 	var merged: GameplayExecutionOutput = GameplayExecutionOutput.new()
 	for execution: GameplayExecutionCalculation in spec.effect_def.executions:
 		if execution == null:
@@ -32,7 +36,7 @@ static func run(
 		# One context per calculation, dropped when it returns. Shared between
 		# two of them it would be a channel one execution could leave a number
 		# in for the next, which is the thing scratch space must not become.
-		var context: GameplayExecutionContext = _context_for(execution, spec, target_asc)
+		var context: GameplayExecutionContext = _context_for(execution, spec, reading)
 		var produced: GameplayExecutionOutput = execution.execute_in(context)
 		if produced == null:
 			continue
@@ -56,15 +60,12 @@ static func run(
 static func _context_for(
 	execution: GameplayExecutionCalculation,
 	spec: GameplayEffectSpec,
-	target_asc: AbilitySystemComponent
+	reading: GameplayMagnitudeContext
 ) -> GameplayExecutionContext:
-	var context: GameplayExecutionContext = GameplayExecutionContext.new()
-	context.spec = spec
-	context.source_asc = spec.source_asc
-	context.target_asc = target_asc
+	var context: GameplayExecutionContext = GameplayExecutionContext.for_reading(reading)
 	context.passed_in_tags = spec.passed_in_tags.duplicate()
 	for modifier: GameplayExecutionScopedModifier in execution.scoped_modifiers():
-		if _scope_qualifies(modifier, spec, target_asc):
+		if _scope_qualifies(modifier, spec, reading.target_reads()):
 			context.scoped.append(modifier)
 	return context
 
@@ -78,7 +79,7 @@ static func _context_for(
 static func _scope_qualifies(
 	modifier: GameplayExecutionScopedModifier,
 	spec: GameplayEffectSpec,
-	target_asc: AbilitySystemComponent
+	target: GameplayEvaluationReadPort
 ) -> bool:
 	if modifier == null:
 		return false
@@ -88,7 +89,7 @@ static func _scope_qualifies(
 			return false
 	var wanted_target: GameplayTagQuery = modifier.target_requirements
 	if wanted_target != null and not wanted_target.is_empty():
-		if target_asc == null or not wanted_target.matches_runtime(target_asc.tags):
+		if not target.matches(wanted_target):
 			return false
 	return true
 

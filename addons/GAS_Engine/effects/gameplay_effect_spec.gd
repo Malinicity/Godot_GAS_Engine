@@ -111,7 +111,7 @@ var _invalid_magnitude_access: bool = false
 ## definition Resource itself. Not exposed directly: the public contract is
 ## register/capture/resolve, so two definitions that happen to describe the
 ## same attribute stay two separate slots, never accidentally merged.
-var _captures: Dictionary[GameplayAttributeCaptureDefinition, GameplayCapturedAttribute] = {}
+var _capture_ledger: GameplayCaptureLedger = GameplayCaptureLedger.new()
 
 
 #region Initialization
@@ -338,13 +338,7 @@ func create_application_copy() -> GameplayEffectSpec:
 	# reads identically everywhere; a TARGET snapshot does not exist yet and
 	# each target takes its own before its own evaluation.
 	copy.source_asc = source_asc
-	for definition: GameplayAttributeCaptureDefinition in _captures:
-		var original: GameplayCapturedAttribute = _captures[definition]
-		var captured: GameplayCapturedAttribute = GameplayCapturedAttribute.new()
-		captured.definition = definition
-		captured.has_snapshot = original.has_snapshot
-		captured.snapshot_value = original.snapshot_value
-		copy._captures[definition] = captured
+	copy._capture_ledger = _capture_ledger.copied()
 	# Deliberately NOT copied: the invalid-access flag belongs to the evaluation
 	# that raised it, not to a fresh application of the same effect.
 	return copy
@@ -409,13 +403,7 @@ func prepared_component_states() -> Array[GameplayEffectComponentState]:
 ## calculation on an effect can register its own captures without needing to
 ## know what the others already asked for.
 func register_capture(definition: GameplayAttributeCaptureDefinition) -> bool:
-	if definition == null or definition.resolved_attribute_name() == &"":
-		return false
-	if not _captures.has(definition):
-		var captured: GameplayCapturedAttribute = GameplayCapturedAttribute.new()
-		captured.definition = definition
-		_captures[definition] = captured
-	return true
+	return _capture_ledger.register(definition)
 
 
 ## Register every capture this spec's execution calculations AND modifier
@@ -426,8 +414,11 @@ func register_capture(definition: GameplayAttributeCaptureDefinition) -> bool:
 func prepare_captures(resolved_source_asc: AbilitySystemComponent) -> bool:
 	if source_asc == null:
 		source_asc = resolved_source_asc
+	return prepare_captures_from(GodotEvaluationRead.new(source_asc))
 
-	resolve_authored_timing()
+
+func prepare_captures_from(reader: GameplayEvaluationReadPort) -> bool:
+	_resolve_timing_from(reader)
 
 	if not _source_tags_captured:
 		# The empty case is spelled as a typed local, not as `[]`. A bare literal
@@ -435,10 +426,7 @@ func prepare_captures(resolved_source_asc: AbilitySystemComponent) -> bool:
 		# runtime error - reached by any application whose instigator has no
 		# component of its own, which is every trap, hazard and script that
 		# applies an effect without being an entity.
-		var untagged: Array[StringName] = []
-		source_tags_snapshot = (
-			source_asc.tags.active_tags() if source_asc != null else untagged
-		)
+		source_tags_snapshot = reader.held_tags() if reader != null else [] as Array[StringName]
 		_source_tags_captured = true
 	if effect_def != null:
 		for execution: GameplayExecutionCalculation in effect_def.executions:
@@ -451,7 +439,7 @@ func prepare_captures(resolved_source_asc: AbilitySystemComponent) -> bool:
 				continue
 			for definition: GameplayAttributeCaptureDefinition in modifier.magnitude.required_captures():
 				register_capture(definition)
-	return capture_source_attributes(source_asc)
+	return capture_source_from(reader)
 
 
 ## Snapshot every registered SOURCE+SNAPSHOT capture from `source_asc`. Called
@@ -459,31 +447,22 @@ func prepare_captures(resolved_source_asc: AbilitySystemComponent) -> bool:
 ## snapshotted is left alone, so a later call on an application copy that
 ## inherited it cannot overwrite a value the whole AoE is meant to share.
 func capture_source_attributes(from_asc: AbilitySystemComponent) -> bool:
-	return _capture_all(GameplayAttributeCaptureDefinition.Actor.SOURCE, from_asc)
+	return capture_source_from(GodotEvaluationRead.new(from_asc))
 
 
 ## Snapshot every registered TARGET+SNAPSHOT capture from `target_asc`. Called
 ## on this application copy alone, immediately before evaluating it - never
 ## shared with another target the same spec was also copied for.
 func capture_target_attributes(target_asc: AbilitySystemComponent) -> bool:
-	return _capture_all(GameplayAttributeCaptureDefinition.Actor.TARGET, target_asc)
+	return capture_target_from(GodotEvaluationRead.new(target_asc))
 
 
-func _capture_all(actor: GameplayAttributeCaptureDefinition.Actor, asc: AbilitySystemComponent) -> bool:
-	var ok: bool = true
-	for definition: GameplayAttributeCaptureDefinition in _captures:
-		if definition.actor != actor or definition.policy != GameplayAttributeCaptureDefinition.Policy.SNAPSHOT:
-			continue
-		var captured: GameplayCapturedAttribute = _captures[definition]
-		if captured.has_snapshot:
-			continue
-		var result: AttributeCaptureResult = _read_attribute(definition, asc)
-		if not result.is_ok():
-			ok = false
-			continue
-		captured.has_snapshot = true
-		captured.snapshot_value = result.value
-	return ok
+func capture_source_from(reader: GameplayEvaluationReadPort) -> bool:
+	return _capture_ledger.snapshot(GameplayAttributeCaptureDefinition.Actor.SOURCE, reader)
+
+
+func capture_target_from(reader: GameplayEvaluationReadPort) -> bool:
+	return _capture_ledger.snapshot(GameplayAttributeCaptureDefinition.Actor.TARGET, reader)
 
 
 ## Resolve one capture's current value: the frozen SNAPSHOT taken earlier if
@@ -500,52 +479,19 @@ func resolve_capture(
 	from_source_asc: AbilitySystemComponent,
 	from_target_asc: AbilitySystemComponent
 ) -> AttributeCaptureResult:
-	if definition == null:
-		var missing: AttributeCaptureResult = AttributeCaptureResult.new()
-		missing.status = AttributeCaptureResult.Status.INVALID_DEFINITION
-		return missing
-
-	if definition.policy == GameplayAttributeCaptureDefinition.Policy.SNAPSHOT:
-		var captured: GameplayCapturedAttribute = _captures.get(definition)
-		if captured != null and captured.has_snapshot:
-			var resolved: AttributeCaptureResult = AttributeCaptureResult.new()
-			resolved.value = captured.snapshot_value
-			return resolved
-
-	var live_asc: AbilitySystemComponent = (
-		from_source_asc if definition.actor == GameplayAttributeCaptureDefinition.Actor.SOURCE
-		else from_target_asc
+	return resolve_capture_from(
+		definition, GodotEvaluationRead.new(from_source_asc), GodotEvaluationRead.new(from_target_asc)
 	)
-	return _read_attribute(definition, live_asc)
 
 
-func _read_attribute(
-	definition: GameplayAttributeCaptureDefinition, asc: AbilitySystemComponent
+func resolve_capture_from(
+	definition: GameplayAttributeCaptureDefinition,
+	source: GameplayEvaluationReadPort, target: GameplayEvaluationReadPort
 ) -> AttributeCaptureResult:
-	var result: AttributeCaptureResult = AttributeCaptureResult.new()
-	if definition == null or definition.resolved_attribute_name() == &"":
-		result.status = AttributeCaptureResult.Status.INVALID_DEFINITION
-		return result
-	if asc == null:
-		result.status = (
-			AttributeCaptureResult.Status.SOURCE_MISSING
-			if definition.actor == GameplayAttributeCaptureDefinition.Actor.SOURCE
-			else AttributeCaptureResult.Status.TARGET_MISSING
-		)
-		return result
-	var read: AttributeData = asc.attributes.find_by_ref(definition.attribute_ref())
-	if read == null:
-		result.status = AttributeCaptureResult.Status.ATTRIBUTE_NOT_FOUND
-		return result
-
-	var base: bool = definition.value == GameplayAttributeCaptureDefinition.Value.BASE
-	var value: float = read.base_value if base else read.current_value
-	if not is_finite(value):
-		result.status = AttributeCaptureResult.Status.NON_FINITE_VALUE
-		return result
-
-	result.value = value
-	return result
+	var reader: GameplayEvaluationReadPort = source
+	if definition != null and definition.actor == GameplayAttributeCaptureDefinition.Actor.TARGET:
+		reader = target
+	return _capture_ledger.resolve(definition, reader)
 #endregion
 
 
@@ -561,14 +507,17 @@ func _read_attribute(
 ## writing a wrong one. `is_applicable()` still refuses a non-finite result, so
 ## a broken magnitude cannot quietly become a permanent effect.
 func resolve_authored_timing() -> void:
+	_resolve_timing_from(GodotEvaluationRead.new(source_asc))
+
+
+func _resolve_timing_from(reader: GameplayEvaluationReadPort) -> void:
 	if effect_def == null:
 		return
 
 	# No target: timing is resolved before this application knows who it is
 	# landing on, which is the whole reason a duration cannot capture from one.
-	var context: GameplayMagnitudeContext = GameplayMagnitudeContext.of(
-		self, source_asc, null
-	)
+	var context: GameplayMagnitudeContext = GameplayMagnitudeContext.of(self, source_asc, null)
+	context.source_reader = reader
 
 	duration = _resolved_or(effect_def.duration_magnitude, context, duration)
 	period = _resolved_or(effect_def.period_magnitude, context, period)

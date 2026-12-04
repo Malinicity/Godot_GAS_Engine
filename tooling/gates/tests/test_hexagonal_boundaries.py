@@ -248,3 +248,29 @@ class HexagonalBoundaryTests(unittest.TestCase):
         ):
             body = source.split(start, 1)[1].split(end, 1)[0]
             self.assertNotIn("AbilitySystemComponent", identifiers(body))
+
+
+    def test_evaluation_and_exchange_cases_do_not_traverse_scene_or_network_facades(self) -> None:
+        for filename in (
+            "application/effects/gameplay_capture_ledger.gd",
+            "magnitudes/gameplay_attribute_based_magnitude.gd",
+            "networking/gameplay_net_state_runtime.gd",
+            "networking/gameplay_net_batch_runtime.gd",
+            "abilities/tasks/ability_task_runtime.gd",
+        ):
+            with self.subTest(script=filename):
+                source = (ADDON / filename).read_text(encoding="utf-8")
+                self.assertFalse(identifiers(source) & {
+                    "AbilitySystemComponent", "owner_asc", "GameplayNetworkRuntime",
+                    "GodotNetExchange", "GodotEvaluationRead",
+                })
+        source = (ADDON / "effects/gameplay_effect_evaluator.gd").read_text(encoding="utf-8")
+        body = source.split("static func _evaluate_inner(", 1)[1].split("static func can_afford(", 1)[0]
+        self.assertFalse(identifiers(body) & {
+            "AbilitySystemComponent", "owner_asc", "source_asc", "GodotEffectEvaluation",
+        })
+
+    def test_native_network_exchange_does_not_retain_network_runtime(self) -> None:
+        source = (ADDON / "adapters/godot/godot_net_exchange.gd").read_text(encoding="utf-8")
+        self.assertIn("var _runtime: WeakRef", source)
+        self.assertNotRegex(mask_source(source), r"\bvar\s+\w+\s*:\s*GameplayNetworkRuntime\s*=\s*null")

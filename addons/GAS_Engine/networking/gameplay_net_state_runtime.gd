@@ -5,19 +5,7 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayNetStateRuntime extends RefCounted
 
-var _net_ref: WeakRef = null
-
-var net: GameplayNetworkRuntime:
-	get:
-		if _net_ref == null:
-			return null
-		var candidate: Variant = _net_ref.get_ref()
-		if candidate is GameplayNetworkRuntime:
-			var resolved: GameplayNetworkRuntime = candidate
-			return resolved
-		return null
-	set(value):
-		_net_ref = weakref(value) if value != null else null
+var exchange: GameplayNetExchangePort = GameplayNetExchangePort.new()
 
 var _told: Dictionary[String, GameplayNetState] = {}
 var _told_sequence: Dictionary[String, int] = {}
@@ -69,7 +57,7 @@ func forget_peer(peer: int) -> void:
 		if remembered.ends_with("|%d" % peer):
 			_pending.erase(remembered)
 			_pending_sequence.erase(remembered)
-	if not net.is_authority() and peer == GameplayNetworkRuntime.AUTHORITY_PEER:
+	if not exchange.is_authority() and exchange.is_authority_peer(peer):
 		_applied_sequence.clear()
 		_received.clear()
 
@@ -95,13 +83,11 @@ func delta_for(id: GameplayNetEntityId, to_peer: int) -> GameplayNetMessage:
 func _message(
 	kind: GameplayNetMessage.Kind, id: GameplayNetEntityId, to_peer: int
 ) -> GameplayNetMessage:
-	var asc: AbilitySystemComponent = net.registry.asc_for(id)
-	if asc == null or not net.is_authority() or to_peer <= 0:
+	if not exchange.is_authority() or to_peer <= 0:
 		return null
-	var mode: GameplayNetReplication.Mode = net.registry.replication_mode_for(id, net.replication_mode)
-	var now: GameplayNetState = GameplayNetReplication.snapshot_of(
-		asc, net.registry, mode, net.registry.is_owned_by(id, to_peer)
-	)
+	var now: GameplayNetState = exchange.snapshot_for(id, to_peer)
+	if now == null:
+		return null
 	var remembered: String = _key(id.value, to_peer)
 	var sending: GameplayNetState = now
 	var baseline: int = 0
@@ -122,21 +108,21 @@ func _message(
 	message.to_peer = to_peer
 	# The transport may deliver and acknowledge synchronously. Install the
 	# pending reading before publishing, and never promote it on send alone.
-	if net.transport != null:
+	if exchange.requires_ack():
 		_pending[remembered] = now.copied()
 		_pending_sequence[remembered] = message.sequence
 	else:
 		# Explicitly trusted in-process message_ready/receive mode.
 		_told[remembered] = now.copied()
 		_told_sequence[remembered] = message.sequence
-	if not net.publish(message):
+	if not exchange.publish(message):
 		invalidate(message)
 		return null
 	return message
 
 
 func acknowledge(message: GameplayNetMessage, from_peer: int) -> bool:
-	if not net.is_authority() or from_peer <= 0:
+	if not exchange.is_authority() or from_peer <= 0:
 		return false
 	var remembered: String = _key(message.entity.value, from_peer)
 	if _pending_sequence.get(remembered, 0) != message.sequence:
@@ -160,21 +146,21 @@ func _valid_next(message: GameplayNetMessage, previous: int) -> bool:
 
 
 func apply(message: GameplayNetMessage, commit: bool = true) -> bool:
-	var asc: AbilitySystemComponent = net.registry.asc_for(message.entity)
+	var entity: GameplayReplicationEntityPort = exchange.resolve_entity(message.entity)
 	var previous: int = _applied_sequence.get(message.entity.value, 0)
-	if asc == null or _applying or not _valid_next(message, previous):
+	if entity == null or _applying or not _valid_next(message, previous):
 		if commit:
-			var reason: StringName = GameplayNetworkRuntime.REASON_UNKNOWN_ENTITY
-			if asc != null:
-				reason = GameplayNetworkRuntime.REASON_OUT_OF_ORDER if message.sequence <= previous else GameplayNetworkRuntime.REASON_NOTHING_TO_UPDATE
-			net._refuse(message, reason)
+			var reason: GameplayNetExchangePort.StateRefusal = GameplayNetExchangePort.StateRefusal.UNKNOWN_ENTITY
+			if entity != null:
+				reason = GameplayNetExchangePort.StateRefusal.OUT_OF_ORDER if message.sequence <= previous else GameplayNetExchangePort.StateRefusal.NOTHING_TO_UPDATE
+			exchange.refuse_state(message, reason)
 		return false
 	if not commit:
 		return true
 	var staged: GameplayNetState = _merge(_received.get(message.entity.value), message.state)
 	if staged == null:
 		return false
-	return _commit(message, staged, asc)
+	return _commit(message, staged, entity)
 
 
 ## Atomic multi-message state batches have one target. Stage every member
@@ -185,8 +171,8 @@ func apply_atomic(messages: Array[GameplayNetMessage]) -> bool:
 		return false
 	var first: GameplayNetMessage = messages[0]
 	var id: int = first.entity.value
-	var asc: AbilitySystemComponent = net.registry.asc_for(first.entity)
-	if asc == null:
+	var entity: GameplayReplicationEntityPort = exchange.resolve_entity(first.entity)
+	if entity == null:
 		return false
 	var previous: int = _applied_sequence.get(id, 0)
 	var before: GameplayNetState = _received.get(id)
@@ -206,24 +192,24 @@ func apply_atomic(messages: Array[GameplayNetMessage]) -> bool:
 	)
 	consolidated.sequence = previous
 	consolidated.state = staged if full else GameplayNetReplication.delta_between(before, staged)
-	return _commit(consolidated, staged, asc)
+	return _commit(consolidated, staged, entity)
 
 
-func _commit(message: GameplayNetMessage, staged: GameplayNetState, asc: AbilitySystemComponent) -> bool:
+func _commit(message: GameplayNetMessage, staged: GameplayNetState, entity: GameplayReplicationEntityPort) -> bool:
 	_applying = true
 	_applied_sequence[message.entity.value] = message.sequence
 	_received[message.entity.value] = staged
-	GameplayNetReplication.apply(message.state, asc)
+	GameplayNetReplication.apply_to(message.state, entity)
 	for value: int in message.state.running_abilities:
-		net.activation_replicated.emit(message.entity, GameplayNetDefinitionId.from_wire(value), true)
+		exchange.notify_activation(message.entity, GameplayNetDefinitionId.from_wire(value), true)
 	for value: int in message.state.stopped_abilities:
-		net.activation_replicated.emit(message.entity, GameplayNetDefinitionId.from_wire(value), false)
-	net.state_applied.emit(message.entity, message.state)
+		exchange.notify_activation(message.entity, GameplayNetDefinitionId.from_wire(value), false)
+	exchange.notify_state(message.entity, message.state)
 	_applying = false
-	if net.transport != null:
+	if exchange.requires_ack():
 		var ack: GameplayNetMessage = GameplayNetMessage.of(GameplayNetMessage.Kind.STATE_ACK, message.entity)
 		ack.sequence = message.sequence
-		net.publish(ack)
+		exchange.publish(ack)
 	return true
 
 

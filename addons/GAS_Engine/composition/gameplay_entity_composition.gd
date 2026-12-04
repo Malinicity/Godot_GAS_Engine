@@ -88,12 +88,12 @@ func _wire(owner: AbilitySystemComponent) -> void:
 	ability_runtime.tags = tags
 	ability_runtime.active_effect_membership = effects.membership
 	_ability_rules.bind(owner)
-	ability_runtime.tasks.owner_asc = owner
 	var instances: AbilityInstancingRuntime = AbilityInstancingRuntime.new()
 	instances.owner_asc = owner
 	instances.registry = ability_runtime.grants
 	instances.retirement_ready.connect(owner.remove_ability_handle)
 	ability_runtime.instancing = instances
+	ability_runtime.tasks.ownership = instances
 	ability_runtime.tag_semantics.rules = _ability_rules
 	ability_runtime.tag_semantics.effects = effects.membership
 	ability_runtime.tag_semantics.registry = ability_runtime.grants
@@ -177,7 +177,7 @@ func dispose(owner: AbilitySystemComponent) -> void:
 	events.delivery = null
 
 	ability_runtime.dispose()
-	ability_runtime.tasks.owner_asc = null
+	ability_runtime.tasks.ownership = null
 	_ability_rules.bind(null)
 	_activation_publication.bind(null)
 	effects.dispose()

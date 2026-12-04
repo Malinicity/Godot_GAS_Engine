@@ -11,7 +11,7 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name AbilityTaskRuntime extends RefCounted
 
-var owner_asc: AbilitySystemComponent = null
+var ownership: GameplayAbilityInstancingPort = null
 
 var _tasks: Array[GameplayAbilityTask] = []
 
@@ -29,7 +29,7 @@ func register(task: GameplayAbilityTask) -> GameplayAbilityTask:
 	if not is_instance_valid(task.owner_ability):
 		push_error("GAS_Engine: an ability task must name the ability that owns it.")
 		return null
-	if task.owner_ability.owner_asc != owner_asc:
+	if ownership == null or not ownership.owns_instance(task.owner_ability):
 		push_error("GAS_Engine: an ability task cannot run on an ASC that does not own its ability.")
 		return null
 

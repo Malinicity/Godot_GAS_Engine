@@ -210,3 +210,140 @@ func test_unbound_effect_operations_refuse_application_without_mutation() -> voi
 	assert_false(outcome.is_ok())
 	assert_eq(runtime.active_count(), 0)
 	assert_false(runtime.operations.is_available())
+
+
+class MemoryCaptureRead extends GameplayEvaluationReadPort:
+	var number: float = 0.0
+
+	func is_available() -> bool:
+		return true
+
+	func read_attribute(
+		_reference: GameplayAttributeRef, _reading: GameplayAttributeCaptureDefinition.Value
+	) -> AttributeCaptureResult:
+		var result: AttributeCaptureResult = AttributeCaptureResult.new()
+		result.value = number
+		return result
+
+
+func test_snapshot_copy_and_live_magnitude_use_injected_readers() -> void:
+	var reader: MemoryCaptureRead = MemoryCaptureRead.new()
+	reader.number = 12.0
+	var spec: GameplayEffectSpec = GameplayEffectSpec.new(Factory.infinite([]))
+	var frozen: GameplayAttributeCaptureDefinition = GameplayAttributeCaptureDefinition.new()
+	frozen.attribute_name = &"Mana"
+	var live: GameplayAttributeCaptureDefinition = GameplayAttributeCaptureDefinition.new()
+	live.attribute_name = frozen.attribute_name
+	live.policy = GameplayAttributeCaptureDefinition.Policy.LIVE
+	assert_true(spec.register_capture(frozen))
+	assert_true(spec.register_capture(live))
+	assert_true(spec.capture_source_from(reader))
+	var copy: GameplayEffectSpec = spec.create_application_copy()
+	assert_not_null(copy)
+	if copy == null:
+		return
+	reader.number = 31.0
+	var context: GameplayMagnitudeContext = GameplayMagnitudeContext.new()
+	context.spec = copy
+	context.source_reader = reader
+	assert_eq(context.captured(frozen).value, 12.0)
+	assert_eq(context.captured(live).value, 31.0)
+	var magnitude: GameplayAttributeBasedMagnitude = GameplayAttributeBasedMagnitude.new()
+	magnitude.capture = live
+	assert_eq(magnitude.resolve(context).value, 31.0)
+	context.source_reader = null
+	assert_eq(context.captured(live).status, AttributeCaptureResult.Status.SOURCE_MISSING)
+	assert_eq(context.captured(frozen).value, 12.0)
+
+
+class MemoryEvaluation extends GameplayEffectEvaluationPort:
+	var calls: int = 0
+
+	func execute(_spec: GameplayEffectSpec) -> GameplayExecutionOutput:
+		calls += 1
+		return GameplayExecutionOutput.new()
+
+
+func test_effect_evaluation_accepts_a_substitute_environment() -> void:
+	var environment: MemoryEvaluation = MemoryEvaluation.new()
+	var request: GameplayEffectEvaluator.Request = GameplayEffectEvaluator.Request.new()
+	request.spec = GameplayEffectSpec.new(Factory.infinite([]))
+	request.attributes = GameplayAttributeRuntime.new()
+	request.environment = environment
+	var result: GameplayEffectEvaluationResult = GameplayEffectEvaluator.evaluate(request)
+	assert_true(result.is_ok())
+	assert_eq(environment.calls, 1)
+	assert_same(request.environment, environment)
+
+
+class MemoryExchange extends GameplayNetExchangePort:
+	var sent: Array[GameplayNetMessage] = []
+	var current: GameplayNetState = GameplayNetState.snapshot()
+	var replica: MemoryReplication = MemoryReplication.new()
+	var authority: bool = true
+
+	func is_authority() -> bool:
+		return authority
+
+	func requires_ack() -> bool:
+		return true
+
+	func snapshot_for(_id: GameplayNetEntityId, _peer: int) -> GameplayNetState:
+		return current.copied()
+
+	func resolve_entity(_id: GameplayNetEntityId) -> GameplayReplicationEntityPort:
+		return replica
+
+	func publish(message: GameplayNetMessage) -> bool:
+		sent.append(message)
+		return true
+
+
+func test_state_exchange_requires_ack_before_using_delta_baseline() -> void:
+	var exchange: MemoryExchange = MemoryExchange.new()
+	var state: GameplayNetStateRuntime = GameplayNetStateRuntime.new()
+	state.exchange = exchange
+	var entity: GameplayNetEntityId = GameplayNetEntityId.of(17)
+	exchange.current.attributes[&"Mana"] = 10.0
+	var first: GameplayNetMessage = state.snapshot_for(entity, 2)
+	assert_not_null(first)
+	exchange.current.attributes[&"Mana"] = 20.0
+	var pending: GameplayNetMessage = state.delta_for(entity, 2)
+	assert_eq(pending.kind, GameplayNetMessage.Kind.STATE_SNAPSHOT)
+	assert_false(state.acknowledge(first, 2))
+	assert_true(state.acknowledge(pending, 2))
+	exchange.current.attributes[&"Mana"] = 30.0
+	var delta: GameplayNetMessage = state.delta_for(entity, 2)
+	assert_eq(delta.kind, GameplayNetMessage.Kind.STATE_DELTA)
+	assert_eq(delta.baseline_sequence, pending.sequence)
+	assert_eq(delta.state.attributes[&"Mana"], 30.0)
+
+
+func test_batch_exchange_keeps_recipients_separate_without_network_runtime() -> void:
+	var exchange: MemoryExchange = MemoryExchange.new()
+	var batch: GameplayNetBatchRuntime = GameplayNetBatchRuntime.new()
+	batch.exchange = exchange
+	batch.begin(false)
+	for peer: int in [2, 3]:
+		var member: GameplayNetMessage = GameplayNetMessage.of(
+			GameplayNetMessage.Kind.STATE_SNAPSHOT, GameplayNetEntityId.of(17)
+		)
+		member.to_peer = peer
+		member.state = GameplayNetState.snapshot()
+		assert_true(batch.gather(member))
+	assert_true(batch.finish())
+	assert_eq(exchange.sent.size(), 2)
+	for wrapper: GameplayNetMessage in exchange.sent:
+		assert_eq(wrapper.batch.messages.size(), 1)
+		assert_eq(wrapper.to_peer, wrapper.batch.messages[0].to_peer)
+
+
+func test_prediction_journal_rejects_through_injected_target() -> void:
+	var journal: GameplayPredictionJournal = GameplayPredictionJournal.new()
+	var target: MemoryPrediction = MemoryPrediction.new()
+	var key: GameplayPredictionKey = journal.next_key(2)
+	journal.record(GameplayPredictionOperation.attribute_delta(key, &"Mana", -3.0))
+	assert_eq(journal.reject_with(key, target), 1)
+	assert_eq(target.balance, 13.0)
+	assert_true(journal.is_empty())
+	assert_eq(journal.reject_with(key, target), 0)

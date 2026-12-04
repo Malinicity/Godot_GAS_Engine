@@ -1,6 +1,6 @@
 # Runtime gap review
 
-Last full verified baseline: `9f71d569` (214 self-tests, 15 parity receipts, zero blockers, import/GUT and full verifier PASS). Consolidated HEX-002 coordinator and output port migration implemented; local acceptance and transitive audit remain.
+Last full verified baseline: `9b9bc1a2` (user supplied GAS_ENGINE_LOCAL_VERIFY_PASS, current import and GUT). HEX-002 capture, evaluation, task ownership and network exchange migration pending local acceptance.
 
 The baseline log included 18 warnings and 18 errors from deliberately invalid inputs, bounded reentrancy, suppression, migration and filesystem failures. The tag registry also attempted a redundant rollback write on failure. The registry now stages the candidate and publishes only after successful persistence; the GUT runner refuses unhandled diagnostics, and negative tests assert their specific errors and warnings. Production diagnostics remain enabled. No Graph Core or new UI work is authorized.
 

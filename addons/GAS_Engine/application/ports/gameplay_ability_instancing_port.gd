@@ -38,3 +38,7 @@ func mark_pending_removal(_spec: GameplayAbilitySpec) -> void:
 
 func dispose() -> void:
 	registry = null
+
+
+func owns_instance(_instance: GameplayAbility) -> bool:
+	return false

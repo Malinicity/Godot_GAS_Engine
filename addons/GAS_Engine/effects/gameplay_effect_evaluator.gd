@@ -36,9 +36,7 @@ enum Mode { BASE_MUTATION, CONTRIBUTION }
 
 ## The inputs one evaluation needs, as one typed value.
 ##
-## Bundled so `evaluate` stays inside the project's parameter-count limit and so
-## a caller cannot pass the application order of one effect with the spec of
-## another.
+## Bundled so the spec and application order cannot diverge.
 class Request extends RefCounted:
 	var spec: GameplayEffectSpec = null
 	var attributes: GameplayAttributeRuntime = null
@@ -54,22 +52,24 @@ class Request extends RefCounted:
 	## apply() evaluation, since no handle exists yet at that point for any
 	## effect type.
 	var effect_handle: GameplayEffectHandle = null
+	var environment: GameplayEffectEvaluationPort = null
 
 
 ## Evaluate a spec into staged base mutations and contributions.
 ##
 ## Nothing here is applied. The caller commits, and only if `is_ok()`.
 static func evaluate(request: Request) -> GameplayEffectEvaluationResult:
-	if request == null or request.spec == null or request.spec.effect_def == null:
+	if request == null or request.spec == null or request.spec.effect_def == null or request.attributes == null:
 		return GameplayEffectEvaluationResult.failure(AttributeEvaluationResult.Status.INVALID_SPEC, &"")
 
-	# Brackets every return path below in one place, so a per-evaluation
-	# magnitude cache never leaks into the next evaluation of the same spec -
-	# a PERIODIC tick reusing an earlier tick's LIVE reading would be exactly
-	# the staleness that cache exists to prevent.
+	# The supplied environment and per-evaluation cache never leak into later ticks.
+	var supplied: GameplayEffectEvaluationPort = request.environment
+	if supplied == null:
+		request.environment = GodotEffectEvaluation.new(request.source_asc, request.owner_asc)
 	request.spec._begin_evaluation_cache()
 	var result: GameplayEffectEvaluationResult = _evaluate_inner(request)
 	request.spec._end_evaluation_cache()
+	request.environment = supplied
 	return result
 
 
@@ -83,7 +83,9 @@ static func _evaluate_inner(request: Request) -> GameplayEffectEvaluationResult:
 	if not _resolve_authored_magnitudes(request, result):
 		return result
 
-	var produced: GameplayExecutionOutput = GameplayExecutionPipeline.run(spec, request.owner_asc)
+	var produced: GameplayExecutionOutput = request.environment.execute(spec)
+	if produced == null:
+		return GameplayEffectEvaluationResult.failure(AttributeEvaluationResult.Status.INVALID_SPEC, &"")
 	result.execution_output = produced
 	if spec.had_invalid_magnitude_access():
 		return GameplayEffectEvaluationResult.failure(AttributeEvaluationResult.Status.INVALID_MODIFIER_INDEX, &"")
@@ -135,9 +137,7 @@ static func _resolve_authored_magnitudes(
 	request: Request, result: GameplayEffectEvaluationResult
 ) -> bool:
 	var spec: GameplayEffectSpec = request.spec
-	var context: GameplayMagnitudeContext = GameplayMagnitudeContext.of(
-		spec, request.source_asc, request.owner_asc
-	)
+	var context: GameplayMagnitudeContext = request.environment.magnitudes(spec)
 
 	for index: int in spec.effect_def.modifiers.size():
 		var modifier: GameplayEffectModifier = spec.effect_def.modifiers[index]
@@ -256,8 +256,7 @@ static func _stage_effect_mutation(
 	var data: GameplayEffectExecuteData = GameplayEffectExecuteData.new()
 	data.spec = request.spec
 	data.effect_handle = request.effect_handle
-	data.source_asc = request.source_asc
-	data.target_asc = request.owner_asc
+	request.environment.bind_hook(data)
 	data.attribute_name = attribute_name
 	data.requested_base = requested
 	data.proposed_base = requested
@@ -315,7 +314,7 @@ static func _stack_scaled_magnitude(
 ## Asked of the component every time rather than cached, for the reason
 ## GameplayAttributeRuntime gives: the profile is data somebody can change.
 static func _channel_folded_profile(request: Request) -> bool:
-	return request.owner_asc != null and request.owner_asc.uses_channel_folded_contracts()
+	return request.environment.target_reads().channel_folded()
 
 
 ## Every attribute a standard modifier writes to, without duplicates.
@@ -344,10 +343,7 @@ static func _qualifies(request: Request, modifier: GameplayEffectModifier) -> bo
 		if not modifier.source_requirements.matches_tags(request.spec.source_tags_snapshot):
 			return false
 	if modifier.target_requirements != null:
-		var target: AbilitySystemComponent = request.owner_asc
-		var carried: Array[StringName] = (
-			target.tags.active_tags() if target != null else [] as Array[StringName]
-		)
+		var carried: Array[StringName] = request.environment.target_reads().held_tags()
 		if not modifier.target_requirements.matches_tags(carried):
 			return false
 	return true
@@ -558,7 +554,7 @@ static func can_afford(
 			# The channel-folded question, and the whole question: does it fit in
 			# what the attribute is worth right now. The durable base is not what funds a
 			# cost there, so its sign says nothing about affordability.
-			if not _affordable_from_current(asc, staged):
+			if not _affordable_from_current(request.attributes, staged):
 				return false
 			continue
 
@@ -580,10 +576,10 @@ static func can_afford(
 ## project that changed answer without asking would have every cost silently
 ## repriced - so the profile decides, and the default keeps what it had.
 static func _affordable_from_current(
-	asc: AbilitySystemComponent, staged: AttributeBaseMutation
+	attributes: GameplayAttributeRuntime, staged: AttributeBaseMutation
 ) -> bool:
 	var spent: float = staged.old_base_value - staged.requested_base_value
 	if spent <= 0.0:
 		return true
-	return asc.get_attribute_current(staged.attribute_name) >= spent
+	return attributes.get_current_value(staged.attribute_name) >= spent
 #endregion

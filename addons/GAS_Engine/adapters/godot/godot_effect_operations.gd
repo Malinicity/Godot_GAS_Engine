@@ -19,10 +19,9 @@ func evaluate_spec(
 	var request: GameplayEffectEvaluator.Request = GameplayEffectEvaluator.Request.new()
 	request.spec = spec
 	request.attributes = attributes
-	request.owner_asc = owner_asc
+	request.environment = GodotEffectEvaluation.new(spec.source_asc, owner_asc)
 	request.application_order = order
 	request.mode = GameplayEffectOperationsPort.mode_for(spec)
-	request.source_asc = spec.source_asc
 	request.effect_handle = effect_handle
 	return GameplayEffectEvaluator.evaluate(request)
 

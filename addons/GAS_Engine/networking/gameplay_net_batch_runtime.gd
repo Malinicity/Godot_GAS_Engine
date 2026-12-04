@@ -5,19 +5,7 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayNetBatchRuntime extends RefCounted
 
-var _net_ref: WeakRef = null
-
-var net: GameplayNetworkRuntime:
-	get:
-		if _net_ref == null:
-			return null
-		var candidate: Variant = _net_ref.get_ref()
-		if candidate is GameplayNetworkRuntime:
-			var resolved: GameplayNetworkRuntime = candidate
-			return resolved
-		return null
-	set(value):
-		_net_ref = weakref(value) if value != null else null
+var exchange: GameplayNetExchangePort = GameplayNetExchangePort.new()
 
 var _batch: GameplayNetBatch = null
 var _depth: int = 0
@@ -61,15 +49,15 @@ func finish() -> bool:
 	for group: GameplayNetBatch in groups.values():
 		if not group.is_sendable():
 			for member: GameplayNetMessage in gathered.messages:
-				net.state.invalidate(member)
-			net._refuse(_wrap(group, group.messages[0].to_peer), GameplayNetBatch.REASON_TOO_MANY)
+				exchange.invalidate(member)
+			exchange.refuse_batch(_wrap(group, group.messages[0].to_peer), GameplayNetBatch.REASON_TOO_MANY)
 			return false
 	var sent: bool = true
 	for recipient: int in groups:
 		var wrapper: GameplayNetMessage = _wrap(groups[recipient], recipient)
-		if not net.publish(wrapper):
+		if not exchange.publish(wrapper):
 			for member: GameplayNetMessage in wrapper.batch.messages:
-				net.state.invalidate(member)
+				exchange.invalidate(member)
 			sent = false
 	return sent
 
@@ -101,7 +89,7 @@ func route_is_safe(message: GameplayNetMessage) -> bool:
 func discard() -> void:
 	if _batch != null:
 		for member: GameplayNetMessage in _batch.messages:
-			net.state.invalidate(member)
+			exchange.invalidate(member)
 	_batch = null
 	_depth = 0
 
@@ -129,21 +117,21 @@ func honour(
 	if batch.atomic:
 		if batch.messages.size() == 1:
 			var member: GameplayNetMessage = batch.messages[0]
-			if not net.would_apply(member, from_peer):
+			if not exchange.would_apply(member, from_peer):
 				return _refused(message)
-			return net.receive_from_peer(member, from_peer)
-		if not net.state.apply_atomic(batch.messages):
+			return exchange.receive(member, from_peer)
+		if not exchange.apply_atomic(batch.messages):
 			return _refused(message)
 		return true
 	var applied: int = 0
 	for member: GameplayNetMessage in batch.messages:
-		if net.receive_from_peer(member, from_peer):
+		if exchange.receive(member, from_peer):
 			applied += 1
 	return applied > 0
 
 
 func _refused(message: GameplayNetMessage) -> bool:
-	net._refuse(message, GameplayNetBatch.REASON_MEMBER_REFUSED)
+	exchange.refuse_batch(message, GameplayNetBatch.REASON_MEMBER_REFUSED)
 	return false
 
 
@@ -152,7 +140,5 @@ func would_accept(
 ) -> bool:
 	return (
 		message != null and message.is_complete()
-		and GameplayNetAuthority.accepts(net.role, message)
-		and net._identified(message, from_peer)
-		and net.registry.asc_for(message.entity) != null
+		and exchange.admits_envelope(message, from_peer)
 	)

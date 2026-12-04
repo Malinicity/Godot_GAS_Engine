@@ -19,6 +19,8 @@ class_name GameplayExecutionContext extends RefCounted
 var spec: GameplayEffectSpec = null
 var source_asc: AbilitySystemComponent = null
 var target_asc: AbilitySystemComponent = null
+var source_reader: GameplayEvaluationReadPort = null
+var target_reader: GameplayEvaluationReadPort = null
 
 ## The tags this application was handed by whoever made it - a hit that knows
 ## it was a critical, an effect told what element it arrived as. Copied from
@@ -46,7 +48,7 @@ var scoped: Array[GameplayExecutionScopedModifier] = []
 ## adjustments is not affected by this, and one that reads around them is
 ## reading the world rather than its own scope.
 func captured(definition: GameplayAttributeCaptureDefinition) -> AttributeCaptureResult:
-	var read: AttributeCaptureResult = spec.resolve_capture(definition, source_asc, target_asc)
+	var read: AttributeCaptureResult = reading_context().captured(definition)
 	if not read.is_ok() or definition == null:
 		return read
 	var adjusted: AttributeCaptureResult = AttributeCaptureResult.new()
@@ -64,7 +66,7 @@ func adjust(attribute_name: StringName, value: float) -> float:
 	var writes: Array[AttributeModifierContribution] = _writes_for(attribute_name)
 	if writes.is_empty():
 		return value
-	var channel_folded: bool = target_asc != null and target_asc.uses_channel_folded_contracts()
+	var channel_folded: bool = reading_context().target_reads().channel_folded()
 	var folded: AttributeAggregateMath.Composed = (
 		AttributeAggregateMath.channel_folded(value, attribute_name, writes)
 		if channel_folded
@@ -102,7 +104,7 @@ func _magnitude_of(modifier: GameplayExecutionScopedModifier) -> float:
 	if modifier.magnitude == null:
 		return _identity_of(modifier.operation)
 	var resolved: GameplayMagnitudeResult = modifier.magnitude.resolve(
-		GameplayMagnitudeContext.of(spec, source_asc, target_asc)
+		reading_context()
 	)
 	return resolved.value if resolved.is_ok() else _identity_of(modifier.operation)
 
@@ -117,3 +119,21 @@ static func _identity_of(operation: GameplayEffectModifier.Operation) -> float:
 			return 1.0
 		_:
 			return 0.0
+
+
+## Each execution has private context and scratch space; readers are read-only.
+static func for_reading(context: GameplayMagnitudeContext) -> GameplayExecutionContext:
+	var made: GameplayExecutionContext = GameplayExecutionContext.new()
+	made.spec = context.spec
+	made.source_asc = context.source_asc
+	made.target_asc = context.target_asc
+	made.source_reader = context.source_reader
+	made.target_reader = context.target_reader
+	return made
+
+
+func reading_context() -> GameplayMagnitudeContext:
+	var context: GameplayMagnitudeContext = GameplayMagnitudeContext.of(spec, source_asc, target_asc)
+	context.source_reader = source_reader
+	context.target_reader = target_reader
+	return context

@@ -181,10 +181,14 @@ func accept(key: GameplayPredictionKey) -> int:
 ## accepted is not this machine's to take back, and reversing it would undo
 ## state the authority itself sent.
 func reject(key: GameplayPredictionKey, asc: AbilitySystemComponent) -> int:
+	return reject_with(key, GodotPredictionReversal.new(asc))
+
+
+func reject_with(key: GameplayPredictionKey, target: GameplayPredictionReversalPort) -> int:
 	var owed: Array[GameplayPredictionOperation] = under(key)
 	var reversed_count: int = 0
 	for operation: GameplayPredictionOperation in owed:
-		if operation.reverse(asc):
+		if operation.reverse_with(target):
 			reversed_count += 1
 	_forget(owed, key)
 	return reversed_count

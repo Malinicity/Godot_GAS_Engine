@@ -211,3 +211,7 @@ func dispose() -> void:
 		retirement_ready.disconnect(owner_asc.remove_ability_handle)
 	owner_asc = null
 	super.dispose()
+
+
+func owns_instance(instance: GameplayAbility) -> bool:
+	return is_instance_valid(owner_asc) and is_instance_valid(instance) and instance.owner_asc == owner_asc

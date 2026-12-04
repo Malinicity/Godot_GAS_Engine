@@ -312,8 +312,9 @@ func receive_packet(packet: PackedByteArray, from_peer: int) -> bool:
 
 func _init() -> void:
 	requests.net = self
-	state.net = self
-	batching.net = self
+	var exchange: GodotNetExchange = GodotNetExchange.new(self)
+	state.exchange = exchange
+	batching.exchange = exchange
 	activation.net = self
 
 
