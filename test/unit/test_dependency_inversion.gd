@@ -347,3 +347,85 @@ func test_prediction_journal_rejects_through_injected_target() -> void:
 	assert_eq(target.balance, 13.0)
 	assert_true(journal.is_empty())
 	assert_eq(journal.reject_with(key, target), 0)
+
+
+func test_capture_without_source_keeps_typed_empty_tags() -> void:
+	var spec: GameplayEffectSpec = GameplayEffectSpec.new(Factory.infinite([]))
+	assert_true(spec.prepare_captures(null))
+	assert_true(spec.source_tags_snapshot.is_empty())
+	assert_true(spec.source_tags_snapshot.is_typed())
+	assert_eq(spec.source_tags_snapshot.get_typed_builtin(), TYPE_STRING_NAME)
+
+
+func test_scalar_registration_rejects_conflicts_and_clears_routing() -> void:
+	var ledger: GameplayNetRegistrationLedger = GameplayNetRegistrationLedger.new()
+	assert_true(ledger.register_entity(9, 71, 2, 1))
+	assert_true(ledger.register_entity(9, 71, 2, -1))
+	assert_false(ledger.register_entity(9, 72, 2, 1))
+	assert_false(ledger.register_entity(10, 71, 2, 1))
+	assert_false(ledger.register_entity(9, 71, 3, 1))
+	assert_true(ledger.set_owner(9, 3))
+	assert_eq(ledger.owner_of(9), 3)
+	assert_eq(ledger.mode_for(9, 0), 1)
+	ledger.forget_entity(9)
+	assert_eq(ledger.entity_of(71), 0)
+	assert_eq(ledger.mode_for(9, 0), 0)
+	assert_true(ledger.register_entity(9, 72, 4, -1))
+	assert_true(ledger.claim_definition(5, "first"))
+	assert_false(ledger.claim_definition(5, "second"))
+	assert_eq(ledger.path_for(5), "first")
+	ledger.clear()
+	assert_eq(ledger.entity_of(72), 0)
+	assert_true(ledger.claim_definition(5, "second"))
+
+
+class ComponentProbe extends GameplayEffectComponentTargetPort:
+	var cancellations: int = 0
+
+	func is_available() -> bool:
+		return true
+
+	func cancel_matching(_query: GameplayTagQuery) -> void:
+		cancellations += 1
+
+
+func test_component_can_cancel_using_substituted_target() -> void:
+	var target: ComponentProbe = ComponentProbe.new()
+	var context: GameplayEffectComponentRuntimeContext = GameplayEffectComponentRuntimeContext.new()
+	context.target_port = target
+	var component: GameplayEffectCancelAbilityTagsComponent = GameplayEffectCancelAbilityTagsComponent.new()
+	component.on_effect_applied(context)
+	assert_eq(target.cancellations, 1)
+
+
+class CommandProbe extends GameplayNetCommandPort:
+	var authority: bool = true
+	var sent: Array[GameplayNetMessage] = []
+	var target: GameplayNetActorPort = GameplayNetActorPort.new()
+
+	func is_authority() -> bool:
+		return authority
+
+	func register_definition(_definition: Resource) -> GameplayNetDefinitionId:
+		return GameplayNetDefinitionId.from_wire(41)
+
+	func actor_for(_id: GameplayNetEntityId) -> GameplayNetActorPort:
+		return target
+
+	func publish(message: GameplayNetMessage) -> bool:
+		sent.append(message)
+		return true
+
+
+func test_activation_authoring_uses_substituted_command_exchange() -> void:
+	var command: CommandProbe = CommandProbe.new()
+	var activation: GameplayNetActivationRuntime = GameplayNetActivationRuntime.new()
+	activation.exchange = command
+	var entity: GameplayNetEntityId = GameplayNetEntityId.of(9)
+	var definition: Resource = Resource.new()
+	assert_true(activation.grant(entity, definition))
+	assert_eq(command.sent.size(), 1)
+	assert_eq(command.sent[0].kind, GameplayNetMessage.Kind.GRANT)
+	command.authority = false
+	assert_false(activation.revoke(entity, definition))
+	assert_eq(command.sent.size(), 1)

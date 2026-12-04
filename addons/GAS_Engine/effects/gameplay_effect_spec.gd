@@ -426,7 +426,10 @@ func prepare_captures_from(reader: GameplayEvaluationReadPort) -> bool:
 		# runtime error - reached by any application whose instigator has no
 		# component of its own, which is every trap, hazard and script that
 		# applies an effect without being an entity.
-		source_tags_snapshot = reader.held_tags() if reader != null else [] as Array[StringName]
+		var captured_tags: Array[StringName] = []
+		if reader != null:
+			captured_tags.assign(reader.held_tags())
+		source_tags_snapshot = captured_tags
 		_source_tags_captured = true
 	if effect_def != null:
 		for execution: GameplayExecutionCalculation in effect_def.executions:

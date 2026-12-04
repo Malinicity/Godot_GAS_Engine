@@ -274,3 +274,43 @@ class HexagonalBoundaryTests(unittest.TestCase):
         source = (ADDON / "adapters/godot/godot_net_exchange.gd").read_text(encoding="utf-8")
         self.assertIn("var _runtime: WeakRef", source)
         self.assertNotRegex(mask_source(source), r"\bvar\s+\w+\s*:\s*GameplayNetworkRuntime\s*=\s*null")
+
+
+    def test_network_commands_and_builtin_components_use_injected_capabilities(self) -> None:
+        for filename in (
+            "networking/gameplay_net_request_runtime.gd",
+            "networking/gameplay_net_activation_runtime.gd",
+            "effects/components/gameplay_effect_grant_abilities_component.gd",
+            "effects/components/gameplay_effect_cancel_ability_tags_component.gd",
+            "effects/components/gameplay_effect_target_tag_requirements_component.gd",
+        ):
+            with self.subTest(script=filename):
+                names = identifiers((ADDON / filename).read_text(encoding="utf-8"))
+                self.assertFalse(names & {
+                    "AbilitySystemComponent", "AbilityRuntime", "GameplayNetworkRuntime",
+                    "GameplayNetRegistry", "GodotNetCommand", "GodotNetActor",
+                    "GodotEffectComponentTarget", "target_asc", "owner_asc",
+                })
+
+    def test_registration_ledger_has_no_native_object_bindings(self) -> None:
+        source = (ADDON / "domain/networking/gameplay_net_registration_ledger.gd").read_text(encoding="utf-8")
+        self.assertFalse(identifiers(source) & (ENGINE_DEPENDENCIES | {
+            "AbilitySystemComponent", "GameplayNetRegistry", "Resource", "Object",
+            "GameplayNetReplication", "get_instance_id",
+        }))
+
+
+    def test_full_class_graph_keeps_domain_transitively_inward(self) -> None:
+        from hexagonal_dependency_report import graph_of
+        graph = graph_of(ADDON)
+        self.assertTrue(graph)
+        for root in (path for path in graph if path.startswith("domain/")):
+            with self.subTest(script=root):
+                seen = {root}
+                pending = [root]
+                while pending:
+                    current = pending.pop()
+                    for following in graph[current] - seen:
+                        self.assertTrue(following.startswith("domain/"), (root, current, following))
+                        seen.add(following)
+                        pending.append(following)

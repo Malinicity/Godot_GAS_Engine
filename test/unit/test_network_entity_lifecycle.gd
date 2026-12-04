@@ -390,11 +390,19 @@ func test_disposing_the_runtime_stops_listening_to_its_transport() -> void:
 func test_network_collaborators_do_not_keep_their_owner_alive() -> void:
 	var runtime: GameplayNetworkRuntime = GameplayNetworkRuntime.new()
 	var owner_ref: WeakRef = weakref(runtime)
+	runtime.role = GameplayNetAuthority.Role.AUTHORITY
 	var collaborator: GameplayNetStateRuntime = runtime.state
+	var requests: GameplayNetRequestRuntime = runtime.requests
+	var activation: GameplayNetActivationRuntime = runtime.activation
+	assert_true(collaborator.exchange.is_authority())
+	assert_true(requests.exchange.is_authority())
+	assert_true(activation.exchange.is_authority())
 	runtime = null
 
 	assert_true(owner_ref.get_ref() == null, "a collaborator is not the owner")
-	assert_null(collaborator.net, "the borrowed reference expired")
+	assert_false(collaborator.exchange.is_authority(), "the borrowed reference expired")
+	assert_false(requests.exchange.is_authority())
+	assert_false(activation.exchange.is_authority())
 
 
 func test_dispose_drops_the_pending_batch_and_releases_the_runtime() -> void:

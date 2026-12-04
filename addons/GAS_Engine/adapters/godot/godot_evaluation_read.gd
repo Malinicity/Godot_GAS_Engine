@@ -39,7 +39,10 @@ func read_channel(reference: GameplayAttributeRef, channel: int) -> AttributeCap
 
 
 func held_tags() -> Array[StringName]:
-	return _owner.tags.active_tags() if is_available() else [] as Array[StringName]
+	var found: Array[StringName] = []
+	if is_available():
+		found.assign(_owner.tags.active_tags())
+	return found
 
 
 func matches(query: GameplayTagQuery) -> bool:

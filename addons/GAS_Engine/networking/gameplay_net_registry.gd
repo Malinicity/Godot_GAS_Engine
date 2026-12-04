@@ -21,14 +21,14 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayNetRegistry extends RefCounted
 
-const NO_PEER: int = -1
+const NO_PEER: int = GameplayNetRegistrationLedger.NO_PEER
 
 ## What an entity registered without an opinion is: whatever the runtime says.
 ##
 ## Its own value rather than one of the modes, because "no opinion" and "MIXED"
 ## are different things - an entity that asked for MIXED keeps it when the
 ## runtime's default changes, and one that asked for nothing follows.
-const RUNTIME_DEFAULT: int = -1
+const RUNTIME_DEFAULT: int = GameplayNetRegistrationLedger.RUNTIME_DEFAULT
 
 const COLLISION: String = (
 	"GAS_Engine: net definition id %d is claimed by both %s and %s. "
@@ -40,15 +40,8 @@ const COLLISION: String = (
 ## one entity are two objects and a dictionary would keep both.
 var _asc_by_entity: Dictionary[int, AbilitySystemComponent] = {}
 
-## Keyed by the component itself rather than by its ObjectID, which is
-## the id nothing in this folder is allowed to name. A local table wanting
-## a local key does not need one: the object is the key.
-var _entity_by_asc: Dictionary[AbilitySystemComponent, int] = {}
-var _owner_by_entity: Dictionary[int, int] = {}
-
-## How much is said about one entity, for the ones that asked for something
-## other than the runtime's default. Absent means no opinion.
-var _mode_by_entity: Dictionary[int, int] = {}
+## Scene bindings are local; the ledger owns all identity and routing decisions.
+var _registration: GameplayNetRegistrationLedger = GameplayNetRegistrationLedger.new()
 var _definition_by_id: Dictionary[int, Resource] = {}
 
 ## What a local effect handle is called on the wire.
@@ -86,24 +79,11 @@ func register_entity(
 	owner_peer: int = NO_PEER,
 	replication_mode: int = RUNTIME_DEFAULT
 ) -> bool:
-	if id == null or not id.is_valid() or asc == null:
+	if id == null or not id.is_valid() or not is_instance_valid(asc):
 		return false
-	var taken: AbilitySystemComponent = _asc_by_entity.get(id.value)
-	if taken != null and taken != asc:
+	if not _registration.register_entity(id.value, asc.get_instance_id(), owner_peer, replication_mode):
 		return false
-	if _entity_by_asc.has(asc) and _entity_by_asc[asc] != id.value:
-		return false
-	if taken == asc:
-		if owner_of(id) != owner_peer:
-			return false
-		if replication_mode != RUNTIME_DEFAULT and _mode_by_entity.get(id.value, RUNTIME_DEFAULT) != replication_mode:
-			return false
-
 	_asc_by_entity[id.value] = asc
-	_entity_by_asc[asc] = id.value
-	_owner_by_entity[id.value] = owner_peer
-	if replication_mode != RUNTIME_DEFAULT:
-		_mode_by_entity[id.value] = replication_mode
 	return true
 
 
@@ -111,10 +91,7 @@ func register_entity(
 ## registered: setting ownership on an entity that names nothing is a mistake
 ## worth learning about, the same reason `set_replication_mode` refuses one.
 func set_owner(id: GameplayNetEntityId, new_owner_peer: int) -> bool:
-	if id == null or not _asc_by_entity.has(id.value):
-		return false
-	_owner_by_entity[id.value] = new_owner_peer
-	return true
+	return id != null and _registration.set_owner(id.value, new_owner_peer)
 
 
 #region How much is said about one entity
@@ -128,10 +105,7 @@ func set_owner(id: GameplayNetEntityId, new_owner_peer: int) -> bool:
 func set_replication_mode(
 	id: GameplayNetEntityId, mode: GameplayNetReplication.Mode
 ) -> bool:
-	if id == null or not _asc_by_entity.has(id.value):
-		return false
-	_mode_by_entity[id.value] = int(mode)
-	return true
+	return id != null and _registration.set_mode(id.value, int(mode))
 
 
 ## How much is said about this entity, or `fallback` when it has no say of its
@@ -142,17 +116,14 @@ func set_replication_mode(
 func replication_mode_for(
 	id: GameplayNetEntityId, fallback: GameplayNetReplication.Mode
 ) -> GameplayNetReplication.Mode:
-	if id == null or not _mode_by_entity.has(id.value):
+	if id == null:
 		return fallback
-	return _mode_by_entity[id.value] as GameplayNetReplication.Mode
+	return _registration.mode_for(id.value, int(fallback)) as GameplayNetReplication.Mode
 
 
 ## Forget what this entity asked for, so it follows the runtime again.
 func clear_replication_mode(id: GameplayNetEntityId) -> bool:
-	if id == null or not _mode_by_entity.has(id.value):
-		return false
-	_mode_by_entity.erase(id.value)
-	return true
+	return id != null and _registration.clear_mode(id.value)
 #endregion
 
 
@@ -161,14 +132,10 @@ func clear_replication_mode(id: GameplayNetEntityId) -> bool:
 ## under the same id afterward, the next occupant starts from nothing rather
 ## than inheriting an opinion this registry formed about whoever had it before.
 func forget_entity(id: GameplayNetEntityId) -> void:
-	if id == null or not _asc_by_entity.has(id.value):
+	if id == null:
 		return
-	var asc: AbilitySystemComponent = _asc_by_entity[id.value]
 	_asc_by_entity.erase(id.value)
-	_owner_by_entity.erase(id.value)
-	_mode_by_entity.erase(id.value)
-	if asc != null:
-		_entity_by_asc.erase(asc)
+	_registration.forget_entity(id.value)
 
 
 ## Every component this registry currently names, for a runtime tearing itself
@@ -193,9 +160,9 @@ func asc_for(id: GameplayNetEntityId) -> AbilitySystemComponent:
 
 
 func entity_for(asc: AbilitySystemComponent) -> GameplayNetEntityId:
-	if asc == null or not _entity_by_asc.has(asc):
+	if not is_instance_valid(asc):
 		return GameplayNetEntityId.new()
-	return GameplayNetEntityId.of(_entity_by_asc[asc])
+	return GameplayNetEntityId.of(_registration.entity_of(asc.get_instance_id()))
 
 
 ## Which peer owns an entity, or NO_PEER when nobody does.
@@ -203,9 +170,7 @@ func entity_for(asc: AbilitySystemComponent) -> GameplayNetEntityId:
 ## An entity nobody owns is ordinary - a monster, a door, anything the
 ## authority drives - and it is not the same as an entity owned by peer zero.
 func owner_of(id: GameplayNetEntityId) -> int:
-	if id == null or not _owner_by_entity.has(id.value):
-		return NO_PEER
-	return _owner_by_entity[id.value]
+	return _registration.owner_of(id.value) if id != null else NO_PEER
 
 
 func is_owned_by(id: GameplayNetEntityId, by_peer: int) -> bool:
@@ -228,9 +193,8 @@ func register_definition(definition: Resource) -> GameplayNetDefinitionId:
 	if not id.is_valid():
 		return id
 
-	var taken: Resource = _definition_by_id.get(id.value)
-	if taken != null and taken.resource_path != definition.resource_path:
-		push_error(COLLISION % [id.value, taken.resource_path, definition.resource_path])
+	if not _registration.claim_definition(id.value, definition.resource_path):
+		push_error(COLLISION % [id.value, _registration.path_for(id.value), definition.resource_path])
 		return GameplayNetDefinitionId.new()
 
 	_definition_by_id[id.value] = definition
@@ -273,8 +237,6 @@ func net_effect_id(handle: GameplayEffectHandle) -> int:
 ## nodes reachable, which is the leak this addon has already had once.
 func clear() -> void:
 	_asc_by_entity.clear()
-	_entity_by_asc.clear()
-	_owner_by_entity.clear()
-	_mode_by_entity.clear()
+	_registration.clear()
 	_definition_by_id.clear()
 	_net_effect_by_handle.clear()

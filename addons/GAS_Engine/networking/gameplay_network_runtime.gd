@@ -89,9 +89,9 @@ const REASON_WRONG_DIRECTION: StringName = &"wrong_direction"
 ## reason should not have to know which layer noticed.
 const REASON_INCOMPLETE: StringName = GameplayNetCodec.REASON_INCOMPLETE
 const REASON_UNKNOWN_ENTITY: StringName = &"unknown_entity"
-const REASON_UNKNOWN_DEFINITION: StringName = &"unknown_definition"
-const REASON_NOT_OWNED: StringName = &"not_owned"
-const REASON_POLICY: StringName = &"policy_refuses"
+const REASON_UNKNOWN_DEFINITION: StringName = GameplayNetCommandPort.REASON_UNKNOWN_DEFINITION
+const REASON_NOT_OWNED: StringName = GameplayNetCommandPort.REASON_NOT_OWNED
+const REASON_POLICY: StringName = GameplayNetCommandPort.REASON_POLICY
 const REASON_ALREADY_APPLIED: StringName = &"already_applied"
 const REASON_OUT_OF_ORDER: StringName = &"out_of_order"
 const REASON_NOTHING_TO_UPDATE: StringName = &"nothing_to_update"
@@ -104,22 +104,22 @@ const REASON_NOTHING_TO_UPDATE: StringName = &"nothing_to_update"
 ## and this is the peer that answer names, checked against what the message
 ## itself claims: a prediction key naming somebody else, or an entity this
 ## peer does not own.
-const REASON_PEER_MISMATCH: StringName = &"peer_mismatch"
+const REASON_PEER_MISMATCH: StringName = GameplayNetCommandPort.REASON_PEER_MISMATCH
 
 ## Why an aim was not accepted. Three, because they are three different
 ## things a client can be wrong about and a game reacting to a refusal
 ## wants to know which: somebody who is not here, somebody who is here and
 ## out of reach, and a claim no provider could have produced.
-const REASON_TARGET_UNKNOWN: StringName = &"target_unknown"
-const REASON_TARGET_UNREACHABLE: StringName = &"target_unreachable"
-const REASON_TARGET_INVALID: StringName = &"target_invalid"
+const REASON_TARGET_UNKNOWN: StringName = GameplayNetCommandPort.REASON_TARGET_UNKNOWN
+const REASON_TARGET_UNREACHABLE: StringName = GameplayNetCommandPort.REASON_TARGET_UNREACHABLE
+const REASON_TARGET_INVALID: StringName = GameplayNetCommandPort.REASON_TARGET_INVALID
 
 ## AUD-09. An aim named a run this machine is not waiting on - either it never
 ## ran, it already ended, or nobody here ever claimed a provider under it. A
 ## different refusal from `REASON_TARGET_UNREACHABLE`: that one is "nothing on
 ## this entity is aiming at all"; this one is "something is, and it is not
 ## the run this aim named".
-const REASON_ACTIVATION_UNKNOWN: StringName = &"activation_unknown"
+const REASON_ACTIVATION_UNKNOWN: StringName = GameplayNetCommandPort.REASON_ACTIVATION_UNKNOWN
 
 ## Which peer a client talks to. Godot's own convention, and the only peer a
 ## client is entitled to say anything to.
@@ -311,11 +311,13 @@ func receive_packet(packet: PackedByteArray, from_peer: int) -> bool:
 
 
 func _init() -> void:
-	requests.net = self
+	var command: GodotNetCommand = GodotNetCommand.new(self)
+	requests.exchange = command
 	var exchange: GodotNetExchange = GodotNetExchange.new(self)
 	state.exchange = exchange
 	batching.exchange = exchange
-	activation.net = self
+	activation.exchange = command
+	activation.requests = requests
 
 
 func is_authority() -> bool:
@@ -412,7 +414,7 @@ func revoke(id: GameplayNetEntityId, definition: Resource) -> bool:
 ## Ask to activate, or run it, or neither - whichever the grant's policy says.
 ## Lives in `GameplayNetActivationRuntime`; this is the name a caller knows.
 func start(asc: AbilitySystemComponent, definition: Resource) -> GameplayNetAuthority.Start:
-	return activation.start(asc, definition)
+	return activation.start(GodotNetActor.new(asc, registry.entity_for(asc)), definition)
 
 
 ## Letting go of an ability that replicates its input directly.
@@ -421,7 +423,7 @@ func start(asc: AbilitySystemComponent, definition: Resource) -> GameplayNetAuth
 ## whose meaning is in the release - a charge, a hold - needs one. The rule
 ## lives in GameplayNetRequestRuntime with the rest of what a client asks for.
 func release(asc: AbilitySystemComponent, definition: Resource) -> bool:
-	return requests.release(asc, definition)
+	return requests.release(GodotNetActor.new(asc, registry.entity_for(asc)), definition)
 #endregion
 
 

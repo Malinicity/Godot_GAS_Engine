@@ -21,7 +21,8 @@ func read_channel(reference: GameplayAttributeRef, _channel: int) -> AttributeCa
 
 
 func held_tags() -> Array[StringName]:
-	return [] as Array[StringName]
+	var empty: Array[StringName] = []
+	return empty
 
 
 func matches(_query: GameplayTagQuery) -> bool:

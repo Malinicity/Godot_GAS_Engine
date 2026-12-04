@@ -1,6 +1,6 @@
 # Runtime gap review
 
-Last full verified baseline: `9b9bc1a2` (user supplied GAS_ENGINE_LOCAL_VERIFY_PASS, current import and GUT). HEX-002 capture, evaluation, task ownership and network exchange migration pending local acceptance.
+Last full verified baseline: `9b9bc1a2`. `2413f6ea` passes static gates and import, but GUT failed on stale lifetime test and untyped empty source tags. Fixed both; command/activation, registration, built-in component boundaries and whole-addon lexical graph report added; new revision awaits local verification.
 
 The baseline log included 18 warnings and 18 errors from deliberately invalid inputs, bounded reentrancy, suppression, migration and filesystem failures. The tag registry also attempted a redundant rollback write on failure. The registry now stages the candidate and publishes only after successful persistence; the GUT runner refuses unhandled diagnostics, and negative tests assert their specific errors and warnings. Production diagnostics remain enabled. No Graph Core or new UI work is authorized.
 
