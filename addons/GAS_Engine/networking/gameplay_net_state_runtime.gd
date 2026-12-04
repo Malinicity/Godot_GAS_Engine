@@ -96,7 +96,7 @@ func _message(
 		if before == null or _pending.has(remembered):
 			kind = GameplayNetMessage.Kind.STATE_SNAPSHOT
 		else:
-			sending = GameplayNetReplication.delta_between(before, now)
+			sending = GameplayReplicationUseCase.delta_between(before, now)
 			if sending.is_empty():
 				return null
 			baseline = _told_sequence[remembered]
@@ -191,7 +191,7 @@ func apply_atomic(messages: Array[GameplayNetMessage]) -> bool:
 		first.entity
 	)
 	consolidated.sequence = previous
-	consolidated.state = staged if full else GameplayNetReplication.delta_between(before, staged)
+	consolidated.state = staged if full else GameplayReplicationUseCase.delta_between(before, staged)
 	return _commit(consolidated, staged, entity)
 
 
@@ -199,7 +199,7 @@ func _commit(message: GameplayNetMessage, staged: GameplayNetState, entity: Game
 	_applying = true
 	_applied_sequence[message.entity.value] = message.sequence
 	_received[message.entity.value] = staged
-	GameplayNetReplication.apply_to(message.state, entity)
+	GameplayReplicationUseCase.apply_to(message.state, entity)
 	for value: int in message.state.running_abilities:
 		exchange.notify_activation(message.entity, GameplayNetDefinitionId.from_wire(value), true)
 	for value: int in message.state.stopped_abilities:

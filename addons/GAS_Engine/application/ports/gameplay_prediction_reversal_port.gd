@@ -34,7 +34,7 @@ func remove_tag(_tag: StringName) -> void:
 	pass
 
 
-func stop_animation(_claim: GameplayAnimationOwnership) -> bool:
+func stop_animation(_claim: GameplayAnimationClaim) -> bool:
 	return false
 
 

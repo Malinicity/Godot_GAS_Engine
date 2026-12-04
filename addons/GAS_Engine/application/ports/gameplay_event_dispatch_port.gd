@@ -1,5 +1,4 @@
-## Application output port for synchronous event delivery.
-## No direct dependency on a concrete scene or runtime coordinator.
+## One synchronous dispatch session; native payloads stay bound at the delivery adapter.
 ## @meta_addon: GAS_Engine
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayEventDispatchPort extends RefCounted
@@ -9,17 +8,26 @@ func is_available() -> bool:
 	return false
 
 
-func capture_missing_tags(_event: GameplayEventData) -> void:
+func event_tag() -> StringName:
+	return &""
+
+
+func capture_missing_tags() -> void:
 	pass
 
 
-func publish(_event: GameplayEventData) -> void:
+func listeners() -> Array[GameplayAbilityHandle]:
+	var empty: Array[GameplayAbilityHandle] = []
+	return empty
+
+
+func publish() -> void:
 	pass
 
 
-func accepts(_spec: GameplayAbilitySpec, _event: GameplayEventData) -> bool:
+func accepts(_handle: GameplayAbilityHandle) -> bool:
 	return false
 
 
-func activate(_handle: GameplayAbilityHandle, _event: GameplayEventData) -> void:
+func activate(_handle: GameplayAbilityHandle) -> void:
 	pass

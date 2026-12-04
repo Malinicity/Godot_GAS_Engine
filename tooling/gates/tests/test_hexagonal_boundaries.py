@@ -241,13 +241,13 @@ class HexagonalBoundaryTests(unittest.TestCase):
             source = (ADDON / filename).read_text(encoding="utf-8")
             self.assertIn(start, source)
             self.assertNotIn("AbilitySystemComponent", identifiers(source.split(start, 1)[1]))
-        source = (ADDON / "networking/gameplay_net_replication.gd").read_text(encoding="utf-8")
-        for start, end in (
-            ("static func snapshot_from(", "static func _tells_that_it_is_running("),
-            ("static func apply_to(", "static func _scene_of("),
-        ):
-            body = source.split(start, 1)[1].split(end, 1)[0]
-            self.assertNotIn("AbilitySystemComponent", identifiers(body))
+        source = (ADDON / "application/networking/gameplay_replication_use_case.gd").read_text(encoding="utf-8")
+        self.assertIn("static func snapshot_from(", source)
+        self.assertIn("static func apply_to(", source)
+        self.assertFalse(identifiers(source) & {
+            "AbilitySystemComponent", "GameplayAbilitySpec", "ActiveGameplayEffect",
+            "GameplayNetRegistry", "GodotReplicationEntity", "GameplayAbility",
+        })
 
 
     def test_evaluation_and_exchange_cases_do_not_traverse_scene_or_network_facades(self) -> None:
@@ -381,3 +381,30 @@ class HexagonalBoundaryTests(unittest.TestCase):
         source = (ADDON / "effects/gameplay_effect_active_index.gd").read_text(encoding="utf-8")
         self.assertFalse(identifiers(source) & {"AbilitySystemComponent", "source_asc"})
         self.assertIn("spec.source_identity()", source)
+
+
+    def test_value_replication_event_and_evaluation_boundaries_are_transitively_inward(self) -> None:
+        from hexagonal_dependency_report import graph_of, native_path
+        graph = graph_of(ADDON)
+        for path in (
+            "application/networking/gameplay_replication_use_case.gd",
+            "application/ports/gameplay_replication_entity_port.gd",
+            "application/ports/gameplay_net_exchange_port.gd",
+            "application/events/gameplay_event_dispatcher.gd",
+            "application/ports/gameplay_event_dispatch_port.gd",
+            "application/ports/gameplay_evaluation_read_port.gd",
+            "application/ports/gameplay_prediction_reversal_port.gd",
+        ):
+            with self.subTest(script=path):
+                self.assertIn(path, graph)
+                self.assertEqual(native_path(graph, path), [], path)
+
+    def test_native_replication_readings_and_event_sessions_do_not_leak_live_rows(self) -> None:
+        replication = (ADDON / "application/ports/gameplay_replication_entity_port.gd").read_text(encoding="utf-8")
+        self.assertFalse(identifiers(replication) & {"GameplayAbilitySpec", "ActiveGameplayEffect", "GameplayNetRegistry"})
+        event = (ADDON / "application/ports/gameplay_event_dispatch_port.gd").read_text(encoding="utf-8")
+        self.assertFalse(identifiers(event) & {"GameplayEventData", "GameplayAbilitySpec", "GameplayAbility", "Node"})
+        adapter = (ADDON / "adapters/godot/godot_gameplay_event_delivery.gd").read_text(encoding="utf-8")
+        self.assertIn("var session: DispatchSession = DispatchSession.new()", adapter)
+        self.assertIn("session.specs.assign(specs)", adapter)
+        self.assertIn("_selected[handle] = spec", adapter)

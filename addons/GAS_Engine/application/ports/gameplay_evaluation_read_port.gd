@@ -9,9 +9,5 @@ func held_tags() -> Array[StringName]:
 	return empty
 
 
-func matches(_query: GameplayTagQuery) -> bool:
-	return false
-
-
 func channel_folded() -> bool:
 	return false

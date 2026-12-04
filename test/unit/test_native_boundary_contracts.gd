@@ -31,12 +31,14 @@ func test_unbound_replication_reads_return_typed_empty_arrays() -> void:
 		assert_false(reader.is_available())
 		var names: Array[StringName] = reader.attribute_names()
 		var tags: Array[StringName] = reader.tag_names()
-		var grants: Array[GameplayAbilitySpec] = reader.grants()
-		var effects: Array[ActiveGameplayEffect] = reader.active_effects()
+		var grants: Array[GameplayNetGrantReading] = reader.grants()
+		var effects: Array[GameplayNetEffectState] = reader.effect_readings()
+		var cues: Array[StringName] = reader.cue_tags()
 		assert_true(names.is_empty() and names.is_typed())
 		assert_true(tags.is_empty() and tags.is_typed())
 		assert_true(grants.is_empty() and grants.is_typed())
 		assert_true(effects.is_empty() and effects.is_typed())
+		assert_true(cues.is_empty() and cues.is_typed())
 
 
 func test_context_factory_keeps_callback_type_and_index_distinct() -> void:
@@ -120,3 +122,60 @@ func test_tag_logic_and_grammar_without_authored_resources() -> void:
 	assert_false(GameplayTagGrammar.is_valid("state.Stunned"))
 	assert_false(GameplayTagGrammar.is_valid("State..Stunned"))
 	assert_eq(GameplayTagRegistry.TAG_PATTERN, GameplayTagGrammar.PATTERN)
+
+
+class ReplicaProjection extends GameplayReplicationEntityPort:
+	var effect_reads: int = 0
+	var effect: GameplayNetEffectState = GameplayNetEffectState.of(9, 12)
+
+	func is_available() -> bool:
+		return true
+
+	func grants() -> Array[GameplayNetGrantReading]:
+		var found: Array[GameplayNetGrantReading] = [
+			GameplayNetGrantReading.new(7, true), GameplayNetGrantReading.new(8, false)
+		]
+		return found
+
+	func cue_tags() -> Array[StringName]:
+		var found: Array[StringName] = [&"Cue.Probe"]
+		return found
+
+	func effect_readings() -> Array[GameplayNetEffectState]:
+		effect_reads += 1
+		var found: Array[GameplayNetEffectState] = [effect]
+		return found
+
+
+func test_replication_projection_does_not_read_private_effects_for_other_peers() -> void:
+	var projection: ReplicaProjection = ReplicaProjection.new()
+	var other: GameplayNetState = GameplayReplicationUseCase.snapshot_from(
+		projection, GameplayReplicationUseCase.Mode.MIXED, false
+	)
+	assert_eq(projection.effect_reads, 0)
+	assert_eq(other.abilities, [7, 8] as Array[int])
+	assert_true(other.running_abilities.is_empty())
+	assert_true(other.effects.is_empty())
+	assert_eq(other.cues, [&"Cue.Probe"] as Array[StringName])
+	var owner: GameplayNetState = GameplayReplicationUseCase.snapshot_from(
+		projection, GameplayReplicationUseCase.Mode.MIXED, true
+	)
+	assert_eq(projection.effect_reads, 1)
+	assert_eq(owner.running_abilities, [7] as Array[int])
+	assert_eq(owner.effects.size(), 1)
+	projection.effect.stack_count = 10
+	assert_eq(owner.effects[0].stack_count, 1)
+	var minimal: GameplayNetState = GameplayReplicationUseCase.snapshot_from(
+		projection, GameplayReplicationUseCase.Mode.MINIMAL, true
+	)
+	assert_true(minimal.effects.is_empty())
+	assert_eq(projection.effect_reads, 1)
+
+
+func test_animation_claim_values_do_not_need_native_surface() -> void:
+	var receipt: GameplayAnimationClaim = GameplayAnimationClaim.new(41, 7, 2, &"Cast")
+	assert_eq(receipt.surface_identity(), 41)
+	assert_true(receipt.matches(7, 2, &"Cast"))
+	assert_false(receipt.matches(7, 3, &"Cast"))
+	assert_false(receipt.matches(8, 2, &"Cast"))
+	assert_false(receipt.matches(7, 2, &"Other"))

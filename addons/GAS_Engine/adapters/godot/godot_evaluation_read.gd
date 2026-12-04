@@ -45,9 +45,5 @@ func held_tags() -> Array[StringName]:
 	return found
 
 
-func matches(query: GameplayTagQuery) -> bool:
-	return is_available() and query.matches_runtime(_owner.tags)
-
-
 func channel_folded() -> bool:
 	return is_available() and _owner.uses_channel_folded_contracts()

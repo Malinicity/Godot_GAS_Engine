@@ -52,14 +52,18 @@ func remove_tag(tag: StringName) -> void:
 		_owner.remove_tag(tag)
 
 
-func stop_animation(claim: GameplayAnimationOwnership) -> bool:
-	if claim == null or not claim.still_holds():
+func stop_animation(claim: GameplayAnimationClaim) -> bool:
+	if claim == null or not is_instance_id_valid(claim.surface_identity()):
 		return false
-	var surface: GameplayAnimationSurface = GameplayAnimationSurface.of(claim.mixer())
+	var mixer: AnimationMixer = instance_from_id(claim.surface_identity()) as AnimationMixer
+	var held: GameplayAnimationOwnership = GameplayAnimationOwnership.holder_of(mixer)
+	if held == null or not claim.matches(held.owner_instance_id, held.activation_id, held.animation):
+		return false
+	var surface: GameplayAnimationSurface = GameplayAnimationSurface.of(mixer)
 	if surface == null:
 		return false
 	surface.halt()
-	claim.release()
+	held.release()
 	return true
 
 

@@ -109,3 +109,8 @@ func release() -> void:
 	var surface: AnimationMixer = mixer()
 	if surface != null:
 		surface.remove_meta(META_KEY)
+
+
+## Copy the local ownership identity for the prediction journal.
+func receipt() -> GameplayAnimationClaim:
+	return GameplayAnimationClaim.new(_mixer_id, owner_instance_id, activation_id, animation)

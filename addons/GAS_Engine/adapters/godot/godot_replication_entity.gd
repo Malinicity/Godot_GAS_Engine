@@ -4,10 +4,12 @@
 class_name GodotReplicationEntity extends GameplayReplicationEntityPort
 
 var _owner: AbilitySystemComponent = null
+var _registry: GameplayNetRegistry = null
 
 
-func _init(owner: AbilitySystemComponent) -> void:
+func _init(owner: AbilitySystemComponent, registry: GameplayNetRegistry = null) -> void:
 	_owner = owner
+	_registry = registry
 
 
 func is_available() -> bool:
@@ -40,17 +42,50 @@ func tag_count(tag: StringName) -> int:
 	return _owner.tags.count_exact(tag) if is_available() else 0
 
 
-func grants() -> Array[GameplayAbilitySpec]:
-	var found: Array[GameplayAbilitySpec] = []
-	if is_available():
-		found.assign(_owner.get_ability_specs())
+func grants() -> Array[GameplayNetGrantReading]:
+	var found: Array[GameplayNetGrantReading] = []
+	if not is_available() or _registry == null:
+		return found
+	for spec: GameplayAbilitySpec in _owner.get_ability_specs():
+		if spec == null or spec.definition == null:
+			continue
+		var named: GameplayNetDefinitionId = _registry.register_definition(spec.definition.source_resource())
+		if named.is_valid():
+			var running: bool = (
+				spec.active_count > 0
+				and spec.definition.replication_policy == GameplayAbility.ReplicationPolicy.REPLICATE_YES
+			)
+			found.append(GameplayNetGrantReading.new(named.value, running))
 	return found
 
 
-func active_effects() -> Array[ActiveGameplayEffect]:
-	var found: Array[ActiveGameplayEffect] = []
-	if is_available():
-		found.assign(_owner.get_active_effects())
+func effect_readings() -> Array[GameplayNetEffectState]:
+	var found: Array[GameplayNetEffectState] = []
+	if not is_available() or _registry == null:
+		return found
+	for active: ActiveGameplayEffect in _owner.get_active_effects():
+		var named: GameplayNetDefinitionId = _registry.register_definition(active.get_effect_def())
+		if not named.is_valid():
+			continue
+		var reading: GameplayNetEffectState = GameplayNetEffectState.of(
+			_registry.net_effect_id(active.handle), named.value
+		)
+		reading.stack_count = active.stack_count
+		reading.time_remaining = active.time_remaining
+		reading.remaining_turns = active.spec.remaining_turns
+		reading.inhibited = active.inhibited
+		found.append(reading)
+	return found
+
+
+func cue_tags() -> Array[StringName]:
+	var found: Array[StringName] = []
+	if not is_available():
+		return found
+	for active: ActiveGameplayEffect in _owner.get_active_effects():
+		for binding: GameplayCueBinding in active.get_effect_def().get_persistent_cue_bindings():
+			if binding.replication != GameplayCueBinding.Replication.LOCAL_ONLY and not found.has(binding.cue_tag):
+				found.append(binding.cue_tag)
 	return found
 
 

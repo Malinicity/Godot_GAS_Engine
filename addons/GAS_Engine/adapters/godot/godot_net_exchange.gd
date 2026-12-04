@@ -36,7 +36,9 @@ func snapshot_for(id: GameplayNetEntityId, peer: int) -> GameplayNetState:
 	if entity == null:
 		return null
 	var mode: GameplayNetReplication.Mode = runtime.registry.replication_mode_for(id, runtime.replication_mode)
-	return GameplayNetReplication.snapshot_from(entity, runtime.registry, mode, runtime.registry.is_owned_by(id, peer))
+	return GameplayReplicationUseCase.snapshot_from(
+		entity, int(mode) as GameplayReplicationUseCase.Mode, runtime.registry.is_owned_by(id, peer)
+	)
 
 
 func resolve_entity(id: GameplayNetEntityId) -> GameplayReplicationEntityPort:
@@ -44,7 +46,7 @@ func resolve_entity(id: GameplayNetEntityId) -> GameplayReplicationEntityPort:
 	if runtime == null:
 		return null
 	var owner: AbilitySystemComponent = runtime.registry.asc_for(id)
-	return GodotReplicationEntity.new(owner) if is_instance_valid(owner) else null
+	return GodotReplicationEntity.new(owner, runtime.registry) if is_instance_valid(owner) else null
 
 
 func publish(message: GameplayNetMessage) -> bool:

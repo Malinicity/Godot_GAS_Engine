@@ -96,7 +96,7 @@ func test_composition_has_stable_entity_local_runtime_identity() -> void:
 	assert_same(asc.scheduler.membership, asc.effects.membership)
 	assert_same(asc.scheduler.commands, asc.effects.inhibition.commands)
 	assert_same(asc.ability_runtime.active_effect_membership, asc.effects.membership)
-	var delivery: GameplayEventDispatchPort = asc.events.delivery
+	var delivery: GodotGameplayEventDelivery = asc.events.delivery
 	assert_true(delivery.is_available())
 	assert_ne(delivery, second.asc.events.delivery)
 	var tags: GameplayTagRuntime = asc.tags
@@ -142,24 +142,35 @@ class RecordingEventDelivery extends GameplayEventDispatchPort:
 	var close_on_publish: bool = false
 	var steps: Array[StringName] = []
 	var activated: Array[int] = []
+	var event: GameplayEventData = null
+	var specs: Array[GameplayAbilitySpec] = []
 
 	func is_available() -> bool:
 		return available
 
-	func capture_missing_tags(event: GameplayEventData) -> void:
+	func event_tag() -> StringName:
+		return event.event_tag
+
+	func capture_missing_tags() -> void:
 		steps.append(&"capture")
 		event.instigator_tags = [&"Actor.Probe"]
 
-	func publish(_event: GameplayEventData) -> void:
+	func listeners() -> Array[GameplayAbilityHandle]:
+		var found: Array[GameplayAbilityHandle] = []
+		for spec: GameplayAbilitySpec in GodotGameplayEventDelivery.eligible_listeners(event.event_tag, specs):
+			found.append(spec.handle)
+		return found
+
+	func publish() -> void:
 		steps.append(&"publish")
 		if close_on_publish:
 			available = false
 
-	func accepts(spec: GameplayAbilitySpec, _event: GameplayEventData) -> bool:
+	func accepts(handle: GameplayAbilityHandle) -> bool:
 		steps.append(&"accept")
-		return spec.handle.id != 2
+		return handle.id != 2
 
-	func activate(handle: GameplayAbilityHandle, _event: GameplayEventData) -> void:
+	func activate(handle: GameplayAbilityHandle) -> void:
 		steps.append(&"activate")
 		activated.append(handle.id)
 
@@ -184,7 +195,9 @@ func test_event_dispatch_uses_a_typed_port_in_publication_order() -> void:
 		_event_listener(2, &"Event.Hit.Critical"),
 		_event_listener(3, &"Event.Heal"),
 	]
-	GameplayEventDispatcher.dispatch(event, specs, delivery)
+	delivery.event = event
+	delivery.specs.assign(specs)
+	GameplayEventDispatcher.dispatch(delivery)
 	assert_eq(delivery.steps, [&"capture", &"publish", &"accept", &"activate", &"accept"] as Array[StringName])
 	assert_eq(delivery.activated, [1] as Array[int])
 	assert_eq(event.instigator_tags, [&"Actor.Probe"] as Array[StringName])
@@ -195,7 +208,9 @@ func test_event_dispatch_stops_if_the_port_is_retired_by_publication() -> void:
 	delivery.close_on_publish = true
 	var event: GameplayEventData = GameplayEventData.new()
 	event.event_tag = &"Event.Close"
-	GameplayEventDispatcher.dispatch(event, [_event_listener(1, event.event_tag)], delivery)
+	delivery.event = event
+	delivery.specs.append(_event_listener(1, event.event_tag))
+	GameplayEventDispatcher.dispatch(delivery)
 	assert_eq(delivery.steps, [&"capture", &"publish"] as Array[StringName])
 	assert_true(delivery.activated.is_empty())
 

@@ -5,17 +5,18 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayEventRuntime extends RefCounted
 
-var delivery: GameplayEventDispatchPort = null
+var delivery: GodotGameplayEventDelivery = null
 
 
 func dispatch(event: GameplayEventData, specs: Array[GameplayAbilitySpec]) -> void:
-	GameplayEventDispatcher.dispatch(event, specs, delivery)
+	if delivery != null:
+		GameplayEventDispatcher.dispatch(delivery.open_dispatch(event, specs))
 
 
 static func eligible_listeners(
 	event_tag: StringName, specs: Array[GameplayAbilitySpec]
 ) -> Array[GameplayAbilitySpec]:
-	return GameplayEventDispatcher.eligible_listeners(event_tag, specs)
+	return GodotGameplayEventDelivery.eligible_listeners(event_tag, specs)
 
 
 ## One canonical hierarchy rule for events and tags.

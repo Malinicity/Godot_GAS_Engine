@@ -89,7 +89,7 @@ static func _scope_qualifies(
 			return false
 	var wanted_target: GameplayTagQuery = modifier.target_requirements
 	if wanted_target != null and not wanted_target.is_empty():
-		if not target.matches(wanted_target):
+		if not target.is_available() or not wanted_target.matches_tags(target.held_tags()):
 			return false
 	return true
 

@@ -30,13 +30,18 @@ func tag_count(_tag: StringName) -> int:
 	return 0
 
 
-func grants() -> Array[GameplayAbilitySpec]:
-	var empty: Array[GameplayAbilitySpec] = []
+func grants() -> Array[GameplayNetGrantReading]:
+	var empty: Array[GameplayNetGrantReading] = []
 	return empty
 
 
-func active_effects() -> Array[ActiveGameplayEffect]:
-	var empty: Array[ActiveGameplayEffect] = []
+func effect_readings() -> Array[GameplayNetEffectState]:
+	var empty: Array[GameplayNetEffectState] = []
+	return empty
+
+
+func cue_tags() -> Array[StringName]:
+	var empty: Array[StringName] = []
 	return empty
 
 

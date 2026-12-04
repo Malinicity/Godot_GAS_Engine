@@ -87,7 +87,7 @@ var new_count: int = 0
 ## reversible at all: it says which activation of which instance started
 ## this, and it can be asked - late, after the node may be gone - whether
 ## that is still what the surface records.
-var ownership: GameplayAnimationOwnership = null
+var ownership: GameplayAnimationClaim = null
 
 ## Whether the authority has since agreed. An accepted operation is no longer a
 ## guess and must never be reversed - the state it produced is the state
@@ -155,7 +155,7 @@ static func animation(
 	under: GameplayPredictionKey, claim: GameplayAnimationOwnership
 ) -> GameplayPredictionOperation:
 	var made: GameplayPredictionOperation = _of(Kind.ANIMATION, under, &"", 0.0)
-	made.ownership = claim
+	made.ownership = claim.receipt() if claim != null else null
 	return made
 
 
