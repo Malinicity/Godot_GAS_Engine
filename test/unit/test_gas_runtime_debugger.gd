@@ -1,17 +1,4 @@
-## Looking at a game that is running, rather than at a scene that is not.
-##
-## The distinction the whole thing rests on. An ASC selected in a scene being
-## edited is a Resource on disk and shows what somebody authored; an ASC in a
-## running game has tags on it, effects ticking, and an ability half way
-## through. Confusing the two is how a debugger comes to show a person the
-## authored level of an ability while they watch it being levelled up.
-##
-## So what crosses is messages. The game says what it looks like and what just
-## happened; the editor keeps what arrived. Both ends are tested here: the
-## snapshot the game builds from a real component, and the reading the editor
-## does of it - joined, so a key spelled differently at the two ends fails
-## rather than producing a debugger that silently shows nothing.
-##
+## Runtime/editor snapshot and trace contract tests, including watch ownership.
 ## @meta_license: GAS_Engine Community Use License 1.0
 extends GutTest
 
@@ -406,20 +393,56 @@ func test_the_door_decides_nothing_of_its_own() -> void:
 #endregion
 
 
-#region Nothing is reported when nobody is listening
-## A component attaches nothing while no debugger is running, which is every
-## exported build - and is this suite, so the whole thing is being asserted
-## from the side that matters.
+#region Watch ownership
+## Exercise both branches independently of how GUT was launched.
+class ListenerProbe extends GasDebugChannel:
+	var listening: bool = false
+
+	func _listener_active() -> bool:
+		return listening
+
+
 func test_nothing_is_watched_while_nothing_is_listening() -> void:
-	assert_false(EngineDebugger.is_active(), "nothing is debugging this run")
-	assert_false(asc.debug_channel.watch(asc), "so nothing was attached")
+	var channel: ListenerProbe = ListenerProbe.new()
+	assert_false(channel.watch(asc))
+	assert_null(channel._watched)
+	assert_null(channel._snapshot_timer)
 
 
-## And stopping a channel that never started is not an error.
 func test_stopping_a_channel_that_never_started_is_not_an_error() -> void:
 	var channel: GasDebugChannel = GasDebugChannel.new()
-
 	channel.stop()
+	assert_null(channel._watched)
+	assert_null(channel._snapshot_timer)
 
-	assert_true(true, "it came back")
+
+func test_repeated_watch_reuses_the_connection_and_timer() -> void:
+	var channel: ListenerProbe = ListenerProbe.new()
+	channel.listening = true
+	assert_true(channel.watch(asc))
+	var timer: Timer = channel._snapshot_timer
+	assert_true(channel.watch(asc))
+	assert_eq(channel._snapshot_timer, timer)
+	assert_true(asc.ability_granted.is_connected(channel._on_ability_granted))
+	channel.stop()
+	assert_false(asc.ability_granted.is_connected(channel._on_ability_granted))
+	assert_true(timer.is_stopped())
+	channel.stop()
+	await wait_process_frames(2)
+	assert_false(is_instance_valid(timer))
+
+
+func test_watched_entity_frees_its_timer_in_the_same_frame() -> void:
+	var doomed: ASCFixture = Fixture.create("DebugLifetime")
+	var channel: ListenerProbe = ListenerProbe.new()
+	channel.listening = true
+	doomed.asc.debug_channel = channel
+	add_child(doomed.owner)
+	var timer: Timer = channel._snapshot_timer
+	assert_not_null(timer)
+	assert_eq(timer.get_parent(), doomed.asc)
+	doomed.owner.free()
+	assert_false(is_instance_valid(timer))
+	assert_null(channel._watched)
+	assert_null(channel._snapshot_timer)
 #endregion
