@@ -16,9 +16,5 @@ func has_attribute(_name: StringName) -> bool:
 	return false
 
 
-func find_reference(_reference: GameplayAttributeRef) -> AttributeData:
+func find_reference(_set_name: StringName, _attribute_name: StringName) -> GameplayCostReferenceReading:
 	return null
-
-
-func can_afford(_effect: GameplayEffect) -> bool:
-	return false

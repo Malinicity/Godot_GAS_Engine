@@ -1,7 +1,7 @@
 ## Resolves world state for the chained-effect use case.
 ## @meta_addon: GAS_Engine
 ## @meta_license: GAS_Engine Community Use License 1.0
-class_name GodotEffectChainDelivery extends GameplayEffectChainPort
+class_name GodotEffectChainDelivery extends GameplayNativeChainDelivery
 
 var _owner: AbilitySystemComponent = null
 

@@ -72,7 +72,7 @@ class HexagonalBoundaryTests(unittest.TestCase):
             "adapters/godot/abilities/ability_tag_semantics_runtime.gd": "AbilityRuntime",
             "adapters/godot/abilities/ability_cooldown_runtime.gd": "AbilityRuntime",
             "adapters/godot/effects/gameplay_effect_handle_registry.gd": "GameplayEffectRuntime",
-            "application/effects/gameplay_effect_chain_runtime.gd": "GameplayEffectRuntime",
+            "adapters/godot/effects/gameplay_effect_chain_runtime.gd": "GameplayEffectRuntime",
             "adapters/godot/cues/gameplay_cue_params_runtime.gd": "GameplayEffectRuntime",
             "adapters/godot/effects/gameplay_live_magnitude_registry.gd": "GameplayEffectRuntime",
         }
@@ -102,8 +102,8 @@ class HexagonalBoundaryTests(unittest.TestCase):
             "abilities/ability_grant_validation_result.gd": "domain/abilities/ability_grant_validation_result.gd",
             "effects/gameplay_effect_handle.gd": "domain/effects/gameplay_effect_handle.gd",
             "magnitudes/gameplay_magnitude_result.gd": "domain/magnitudes/gameplay_magnitude_result.gd",
-            "abilities/ability_commit_contract.gd": "application/abilities/ability_commit_contract.gd",
-            "effects/gameplay_effect_chain_runtime.gd": "application/effects/gameplay_effect_chain_runtime.gd",
+            "abilities/ability_commit_contract.gd": "adapters/godot/abilities/ability_commit_contract.gd",
+            "effects/gameplay_effect_chain_runtime.gd": "adapters/godot/effects/gameplay_effect_chain_runtime.gd",
             "effects/gameplay_effect_requirement_dependencies.gd": "application/effects/gameplay_effect_requirement_dependencies.gd",
             "abilities/ability_instancing_runtime.gd": "adapters/godot/abilities/ability_instancing_runtime.gd",
             "abilities/ability_activation_policy_runtime.gd": "adapters/godot/abilities/ability_activation_policy_runtime.gd",
@@ -433,3 +433,31 @@ class HexagonalBoundaryTests(unittest.TestCase):
         self.assertNotRegex(mask_source(active), r"\bvar\s+(?:time_remaining|state_attached|granted_tags)\s*:")
         commands = (ADDON / "adapters/godot/godot_effect_lifecycle_commands.gd").read_text(encoding="utf-8")
         self.assertIn("runtime.handles.resolve(handle)", commands)
+
+
+    def test_commit_chain_and_pricing_semantics_have_no_native_route(self) -> None:
+        from hexagonal_dependency_report import graph_of, native_path
+        graph = graph_of(ADDON)
+        for path in (
+            "domain/abilities/gameplay_commit_rules.gd",
+            "domain/abilities/gameplay_cost_math.gd",
+            "domain/attributes/gameplay_cost_reference_reading.gd",
+            "application/effects/gameplay_effect_chain_use_case.gd",
+            "application/ports/gameplay_effect_chain_port.gd",
+            "application/ports/gameplay_cost_pricing_port.gd",
+        ):
+            with self.subTest(script=path):
+                self.assertIn(path, graph)
+                self.assertEqual(native_path(graph, path), [], path)
+
+    def test_chain_and_cost_native_materialization_remain_outside_application(self) -> None:
+        bridge = (ADDON / "adapters/godot/effects/gameplay_effect_chain_runtime.gd").read_text(encoding="utf-8")
+        self.assertIn("GameplayEffectChainUseCase.run(session)", bridge)
+        self.assertIn("var session: ChainSession = ChainSession.new()", bridge)
+        self.assertIn("bridge.delivery.submit(bridge._build_child(child, parent))", bridge)
+        resolver = (ADDON / "abilities/costs/gameplay_ability_cost_resolver.gd").read_text(encoding="utf-8")
+        self.assertIn("GameplayCostMath.price(", resolver)
+        self.assertIn("pricing.can_afford(resolved.absolute_effect)", resolver)
+        self.assertEqual(resolver.count("resolved.absolute_effect = _build_effect("), 1)
+        pricing = (ADDON / "application/ports/gameplay_cost_pricing_port.gd").read_text(encoding="utf-8")
+        self.assertFalse(identifiers(pricing) & {"GameplayEffect", "AttributeData", "GameplayAttributeRef"})

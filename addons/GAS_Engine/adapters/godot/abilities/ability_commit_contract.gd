@@ -28,16 +28,10 @@ class_name AbilityCommitContract extends RefCounted
 static func is_reversible_charge(effect: GameplayEffect, level: float) -> bool:
 	if effect == null:
 		return true
-	if effect.policy != GameplayEffect.DurationPolicy.INSTANT:
-		return false
-	# A resolved cost is built once, internally, by GameplayAbilityCostResolver
-	# alone, and it never attaches a component - not TargetTags (an instant
-	# effect grants no tags in any case), not anything else that would concede
-	# state. A component here can only mean the resolver stopped being the
-	# only thing that builds this effect.
-	if not effect.components.is_empty():
-		return false
-	if not effect.is_silent():
+	if not GameplayCommitRules.charge_header(
+		int(effect.policy) as GameplayEffectTimingState.Policy,
+		effect.components.size(), effect.is_silent()
+	):
 		return false
 	return _is_add_only_non_positive(effect, level)
 
@@ -67,7 +61,7 @@ static func _is_add_only_non_positive(effect: GameplayEffect, level: float) -> b
 		if scalable == null or scalable.value == null:
 			return false
 		var amount: float = scalable.value.evaluate(level)
-		if not is_finite(amount) or amount > 0.0:
+		if not GameplayCommitRules.fixed_debit(amount):
 			return false
 	return true
 #endregion
@@ -81,21 +75,14 @@ static func _is_add_only_non_positive(effect: GameplayEffect, level: float) -> b
 static func is_legal_cooldown(effect: GameplayEffect) -> bool:
 	if effect == null:
 		return true
-	if not effect.modifiers.is_empty():
+	if not GameplayCommitRules.cooldown_header(
+		not effect.modifiers.is_empty(), not effect.get_granted_tags().is_empty(),
+		_cooldown_components_are_legal(effect), effect.is_silent()
+	):
 		return false
-	# The tag is the cooldown. Without one, nothing can be asked whether the
-	# ability is still on cooldown, and the effect expires unobserved.
-	if effect.get_granted_tags().is_empty():
-		return false
-	if not _cooldown_components_are_legal(effect):
-		return false
-	if not effect.is_silent():
-		return false
-	if effect.policy == GameplayEffect.DurationPolicy.DURATION:
-		return effect.duration > 0.0
-	if effect.policy == GameplayEffect.DurationPolicy.TURN_BASED:
-		return effect.duration_turns > 0
-	return false
+	return GameplayCommitRules.cooldown_duration(
+		int(effect.policy) as GameplayEffectTimingState.Policy, effect.duration, effect.duration_turns
+	)
 
 
 ## A cooldown may carry exactly the TargetTags it needs plus descriptive

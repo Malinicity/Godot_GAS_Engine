@@ -12,7 +12,7 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayEffectChainRuntime extends RefCounted
 
-var delivery: GameplayEffectChainPort = null
+var delivery: GameplayNativeChainDelivery = null
 
 
 ## Called once a fresh application, or a stack reapplication, has committed.
@@ -28,15 +28,15 @@ func fire_on_application(spec: GameplayEffectSpec) -> void:
 ## ASC_CLEANUP and GRANT_FINALIZATION_FAILED fire nothing: neither is a
 ## gameplay-caused removal.
 func fire_on_removal(active: ActiveGameplayEffect, reason: ActiveGameplayEffect.RemovalReason) -> void:
-	if (
-		reason == ActiveGameplayEffect.RemovalReason.ASC_CLEANUP
-		or reason == ActiveGameplayEffect.RemovalReason.GRANT_FINALIZATION_FAILED
-	):
+	var phase: GameplayEffectChainUseCase.RemovalPhase = GameplayEffectChainUseCase.removal_phase(
+		int(reason) as GameplayEffectRemovalReason.Code
+	)
+	if phase == GameplayEffectChainUseCase.RemovalPhase.NONE:
 		return
 	var component: GameplayEffectAdditionalEffectsComponent = active.get_effect_def().get_additional_effects_component()
 	if component == null:
 		return
-	if reason == ActiveGameplayEffect.RemovalReason.NATURAL_EXPIRATION:
+	if phase == GameplayEffectChainUseCase.RemovalPhase.NATURAL:
 		_apply_matching(component.on_natural_expiration, active.spec)
 	else:
 		_apply_matching(component.on_premature_removal, active.spec)
@@ -55,28 +55,54 @@ func fire_on_removal(active: ActiveGameplayEffect, reason: ActiveGameplayEffect.
 func fire_from_execution(
 	evaluation: GameplayEffectEvaluationResult, parent_spec: GameplayEffectSpec
 ) -> void:
-	if evaluation.execution_output == null or delivery == null or not delivery.is_available():
+	if evaluation.execution_output == null:
 		return
-	for child_effect: GameplayEffect in evaluation.execution_output.conditional_effects:
-		if delivery == null or not delivery.is_available():
-			break
-		if child_effect == null:
-			continue
-		delivery.submit(_build_child(child_effect, parent_spec))
+	var session: ChainSession = ChainSession.new()
+	session.bridge = self
+	session.parent = parent_spec
+	session.children = evaluation.execution_output.conditional_effects
+	session.from_execution = true
+	GameplayEffectChainUseCase.run(session)
 
 
 func _apply_matching(conditionals: Array[GameplayEffectConditionalEffect], parent_spec: GameplayEffectSpec) -> void:
-	if delivery == null or not delivery.is_available():
-		return
-	for conditional: GameplayEffectConditionalEffect in conditionals:
-		if delivery == null or not delivery.is_available():
-			break
-		if conditional == null or conditional.effect == null:
-			continue
-		if not _matches(conditional, parent_spec):
-			continue
-		if delivery != null and delivery.is_available():
-			delivery.submit(_build_child(conditional.effect, parent_spec))
+	var session: ChainSession = ChainSession.new()
+	session.bridge = self
+	session.parent = parent_spec
+	session.conditionals = conditionals
+	GameplayEffectChainUseCase.run(session)
+
+
+## Each invocation has its own native context; nested applications cannot
+## overwrite a parent's candidates. Availability is read through the bridge
+## on every iteration, including disposal during a child callback.
+class ChainSession extends GameplayEffectChainPort:
+	var bridge: GameplayEffectChainRuntime = null
+	var parent: GameplayEffectSpec = null
+	var conditionals: Array[GameplayEffectConditionalEffect] = []
+	var children: Array[GameplayEffect] = []
+	var from_execution: bool = false
+
+	func is_available() -> bool:
+		return bridge != null and bridge.delivery != null and bridge.delivery.is_available()
+
+	func count() -> int:
+		return children.size() if from_execution else conditionals.size()
+
+	func admits(index: int) -> bool:
+		if index < 0 or index >= count():
+			return false
+		if from_execution:
+			return children[index] != null
+		var conditional: GameplayEffectConditionalEffect = conditionals[index]
+		return conditional != null and conditional.effect != null and bridge._matches(conditional, parent)
+
+	func submit(index: int) -> void:
+		if not is_available() or index < 0 or index >= count():
+			return
+		var child: GameplayEffect = children[index] if from_execution else conditionals[index].effect
+		if child != null:
+			bridge.delivery.submit(bridge._build_child(child, parent))
 
 
 ## Every query configured on `conditional` must match: target_query against
@@ -87,7 +113,7 @@ func _matches(conditional: GameplayEffectConditionalEffect, parent_spec: Gamepla
 		if not delivery.target_matches(conditional.target_query):
 			return false
 	if conditional.source_query != null and not conditional.source_query.is_empty():
-		if not delivery.source_matches(parent_spec, conditional.source_query):
+		if delivery == null or not delivery.is_available() or not delivery.source_matches(parent_spec, conditional.source_query):
 			return false
 	return true
 

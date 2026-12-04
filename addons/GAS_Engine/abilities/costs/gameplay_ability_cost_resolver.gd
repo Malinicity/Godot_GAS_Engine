@@ -26,7 +26,7 @@ static func resolve(
 
 
 static func resolve_with(
-	costs: Array[GameplayAbilityCost], pricing: GameplayCostPricingPort, level: float
+	costs: Array[GameplayAbilityCost], pricing: GameplayCostPreviewPort, level: float
 ) -> GameplayResolvedCost:
 	var resolved: GameplayResolvedCost = GameplayResolvedCost.new()
 	if pricing == null or not pricing.is_available() or not is_finite(level):
@@ -97,33 +97,34 @@ static func _resolve_one(
 	entry.reference_attribute = reference_name
 	entry.authored_value = cost.amount.evaluate(level)
 
-	var amount: float = entry.authored_value
-	if cost.mode != GameplayAbilityCost.Mode.ABSOLUTE:
+	var fractional: bool = cost.mode != GameplayAbilityCost.Mode.ABSOLUTE
+	if fractional:
 		# Read by reference, so a percentage priced against one set's attribute
 		# is never priced against another set's attribute of the same name.
-		var priced_against: AttributeData = pricing.find_reference(
-			GameplayAttributeRef.resolved(cost.reference, cost.reference_attribute)
+		var reference: GameplayAttributeRef = GameplayAttributeRef.resolved(cost.reference, cost.reference_attribute)
+		var priced_against: GameplayCostReferenceReading = pricing.find_reference(
+			reference.set_name, reference.attribute_name
 		)
 		if priced_against == null:
 			resolved.status = GameplayResolvedCost.Status.REFERENCE_ATTRIBUTE_NOT_FOUND
-			return null
-		# The fraction itself, not yet multiplied by the reference value: a
-		# 200% cost is illegal at any reference, so this is checked first.
-		if not is_finite(amount) or amount < 0.0 or amount > 1.0:
-			resolved.status = GameplayResolvedCost.Status.PERCENT_OUT_OF_RANGE
 			return null
 		entry.reference_value = (
 			priced_against.base_value
 			if cost.mode == GameplayAbilityCost.Mode.PERCENT_OF_BASE
 			else priced_against.current_value
 		)
-		amount = entry.reference_value * amount
+	var quote: GameplayCostMath.Quote = GameplayCostMath.price(
+		entry.authored_value, entry.reference_value, fractional
+	)
+	match quote.status:
+		GameplayCostMath.Status.PERCENT_OUT_OF_RANGE:
+			resolved.status = GameplayResolvedCost.Status.PERCENT_OUT_OF_RANGE
+			return null
+		GameplayCostMath.Status.NON_FINITE_VALUE:
+			resolved.status = GameplayResolvedCost.Status.NON_FINITE_VALUE
+			return null
 
-	if not is_finite(amount):
-		resolved.status = GameplayResolvedCost.Status.NON_FINITE_VALUE
-		return null
-
-	entry.resolved_amount = maxf(amount, 0.0)
+	entry.resolved_amount = quote.amount
 	return entry
 
 

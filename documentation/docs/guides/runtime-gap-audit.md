@@ -23,3 +23,5 @@ The baseline log included 18 warnings and 18 errors from deliberately invalid in
 | 15 Distribution | Existing isolated consumer test; fresh import/editor/runtime/export evidence required for this revision. |
 
 Run `python tooling/local_verify.py` and `python tooling/distribution_check.py`. Exports without templates are SKIPPED, not certification. No quality policy has been weakened.
+
+Latest validated baseline: `d7ed8968`, user supplied full local verifier PASS. Latest measured graph is still `efaa95a1`; no count is inferred for the next revision. Commit admission, chain sequencing and cost read/arithmetic separation implemented; remaining native contracts and full verification still required.

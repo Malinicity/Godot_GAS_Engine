@@ -274,7 +274,7 @@ func test_query_collaborators_do_not_keep_their_coordinator_alive() -> void:
 	assert_null(reader.spec_for_input(0))
 
 
-class RecordingChainDelivery extends GameplayEffectChainPort:
+class RecordingChainDelivery extends GameplayNativeChainDelivery:
 	var submitted: Array[GameplayEffectSpec] = []
 	var available: bool = true
 
