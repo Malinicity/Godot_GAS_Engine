@@ -115,43 +115,12 @@ func restore_active(active: ActiveGameplayEffect, at_index: int) -> void:
 	index.add(active)
 
 
-## The longest remaining duration among effects granting a tag, in seconds,
-## for a cooldown sweep in the UI. INF when something grants it with no end -
-## an INFINITE effect leaves `time_remaining` at 0.0, which used to read as a
-## cooldown that already had rather than one that never expires. Turn-based
-## effects are not counted: ask `tag_turns_remaining` for those instead. Nor is
-## an inhibited one - `granted_tags` is the receipt uninhibiting puts back, not
-## a claim the owner holds them, and reading it alone reported seconds, and
-## forever, on a tag `has_tag` denied at that same instant. `state_attached`
-## says the receipt is applied; `_is_immune_to` skips inhibited for the same
-## reason.
 func tag_duration_remaining(tag: StringName) -> float:
-	var longest: float = 0.0
-	for effect: ActiveGameplayEffect in _active:
-		if not effect.state_attached or not effect.granted_tags.has(tag):
-			continue
-		var policy: GameplayEffect.DurationPolicy = effect.get_effect_def().policy
-		if policy == GameplayEffect.DurationPolicy.INFINITE:
-			return INF
-		if policy == GameplayEffect.DurationPolicy.DURATION and effect.time_remaining > longest:
-			longest = effect.time_remaining
-	return longest
+	return GameplayEffectTimingQueries.tag_duration_remaining(tag, _active)
 
 
-## The most turns left among turn-based effects granting a tag.
-##
-## The counterpart to `tag_duration_remaining`, and separate from it because
-## turns and seconds are different units: a UI that mixed them would count down
-## a three-turn debuff in seconds. Skips inhibited effects on the same grounds.
 func tag_turns_remaining(tag: StringName) -> int:
-	var longest: int = 0
-	for effect: ActiveGameplayEffect in _active:
-		if not effect.state_attached or not effect.granted_tags.has(tag) or effect.spec == null:
-			continue
-		if effect.get_effect_def().policy != GameplayEffect.DurationPolicy.TURN_BASED:
-			continue
-		longest = maxi(longest, effect.spec.remaining_turns)
-	return longest
+	return GameplayEffectTimingQueries.tag_turns_remaining(tag, _active)
 #endregion
 
 
@@ -413,6 +382,23 @@ func discard_receipts(active: ActiveGameplayEffect) -> void:
 	active.contributed_modifiers.clear()
 
 
+## Snapshots matching effects first, then removes - so removing while
+## iterating the live array cannot skip an effect the removal itself shifts.
+func remove_matching(query: GameplayEffectQuery) -> int:
+	var matched: Array[ActiveGameplayEffect] = handles.find(query, _active)
+	for active: ActiveGameplayEffect in matched:
+		remove(active)
+	return matched.size()
+
+
+func remove_by_handle(handle: GameplayEffectHandle) -> bool:
+	var active: ActiveGameplayEffect = handles.resolve(handle)
+	if active == null:
+		return false
+	remove(active)
+	return true
+
+
 ## Both bulk removals walk a snapshot, not the live registry.
 ##
 ## `remove()` may remove more than the effect it was given - its Additional
@@ -473,15 +459,16 @@ func dispose() -> void:
 	live_magnitudes.disconnect_all()
 
 	live_magnitudes.owner_asc = null
-	live_magnitudes.effects = null
+	live_magnitudes.attributes = null
 
 	handles.owner_asc = null
-	handles.runtime = null
 
 	inhibition.effects = null
 	stacking.effects = null
-	chain.effects = null
-	cue_params.effects = null
+	chain.delivery = null
+	cue_params.owner_asc = null
+	cue_params.attributes = null
+	cue_params.tags = null
 
 	owner_asc = null
 	attributes = null
@@ -489,11 +476,7 @@ func dispose() -> void:
 
 
 func recompose_and_emit(source_spec: GameplayEffectSpec) -> void:
-	for mutation: AttributeMutationResult in attributes.recompose_all():
-		if not mutation.current_changed:
-			continue
-		if owner_asc != null:
-			owner_asc.emit_attribute_changed(mutation, source_spec)
+	GodotAttributePublication.recompose(attributes, owner_asc, source_spec)
 
 
 ## Fires post_gameplay_effect_execute for every base mutation the evaluation

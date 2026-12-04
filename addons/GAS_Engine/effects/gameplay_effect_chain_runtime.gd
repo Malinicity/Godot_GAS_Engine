@@ -12,7 +12,7 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayEffectChainRuntime extends RefCounted
 
-var effects: GameplayEffectRuntime = null
+var delivery: GameplayEffectChainPort = null
 
 
 ## Called once a fresh application, or a stack reapplication, has committed.
@@ -55,23 +55,28 @@ func fire_on_removal(active: ActiveGameplayEffect, reason: ActiveGameplayEffect.
 func fire_from_execution(
 	evaluation: GameplayEffectEvaluationResult, parent_spec: GameplayEffectSpec
 ) -> void:
-	if evaluation.execution_output == null or effects.owner_asc == null:
+	if evaluation.execution_output == null or delivery == null or not delivery.is_available():
 		return
 	for child_effect: GameplayEffect in evaluation.execution_output.conditional_effects:
+		if delivery == null or not delivery.is_available():
+			break
 		if child_effect == null:
 			continue
-		effects.owner_asc.apply_effect_spec_result(_build_child(child_effect, parent_spec))
+		delivery.submit(_build_child(child_effect, parent_spec))
 
 
 func _apply_matching(conditionals: Array[GameplayEffectConditionalEffect], parent_spec: GameplayEffectSpec) -> void:
-	if effects.owner_asc == null:
+	if delivery == null or not delivery.is_available():
 		return
 	for conditional: GameplayEffectConditionalEffect in conditionals:
+		if delivery == null or not delivery.is_available():
+			break
 		if conditional == null or conditional.effect == null:
 			continue
 		if not _matches(conditional, parent_spec):
 			continue
-		effects.owner_asc.apply_effect_spec_result(_build_child(conditional.effect, parent_spec))
+		if delivery != null and delivery.is_available():
+			delivery.submit(_build_child(conditional.effect, parent_spec))
 
 
 ## Every query configured on `conditional` must match: target_query against
@@ -79,11 +84,10 @@ func _apply_matching(conditionals: Array[GameplayEffectConditionalEffect], paren
 ## application's own source ASC.
 func _matches(conditional: GameplayEffectConditionalEffect, parent_spec: GameplayEffectSpec) -> bool:
 	if conditional.target_query != null and not conditional.target_query.is_empty():
-		if not conditional.target_query.matches_runtime(effects.tags):
+		if not delivery.target_matches(conditional.target_query):
 			return false
 	if conditional.source_query != null and not conditional.source_query.is_empty():
-		var source_asc: AbilitySystemComponent = parent_spec.source_asc
-		if source_asc == null or not conditional.source_query.matches_runtime(source_asc.tags):
+		if not delivery.source_matches(parent_spec, conditional.source_query):
 			return false
 	return true
 

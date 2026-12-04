@@ -13,7 +13,7 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name AbilityQueryRuntime extends RefCounted
 
-var ability_runtime: AbilityRuntime = null
+var registry: GameplayAbilityGrantRegistry = null
 
 
 ## Queries somebody outside the ability system asked to have blocked, and how
@@ -58,7 +58,7 @@ func unblock_with_query(query: GameplayTagQuery) -> void:
 func blocked_externally(spec: GameplayAbilitySpec) -> bool:
 	if spec == null or _external_blocks.is_empty():
 		return false
-	var carried: Array[StringName] = AbilityRuntime.effective_ability_tags(spec)
+	var carried: Array[StringName] = AbilityTagSemanticsRuntime.effective_ability_tags(spec)
 	for key: String in _external_queries:
 		if _external_queries[key].matches_tags(carried):
 			return true
@@ -91,15 +91,15 @@ func specs_matching(query: GameplayTagQuery) -> Array[GameplayAbilitySpec]:
 	var found: Array[GameplayAbilitySpec] = []
 	if query == null or query.is_empty():
 		return found
-	for spec: GameplayAbilitySpec in ability_runtime.specs():
-		if query.matches_tags(AbilityRuntime.effective_ability_tags(spec)):
+	for spec: GameplayAbilitySpec in registry.snapshot():
+		if query.matches_tags(AbilityTagSemanticsRuntime.effective_ability_tags(spec)):
 			found.append(spec)
 	return found
 
 
 ## The first grant bound to this input slot, or nothing.
 func spec_for_input(input_id: int) -> GameplayAbilitySpec:
-	for spec: GameplayAbilitySpec in ability_runtime.specs():
+	for spec: GameplayAbilitySpec in registry.snapshot():
 		if spec.input_id == input_id:
 			return spec
 	return null
@@ -110,26 +110,24 @@ func spec_for_input(input_id: int) -> GameplayAbilitySpec:
 func spec_for_script(script: Script) -> GameplayAbilitySpec:
 	if script == null:
 		return null
-	for spec: GameplayAbilitySpec in ability_runtime.specs():
+	for spec: GameplayAbilitySpec in registry.snapshot():
 		if spec.definition != null and spec.definition.ability_script == script:
 			return spec
 	return null
 
 
-## Retire every grant bound to this slot. Answers how many went.
-func clear_specs_with_input(input_id: int) -> int:
-	var going: Array[GameplayAbilitySpec] = []
-	for spec: GameplayAbilitySpec in ability_runtime.specs():
+## Snapshot the grants bound to this slot. Retirement belongs to the coordinator.
+func specs_for_input(input_id: int) -> Array[GameplayAbilitySpec]:
+	var matching: Array[GameplayAbilitySpec] = []
+	for spec: GameplayAbilitySpec in registry.snapshot():
 		if spec.input_id == input_id:
-			going.append(spec)
-	for spec: GameplayAbilitySpec in going:
-		ability_runtime.remove_ability(spec.handle)
-	return going.size()
+			matching.append(spec)
+	return matching
 
 
 ## Which effect granted this ability, when one did.
 func effect_that_granted(handle: GameplayAbilityHandle) -> GameplayEffectHandle:
-	var spec: GameplayAbilitySpec = ability_runtime.get_spec(handle)
+	var spec: GameplayAbilitySpec = registry.resolve(handle)
 	if spec == null:
 		return null
 	var from_effect: GameplayAbilityEffectSource = spec.source as GameplayAbilityEffectSource
@@ -143,7 +141,7 @@ func effect_that_granted(handle: GameplayAbilityHandle) -> GameplayEffectHandle:
 ## moved under it.
 func previewing_providers(deaf: Array[GameplayAbility] = []) -> Array[GameplayTargetProvider]:
 	var waiting: Array[GameplayTargetProvider] = []
-	for spec: GameplayAbilitySpec in ability_runtime.specs():
+	for spec: GameplayAbilitySpec in registry.snapshot():
 		for instance: GameplayAbility in _instances_of(spec):
 			if deaf.has(instance):
 				continue
@@ -176,7 +174,7 @@ func provider_for_activation(activation: GameplayNetActivationId) -> GameplayTar
 ## instances behind that grant are what comes back.
 func deaf_to_remote_cancellation() -> Array[GameplayAbility]:
 	var deaf: Array[GameplayAbility] = []
-	for spec: GameplayAbilitySpec in ability_runtime.specs():
+	for spec: GameplayAbilitySpec in registry.snapshot():
 		if spec.definition == null or spec.definition.accepts_remote_termination():
 			continue
 		deaf.append_array(_instances_of(spec))
@@ -195,7 +193,7 @@ func spec_for_scene(scene: PackedScene) -> GameplayAbilitySpec:
 func spec_for_source(source: Resource) -> GameplayAbilitySpec:
 	if source == null:
 		return null
-	for spec: GameplayAbilitySpec in ability_runtime.specs():
+	for spec: GameplayAbilitySpec in registry.snapshot():
 		if spec.definition != null and spec.definition.source_resource() == source:
 			return spec
 	return null

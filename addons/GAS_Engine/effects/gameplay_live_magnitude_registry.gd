@@ -24,9 +24,7 @@ const MAX_REEVALUATION_PASSES: int = 64
 
 var owner_asc: AbilitySystemComponent = null
 
-## Back-reference to recompose through after updating a contribution's
-## magnitude - the same recompose_and_emit every application already uses.
-var effects: GameplayEffectRuntime = null
+var attributes: GameplayAttributeRuntime = null
 
 var _bindings: Array[GameplayLiveMagnitudeBinding] = []
 var _reevaluation_depth: int = 0
@@ -236,8 +234,8 @@ func _reevaluate(binding: GameplayLiveMagnitudeBinding) -> void:
 				contribution.operation,
 				owner_asc != null and owner_asc.uses_channel_folded_contracts()
 			)
-			if effects != null:
-				effects.recompose_and_emit(spec)
+			if attributes != null:
+				GodotAttributePublication.recompose(attributes, owner_asc, spec)
 
 	_reevaluation_depth -= 1
 

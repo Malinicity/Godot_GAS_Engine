@@ -18,6 +18,7 @@ var actor_info: GameplayAbilityActorInfo = GameplayAbilityActorInfo.new()
 var debug_channel: GasDebugChannel = GasDebugChannel.new()
 var _command_target: GodotAbilityCommandTarget = GodotAbilityCommandTarget.new()
 var _event_delivery: GodotGameplayEventDelivery = GodotGameplayEventDelivery.new()
+var _chain_delivery: GodotEffectChainDelivery = GodotEffectChainDelivery.new()
 var _wired: bool = false
 var _disposed: bool = false
 var _resetting: bool = false
@@ -44,28 +45,30 @@ func _wire(owner: AbilitySystemComponent) -> void:
 	effects.attributes = attributes
 	effects.tags = tags
 	effects.live_magnitudes.owner_asc = owner
-	effects.live_magnitudes.effects = effects
+	effects.live_magnitudes.attributes = attributes
 	effects.handles.owner_asc = owner
-	effects.handles.runtime = effects
 	effects.inhibition.effects = effects
 	effects.stacking.effects = effects
-	effects.chain.effects = effects
-	effects.cue_params.effects = effects
+	_chain_delivery.bind(owner)
+	effects.chain.delivery = _chain_delivery
+	effects.cue_params.owner_asc = owner
+	effects.cue_params.attributes = attributes
+	effects.cue_params.tags = tags
 
 	scheduler.effects = effects
 
 	ability_runtime.owner_asc = owner
+	ability_runtime.grants.bind_owner(owner.get_instance_id())
 	ability_runtime.tags = tags
 	ability_runtime.tasks.owner_asc = owner
 	ability_runtime.instancing.owner_asc = owner
 	ability_runtime.instancing.ability_runtime = ability_runtime
 	ability_runtime.tag_semantics.owner_asc = owner
-	ability_runtime.tag_semantics.ability_runtime = ability_runtime
+	ability_runtime.tag_semantics.registry = ability_runtime.grants
 	ability_runtime.policies.ability_runtime = ability_runtime
 	ability_runtime.policies.bind_to(owner)
 	ability_runtime.lifecycle.ability_runtime = ability_runtime
-	ability_runtime.cooldowns.ability_runtime = ability_runtime
-	ability_runtime.queries.ability_runtime = ability_runtime
+	ability_runtime.queries.registry = ability_runtime.grants
 
 	_event_delivery.bind(owner)
 	events.delivery = _event_delivery
@@ -130,6 +133,7 @@ func dispose(owner: AbilitySystemComponent) -> void:
 
 	ability_runtime.dispose()
 	effects.dispose()
+	_chain_delivery.bind(null)
 
 	attributes.owner_node = null
 	actor_info.clear()

@@ -58,9 +58,7 @@ var cooldowns: AbilityCooldownRuntime = AbilityCooldownRuntime.new()
 ## Finding grants, and the blocks asked for from outside the ability system.
 var queries: AbilityQueryRuntime = AbilityQueryRuntime.new()
 
-var _specs: Array[GameplayAbilitySpec] = []
-var _specs_by_id: Dictionary[int, GameplayAbilitySpec] = {}
-var _next_handle_id: int = 1
+var grants: GameplayAbilityGrantRegistry = GameplayAbilityGrantRegistry.new()
 var _held_inputs: Array[int] = []
 
 
@@ -77,10 +75,9 @@ func commit_prepared_grant(prepared: PreparedAbilityGrant) -> GameplayAbilityHan
 	if prepared == null or prepared.consumed or not prepared.validation.is_ok():
 		return GameplayAbilityHandle.new()
 
-	var handle: GameplayAbilityHandle = GameplayAbilityHandle.new()
-	handle.owner_instance_id = owner_asc.get_instance_id() if owner_asc != null else 0
-	handle.id = _next_handle_id
-	_next_handle_id += 1
+	var handle: GameplayAbilityHandle = grants.issue_handle()
+	if not handle.is_valid():
+		return handle
 
 	var spec: GameplayAbilitySpec = GameplayAbilitySpec.new()
 	spec.handle = handle
@@ -101,9 +98,14 @@ func commit_prepared_grant(prepared: PreparedAbilityGrant) -> GameplayAbilityHan
 		# PER_EXECUTION keeps no persistent instance: never treed.
 		probe.free()
 
-	_specs.append(spec)
-	_specs_by_id[handle.id] = spec
 	prepared.consumed = true
+	if not grants.register(spec):
+		# A scene's ready callback may have retired the entity before publication.
+		if is_instance_valid(probe):
+			probe.current_spec = null
+			probe.owner_asc = null
+			probe.queue_free()
+		return GameplayAbilityHandle.new()
 	# Told before the policies run, and only once the spec resolves by handle:
 	# an ability that reacts to being granted may well activate itself, and it
 	# has to be able to find itself when it does.
@@ -166,23 +168,22 @@ func _give_source(
 		return GameplayAbilityHandle.new()
 	# A grant's complete binding exists before on_granted or any observer.
 	prepared.input_action = options.input_action
-	return commit_prepared_grant(prepared)
+	var granted: GameplayAbilityHandle = commit_prepared_grant(prepared)
+	if not granted.is_valid():
+		discard_prepared_grant(prepared)
+	return granted
 #endregion
 
 
 #region Registry
 ## The spec a handle names, or null - never resolving by id coincidence.
 func get_spec(handle: GameplayAbilityHandle) -> GameplayAbilitySpec:
-	if handle == null or not handle.is_valid():
-		return null
-	if owner_asc == null or handle.owner_instance_id != owner_asc.get_instance_id():
-		return null
-	return _specs_by_id.get(handle.id)
+	return grants.resolve(handle)
 
 
 ## Every granted spec, as a copy, for the same reason the effects are.
 func specs() -> Array[GameplayAbilitySpec]:
-	return _specs.duplicate()
+	return grants.snapshot()
 
 
 ## CANCEL_IMMEDIATELY aborts and drops the spec now. AFTER_ACTIVE_END defers
@@ -199,6 +200,14 @@ func remove_ability(
 	else:
 		_retire(spec)
 	return true
+
+
+## Retire the snapshot of grants currently bound to a slot.
+func clear_specs_with_input(input_id: int) -> int:
+	var going: Array[GameplayAbilitySpec] = queries.specs_for_input(input_id)
+	for spec: GameplayAbilitySpec in going:
+		remove_ability(spec.handle)
+	return going.size()
 
 
 ## Convenience for AFTER_ACTIVE_END.
@@ -234,8 +243,7 @@ func _retire(spec: GameplayAbilitySpec, request_reevaluation: bool = true) -> vo
 			execution.abort_ability(GameplayAbilityTask.CancelReason.ABILITY_REMOVED)
 		tasks.cancel_for_ability(execution, GameplayAbilityTask.CancelReason.ABILITY_REMOVED)
 	spec.active_instances.clear()
-	_specs.erase(spec)
-	_specs_by_id.erase(spec.handle.id)
+	grants.forget(spec)
 	if request_reevaluation:
 		policies.request_reevaluation()
 
@@ -247,7 +255,7 @@ func abort_all(
 ) -> void:
 	# A passive aborted below must not restart mid-loop - see begin_suspension().
 	policies.begin_suspension()
-	for spec: GameplayAbilitySpec in _specs.duplicate():
+	for spec: GameplayAbilitySpec in grants.snapshot():
 		var instance: GameplayAbility = spec.per_actor_instance
 		if instance != null and is_instance_valid(instance) and instance.is_active:
 			instance.abort_ability(reason)
@@ -263,11 +271,10 @@ func abort_all(
 
 func clear() -> void:
 	policies.begin_suspension()
-	for spec: GameplayAbilitySpec in _specs.duplicate():
+	for spec: GameplayAbilitySpec in grants.snapshot():
 		_retire(spec, false)
 	tasks.cancel_all(GameplayAbilityTask.CancelReason.ASC_CLEANUP)
-	_specs.clear()
-	_specs_by_id.clear()
+	grants.clear()
 	_held_inputs.clear()
 	policies.end_suspension()
 
@@ -282,13 +289,11 @@ func dispose() -> void:
 	instancing.ability_runtime = null
 
 	tag_semantics.owner_asc = null
-	tag_semantics.ability_runtime = null
 
 	policies.unbind()
 	policies.ability_runtime = null
 	lifecycle.ability_runtime = null
-	cooldowns.ability_runtime = null
-	queries.ability_runtime = null
+	grants.close()
 
 	owner_asc = null
 	tags = null
@@ -477,7 +482,9 @@ static func get_cooldown_tags(spec: GameplayAbilitySpec) -> Array[StringName]:
 
 ## See AbilityCooldownRuntime.get_ability_cooldown_state().
 func get_ability_cooldown_state(handle: GameplayAbilityHandle) -> AbilityCooldownState:
-	return cooldowns.get_ability_cooldown_state(handle)
+	if owner_asc == null:
+		return AbilityCooldownState.new()
+	return cooldowns.get_ability_cooldown_state(get_spec(handle), tags, owner_asc.effects.live_active_effects())
 #endregion
 
 
@@ -488,12 +495,12 @@ func get_ability_cooldown_state(handle: GameplayAbilityHandle) -> AbilityCooldow
 func bind_spec_to_input(
 	bound: GameplayAbilitySpec, input_id: int, unbind_others: bool = true
 ) -> bool:
-	if bound == null or not _specs.has(bound):
+	if bound == null or not grants.contains(bound):
 		push_error("GAS_Engine: cannot bind an ability that was never granted to this ASC.")
 		return false
 
 	if unbind_others:
-		for spec: GameplayAbilitySpec in _specs:
+		for spec: GameplayAbilitySpec in grants.snapshot():
 			if spec != bound and spec.input_id == input_id:
 				spec.input_id = -1
 
@@ -530,7 +537,7 @@ func _route_action(action: StringName, pressed: bool) -> void:
 		tasks.input_action_pressed(action)
 	else:
 		tasks.input_action_released(action)
-	for spec: GameplayAbilitySpec in _specs.duplicate():
+	for spec: GameplayAbilitySpec in grants.snapshot():
 		if spec.input_action != action:
 			continue
 		if pressed:
@@ -543,7 +550,7 @@ func input_pressed(input_id: int) -> void:
 	if not _held_inputs.has(input_id):
 		_held_inputs.append(input_id)
 	tasks.input_pressed(input_id)
-	for spec: GameplayAbilitySpec in _specs.duplicate():
+	for spec: GameplayAbilitySpec in grants.snapshot():
 		if spec.input_id == input_id:
 			_press(spec)
 
@@ -567,7 +574,7 @@ func _press(spec: GameplayAbilitySpec) -> void:
 func input_released(input_id: int) -> void:
 	_held_inputs.erase(input_id)
 	tasks.input_released(input_id)
-	for spec: GameplayAbilitySpec in _specs.duplicate():
+	for spec: GameplayAbilitySpec in grants.snapshot():
 		if spec.input_id == input_id:
 			_release_input(spec)
 
@@ -582,10 +589,10 @@ func _release_input(spec: GameplayAbilitySpec) -> void:
 
 ## A remote logical input belongs to one grant, not the local held-slot set.
 func remote_input(spec: GameplayAbilitySpec, pressed: bool) -> void:
-	if not _specs.has(spec):
+	if not grants.contains(spec):
 		return
 	tasks.input_for_spec(spec, pressed)
-	if not _specs.has(spec):
+	if not grants.contains(spec):
 		return
 	if pressed:
 		_press(spec)

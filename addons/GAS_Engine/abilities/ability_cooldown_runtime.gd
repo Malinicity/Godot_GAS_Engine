@@ -10,9 +10,6 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name AbilityCooldownRuntime extends RefCounted
 
-var ability_runtime: AbilityRuntime = null
-
-
 ## The definition's own tag, its shared cooldowns', and any declared
 ## explicitly - the one place this is computed, so the gate and a reading
 ## never disagree.
@@ -43,10 +40,11 @@ static func gates(spec: GameplayAbilitySpec, held: GameplayTagRuntime) -> bool:
 
 
 ## Everything a UI needs to draw one grant's cooldown.
-func get_ability_cooldown_state(handle: GameplayAbilityHandle) -> AbilityCooldownState:
+func get_ability_cooldown_state(
+	spec: GameplayAbilitySpec, held: GameplayTagRuntime, active_effects: Array[ActiveGameplayEffect]
+) -> AbilityCooldownState:
 	var state: AbilityCooldownState = AbilityCooldownState.new()
-	var spec: GameplayAbilitySpec = ability_runtime.get_spec(handle)
-	if spec == null or ability_runtime.owner_asc == null:
+	if spec == null or held == null:
 		return state
 
 	for tag: StringName in get_cooldown_tags(spec):
@@ -55,22 +53,22 @@ func get_ability_cooldown_state(handle: GameplayAbilityHandle) -> AbilityCooldow
 			continue
 		state.tags.append(tag)
 
-		var seconds: float = ability_runtime.owner_asc.get_tag_duration_remaining(tag)
+		var seconds: float = GameplayEffectTimingQueries.tag_duration_remaining(tag, active_effects)
 		if is_inf(seconds):
 			state.infinite = true
 		elif seconds > state.seconds_remaining:
 			state.seconds_remaining = seconds
 
-		var turns: int = ability_runtime.owner_asc.get_tag_turns_remaining(tag)
+		var turns: int = GameplayEffectTimingQueries.tag_turns_remaining(tag, active_effects)
 		if turns > state.turns_remaining:
 			state.turns_remaining = turns
 
-		if ability_runtime.owner_asc.has_tag(tag):
+		if held.has(tag):
 			state.active = true
 
 	if state.infinite or state.seconds_remaining > 0.0 or state.turns_remaining > 0:
 		state.active = true
-	_read_authorised_duration(spec, state)
+	_read_authorised_duration(spec, state, active_effects)
 	return state
 
 
@@ -81,15 +79,15 @@ func get_ability_cooldown_state(handle: GameplayAbilityHandle) -> AbilityCooldow
 ## only a number once it has been applied, and the authored field would report
 ## whatever fallback it happened to carry.
 func _read_authorised_duration(
-	spec: GameplayAbilitySpec, state: AbilityCooldownState
+	spec: GameplayAbilitySpec, state: AbilityCooldownState, active_effects: Array[ActiveGameplayEffect]
 ) -> void:
 	var declared: Array[GameplayEffect] = AbilityCommitContract.unique_cooldowns(
 		spec.definition.cooldown_effect, spec.definition.shared_cooldown_effects
 	)
 	for effect: GameplayEffect in declared:
-		var asking: GameplayEffectQuery = GameplayEffectQuery.new()
-		asking.effect_definition = effect
-		for active: ActiveGameplayEffect in ability_runtime.owner_asc.find_active_effects(asking):
+		for active: ActiveGameplayEffect in active_effects:
+			if active == null or active.spec == null or active.get_effect_def() != effect:
+				continue
 			state.duration = maxf(state.duration, active.spec.duration)
 			# Turns are authorised on the definition and counted down on the
 			# spec, so the definition is the one that still knows the whole.

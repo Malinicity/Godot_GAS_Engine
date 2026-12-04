@@ -13,12 +13,6 @@ class_name GameplayEffectHandleRegistry extends RefCounted
 
 var owner_asc: AbilitySystemComponent = null
 
-## Needed only for remove_active_effects()/remove_active_effect_by_handle() -
-## a query answers what matches on its own, but removing an effect is the
-## runtime's own operation (tags, contributions, notifications), never
-## duplicated here.
-var runtime: GameplayEffectRuntime = null
-
 var _by_id: Dictionary[int, ActiveGameplayEffect] = {}
 var _next_id: int = 1
 
@@ -51,40 +45,23 @@ func resolve(handle: GameplayEffectHandle) -> ActiveGameplayEffect:
 	return _by_id.get(handle.id)
 
 
-func find(query: GameplayEffectQuery) -> Array[ActiveGameplayEffect]:
+func find(query: GameplayEffectQuery, active_effects: Array[ActiveGameplayEffect]) -> Array[ActiveGameplayEffect]:
 	var matched: Array[ActiveGameplayEffect] = []
-	for active: ActiveGameplayEffect in runtime.live_active_effects():
+	for active: ActiveGameplayEffect in active_effects:
 		if query == null or query.matches(active, owner_asc):
 			matched.append(active)
 	return matched
 
 
-func find_handles(query: GameplayEffectQuery) -> Array[GameplayEffectHandle]:
+func find_handles(query: GameplayEffectQuery, active_effects: Array[ActiveGameplayEffect]) -> Array[GameplayEffectHandle]:
 	var found: Array[GameplayEffectHandle] = []
-	for active: ActiveGameplayEffect in find(query):
+	for active: ActiveGameplayEffect in find(query, active_effects):
 		found.append(active.handle)
 	return found
 
 
-func count(query: GameplayEffectQuery) -> int:
-	return find(query).size()
-
-
-## Snapshots matching effects first, then removes - so removing while
-## iterating the live array cannot skip an effect the removal itself shifts.
-func remove_matching(query: GameplayEffectQuery) -> int:
-	var matched: Array[ActiveGameplayEffect] = find(query)
-	for active: ActiveGameplayEffect in matched:
-		runtime.remove(active)
-	return matched.size()
-
-
-func remove_by_handle(handle: GameplayEffectHandle) -> bool:
-	var active: ActiveGameplayEffect = resolve(handle)
-	if active == null:
-		return false
-	runtime.remove(active)
-	return true
+func count(query: GameplayEffectQuery, active_effects: Array[ActiveGameplayEffect]) -> int:
+	return find(query, active_effects).size()
 
 
 func duration_remaining(handle: GameplayEffectHandle) -> float:

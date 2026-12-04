@@ -173,6 +173,14 @@ func test_every_runtime_dies_with_the_component_that_wired_it() -> void:
 		"effects.stacking": weakref(doomed.asc.effects.stacking),
 		"ability_runtime": weakref(doomed.asc.ability_runtime),
 		"ability_runtime.instancing": weakref(doomed.asc.ability_runtime.instancing),
+		"grants": weakref(doomed.asc.ability_runtime.grants),
+		"queries": weakref(doomed.asc.ability_runtime.queries),
+		"cooldowns": weakref(doomed.asc.ability_runtime.cooldowns),
+		"tag_semantics": weakref(doomed.asc.ability_runtime.tag_semantics),
+		"effect_handles": weakref(doomed.asc.effects.handles),
+		"effect_chain": weakref(doomed.asc.effects.chain),
+		"cue_params": weakref(doomed.asc.effects.cue_params),
+		"live_magnitudes": weakref(doomed.asc.effects.live_magnitudes),
 	}
 	for named: String in watched:
 		var held: WeakRef = watched[named]

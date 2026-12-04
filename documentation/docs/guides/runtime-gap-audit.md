@@ -1,12 +1,12 @@
 # Runtime gap review
 
-Last full verified baseline: `81c6cba6` (1,695 tests, 38,338 assertions, zero orphans and unhandled diagnostics, 203 gate self-tests). Local evidence for `2a36df9b`: clean import and 1,699/1,699 GUT tests, 38,446 assertions, zero orphans and unhandled diagnostics; full verifier failed four new duplication findings from the tag-change enum switch. This revision removes that switch and extracts event delivery; verification of this revision remains pending.
+Last full verified baseline: `855b3ed6` (206 gate self-tests, zero blocking duplication, Godot import and GUT evidence current, full verifier PASS). HEX-003 removes seven direct collaborator back-references; its new execution evidence remains pending.
 
 The baseline log included 18 warnings and 18 errors from deliberately invalid inputs, bounded reentrancy, suppression, migration and filesystem failures. The tag registry also attempted a redundant rollback write on failure. The registry now stages the candidate and publishes only after successful persistence; the GUT runner refuses unhandled diagnostics, and negative tests assert their specific errors and warnings. Production diagnostics remain enabled. No Graph Core or new UI work is authorized.
 
 | Gap | Current implementation and remaining boundary |
 |---|---|
-| 01 Hexagonal dependencies | Combined with GAP-02: canonical tag state, typed command output port and event dispatcher/delivery port separated into physical layers; direct boundary checks added; full package dependency inversion remains open. See [architecture review](hexagonal-architecture-audit.md). |
+| 01 Hexagonal dependencies | Combined with GAP-02: canonical tag state, typed command output port and event dispatcher/delivery port separated into physical layers; direct boundary checks added; grant registry, timing queries, chained-effect delivery port and attribute publication extracted; full package dependency inversion remains open. See [architecture review](hexagonal-architecture-audit.md). |
 | 02 ASC composition | Combined with GAP-01: dedicated entity composition root owns construction, wiring, frame order, reset and disposal; existing facade retains compatibility and residual use cases. Full facade decomposition remains open. |
 | 03 Activation context | Independent execution owners, monotonic activation IDs, captured result identity. Authored raw awaits remain cooperative. |
 | 04 Definitions | Field replacements refused after capture, array membership read-only. Native nested resources remain mutable identity-bearing objects. |

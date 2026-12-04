@@ -22,6 +22,7 @@ ENGINE_DEPENDENCIES = frozenset({
 APPLICATION_FORBIDDEN = ENGINE_DEPENDENCIES | frozenset({
     "AbilitySystemComponent", "AbilityRuntime", "AbilitySystemLocator",
     "GodotAbilityCommandTarget", "GodotGameplayEventDelivery",
+    "GodotEffectChainDelivery", "GodotAttributePublication", "GameplayEffectRuntime",
 })
 
 
@@ -57,3 +58,18 @@ class HexagonalBoundaryTests(unittest.TestCase):
             with self.subTest(script=path.relative_to(ADDON)):
                 found = identifiers(path.read_text(encoding="utf-8")) & APPLICATION_FORBIDDEN
                 self.assertFalse(found, f"concrete application dependency: {sorted(found)}")
+
+    def test_migrated_collaborators_do_not_depend_on_owning_coordinator(self) -> None:
+        boundaries = {
+            "abilities/ability_query_runtime.gd": "AbilityRuntime",
+            "abilities/ability_tag_semantics_runtime.gd": "AbilityRuntime",
+            "abilities/ability_cooldown_runtime.gd": "AbilityRuntime",
+            "effects/gameplay_effect_handle_registry.gd": "GameplayEffectRuntime",
+            "effects/gameplay_effect_chain_runtime.gd": "GameplayEffectRuntime",
+            "cues/gameplay_cue_params_runtime.gd": "GameplayEffectRuntime",
+            "effects/gameplay_live_magnitude_registry.gd": "GameplayEffectRuntime",
+        }
+        for filename, coordinator in boundaries.items():
+            with self.subTest(script=filename):
+                source = (ADDON / filename).read_text(encoding="utf-8")
+                self.assertNotIn(coordinator, identifiers(source))

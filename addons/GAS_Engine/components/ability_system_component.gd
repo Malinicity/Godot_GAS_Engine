@@ -721,13 +721,13 @@ func get_active_effect(handle: GameplayEffectHandle) -> ActiveGameplayEffect:
 	return effects.handles.resolve(handle)
 
 func find_active_effects(query: GameplayEffectQuery) -> Array[ActiveGameplayEffect]:
-	return effects.handles.find(query)
+	return effects.handles.find(query, effects.live_active_effects())
 
 func find_active_effect_handles(query: GameplayEffectQuery) -> Array[GameplayEffectHandle]:
-	return effects.handles.find_handles(query)
+	return effects.handles.find_handles(query, effects.live_active_effects())
 
 func count_active_effects(query: GameplayEffectQuery) -> int:
-	return effects.handles.count(query)
+	return effects.handles.count(query, effects.live_active_effects())
 
 ## Change what a running effect is worth, by handle.
 ##
@@ -784,10 +784,10 @@ func _timed(
 
 
 func remove_active_effects(query: GameplayEffectQuery) -> int:
-	return effects.handles.remove_matching(query)
+	return effects.remove_matching(query)
 
 func remove_active_effect_by_handle(handle: GameplayEffectHandle) -> bool:
-	return effects.handles.remove_by_handle(handle)
+	return effects.remove_by_handle(handle)
 
 func get_effect_duration_remaining(handle: GameplayEffectHandle) -> float:
 	return effects.handles.duration_remaining(handle)
@@ -1066,7 +1066,7 @@ func find_ability_spec_by_script(script: Script) -> GameplayAbilitySpec:
 
 ## Retire every grant bound to this slot, and say how many went.
 func clear_abilities_with_input(input_id: int) -> int:
-	return ability_runtime.queries.clear_specs_with_input(input_id)
+	return ability_runtime.clear_specs_with_input(input_id)
 
 
 ## Block every ability whose effective tags match, until this is taken back.

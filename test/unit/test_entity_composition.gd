@@ -203,3 +203,78 @@ func test_legacy_tag_mutations_share_the_canonical_enum_values() -> void:
 	assert_eq(runtime.remove(tag), GameplayTagState.Change.DECREMENTED)
 	assert_eq(runtime.clear(tag), GameplayTagState.Change.REMOVED)
 	assert_eq(runtime.count_exact(tag), 0)
+
+
+func test_grant_registry_owns_identity_order_and_terminal_state() -> void:
+	var registry: GameplayAbilityGrantRegistry = GameplayAbilityGrantRegistry.new()
+	registry.bind_owner(71)
+	var first: GameplayAbilitySpec = GameplayAbilitySpec.new()
+	first.handle = registry.issue_handle()
+	var second: GameplayAbilitySpec = GameplayAbilitySpec.new()
+	second.handle = registry.issue_handle()
+	assert_true(registry.register(first))
+	assert_true(registry.register(second))
+	assert_false(registry.register(first))
+	assert_eq(registry.snapshot(), [first, second] as Array[GameplayAbilitySpec])
+	var foreign: GameplayAbilityHandle = GameplayAbilityHandle.new()
+	foreign.owner_instance_id = 72
+	foreign.id = first.handle.id
+	assert_null(registry.resolve(foreign))
+	var copy: Array[GameplayAbilitySpec] = registry.snapshot()
+	copy.clear()
+	assert_same(registry.resolve(first.handle), first)
+	registry.forget(first)
+	assert_null(registry.resolve(first.handle))
+	registry.clear()
+	assert_gt(registry.issue_handle().id, second.handle.id)
+	registry.close()
+	registry.bind_owner(72)
+	assert_false(registry.issue_handle().is_valid())
+	assert_true(registry.snapshot().is_empty())
+
+
+func test_query_collaborators_do_not_keep_their_coordinator_alive() -> void:
+	var runtime: AbilityRuntime = AbilityRuntime.new()
+	var reader: AbilityQueryRuntime = runtime.queries
+	var semantics: AbilityTagSemanticsRuntime = runtime.tag_semantics
+	var cooldown: AbilityCooldownRuntime = runtime.cooldowns
+	reader.registry = runtime.grants
+	semantics.registry = runtime.grants
+	var watched: WeakRef = weakref(runtime)
+	runtime = null
+	assert_null(watched.get_ref(), "read collaborators do not own the coordinator")
+	assert_same(reader.registry, semantics.registry)
+	assert_not_null(cooldown)
+	assert_null(reader.spec_for_input(0))
+
+
+class RecordingChainDelivery extends GameplayEffectChainPort:
+	var submitted: Array[GameplayEffectSpec] = []
+	var available: bool = true
+
+	func is_available() -> bool:
+		return available
+
+	func submit(spec: GameplayEffectSpec) -> void:
+		submitted.append(spec)
+		available = false
+
+
+func test_effect_chain_uses_port_and_stops_after_retirement() -> void:
+	var delivery: RecordingChainDelivery = RecordingChainDelivery.new()
+	var chain: GameplayEffectChainRuntime = GameplayEffectChainRuntime.new()
+	chain.delivery = delivery
+	var child: GameplayEffect = EffectFactory.infinite([] as Array[GameplayEffectModifier])
+	var conditional: GameplayEffectConditionalEffect = EffectFactory.conditional_effect(child)
+	var parent: GameplayEffect = EffectFactory.with_additional_effects(
+		EffectFactory.infinite([] as Array[GameplayEffectModifier]), [conditional, conditional]
+	)
+	var spec: GameplayEffectSpec = GameplayEffectSpec.new(parent, null, 2.0)
+	spec.chain_depth = 3
+	spec.source_tags_snapshot = [&"Caster.Probe"]
+	chain.fire_on_application(spec)
+	assert_eq(delivery.submitted.size(), 1)
+	assert_eq(delivery.submitted[0].chain_depth, 4)
+	assert_eq(delivery.submitted[0].level, 2.0)
+	assert_same(delivery.submitted[0].effect_def, child)
+	assert_eq(delivery.submitted[0].source_tags_snapshot, spec.source_tags_snapshot)

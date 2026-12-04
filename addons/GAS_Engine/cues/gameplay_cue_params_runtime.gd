@@ -16,7 +16,9 @@
 class_name GameplayCueParamsRuntime extends RefCounted
 
 ## Wired alongside everything else in GameplayEntityComposition._wire().
-var effects: GameplayEffectRuntime = null
+var owner_asc: AbilitySystemComponent = null
+var attributes: GameplayAttributeRuntime = null
+var tags: GameplayTagRuntime = null
 
 
 ## The parameters for one cue of one application.
@@ -33,7 +35,7 @@ func params_for(
 	var params: GameplayCueParams = GameplayCueParams.new()
 	params.cue_tag = cue_tag
 	params.instigator = spec.context.instigator if spec.context != null else null
-	params.target = effects.owner_asc.get_effect_target()
+	params.target = owner_asc.get_effect_target() if owner_asc != null else null
 	params.context = spec.context
 	params.effect_handle = effect_handle
 	params.stack_count = spec.stack_count
@@ -46,7 +48,7 @@ func params_for(
 	params.ability_level = _ability_level_behind(spec)
 	params.source_tags = spec.source_tags_snapshot.duplicate()
 	params.target_tags = (
-		effects.tags.active_tags() if effects.tags != null else ([] as Array[StringName])
+		tags.active_tags() if tags != null else ([] as Array[StringName])
 	)
 	if spec.context != null:
 		params.causer = spec.context.causer
@@ -68,10 +70,10 @@ func _read_magnitude(
 		params.set_magnitude(spec.level)
 		return
 	var reference: GameplayAttributeRef = binding.magnitude_attribute
-	if reference == null or not reference.is_valid() or effects.attributes == null:
+	if reference == null or not reference.is_valid() or attributes == null:
 		params.set_magnitude(spec.level, binding.min_level, binding.max_level)
 		return
-	var attribute: AttributeData = effects.attributes.find_by_ref(reference)
+	var attribute: AttributeData = attributes.find_by_ref(reference)
 	var reading: float = attribute.current_value if attribute != null else 0.0
 	params.set_magnitude(reading, binding.min_level, binding.max_level)
 
