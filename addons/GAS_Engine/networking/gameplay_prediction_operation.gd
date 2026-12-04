@@ -189,19 +189,23 @@ static func _of(
 ## that moved the same attribute between the guess and the refusal is undone
 ## with it, and correcting that needs the next reading rather than this method.
 func reverse(asc: AbilitySystemComponent) -> bool:
-	if accepted or asc == null:
+	return reverse_with(GodotPredictionReversal.new(asc))
+
+
+func reverse_with(target: GameplayPredictionReversalPort) -> bool:
+	if accepted or target == null or not target.is_available():
 		return false
 	match kind:
 		Kind.COST, Kind.ATTRIBUTE_DELTA:
-			return _take_back_the_change(asc)
+			return _take_back_the_change(target)
 		Kind.COOLDOWN:
-			return _take_off_the_effect(asc)
+			return _take_off_the_effect(target)
 		Kind.TAG:
-			return _put_the_tag_back(asc)
+			return _put_the_tag_back(target)
 		Kind.ANIMATION:
-			return _stop_the_animation()
+			return _stop_the_animation(target)
 		Kind.CUE:
-			return _stop_the_cue(asc)
+			return _stop_the_cue(target)
 		_:
 			# NONE, and nothing else: the enum is closed. Nothing was guessed,
 			# so there is nothing to take back, and saying so here rather than
@@ -209,23 +213,19 @@ func reverse(asc: AbilitySystemComponent) -> bool:
 			return true
 
 
-func _take_back_the_change(asc: AbilitySystemComponent) -> bool:
+func _take_back_the_change(target: GameplayPredictionReversalPort) -> bool:
 	if _attribute_receipt != null:
-		return _attribute_receipt.restore_if_unchanged(asc, _expected_base)
+		return target.restore_attribute(
+			_attribute_receipt.attribute_name, _attribute_receipt.identity,
+			_attribute_receipt.base_before, _attribute_receipt.current_before, _expected_base
+		)
 	if attribute == &"" or is_zero_approx(applied_delta):
 		return false
-	asc.set_attribute_base(attribute, asc.get_attribute_base(attribute) - applied_delta)
-	return true
+	return target.reverse_delta(attribute, applied_delta)
 
 
-func _take_off_the_effect(asc: AbilitySystemComponent) -> bool:
-	if effect_handle == null:
-		return false
-	var applied: ActiveGameplayEffect = asc.get_active_effect(effect_handle)
-	if applied == null:
-		return false
-	asc.effects.remove(applied)
-	return true
+func _take_off_the_effect(target: GameplayPredictionReversalPort) -> bool:
+	return effect_handle != null and target.remove_effect(effect_handle)
 
 
 ## Put a tag's count back, while it is still the count this guess produced.
@@ -240,17 +240,17 @@ func _take_off_the_effect(asc: AbilitySystemComponent) -> bool:
 ## By adding and removing rather than by writing the number, because the count
 ## is a reference count and everything watching it - a passive ability's
 ## requirement, an immunity - is listening to the signals those raise.
-func _put_the_tag_back(asc: AbilitySystemComponent) -> bool:
+func _put_the_tag_back(target: GameplayPredictionReversalPort) -> bool:
 	if changed_tag == &"" or old_count == new_count:
 		return false
-	var held: int = asc.tags.count_exact(changed_tag)
+	var held: int = target.tag_count(changed_tag)
 	if held != new_count:
 		return false
 	while held < old_count:
-		asc.add_tag(changed_tag)
+		target.add_tag(changed_tag)
 		held += 1
 	while held > old_count:
-		asc.remove_tag(changed_tag)
+		target.remove_tag(changed_tag)
 		held -= 1
 	return true
 
@@ -261,15 +261,8 @@ func _put_the_tag_back(asc: AbilitySystemComponent) -> bool:
 ## another ability that has since taken the surface is playing something this
 ## guess has no business stopping, and a mixer that has been freed is not one
 ## anybody is still watching. Both are ordinary, and both are false.
-func _stop_the_animation() -> bool:
-	if ownership == null or not ownership.still_holds():
-		return false
-	var surface: GameplayAnimationSurface = GameplayAnimationSurface.of(ownership.mixer())
-	if surface == null:
-		return false
-	surface.halt()
-	ownership.release()
-	return true
+func _stop_the_animation(target: GameplayPredictionReversalPort) -> bool:
+	return target.stop_animation(ownership)
 
 
 ## A persistent cue can be stopped. A one-shot cannot: it has already been seen.
@@ -277,8 +270,5 @@ func _stop_the_animation() -> bool:
 ## Which is the reason a game predicts the impact spark and not the death
 ## animation - the first is worth being wrong about for a frame, and the second
 ## is a player watching something that did not happen.
-func _stop_the_cue(asc: AbilitySystemComponent) -> bool:
-	if cue_handle == null:
-		return false
-	asc.deactivate_persistent_cue(cue_handle, GameplayCueParams.for_target(cue_tag, null, null, 0.0))
-	return true
+func _stop_the_cue(target: GameplayPredictionReversalPort) -> bool:
+	return cue_handle != null and target.stop_cue(cue_tag, cue_handle)

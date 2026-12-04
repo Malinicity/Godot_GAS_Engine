@@ -14,3 +14,11 @@ func publish_started(
 	_handle: GameplayAbilityHandle, _instance: GameplayAbility, _identity: int
 ) -> void:
 	pass
+
+
+func publish_granted(_handle: GameplayAbilityHandle) -> void:
+	pass
+
+
+func publish_legacy_refusal(_instance: GameplayAbility, _error: GameplayAbilityActivationVerdict.Code) -> void:
+	pass

@@ -12,7 +12,7 @@ class_name AbilityLifecycleRuntime extends RefCounted
 var publication: GameplayActivationPublicationPort = null
 var registry: GameplayAbilityGrantRegistry = null
 var gate: AbilityActivationGate = null
-var instancing: AbilityInstancingRuntime = null
+var instancing: GameplayAbilityInstancingPort = null
 
 ## How many activations this runtime has started, ever.
 ##

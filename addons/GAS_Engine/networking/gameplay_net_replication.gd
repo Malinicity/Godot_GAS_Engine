@@ -35,16 +35,25 @@ static func snapshot_of(
 	mode: GameplayNetReplication.Mode = Mode.FULL,
 	for_owner: bool = true
 ) -> GameplayNetState:
+	return snapshot_from(GodotReplicationEntity.new(asc), registry, mode, for_owner)
+
+
+static func snapshot_from(
+	entity: GameplayReplicationEntityPort,
+	registry: GameplayNetRegistry,
+	mode: GameplayNetReplication.Mode = Mode.FULL,
+	for_owner: bool = true
+) -> GameplayNetState:
 	var state: GameplayNetState = GameplayNetState.snapshot()
-	if asc == null:
+	if entity == null or not entity.is_available():
 		return state
 
-	for name: StringName in asc.attributes.all_attribute_names():
-		state.attributes[name] = asc.get_attribute_base(name)
-		state.current_attributes[name] = asc.get_attribute_current(name)
-	for tag: StringName in asc.tags.active_tags():
-		state.tags[tag] = asc.tags.count_exact(tag)
-	for spec: GameplayAbilitySpec in asc.get_ability_specs():
+	for name: StringName in entity.attribute_names():
+		state.attributes[name] = entity.base_value(name)
+		state.current_attributes[name] = entity.current_value(name)
+	for tag: StringName in entity.tag_names():
+		state.tags[tag] = entity.tag_count(tag)
+	for spec: GameplayAbilitySpec in entity.grants():
 		var granted: GameplayNetDefinitionId = registry.register_definition(_scene_of(spec))
 		if not granted.is_valid():
 			continue
@@ -52,7 +61,7 @@ static func snapshot_of(
 		if for_owner and _tells_that_it_is_running(spec):
 			state.running_abilities.append(granted.value)
 
-	for active: ActiveGameplayEffect in asc.get_active_effects():
+	for active: ActiveGameplayEffect in entity.active_effects():
 		for binding: GameplayCueBinding in active.get_effect_def().get_persistent_cue_bindings():
 			# A local-only cue never reaches a wire. It plays where it was
 			# decided and is nobody else's business - the crunch under your own
@@ -186,23 +195,27 @@ static func _diff_effects(
 ## those two happened to fire rather than the one reading that was actually
 ## true once both were applied.
 static func apply(state: GameplayNetState, asc: AbilitySystemComponent) -> bool:
-	if state == null or asc == null:
+	return apply_to(state, GodotReplicationEntity.new(asc))
+
+
+static func apply_to(state: GameplayNetState, entity: GameplayReplicationEntityPort) -> bool:
+	if state == null or entity == null or not entity.is_available():
 		return false
 
 	for name: StringName in _attribute_names_in(state):
 		var has_base: bool = state.attributes.has(name)
 		var has_current: bool = state.current_attributes.has(name)
-		asc.apply_replicated_attribute(
+		entity.write_attribute(
 			name,
 			has_base, state.attributes[name] if has_base else 0.0,
 			has_current, state.current_attributes[name] if has_current else 0.0
 		)
 	for tag: StringName in state.tags:
-		_hold_exactly(asc, tag, state.tags[tag])
+		_hold_exactly(entity, tag, state.tags[tag])
 	for tag: StringName in state.removed_tags:
-		_hold_exactly(asc, tag, 0)
+		_hold_exactly(entity, tag, 0)
 	if not state.is_delta():
-		_drop_tags_not_in(state, asc)
+		_drop_tags_not_in(state, entity)
 	return true
 
 
@@ -225,22 +238,22 @@ static func _attribute_names_in(state: GameplayNetState) -> Array[StringName]:
 ## By adding and removing rather than by writing the number, because the count
 ## is a reference count and everything else that reads it - a passive ability's
 ## requirement, an immunity - is watching the signals those emit.
-static func _hold_exactly(asc: AbilitySystemComponent, tag: StringName, wanted: int) -> void:
-	var held: int = asc.tags.count_exact(tag)
+static func _hold_exactly(entity: GameplayReplicationEntityPort, tag: StringName, wanted: int) -> void:
+	var held: int = entity.tag_count(tag)
 	while held < wanted:
-		asc.add_tag(tag)
+		entity.add_tag(tag)
 		held += 1
 	while held > wanted:
-		asc.remove_tag(tag)
+		entity.remove_tag(tag)
 		held -= 1
 
 
 ## A snapshot is the whole truth, so a tag it does not mention is a tag that is
 ## not there - which a delta could never say, and is why the two are told apart.
-static func _drop_tags_not_in(state: GameplayNetState, asc: AbilitySystemComponent) -> void:
-	for tag: StringName in asc.tags.active_tags():
+static func _drop_tags_not_in(state: GameplayNetState, entity: GameplayReplicationEntityPort) -> void:
+	for tag: StringName in entity.tag_names():
 		if not state.tags.has(tag):
-			_hold_exactly(asc, tag, 0)
+			_hold_exactly(entity, tag, 0)
 
 
 static func _scene_of(spec: GameplayAbilitySpec) -> Resource:

@@ -11,9 +11,6 @@
 class_name GameplayEffectRuntime extends RefCounted
 
 
-## The facade this runtime emits through - the node other systems connect to.
-var owner_asc: AbilitySystemComponent = null
-
 var attributes: GameplayAttributeRuntime = null
 var tags: GameplayTagRuntime = null
 
@@ -50,7 +47,7 @@ var index: GameplayEffectActiveIndex:
 	get:
 		return membership.index
 
-var operations: GodotEffectOperations = GodotEffectOperations.new()
+var operations: GameplayEffectOperationsPort = GameplayEffectOperationsPort.new()
 var _next_application_order: int = 0
 
 
@@ -126,7 +123,7 @@ func tag_turns_remaining(tag: StringName) -> int:
 ## until this application's own outcome is known - and the evaluator run. A
 ## refusal at any stage is total.
 func apply(spec: GameplayEffectSpec) -> GameplayEffectApplicationResult:
-	if spec == null or not spec.is_applicable():
+	if not operations.is_available() or spec == null or not spec.is_applicable():
 		return _refuse(GameplayEffectApplicationResult.Status.INVALID_SPEC, spec)
 
 	if spec.chain_depth > MAX_EFFECT_CHAIN_DEPTH:
@@ -145,7 +142,9 @@ func apply(spec: GameplayEffectSpec) -> GameplayEffectApplicationResult:
 	# it is one.
 	var stack_candidate: ActiveGameplayEffect = stacking.find_candidate(spec)
 
-	var request: GameplayEffectComponentApplyRequest = components.build_request(spec, owner_asc)
+	var request: GameplayEffectComponentApplyRequest = operations.build_request(spec)
+	if request == null:
+		return _refuse(GameplayEffectApplicationResult.Status.INVALID_SPEC, spec)
 	request.existing_active_effect = stack_candidate
 	if not components.can_apply_all(request).is_allowed():
 		return _refuse(GameplayEffectApplicationResult.Status.COMPONENT_REJECTED, spec)
@@ -162,7 +161,7 @@ func apply(spec: GameplayEffectSpec) -> GameplayEffectApplicationResult:
 	)
 
 	# TARGET+SNAPSHOT reads this post-purge state, never what stood before.
-	if not spec.capture_target_attributes(owner_asc):
+	if not operations.capture_target(spec):
 		purge.rollback()
 		components.discard_for(spec)
 		return _refuse(GameplayEffectApplicationResult.Status.EVALUATION_FAILED, spec)
@@ -226,7 +225,7 @@ func evaluate_spec(
 ## and INFINITE register contributions - never both, or a periodic
 ## contributor would compound itself on every tick.
 static func _mode_for(spec: GameplayEffectSpec) -> GameplayEffectEvaluator.Mode:
-	return GodotEffectOperations.mode_for(spec)
+	return GameplayEffectOperationsPort.mode_for(spec)
 
 
 func report_refusal(evaluation: GameplayEffectEvaluationResult) -> void:
@@ -276,9 +275,9 @@ func _commit(
 		notify_execute_hooks(evaluation.base_mutations)
 
 	if not is_instant:
-		GodotEffectPublication.added(owner_asc, active)
+		operations.publish_added(active)
 
-	components.notify_applied(spec, active, owner_asc)
+	operations.component_applied(spec, active)
 	if evaluation.plays_cues_for(spec.effect_def):
 		play_cues(spec.effect_def.get_application_cue_bindings(), spec, active.handle)
 	dispatch_events(spec)
@@ -325,7 +324,7 @@ func remove(
 	membership.erase(active)
 	recompose_and_emit(null)
 	chain.fire_on_removal(active, reason)
-	GodotEffectPublication.removed(owner_asc, active, reason)
+	operations.publish_removed(active, reason)
 	discard_receipts(active)
 
 
@@ -337,7 +336,7 @@ func remove(
 func _detach(active: ActiveGameplayEffect) -> void:
 	if active.state_attached:
 		inhibition.set_attached(active, false)
-	components.notify_removed(active.spec, active, owner_asc)
+	operations.component_removed(active)
 	handles.forget(active)
 
 
@@ -410,7 +409,7 @@ func cleanup() -> void:
 
 	recompose_and_emit(null)
 	for active: ActiveGameplayEffect in removed:
-		GodotEffectPublication.removed(owner_asc, active, ActiveGameplayEffect.RemovalReason.ASC_CLEANUP)
+		operations.publish_removed(active, ActiveGameplayEffect.RemovalReason.ASC_CLEANUP)
 	# Discarded whether or not there was an owner to announce it to: an ASC
 	# torn down without one still has to leave its effects empty-handed.
 	for active: ActiveGameplayEffect in removed:
@@ -427,38 +426,24 @@ func dispose() -> void:
 	cleanup()
 	live_magnitudes.disconnect_all()
 
-	live_magnitudes.owner_asc = null
-	live_magnitudes.attributes = null
 
 	handles.close()
 
-	inhibition.owner_asc = null
+	inhibition.operations = GameplayEffectOperationsPort.new()
 	inhibition.tags = null
 	inhibition.attributes = null
 	inhibition.live_magnitudes = null
-	inhibition.cue_params = null
 	inhibition.commands = null
-	stacking.owner_asc = null
 	stacking.attributes = null
 	stacking.live_magnitudes = null
 	stacking.refusal_log = null
-	stacking.components = null
 	stacking.chain = null
 	stacking.operations = null
 	stacking.commands = null
-	operations.owner_asc = null
-	operations.attributes = null
-	operations.refusal_log = null
-	operations.cue_params = null
-	operations.inhibition = null
-	operations.components = null
-	operations.chain = null
+	operations.dispose()
+	operations = GameplayEffectOperationsPort.new()
 	chain.delivery = null
-	cue_params.owner_asc = null
-	cue_params.attributes = null
-	cue_params.tags = null
 
-	owner_asc = null
 	attributes = null
 	tags = null
 
@@ -532,11 +517,11 @@ func run_periodic_tick(active: ActiveGameplayEffect) -> void:
 	if not contains_active(active) or active.inhibited:
 		return
 
-	components.notify_executed(spec, active, owner_asc)
+	operations.component_executed(spec, active)
 	if not contains_active(active) or active.inhibited:
 		return
 
-	GodotEffectPublication.executed(owner_asc, spec, active)
+	operations.publish_executed(spec, active)
 	if not contains_active(active) or active.inhibited:
 		return
 

@@ -216,7 +216,11 @@ signal gameplay_effect_removal_finished(active_effect: ActiveGameplayEffect, rea
 ## existing project already does by being installed. A component only follows
 ## the channel-folded contract where they differ once somebody asks for it
 ## here.
-@export var compatibility_profile: GameplayCompatibilityProfile = GameplayCompatibilityProfile.new()
+@export var compatibility_profile: GameplayCompatibilityProfile = GameplayCompatibilityProfile.new():
+	set(value):
+		compatibility_profile = value
+		if _composition != null:
+			_composition.attributes.compatibility_profile = value
 #endregion
 
 

@@ -18,12 +18,11 @@ class_name GameplayEffectInhibitionRuntime extends RefCounted
 ## otherwise oscillate forever within one reevaluation.
 const MAX_REQUIREMENT_REEVALUATION_PASSES: int = 64
 
-var owner_asc: AbilitySystemComponent = null
+var operations: GameplayEffectOperationsPort = GameplayEffectOperationsPort.new()
 var membership: GameplayEffectActiveRegistry = null
 var tags: GameplayTagRuntime = null
 var attributes: GameplayAttributeRuntime = null
 var live_magnitudes: GameplayLiveMagnitudeRegistry = null
-var cue_params: GameplayCueParamsRuntime = null
 var commands: GameplayEffectLifecyclePort = null
 
 ## >0 while application/removal/inhibit/uninhibit is mid-mutation - a tag
@@ -148,7 +147,7 @@ func _reevaluate(first_pass: Array[ActiveGameplayEffect]) -> void:
 		# restart a reevaluation that just proved it cannot converge.
 		_forget_what_moved()
 
-	GodotAttributePublication.recompose(attributes, owner_asc, null)
+	operations.recompose_and_emit(null)
 	_reevaluating = false
 	end_state_mutation()
 
@@ -182,7 +181,7 @@ func _apply_removal_if_due(active: ActiveGameplayEffect) -> bool:
 	var query: GameplayTagQuery = active.get_effect_def().get_removal_query()
 	if query == null or query.is_empty():
 		return false
-	if owner_asc == null or not query.matches_runtime(tags):
+	if not operations.is_available() or not query.matches_runtime(tags):
 		return false
 	commands.remove_effect(active)
 	return true
@@ -200,7 +199,7 @@ func _ongoing_satisfied(active: ActiveGameplayEffect) -> bool:
 	var query: GameplayTagQuery = active.get_effect_def().get_ongoing_query()
 	if query == null or query.is_empty():
 		return true
-	return owner_asc != null and query.matches_runtime(tags)
+	return operations.is_available() and query.matches_runtime(tags)
 
 
 ## A cycle that never stabilizes forces every still-oscillating effect
@@ -219,7 +218,7 @@ func _freeze_as_inhibited_and_diagnose(implicated: Array[ActiveGameplayEffect]) 
 		if not still_active.has(active):
 			continue
 		set_inhibited(active, true)
-		GodotEffectPublication.requirement_cycle_aborted(owner_asc, active.handle)
+		operations.publish_requirement_cycle(active.handle)
 #endregion
 
 
@@ -229,7 +228,7 @@ func set_inhibited(active: ActiveGameplayEffect, new_inhibited: bool) -> void:
 		return
 	active.inhibited = new_inhibited
 	set_attached(active, not new_inhibited)
-	GodotEffectPublication.inhibition_changed(owner_asc, active.handle, new_inhibited)
+	operations.publish_inhibition(active.handle, new_inhibited)
 #endregion
 
 
@@ -267,17 +266,16 @@ func set_attached(active: ActiveGameplayEffect, attached: bool) -> void:
 	else:
 		_detach(active)
 	active.state_attached = attached
-	GodotAttributePublication.recompose(attributes, owner_asc, active.spec)
+	operations.recompose_and_emit(active.spec)
 	end_state_mutation()
 
 
 func _attach(active: ActiveGameplayEffect) -> void:
 	for tag: StringName in active.granted_tags:
 		var change: GameplayTagRuntime.Change = tags.add(tag)
-		if owner_asc != null:
-			owner_asc.emit_tag_change(tag, change, tags.count_exact(tag))
+		operations.publish_tag_change(tag, change, tags.count_exact(tag))
 	attributes.add_contributions(active.contributed_modifiers)
-	if GodotEffectOperations.mode_for(active.spec) == GameplayEffectEvaluator.Mode.CONTRIBUTION:
+	if GameplayEffectOperationsPort.mode_for(active.spec) == GameplayEffectEvaluator.Mode.CONTRIBUTION:
 		live_magnitudes.create_bindings_for(active)
 	_resume_periodic_clock(active)
 	_activate_persistent_cues(active)
@@ -286,8 +284,7 @@ func _attach(active: ActiveGameplayEffect) -> void:
 func _detach(active: ActiveGameplayEffect) -> void:
 	for tag: StringName in active.granted_tags:
 		var change: GameplayTagRuntime.Change = tags.remove(tag)
-		if owner_asc != null:
-			owner_asc.emit_tag_change(tag, change, tags.count_exact(tag))
+		operations.publish_tag_change(tag, change, tags.count_exact(tag))
 	live_magnitudes.disconnect_bindings_for(active)
 	attributes.remove_contributions_of(active.application_order)
 	_deactivate_persistent_cues(active)
@@ -298,39 +295,13 @@ func _detach(active: ActiveGameplayEffect) -> void:
 ## appends new ones onto an array `_deactivate_persistent_cues` already
 ## emptied.
 func _activate_persistent_cues(active: ActiveGameplayEffect) -> void:
-	if owner_asc == null:
-		return
-	for binding: GameplayCueBinding in active.get_effect_def().get_persistent_cue_bindings():
-		var params: GameplayCueParams = cue_params.params_for(
-			binding.cue_tag, active.spec, active.handle, binding
-		)
-		active.persistent_cue_handles.append(owner_asc.activate_persistent_cue(params))
+	operations.attach_cues(active)
 
 
-## Ends and pools every persistent cue this effect is currently running,
-## whether from an inhibit or the effect's own removal - `_detach()` is the
-## one place either reaches. Paired by index with the bindings that started
-## them, which `_activate_persistent_cues` builds in the same order.
 func _deactivate_persistent_cues(active: ActiveGameplayEffect) -> void:
-	if owner_asc != null:
-		var bindings: Array[GameplayCueBinding] = active.get_effect_def().get_persistent_cue_bindings()
-		for i: int in active.persistent_cue_handles.size():
-			var ending: GameplayCueBinding = bindings[i] if i < bindings.size() else null
-			var tag: StringName = ending.cue_tag if ending != null else &""
-			var params: GameplayCueParams = cue_params.params_for(
-				tag, active.spec, active.handle, ending
-			)
-			owner_asc.deactivate_persistent_cue(active.persistent_cue_handles[i], params)
-	active.persistent_cue_handles.clear()
+	operations.detach_cues(active)
 
 
-## Applies the effect's PeriodInhibitionPolicy at the moment of reattaching.
-## Ticks owed while inhibited were already skipped by GameplayEffectScheduler
-## without running - this only handles the catch-up/reset on the way back.
-##
-## Both restarting policies say the same thing to the clock, so both ask
-## ActiveGameplayEffect.restart_period_clock() rather than spelling it out.
-## The stacking runtime spelled it out too, and spelled it wrong.
 func _resume_periodic_clock(active: ActiveGameplayEffect) -> void:
 	if not active.is_periodic():
 		return

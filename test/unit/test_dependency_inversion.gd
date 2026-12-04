@@ -130,3 +130,83 @@ func test_purge_rollback_and_commit_do_not_require_effect_coordinator() -> void:
 	assert_true(active.granted_tags.is_empty())
 	assert_false(membership.contains(active))
 	assert_null(handles.resolve(active.handle))
+
+
+class MemoryReplication extends GameplayReplicationEntityPort:
+	var held: Dictionary[StringName, int] = {}
+	var base: float = 0.0
+	var current: float = 0.0
+	var writes: int = 0
+
+	func is_available() -> bool:
+		return true
+
+	func tag_names() -> Array[StringName]:
+		return held.keys()
+
+	func tag_count(tag: StringName) -> int:
+		return held.get(tag, 0)
+
+	func add_tag(tag: StringName) -> void:
+		held[tag] = tag_count(tag) + 1
+
+	func remove_tag(tag: StringName) -> void:
+		var remaining: int = tag_count(tag) - 1
+		if remaining <= 0:
+			held.erase(tag)
+		else:
+			held[tag] = remaining
+
+	func write_attribute(
+		_name: StringName, has_base: bool, next_base: float, has_current: bool, next_current: float
+	) -> void:
+		writes += 1
+		if has_base:
+			base = next_base
+		if has_current:
+			current = next_current
+
+
+func test_replication_writes_combined_attribute_and_replaces_snapshot_tags_without_scene() -> void:
+	var target: MemoryReplication = MemoryReplication.new()
+	target.add_tag(&"State.Old")
+	var state: GameplayNetState = GameplayNetState.snapshot()
+	state.attributes[&"Mana"] = 12.0
+	state.current_attributes[&"Mana"] = 19.0
+	state.tags[&"State.New"] = 2
+	assert_true(GameplayNetReplication.apply_to(state, target))
+	assert_eq(target.writes, 1)
+	assert_eq(target.base, 12.0)
+	assert_eq(target.current, 19.0)
+	assert_eq(target.tag_count(&"State.Old"), 0)
+	assert_eq(target.tag_count(&"State.New"), 2)
+
+
+class MemoryPrediction extends GameplayPredictionReversalPort:
+	var balance: float = 10.0
+
+	func is_available() -> bool:
+		return true
+
+	func reverse_delta(_name: StringName, delta: float) -> bool:
+		balance -= delta
+		return true
+
+
+func test_prediction_can_reverse_against_a_substituted_target() -> void:
+	var target: MemoryPrediction = MemoryPrediction.new()
+	var change: GameplayPredictionOperation = GameplayPredictionOperation.attribute_delta(null, &"Mana", -3.0)
+	assert_true(change.reverse_with(target))
+	assert_eq(target.balance, 13.0)
+	change.accepted = true
+	assert_false(change.reverse_with(target))
+	assert_eq(target.balance, 13.0)
+
+
+func test_unbound_effect_operations_refuse_application_without_mutation() -> void:
+	var runtime: GameplayEffectRuntime = GameplayEffectRuntime.new()
+	var spec: GameplayEffectSpec = GameplayEffectSpec.new(Factory.infinite([]))
+	var outcome: GameplayEffectApplicationResult = runtime.apply(spec)
+	assert_false(outcome.is_ok())
+	assert_eq(runtime.active_count(), 0)
+	assert_false(runtime.operations.is_available())

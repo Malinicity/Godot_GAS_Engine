@@ -27,6 +27,7 @@ class_name GameplayAttributeRuntime extends RefCounted
 
 ## The node handed to `post_attribute_change`, normally the ASC.
 var owner_node: Node = null
+var compatibility_profile: GameplayCompatibilityProfile = null
 
 var _index: GameplayAttributeIndex = GameplayAttributeIndex.new()
 var _contributions: GameplayAttributeContributions = GameplayAttributeContributions.new()
@@ -340,8 +341,7 @@ func _fold(
 ## remembered the answer would keep composing by the old rules until something
 ## else happened to invalidate it.
 func _uses_channel_folded_algebra() -> bool:
-	var component: AbilitySystemComponent = owner_node as AbilitySystemComponent
-	return component != null and component.uses_channel_folded_contracts()
+	return compatibility_profile != null and compatibility_profile.is_channel_folded()
 
 
 ## Pure aggregate preflight. It never publishes or temporarily installs the

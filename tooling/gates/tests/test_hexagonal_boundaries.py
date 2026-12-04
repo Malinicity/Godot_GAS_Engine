@@ -213,3 +213,38 @@ class HexagonalBoundaryTests(unittest.TestCase):
                 "GodotAbilityActivationPublication", "GodotEffectPublication",
                 "GodotAttributePublication",
             }, filename)
+
+
+    def test_coordinators_do_not_address_concrete_scene_facades_or_output_adapters(self) -> None:
+        for filename in (
+            "components/ability_runtime.gd",
+            "abilities/ability_lifecycle_runtime.gd",
+            "effects/gameplay_effect_runtime.gd",
+            "effects/gameplay_effect_stacking_runtime.gd",
+            "adapters/godot/effects/gameplay_effect_inhibition_runtime.gd",
+            "attributes/gameplay_attribute_runtime.gd",
+        ):
+            with self.subTest(script=filename):
+                source = (ADDON / filename).read_text(encoding="utf-8")
+                self.assertFalse(identifiers(source) & {
+                    "AbilitySystemComponent", "owner_asc", "GodotEffectOperations",
+                    "GodotEffectPublication", "GodotAttributePublication",
+                    "GodotAbilityActivationPublication", "AbilityInstancingRuntime",
+                })
+
+    def test_network_and_cost_compatibility_wrappers_do_not_leak_into_port_use_cases(self) -> None:
+        methods = (
+            ("abilities/costs/gameplay_ability_cost_resolver.gd", "static func resolve_with("),
+            ("networking/gameplay_prediction_operation.gd", "func reverse_with("),
+        )
+        for filename, start in methods:
+            source = (ADDON / filename).read_text(encoding="utf-8")
+            self.assertIn(start, source)
+            self.assertNotIn("AbilitySystemComponent", identifiers(source.split(start, 1)[1]))
+        source = (ADDON / "networking/gameplay_net_replication.gd").read_text(encoding="utf-8")
+        for start, end in (
+            ("static func snapshot_from(", "static func _tells_that_it_is_running("),
+            ("static func apply_to(", "static func _scene_of("),
+        ):
+            body = source.split(start, 1)[1].split(end, 1)[0]
+            self.assertNotIn("AbilitySystemComponent", identifiers(body))

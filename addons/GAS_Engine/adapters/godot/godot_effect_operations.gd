@@ -1,13 +1,14 @@
 ## Shared Godot effect evaluation and publication operations, with no coordinator reference.
 ## @meta_addon: GAS_Engine
 ## @meta_license: GAS_Engine Community Use License 1.0
-class_name GodotEffectOperations extends GameplayPurgePublicationPort
+class_name GodotEffectOperations extends GameplayEffectOperationsPort
 
 var owner_asc: AbilitySystemComponent = null
 var attributes: GameplayAttributeRuntime = null
 var refusal_log: GameplayEffectRefusalLog = null
 var cue_params: GameplayCueParamsRuntime = null
-var inhibition: GameplayEffectInhibitionRuntime = null
+var _inhibition_ref: WeakRef = null
+var live_magnitudes: GameplayLiveMagnitudeRegistry = null
 var components: GameplayEffectComponentRuntime = null
 var chain: GameplayEffectChainRuntime = null
 
@@ -20,18 +21,10 @@ func evaluate_spec(
 	request.attributes = attributes
 	request.owner_asc = owner_asc
 	request.application_order = order
-	request.mode = mode_for(spec)
+	request.mode = GameplayEffectOperationsPort.mode_for(spec)
 	request.source_asc = spec.source_asc
 	request.effect_handle = effect_handle
 	return GameplayEffectEvaluator.evaluate(request)
-
-
-static func mode_for(spec: GameplayEffectSpec) -> GameplayEffectEvaluator.Mode:
-	if spec.effect_def.policy == GameplayEffect.DurationPolicy.INSTANT:
-		return GameplayEffectEvaluator.Mode.BASE_MUTATION
-	if spec.period > 0.0:
-		return GameplayEffectEvaluator.Mode.BASE_MUTATION
-	return GameplayEffectEvaluator.Mode.CONTRIBUTION
 
 
 func report_refusal(evaluation: GameplayEffectEvaluationResult) -> void:
@@ -82,8 +75,7 @@ func notify_received(spec: GameplayEffectSpec) -> void:
 
 
 func publish_tag_removal(tag: StringName, change: GameplayTagRuntime.Change, count: int) -> void:
-	if is_instance_valid(owner_asc):
-		owner_asc.emit_tag_change(tag, change, count)
+	publish_tag_change(tag, change, count)
 
 
 func publish_attribute_mutation(mutation: AttributeMutationResult) -> void:
@@ -91,6 +83,7 @@ func publish_attribute_mutation(mutation: AttributeMutationResult) -> void:
 
 
 func publish_purged_effect(active: ActiveGameplayEffect) -> void:
+	var inhibition: GameplayEffectInhibitionRuntime = _inhibition_ref.get_ref() as GameplayEffectInhibitionRuntime if _inhibition_ref != null else null
 	if inhibition != null:
 		inhibition.finalize_purged(active)
 	if components != null:
@@ -98,3 +91,128 @@ func publish_purged_effect(active: ActiveGameplayEffect) -> void:
 	if chain != null:
 		chain.fire_on_removal(active, ActiveGameplayEffect.RemovalReason.CLEANSE)
 	GodotEffectPublication.removed(owner_asc, active, ActiveGameplayEffect.RemovalReason.CLEANSE)
+
+
+func bind_inhibition(runtime: GameplayEffectInhibitionRuntime) -> void:
+	_inhibition_ref = weakref(runtime) if runtime != null else null
+
+
+func is_available() -> bool:
+	return is_instance_valid(owner_asc)
+
+
+func build_request(spec: GameplayEffectSpec) -> GameplayEffectComponentApplyRequest:
+	return components.build_request(spec, owner_asc) if components != null else null
+
+
+func capture_target(spec: GameplayEffectSpec) -> bool:
+	return is_available() and spec.capture_target_attributes(owner_asc)
+
+
+func component_applied(spec: GameplayEffectSpec, active: ActiveGameplayEffect) -> void:
+	if components != null:
+		components.notify_applied(spec, active, owner_asc)
+
+
+func component_executed(spec: GameplayEffectSpec, active: ActiveGameplayEffect) -> void:
+	if components != null:
+		components.notify_executed(spec, active, owner_asc)
+
+
+func component_removed(active: ActiveGameplayEffect) -> void:
+	if components != null:
+		components.notify_removed(active.spec, active, owner_asc)
+
+
+func publish_added(active: ActiveGameplayEffect) -> void:
+	GodotEffectPublication.added(owner_asc, active)
+
+
+func publish_removed(active: ActiveGameplayEffect, reason: ActiveGameplayEffect.RemovalReason) -> void:
+	GodotEffectPublication.removed(owner_asc, active, reason)
+
+
+func publish_executed(spec: GameplayEffectSpec, active: ActiveGameplayEffect) -> void:
+	GodotEffectPublication.executed(owner_asc, spec, active)
+
+
+func publish_stack_changed(handle: GameplayEffectHandle, before: int, after: int) -> void:
+	GodotEffectPublication.stack_changed(owner_asc, handle, before, after)
+
+
+func publish_refreshed(active: ActiveGameplayEffect) -> void:
+	GodotEffectPublication.refreshed(owner_asc, active)
+
+
+func publish_overflow(handle: GameplayEffectHandle) -> void:
+	GodotEffectPublication.overflowed(owner_asc, handle)
+
+
+func submit_child(spec: GameplayEffectSpec) -> void:
+	if is_available():
+		owner_asc.apply_effect_spec_result(spec)
+
+
+func publish_tag_change(tag: StringName, change: GameplayTagRuntime.Change, count: int) -> void:
+	if is_available():
+		owner_asc.emit_tag_change(tag, change, count)
+
+
+func publish_inhibition(handle: GameplayEffectHandle, inhibited: bool) -> void:
+	GodotEffectPublication.inhibition_changed(owner_asc, handle, inhibited)
+
+
+func publish_requirement_cycle(handle: GameplayEffectHandle) -> void:
+	GodotEffectPublication.requirement_cycle_aborted(owner_asc, handle)
+
+
+func attach_cues(active: ActiveGameplayEffect) -> void:
+	if owner_asc == null:
+		return
+	for binding: GameplayCueBinding in active.get_effect_def().get_persistent_cue_bindings():
+		var params: GameplayCueParams = cue_params.params_for(
+			binding.cue_tag, active.spec, active.handle, binding
+		)
+		active.persistent_cue_handles.append(owner_asc.activate_persistent_cue(params))
+
+
+## Ends and pools every persistent cue this effect is currently running,
+## whether from an inhibit or the effect's own removal - `_detach()` is the
+## one place either reaches. Paired by index with the bindings that started
+## them, which `_activate_persistent_cues` builds in the same order.
+func detach_cues(active: ActiveGameplayEffect) -> void:
+	if owner_asc != null:
+		var bindings: Array[GameplayCueBinding] = active.get_effect_def().get_persistent_cue_bindings()
+		for i: int in active.persistent_cue_handles.size():
+			var ending: GameplayCueBinding = bindings[i] if i < bindings.size() else null
+			var tag: StringName = ending.cue_tag if ending != null else &""
+			var params: GameplayCueParams = cue_params.params_for(
+				tag, active.spec, active.handle, ending
+			)
+			owner_asc.deactivate_persistent_cue(active.persistent_cue_handles[i], params)
+	active.persistent_cue_handles.clear()
+
+
+## Applies the effect's PeriodInhibitionPolicy at the moment of reattaching.
+## Ticks owed while inhibited were already skipped by GameplayEffectScheduler
+## without running - this only handles the catch-up/reset on the way back.
+##
+## Both restarting policies say the same thing to the clock, so both ask
+## ActiveGameplayEffect.restart_period_clock() rather than spelling it out.
+## The stacking runtime spelled it out too, and spelled it wrong.
+func dispose() -> void:
+	if live_magnitudes != null:
+		live_magnitudes.owner_asc = null
+		live_magnitudes.attributes = null
+	if cue_params != null:
+		cue_params.owner_asc = null
+		cue_params.attributes = null
+		cue_params.tags = null
+	owner_asc = null
+	attributes = null
+	refusal_log = null
+	cue_params = null
+	live_magnitudes = null
+	_inhibition_ref = null
+	components = null
+	chain = null

@@ -43,8 +43,8 @@ func start(owner: AbilitySystemComponent) -> void:
 
 func _wire(owner: AbilitySystemComponent) -> void:
 	attributes.owner_node = owner
+	attributes.compatibility_profile = owner.compatibility_profile
 
-	effects.owner_asc = owner
 	effects.attributes = attributes
 	effects.tags = tags
 	effects.live_magnitudes.owner_asc = owner
@@ -52,26 +52,26 @@ func _wire(owner: AbilitySystemComponent) -> void:
 	effects.handles.bind_owner(owner.get_instance_id())
 	effects.handles.tags = tags
 	_effect_commands.bind(effects)
-	effects.operations.owner_asc = owner
-	effects.operations.attributes = attributes
-	effects.operations.refusal_log = effects.refusal_log
-	effects.operations.cue_params = effects.cue_params
-	effects.operations.inhibition = effects.inhibition
-	effects.operations.components = effects.components
-	effects.operations.chain = effects.chain
-	effects.inhibition.owner_asc = owner
+	var operations: GodotEffectOperations = GodotEffectOperations.new()
+	operations.owner_asc = owner
+	operations.attributes = attributes
+	operations.refusal_log = effects.refusal_log
+	operations.cue_params = effects.cue_params
+	operations.live_magnitudes = effects.live_magnitudes
+	operations.bind_inhibition(effects.inhibition)
+	operations.components = effects.components
+	operations.chain = effects.chain
+	effects.operations = operations
+	effects.inhibition.operations = operations
 	effects.inhibition.membership = effects.membership
 	effects.inhibition.tags = tags
 	effects.inhibition.attributes = attributes
 	effects.inhibition.live_magnitudes = effects.live_magnitudes
-	effects.inhibition.cue_params = effects.cue_params
 	effects.inhibition.commands = _effect_commands
-	effects.stacking.owner_asc = owner
 	effects.stacking.membership = effects.membership
 	effects.stacking.attributes = attributes
 	effects.stacking.live_magnitudes = effects.live_magnitudes
 	effects.stacking.refusal_log = effects.refusal_log
-	effects.stacking.components = effects.components
 	effects.stacking.chain = effects.chain
 	effects.stacking.operations = effects.operations
 	effects.stacking.commands = _effect_commands
@@ -84,15 +84,16 @@ func _wire(owner: AbilitySystemComponent) -> void:
 	scheduler.membership = effects.membership
 	scheduler.commands = _effect_commands
 
-	ability_runtime.owner_asc = owner
 	ability_runtime.grants.bind_owner(owner.get_instance_id())
 	ability_runtime.tags = tags
 	ability_runtime.active_effect_membership = effects.membership
 	_ability_rules.bind(owner)
 	ability_runtime.tasks.owner_asc = owner
-	ability_runtime.instancing.owner_asc = owner
-	ability_runtime.instancing.registry = ability_runtime.grants
-	ability_runtime.instancing.retirement_ready.connect(owner.remove_ability_handle)
+	var instances: AbilityInstancingRuntime = AbilityInstancingRuntime.new()
+	instances.owner_asc = owner
+	instances.registry = ability_runtime.grants
+	instances.retirement_ready.connect(owner.remove_ability_handle)
+	ability_runtime.instancing = instances
 	ability_runtime.tag_semantics.rules = _ability_rules
 	ability_runtime.tag_semantics.effects = effects.membership
 	ability_runtime.tag_semantics.registry = ability_runtime.grants
@@ -176,6 +177,7 @@ func dispose(owner: AbilitySystemComponent) -> void:
 	events.delivery = null
 
 	ability_runtime.dispose()
+	ability_runtime.tasks.owner_asc = null
 	_ability_rules.bind(null)
 	_activation_publication.bind(null)
 	effects.dispose()
@@ -183,6 +185,7 @@ func dispose(owner: AbilitySystemComponent) -> void:
 	_effect_commands.bind(null)
 
 	attributes.owner_node = null
+	attributes.compatibility_profile = null
 	actor_info.clear()
 	_command_target.bind(null)
 	if owner.network != null:

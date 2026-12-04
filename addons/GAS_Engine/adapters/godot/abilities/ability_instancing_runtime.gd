@@ -9,15 +9,9 @@
 ##
 ## @meta_addon: GAS_Engine
 ## @meta_license: GAS_Engine Community Use License 1.0
-class_name AbilityInstancingRuntime extends RefCounted
+class_name AbilityInstancingRuntime extends GameplayAbilityInstancingPort
 
 var owner_asc: AbilitySystemComponent = null
-
-## The scene-facing composition connects this request to the retirement use case.
-signal retirement_ready(handle: GameplayAbilityHandle)
-
-var registry: GameplayAbilityGrantRegistry = null
-
 
 ## Prepare either source without registering or parenting its probe.
 func prepare_grant(
@@ -149,9 +143,7 @@ func release_execution_instance(spec: GameplayAbilitySpec, ability: GameplayAbil
 	# fail before the body ran. A guard no test can turn red is a guard that is
 	# not there, and one that reads as if some path needs it.
 	spec.active_instances.erase(ability)
-	ability.owner_asc = null
-	ability.current_spec = null
-	ability.queue_free()
+	retire_instance(ability)
 
 
 #region Pending removal (REMOVE_ON_ACTIVE_END)
@@ -182,3 +174,40 @@ func _on_pending_removal_instance_ended(_was_cancelled: bool, spec: GameplayAbil
 	if spec.pending_remove and spec.active_count <= 0 and registry != null and registry.resolve(spec.handle) == spec:
 		retirement_ready.emit(spec.handle)
 #endregion
+
+
+func adopt_grant(spec: GameplayAbilitySpec, instance: GameplayAbility) -> void:
+	instance.current_spec = spec
+	instance.owner_asc = owner_asc
+	spec.per_actor_instance = instance
+	if is_instance_valid(owner_asc):
+		owner_asc.add_child(instance)
+
+
+func retire_instance(instance: GameplayAbility) -> void:
+	if not is_instance_valid(instance):
+		return
+	instance.owner_asc = null
+	instance.current_spec = null
+	instance.queue_free()
+
+
+func deliver_input(instance: GameplayAbility, pressed: bool, execution: bool) -> void:
+	if not is_instance_valid(instance):
+		return
+	if pressed:
+		if execution:
+			instance._active_input_pressed(owner_asc)
+		else:
+			instance._input_pressed(owner_asc)
+	elif execution:
+		instance._active_input_released(owner_asc)
+	else:
+		instance._input_released(owner_asc)
+
+
+func dispose() -> void:
+	if is_instance_valid(owner_asc) and retirement_ready.is_connected(owner_asc.remove_ability_handle):
+		retirement_ready.disconnect(owner_asc.remove_ability_handle)
+	owner_asc = null
+	super.dispose()

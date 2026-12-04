@@ -22,11 +22,17 @@ class_name GameplayAbilityCostResolver extends RefCounted
 static func resolve(
 	costs: Array[GameplayAbilityCost], asc: AbilitySystemComponent, level: float
 ) -> GameplayResolvedCost:
+	return resolve_with(costs, GodotCostPricing.new(asc), level)
+
+
+static func resolve_with(
+	costs: Array[GameplayAbilityCost], pricing: GameplayCostPricingPort, level: float
+) -> GameplayResolvedCost:
 	var resolved: GameplayResolvedCost = GameplayResolvedCost.new()
-	if asc == null or not is_finite(level):
+	if pricing == null or not pricing.is_available() or not is_finite(level):
 		resolved.status = GameplayResolvedCost.Status.INVALID_DEFINITION
 		return resolved
-	if costs.is_empty() or GasDebugOptions.costs_ignored():
+	if costs.is_empty() or pricing.costs_ignored():
 		# No costs declared is the same as F2's null cost_effect: the ability
 		# is free, and there is nothing left to build or afford. A debug build
 		# ignoring costs is the same answer arrived at differently - said here,
@@ -42,7 +48,7 @@ static func resolve(
 	var order: Array[StringName] = []
 
 	for cost: GameplayAbilityCost in costs:
-		var entry: GameplayResolvedCostEntry = _resolve_one(cost, asc, level, resolved)
+		var entry: GameplayResolvedCostEntry = _resolve_one(cost, pricing, level, resolved)
 		if entry == null:
 			resolved.entries.clear()
 			return resolved
@@ -54,7 +60,7 @@ static func resolve(
 		totals[entry.target_attribute] += entry.resolved_amount
 
 	resolved.absolute_effect = _build_effect(totals, order)
-	if not asc.can_afford_cost(resolved.absolute_effect, 1.0):
+	if not pricing.can_afford(resolved.absolute_effect):
 		resolved.status = GameplayResolvedCost.Status.INSUFFICIENT_RESOURCES
 	return resolved
 
@@ -62,7 +68,7 @@ static func resolve(
 ## One entry, or null with `resolved.status` already set to the refusal.
 static func _resolve_one(
 	cost: GameplayAbilityCost,
-	asc: AbilitySystemComponent,
+	pricing: GameplayCostPricingPort,
 	level: float,
 	resolved: GameplayResolvedCost
 ) -> GameplayResolvedCostEntry:
@@ -81,7 +87,7 @@ static func _resolve_one(
 		resolved.status = GameplayResolvedCost.Status.INVALID_DEFINITION
 		return null
 
-	if not asc.has_attribute(cost.resolved_target_attribute()):
+	if not pricing.has_attribute(cost.resolved_target_attribute()):
 		resolved.status = GameplayResolvedCost.Status.TARGET_ATTRIBUTE_NOT_FOUND
 		return null
 
@@ -95,7 +101,7 @@ static func _resolve_one(
 	if cost.mode != GameplayAbilityCost.Mode.ABSOLUTE:
 		# Read by reference, so a percentage priced against one set's attribute
 		# is never priced against another set's attribute of the same name.
-		var priced_against: AttributeData = asc.attributes.find_by_ref(
+		var priced_against: AttributeData = pricing.find_reference(
 			GameplayAttributeRef.resolved(cost.reference, cost.reference_attribute)
 		)
 		if priced_against == null:

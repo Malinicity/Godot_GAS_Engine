@@ -31,13 +31,12 @@ enum AbilityRemovalPolicy {
 	AFTER_ACTIVE_END,
 }
 
-var owner_asc: AbilitySystemComponent = null
 var tags: GameplayTagRuntime = null
 var active_effect_membership: GameplayEffectActiveRegistry = null
 var tasks: AbilityTaskRuntime = AbilityTaskRuntime.new()
 
 ## How a spec's instancing policy turns into a running Node.
-var instancing: AbilityInstancingRuntime = AbilityInstancingRuntime.new()
+var instancing: GameplayAbilityInstancingPort = GameplayAbilityInstancingPort.new()
 
 ## Effective tags, cancel/block matching, activation-owned tag refcounting.
 var tag_semantics: AbilityTagSemanticsRuntime = AbilityTagSemanticsRuntime.new()
@@ -86,11 +85,7 @@ func commit_prepared_grant(prepared: PreparedAbilityGrant) -> GameplayAbilityHan
 
 	var probe: GameplayAbility = prepared.probe
 	if prepared.definition.instancing_policy == GameplayAbility.InstancingPolicy.PER_ACTOR:
-		probe.current_spec = spec
-		probe.owner_asc = owner_asc
-		spec.per_actor_instance = probe
-		if owner_asc != null:
-			owner_asc.add_child(probe)
+		instancing.adopt_grant(spec, probe)
 	else:
 		# PER_EXECUTION keeps no persistent instance: never treed.
 		probe.free()
@@ -99,9 +94,7 @@ func commit_prepared_grant(prepared: PreparedAbilityGrant) -> GameplayAbilityHan
 	if not grants.register(spec):
 		# A scene's ready callback may have retired the entity before publication.
 		if is_instance_valid(probe):
-			probe.current_spec = null
-			probe.owner_asc = null
-			probe.queue_free()
+			instancing.retire_instance(probe)
 		return GameplayAbilityHandle.new()
 	# Told before the policies run, and only once the spec resolves by handle:
 	# an ability that reacts to being granted may well activate itself, and it
@@ -110,7 +103,8 @@ func commit_prepared_grant(prepared: PreparedAbilityGrant) -> GameplayAbilityHan
 		spec.per_actor_instance.on_granted()
 	# Only now: the spec must resolve by handle before ON_GRANTED/PASSIVE try.
 	policies.on_spec_granted(spec)
-	GodotAbilityActivationPublication.granted(owner_asc, handle)
+	if lifecycle.publication != null:
+		lifecycle.publication.publish_granted(handle)
 	return handle
 
 
@@ -233,9 +227,7 @@ func _retire(spec: GameplayAbilitySpec, request_reevaluation: bool = true) -> vo
 		if instance.is_active:
 			instance.abort_ability(GameplayAbilityTask.CancelReason.ABILITY_REMOVED)
 		tasks.cancel_for_ability(instance, GameplayAbilityTask.CancelReason.ABILITY_REMOVED)
-		instance.owner_asc = null
-		instance.current_spec = null
-		instance.queue_free()
+		instancing.retire_instance(instance)
 	# Snapshot: aborting a PER_EXECUTION instance erases it from this array.
 	for execution: GameplayAbility in spec.active_instances.duplicate():
 		if is_instance_valid(execution) and execution.is_active:
@@ -283,12 +275,8 @@ func clear() -> void:
 func dispose() -> void:
 	clear()
 
-	tasks.owner_asc = null
 
-	if is_instance_valid(owner_asc) and instancing.retirement_ready.is_connected(owner_asc.remove_ability_handle):
-		instancing.retirement_ready.disconnect(owner_asc.remove_ability_handle)
-	instancing.owner_asc = null
-	instancing.registry = null
+	instancing.dispose()
 	tag_semantics.rules = null
 	tag_semantics.effects = null
 
@@ -308,7 +296,6 @@ func dispose() -> void:
 	gate.tag_semantics = null
 	grants.close()
 
-	owner_asc = null
 	tags = null
 	active_effect_membership = null
 #endregion
@@ -366,8 +353,11 @@ func can_activate_spec(
 	var reason: AbilityRuntime.ActivationError = activation_error(spec)
 	if reason == ActivationError.NONE:
 		return true
-	if announce_refusal:
-		GodotAbilityActivationPublication.refused_legacy(owner_asc, named if named != null else spec.per_actor_instance, reason)
+	if announce_refusal and lifecycle.publication != null:
+		lifecycle.publication.publish_legacy_refusal(
+			named if named != null else spec.per_actor_instance,
+			int(reason) as GameplayAbilityActivationVerdict.Code
+		)
 	return false
 
 
@@ -531,8 +521,8 @@ func input_pressed(input_id: int) -> void:
 func _press(spec: GameplayAbilitySpec) -> void:
 	_deliver_input(
 		spec,
-		func(a: GameplayAbility) -> void: a._input_pressed(owner_asc),
-		func(a: GameplayAbility) -> void: a._active_input_pressed(owner_asc)
+		func(a: GameplayAbility) -> void: instancing.deliver_input(a, true, false),
+		func(a: GameplayAbility) -> void: instancing.deliver_input(a, true, true)
 	)
 	# PER_EXECUTION has no instance to ask above, so a press still means
 	# "start one more" even while an earlier one keeps running.
@@ -554,8 +544,8 @@ func input_released(input_id: int) -> void:
 func _release_input(spec: GameplayAbilitySpec) -> void:
 	_deliver_input(
 		spec,
-		func(a: GameplayAbility) -> void: a._input_released(owner_asc),
-		func(a: GameplayAbility) -> void: a._active_input_released(owner_asc)
+		func(a: GameplayAbility) -> void: instancing.deliver_input(a, false, false),
+		func(a: GameplayAbility) -> void: instancing.deliver_input(a, false, true)
 	)
 
 

@@ -108,7 +108,8 @@ func test_composition_has_stable_entity_local_runtime_identity() -> void:
 	asc.dispose()
 	assert_null(asc.scheduler.membership)
 	assert_null(asc.scheduler.commands)
-	assert_null(asc.effects.owner_asc)
+	assert_false(asc.effects.operations.is_available())
+	assert_false(asc.effects.inhibition.operations.is_available())
 	assert_null(asc.events.delivery)
 	assert_false(delivery.is_available())
 	assert_null(asc.ability_runtime.instancing.registry)
@@ -297,7 +298,7 @@ func test_effect_chain_uses_port_and_stops_after_retirement() -> void:
 func test_remaining_collaborators_do_not_retain_coordinators() -> void:
 	var abilities: AbilityRuntime = AbilityRuntime.new()
 	var effects: GameplayEffectRuntime = GameplayEffectRuntime.new()
-	var instancing: AbilityInstancingRuntime = abilities.instancing
+	var instancing: GameplayAbilityInstancingPort = abilities.instancing
 	var lifecycle: AbilityLifecycleRuntime = abilities.lifecycle
 	var policies: AbilityActivationPolicyRuntime = abilities.policies
 	var inhibition: GameplayEffectInhibitionRuntime = effects.inhibition

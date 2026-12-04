@@ -1,0 +1,50 @@
+## Recipient-filtered replication reads and authoritative state writes.
+## @meta_addon: GAS_Engine
+## @meta_license: GAS_Engine Community Use License 1.0
+class_name GameplayReplicationEntityPort extends RefCounted
+
+
+func is_available() -> bool:
+	return false
+
+
+func attribute_names() -> Array[StringName]:
+	return [] as Array[StringName]
+
+
+func base_value(_name: StringName) -> float:
+	return 0.0
+
+
+func current_value(_name: StringName) -> float:
+	return 0.0
+
+
+func tag_names() -> Array[StringName]:
+	return [] as Array[StringName]
+
+
+func tag_count(_tag: StringName) -> int:
+	return 0
+
+
+func grants() -> Array[GameplayAbilitySpec]:
+	return [] as Array[GameplayAbilitySpec]
+
+
+func active_effects() -> Array[ActiveGameplayEffect]:
+	return [] as Array[ActiveGameplayEffect]
+
+
+func write_attribute(
+	_name: StringName, _has_base: bool, _base: float, _has_current: bool, _current: float
+) -> void:
+	pass
+
+
+func add_tag(_tag: StringName) -> void:
+	pass
+
+
+func remove_tag(_tag: StringName) -> void:
+	pass

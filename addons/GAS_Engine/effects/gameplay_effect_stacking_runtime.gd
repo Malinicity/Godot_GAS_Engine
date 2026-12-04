@@ -9,14 +9,12 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayEffectStackingRuntime extends RefCounted
 
-var owner_asc: AbilitySystemComponent = null
 var membership: GameplayEffectActiveRegistry = null
 var attributes: GameplayAttributeRuntime = null
 var live_magnitudes: GameplayLiveMagnitudeRegistry = null
 var refusal_log: GameplayEffectRefusalLog = null
-var components: GameplayEffectComponentRuntime = null
 var chain: GameplayEffectChainRuntime = null
-var operations: GodotEffectOperations = null
+var operations: GameplayEffectOperationsPort = null
 var commands: GameplayEffectLifecyclePort = null
 
 
@@ -80,7 +78,7 @@ func replace_stack_state(
 
 	if was_attached:
 		attributes.add_contributions(evaluation.contributions)
-		if GodotEffectOperations.mode_for(spec) == GameplayEffectEvaluator.Mode.CONTRIBUTION:
+		if GameplayEffectOperationsPort.mode_for(spec) == GameplayEffectEvaluator.Mode.CONTRIBUTION:
 			live_magnitudes.create_bindings_for(existing)
 
 
@@ -136,7 +134,7 @@ func _grow(existing: ActiveGameplayEffect, spec: GameplayEffectSpec) -> Gameplay
 	replace_stack_state(existing, spec, evaluation, new_count)
 	refresh_clocks_on_reapplication(existing)
 	_finish_reapplication(existing, spec, evaluation)
-	GodotEffectPublication.stack_changed(owner_asc, existing.handle, old_count, new_count)
+	operations.publish_stack_changed(existing.handle, old_count, new_count)
 	return GameplayEffectApplicationResult.ok(spec, existing)
 
 
@@ -147,7 +145,7 @@ func _grow(existing: ActiveGameplayEffect, spec: GameplayEffectSpec) -> Gameplay
 ## of that decision.
 func _handle_overflow(existing: ActiveGameplayEffect, spec: GameplayEffectSpec) -> GameplayEffectApplicationResult:
 	var effect: GameplayEffect = spec.effect_def
-	GodotEffectPublication.overflowed(owner_asc, existing.handle)
+	operations.publish_overflow(existing.handle)
 	_apply_overflow_effects(effect, spec)
 
 	var result: GameplayEffectApplicationResult
@@ -174,7 +172,7 @@ func _refresh_without_growing(existing: ActiveGameplayEffect, spec: GameplayEffe
 	replace_stack_state(existing, spec, evaluation, count)
 	refresh_clocks_on_reapplication(existing)
 	_finish_reapplication(existing, spec, evaluation)
-	GodotEffectPublication.refreshed(owner_asc, existing)
+	operations.publish_refreshed(existing)
 	return GameplayEffectApplicationResult.ok(spec, existing)
 
 
@@ -184,7 +182,7 @@ func _refresh_without_growing(existing: ActiveGameplayEffect, spec: GameplayEffe
 ## own failure - refusal, or CHAIN_DEPTH_EXCEEDED once nesting runs too deep
 ## - never corrupts the stack that overflowed.
 func _apply_overflow_effects(effect: GameplayEffect, incoming_spec: GameplayEffectSpec) -> void:
-	if owner_asc == null:
+	if not operations.is_available():
 		return
 	for overflow_effect: GameplayEffect in effect.overflow_effects:
 		if overflow_effect == null:
@@ -193,7 +191,7 @@ func _apply_overflow_effects(effect: GameplayEffect, incoming_spec: GameplayEffe
 		var child: GameplayEffectSpec = GameplayEffectSpec.new(overflow_effect, context, incoming_spec.level)
 		child.source_asc = incoming_spec.source_asc
 		child.chain_depth = incoming_spec.chain_depth + 1
-		owner_asc.apply_effect_spec_result(child)
+		operations.submit_child(child)
 #endregion
 
 
@@ -249,7 +247,7 @@ func _settle_expiring(active: ActiveGameplayEffect, new_count: int) -> void:
 	if active.spec.period <= 0.0:
 		operations.notify_execute_hooks(evaluation.base_mutations)
 	if new_count != old_count:
-		GodotEffectPublication.stack_changed(owner_asc, active.handle, old_count, new_count)
+		operations.publish_stack_changed(active.handle, old_count, new_count)
 #endregion
 
 
@@ -311,7 +309,7 @@ func _finish_reapplication(
 	operations.recompose_and_emit(spec)
 	if spec.period <= 0.0:
 		operations.notify_execute_hooks(evaluation.base_mutations)
-	components.notify_applied(spec, existing, owner_asc)
+	operations.component_applied(spec, existing)
 	if _reapplication_plays_cues(spec, evaluation):
 		operations.play_cues(
 			spec.effect_def.get_application_cue_bindings(), spec, existing.handle

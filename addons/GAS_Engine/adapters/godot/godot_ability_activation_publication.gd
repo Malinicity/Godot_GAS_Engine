@@ -66,3 +66,11 @@ static func ended(
 ) -> void:
 	if is_instance_valid(owner):
 		owner.ability_runtime_ended.emit(handle, instance, cancelled, reason)
+
+
+func publish_granted(handle: GameplayAbilityHandle) -> void:
+	granted(_owner, handle)
+
+
+func publish_legacy_refusal(instance: GameplayAbility, error: GameplayAbilityActivationVerdict.Code) -> void:
+	refused_legacy(_owner, instance, int(error) as AbilityRuntime.ActivationError)
