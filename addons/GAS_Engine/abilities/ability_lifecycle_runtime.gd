@@ -157,8 +157,7 @@ func try_activate_with(
 	result.status = GameplayAbilityActivationResult.Status.SUCCESS
 	spec.last_activation_result = result.receipt()
 
-	if owner_asc != null and instance.is_activation_current(started):
-		owner_asc.ability_activated.emit(handle, instance)
+	GodotAbilityActivationPublication.started(owner_asc, handle, instance, started)
 
 	# The activation callback may have cancelled or removed the instance.
 	if is_instance_valid(instance) and instance.is_activation_current(started):

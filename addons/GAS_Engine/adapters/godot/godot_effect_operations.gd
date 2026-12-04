@@ -35,9 +35,7 @@ func report_refusal(evaluation: GameplayEffectEvaluationResult) -> void:
 	refusal_log.record(GameplayEffectApplicationResult.failure(
 		GameplayEffectApplicationResult.Status.EVALUATION_FAILED, null, evaluation.status, evaluation.error_attribute_name
 	))
-	if owner_asc == null:
-		return
-	owner_asc.effect_application_refused.emit(evaluation.status, evaluation.error_attribute_name)
+	GodotEffectPublication.refused(owner_asc, evaluation.status, evaluation.error_attribute_name)
 
 
 func recompose_and_emit(source_spec: GameplayEffectSpec) -> void:
@@ -77,6 +75,4 @@ func dispatch_events(spec: GameplayEffectSpec) -> void:
 
 
 func notify_received(spec: GameplayEffectSpec) -> void:
-	if owner_asc == null:
-		return
-	owner_asc.effect_received.emit(owner_asc.find_source_asc(spec), spec)
+	GodotEffectPublication.received(owner_asc, spec)

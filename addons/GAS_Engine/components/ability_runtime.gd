@@ -109,8 +109,7 @@ func commit_prepared_grant(prepared: PreparedAbilityGrant) -> GameplayAbilityHan
 		spec.per_actor_instance.on_granted()
 	# Only now: the spec must resolve by handle before ON_GRANTED/PASSIVE try.
 	policies.on_spec_granted(spec)
-	if owner_asc != null:
-		owner_asc.ability_granted.emit(handle)
+	GodotAbilityActivationPublication.granted(owner_asc, handle)
 	return handle
 
 
@@ -364,10 +363,8 @@ func can_activate_spec(
 	var reason: AbilityRuntime.ActivationError = activation_error(spec)
 	if reason == ActivationError.NONE:
 		return true
-	if announce_refusal and owner_asc != null:
-		owner_asc.ability_activation_failed.emit(
-			named if named != null else spec.per_actor_instance, reason
-		)
+	if announce_refusal:
+		GodotAbilityActivationPublication.refused_legacy(owner_asc, named if named != null else spec.per_actor_instance, reason)
 	return false
 
 

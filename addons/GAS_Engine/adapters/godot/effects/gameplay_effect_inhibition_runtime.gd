@@ -219,8 +219,7 @@ func _freeze_as_inhibited_and_diagnose(implicated: Array[ActiveGameplayEffect]) 
 		if not still_active.has(active):
 			continue
 		set_inhibited(active, true)
-		if owner_asc != null and active.handle != null:
-			owner_asc.effect_requirement_cycle_aborted.emit(active.handle)
+		GodotEffectPublication.requirement_cycle_aborted(owner_asc, active.handle)
 #endregion
 
 
@@ -230,8 +229,7 @@ func set_inhibited(active: ActiveGameplayEffect, new_inhibited: bool) -> void:
 		return
 	active.inhibited = new_inhibited
 	set_attached(active, not new_inhibited)
-	if owner_asc != null and active.handle != null:
-		owner_asc.active_effect_inhibition_changed.emit(active.handle, new_inhibited)
+	GodotEffectPublication.inhibition_changed(owner_asc, active.handle, new_inhibited)
 #endregion
 
 

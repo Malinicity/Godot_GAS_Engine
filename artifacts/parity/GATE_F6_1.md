@@ -62,7 +62,7 @@ this package wrote.
   published `blocks_for()` and `cancels_for()`, and nothing in the engine called
   either. The refusal arm worked, so the tests passed and the table's other two
   columns were decoration. Both now go through the one algorithm that already
-  existed — `addons/GAS_Engine/abilities/ability_tag_semantics_runtime.gd::cancel_matching_query`,
+  existed — `addons/GAS_Engine/adapters/godot/abilities/ability_tag_semantics_runtime.gd::cancel_matching_query`,
   with the same self-exclusion rule an ability's own cancel query obeys — so an
   ability cancelled by a row is cancelled exactly the way one cancelled by an
   ability is. Proven by reverting: the new test fails on both assertions.

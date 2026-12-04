@@ -10,5 +10,11 @@ static func recompose(
 	for mutation: AttributeMutationResult in attributes.recompose_all():
 		if not mutation.current_changed:
 			continue
-		if owner != null:
-			owner.emit_attribute_changed(mutation, source_spec)
+		publish(owner, mutation, source_spec)
+
+
+static func publish(
+	owner: AbilitySystemComponent, mutation: AttributeMutationResult, source_spec: GameplayEffectSpec
+) -> void:
+	if is_instance_valid(owner) and mutation.current_changed:
+		owner.emit_attribute_changed(mutation, source_spec)

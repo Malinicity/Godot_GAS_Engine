@@ -157,3 +157,22 @@ class HexagonalBoundaryTests(unittest.TestCase):
             if relative.startswith("editor/") or relative in pinned:
                 continue
             self.assertIsNone(inspector.search(mask_source(path.read_text(encoding="utf-8"))), relative)
+
+
+    def test_runtime_collaborators_publish_scene_signals_only_through_adapters(self) -> None:
+        collaborators = (
+            "abilities/ability_lifecycle_runtime.gd",
+            "abilities/gameplay_ability.gd",
+            "components/ability_runtime.gd",
+            "effects/gameplay_effect_runtime.gd",
+            "effects/gameplay_effect_stacking_runtime.gd",
+            "effects/gameplay_effect_purge_transaction.gd",
+            "adapters/godot/effects/gameplay_effect_inhibition_runtime.gd",
+            "adapters/godot/effects/gameplay_live_magnitude_registry.gd",
+            "adapters/godot/godot_effect_operations.gd",
+        )
+        direct = re.compile(r"\bowner_asc\s*\.\s*\w+\s*\.\s*emit\s*\(")
+        for filename in collaborators:
+            with self.subTest(script=filename):
+                source = (ADDON / filename).read_text(encoding="utf-8")
+                self.assertIsNone(direct.search(mask_source(source)))

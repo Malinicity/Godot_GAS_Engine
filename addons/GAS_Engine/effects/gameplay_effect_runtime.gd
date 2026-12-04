@@ -275,8 +275,8 @@ func _commit(
 	if commits_base:
 		notify_execute_hooks(evaluation.base_mutations)
 
-	if not is_instant and owner_asc != null:
-		owner_asc.active_effect_added.emit(active)
+	if not is_instant:
+		GodotEffectPublication.added(owner_asc, active)
 
 	components.notify_applied(spec, active, owner_asc)
 	if evaluation.plays_cues_for(spec.effect_def):
@@ -325,9 +325,7 @@ func remove(
 	membership.erase(active)
 	recompose_and_emit(null)
 	chain.fire_on_removal(active, reason)
-	if owner_asc != null:
-		owner_asc.active_effect_removed.emit(active)
-		owner_asc.gameplay_effect_removal_finished.emit(active, reason)
+	GodotEffectPublication.removed(owner_asc, active, reason)
 	discard_receipts(active)
 
 
@@ -413,10 +411,8 @@ func cleanup() -> void:
 	membership.clear()
 
 	recompose_and_emit(null)
-	if owner_asc != null:
-		for active: ActiveGameplayEffect in removed:
-			owner_asc.active_effect_removed.emit(active)
-			owner_asc.gameplay_effect_removal_finished.emit(active, ActiveGameplayEffect.RemovalReason.ASC_CLEANUP)
+	for active: ActiveGameplayEffect in removed:
+		GodotEffectPublication.removed(owner_asc, active, ActiveGameplayEffect.RemovalReason.ASC_CLEANUP)
 	# Discarded whether or not there was an owner to announce it to: an ASC
 	# torn down without one still has to leave its effects empty-handed.
 	for active: ActiveGameplayEffect in removed:
@@ -539,8 +535,7 @@ func run_periodic_tick(active: ActiveGameplayEffect) -> void:
 	if not contains_active(active) or active.inhibited:
 		return
 
-	if owner_asc != null:
-		owner_asc.gameplay_effect_executed.emit(spec, active)
+	GodotEffectPublication.executed(owner_asc, spec, active)
 	if not contains_active(active) or active.inhibited:
 		return
 

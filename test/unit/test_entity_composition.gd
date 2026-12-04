@@ -341,3 +341,32 @@ func test_active_membership_preserves_order_and_index_on_restore() -> void:
 	registry.clear()
 	assert_eq(registry.index.filed_count(), 0)
 	assert_eq(registry.size(), 0)
+
+
+func test_effect_publication_preserves_committed_membership_and_removal_receipts() -> void:
+	var fixture: ASCFixture = Fixture.create("Publication")
+	add_child_autofree(fixture.owner)
+	var asc: AbilitySystemComponent = fixture.asc
+	asc.set_process(false)
+	var observations: Array[String] = []
+	var removal_tags: Array[int] = []
+	var effect: GameplayEffect = EffectFactory.granting(EffectFactory.infinite([]), [&"State.Publication"])
+	asc.active_effect_added.connect(func(row: ActiveGameplayEffect) -> void:
+		observations.append("registered" if asc.effects.contains_active(row) else "missing")
+	)
+	asc.active_effect_removed.connect(func(row: ActiveGameplayEffect) -> void:
+		observations.append("still_registered" if asc.effects.contains_active(row) else "removed")
+	)
+	asc.gameplay_effect_removal_finished.connect(
+		func(row: ActiveGameplayEffect, reason: ActiveGameplayEffect.RemovalReason) -> void:
+			observations.append("finished" if reason == ActiveGameplayEffect.RemovalReason.EXPLICIT else "wrong_reason")
+			removal_tags.append(row.granted_tags.size())
+	)
+	var active: ActiveGameplayEffect = EffectFactory.apply(asc, effect)
+	assert_not_null(active)
+	if active == null:
+		return
+	asc.remove_active_effect(active)
+	assert_eq(observations, ["registered", "removed", "finished"] as Array[String])
+	assert_eq(removal_tags, [1] as Array[int])
+	assert_true(active.granted_tags.is_empty())

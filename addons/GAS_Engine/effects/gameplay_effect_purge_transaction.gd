@@ -122,15 +122,12 @@ func commit() -> void:
 		if owner_asc != null:
 			owner_asc.emit_tag_change(removal.tag, removal.change, removal.count_after)
 	for mutation: AttributeMutationResult in _attribute_mutations:
-		if mutation.current_changed and owner_asc != null:
-			owner_asc.emit_attribute_changed(mutation, null)
+		GodotAttributePublication.publish(owner_asc, mutation, null)
 	for active: ActiveGameplayEffect in _removed:
 		_runtime.inhibition.finalize_purged(active)
 		_runtime.components.notify_removed(active.spec, active, owner_asc)
 		_runtime.chain.fire_on_removal(active, ActiveGameplayEffect.RemovalReason.CLEANSE)
-		if owner_asc != null:
-			owner_asc.active_effect_removed.emit(active)
-			owner_asc.gameplay_effect_removal_finished.emit(active, ActiveGameplayEffect.RemovalReason.CLEANSE)
+		GodotEffectPublication.removed(owner_asc, active, ActiveGameplayEffect.RemovalReason.CLEANSE)
 		# After the announcement, for the reason GameplayEffectRuntime
 		# .discard_receipts() gives: a subscriber is handed an effect that
 		# still knows what it granted.

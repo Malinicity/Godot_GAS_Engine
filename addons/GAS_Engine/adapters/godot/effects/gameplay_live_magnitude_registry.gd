@@ -202,7 +202,7 @@ func _reevaluate(binding: GameplayLiveMagnitudeBinding) -> void:
 
 	if _reevaluation_depth >= MAX_REEVALUATION_PASSES:
 		if owner_asc != null:
-			owner_asc.live_magnitude_cycle_aborted.emit(binding.output_attribute)
+			GodotEffectPublication.magnitude_cycle_aborted(owner_asc, binding.output_attribute)
 		return
 
 	_reevaluation_depth += 1

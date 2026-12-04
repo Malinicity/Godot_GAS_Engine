@@ -136,8 +136,7 @@ func _grow(existing: ActiveGameplayEffect, spec: GameplayEffectSpec) -> Gameplay
 	replace_stack_state(existing, spec, evaluation, new_count)
 	refresh_clocks_on_reapplication(existing)
 	_finish_reapplication(existing, spec, evaluation)
-	if owner_asc != null and existing.handle != null:
-		owner_asc.active_effect_stack_changed.emit(existing.handle, old_count, new_count)
+	GodotEffectPublication.stack_changed(owner_asc, existing.handle, old_count, new_count)
 	return GameplayEffectApplicationResult.ok(spec, existing)
 
 
@@ -148,8 +147,7 @@ func _grow(existing: ActiveGameplayEffect, spec: GameplayEffectSpec) -> Gameplay
 ## of that decision.
 func _handle_overflow(existing: ActiveGameplayEffect, spec: GameplayEffectSpec) -> GameplayEffectApplicationResult:
 	var effect: GameplayEffect = spec.effect_def
-	if owner_asc != null and existing.handle != null:
-		owner_asc.active_effect_stack_overflowed.emit(existing.handle)
+	GodotEffectPublication.overflowed(owner_asc, existing.handle)
 	_apply_overflow_effects(effect, spec)
 
 	var result: GameplayEffectApplicationResult
@@ -176,8 +174,7 @@ func _refresh_without_growing(existing: ActiveGameplayEffect, spec: GameplayEffe
 	replace_stack_state(existing, spec, evaluation, count)
 	refresh_clocks_on_reapplication(existing)
 	_finish_reapplication(existing, spec, evaluation)
-	if owner_asc != null:
-		owner_asc.active_effect_refreshed.emit(existing)
+	GodotEffectPublication.refreshed(owner_asc, existing)
 	return GameplayEffectApplicationResult.ok(spec, existing)
 
 
@@ -251,8 +248,8 @@ func _settle_expiring(active: ActiveGameplayEffect, new_count: int) -> void:
 	operations.recompose_and_emit(active.spec)
 	if active.spec.period <= 0.0:
 		operations.notify_execute_hooks(evaluation.base_mutations)
-	if new_count != old_count and owner_asc != null and active.handle != null:
-		owner_asc.active_effect_stack_changed.emit(active.handle, old_count, new_count)
+	if new_count != old_count:
+		GodotEffectPublication.stack_changed(owner_asc, active.handle, old_count, new_count)
 #endregion
 
 

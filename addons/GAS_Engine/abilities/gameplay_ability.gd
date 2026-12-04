@@ -734,7 +734,7 @@ func _attempt_commit(result: AbilityCommitResult) -> void:
 func _announce_commit(result: AbilityCommitResult) -> void:
 	if owner_asc == null or current_spec == null:
 		return
-	owner_asc.ability_committed.emit(current_spec.handle, result)
+	GodotAbilityActivationPublication.committed(owner_asc, current_spec.handle, result)
 
 
 ## Restore recorded values instead of applying a second gameplay effect.
@@ -801,7 +801,7 @@ func end_ability(
 	if owner_asc != null:
 		owner_asc.cancel_ability_tasks(self, reason)
 		if current_spec != null and is_instance_valid(owner_asc):
-			owner_asc.ability_runtime_ended.emit(current_spec.handle, self, was_cancelled, reason)
+			GodotAbilityActivationPublication.ended(owner_asc, current_spec.handle, self, was_cancelled, reason)
 	current_context = null
 	ability_ended.emit(was_cancelled)
 	_ending = false
