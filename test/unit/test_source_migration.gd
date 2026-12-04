@@ -67,9 +67,8 @@ func _with_nowhere_to_write(setting: String, doing: Callable) -> Variant:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(blocked))
 	ProjectSettings.set_setting(setting, blocked)
 
-	_expect_engine_error()
 	var answer: Variant = doing.call()
-	_handle_tracked_errors()
+	assert_push_error(GDScriptSource.WRITE_FAILED % blocked)
 
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(blocked))
 	return answer
@@ -218,20 +217,3 @@ func test_seeding_does_not_touch_a_file_that_exists() -> void:
 
 	assert_eq(FileAccess.get_file_as_string(SCRATCH_TAGS), before, "untouched")
 #endregion
-
-
-## The engine is expected to complain: a write it cannot make is a write it
-## should say it cannot make.
-func _expect_engine_error() -> void:
-	GutUtils.get_error_tracker().treat_push_error_as = GutUtils.TREAT_AS.NOTHING
-
-
-## Mark them handled and put the default back, so the next test still fails on
-## an error nobody asked for.
-func _handle_tracked_errors() -> void:
-	@warning_ignore_start("unsafe_cast")
-	var tracker: GutErrorTracker = GutUtils.get_error_tracker() as GutErrorTracker
-	@warning_ignore_restore("unsafe_cast")
-	for tracked: GutTrackedError in tracker.get_current_test_errors():
-		tracked.handled = true
-	GutUtils.get_error_tracker().treat_push_error_as = GutUtils.TREAT_AS.FAILURE

@@ -350,7 +350,8 @@ func test_trigger_reentrancy_stops_at_the_policy_pass_limit() -> void:
 
 	target.asc.add_tag(BUFF)
 
-	# It converged or it was stopped; either way the engine is still answering.
+	assert_push_warning("a tag trigger kept waking itself; stopped after")
+	# The engine is still answering after the loop was stopped.
 	assert_gt(looping.activations, 0, "it ran")
 	assert_true(target.asc.tags.has_exact(BUFF), "and the component is still coherent")
 #endregion

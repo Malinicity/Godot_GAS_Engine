@@ -24,14 +24,6 @@ func after_each() -> void:
 	registry = null
 
 
-func expect_engine_error() -> void:
-	GutUtils.get_error_tracker().treat_push_error_as = GutUtils.TREAT_AS.NOTHING
-
-
-func restore_error_reporting() -> void:
-	GutUtils.get_error_tracker().treat_push_error_as = GutUtils.TREAT_AS.FAILURE
-
-
 #region Formatting
 ## Casing is normalised per segment, not per tag.
 func test_each_segment_gets_a_capital_and_the_dots_are_kept() -> void:
@@ -233,28 +225,54 @@ func test_add_tag_rolls_back_registry_when_generated_script_write_fails() -> voi
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(blocked_output))
 	ProjectSettings.set_setting(setting_name, blocked_output)
 
-	var registry: GameplayTagRegistry = GameplayTagRegistry.new()
 	registry.tags = [&"State.Ready"]
 	# A working copy writes nothing, which would mean the failure below is never
 	# reached and the rollback this test names is never exercised.
 	registry.speaks_for_project = true
 
-	expect_engine_error()
+	watch_signals(registry)
 	var result: String = registry.add_tag("State.Burning")
-	# GUT checks should_test_fail_from_errors() once, after the whole test
-	# function returns - by then treat_push_error_as has already been reset
-	# by restore_error_reporting(). Marking each error handled here is what
-	# actually keeps it from failing the test, regardless of that ordering.
-	@warning_ignore_start("unsafe_cast")
-	var tracker: GutErrorTracker = GutUtils.get_error_tracker() as GutErrorTracker
-	@warning_ignore_restore("unsafe_cast")
-	var current_errors: Array = tracker.get_current_test_errors()
-	for tracked_error: GutTrackedError in current_errors:
-		tracked_error.handled = true
-	restore_error_reporting()
+	assert_push_error(GDScriptSource.WRITE_FAILED % blocked_output)
 	assert_true(result.begins_with(GameplayTagRegistry.ERROR_PREFIX))
 	assert_eq(registry.tags, [&"State.Ready"])
+	assert_signal_not_emitted(registry, "changed")
+	assert_true(DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(blocked_output)))
+	assert_false(FileAccess.file_exists(blocked_output + GDScriptSource.STAGED_SUFFIX))
 
 	ProjectSettings.set_setting(setting_name, previous_output)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(blocked_output))
+
+
+func test_failed_staging_does_not_publish_add_or_remove_and_retry_commits() -> void:
+	var setting: String = GASEngineProjectSettings.PROJECT_SETTINGS_NAME_RESOURCES_TAGS_GENERATED_SCRIPT
+	var previous: Variant = ProjectSettings.get_setting(setting)
+	ProjectSettings.set_setting(setting, SCRATCH_SCRIPT)
+	registry.tags = [&"State.Ready"]
+	registry.speaks_for_project = true
+	assert_true(GameplayTagGenerator.generate_tags_file(registry.tags))
+	var before: String = FileAccess.get_file_as_string(SCRATCH_SCRIPT)
+	var blocked: String = SCRATCH_SCRIPT + GDScriptSource.STAGED_SUFFIX
+	assert_eq(DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(blocked)), OK)
+	watch_signals(registry)
+
+	assert_true(registry.add_tag("State.Burning").begins_with(GameplayTagRegistry.ERROR_PREFIX))
+	assert_push_error(GDScriptSource.STAGING_FAILED % blocked)
+	assert_false(registry.remove_tag(&"State.Ready"))
+	assert_push_error(GDScriptSource.STAGING_FAILED % blocked)
+	assert_eq(registry.tags, [&"State.Ready"])
+	assert_eq(FileAccess.get_file_as_string(SCRATCH_SCRIPT), before)
+	assert_signal_not_emitted(registry, "changed")
+
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(blocked))
+	var published: Array[bool] = []
+	registry.changed.connect(func() -> void: published.append(registry.tags == GameplayTagGenerator.tags_in_file()))
+	assert_eq(registry.add_tag("State.Burning"), "State.Burning")
+	assert_true(registry.remove_tag(&"State.Ready"))
+	assert_eq(published, [true, true] as Array[bool])
+	assert_eq(registry.tags, [&"State.Burning"] as Array[StringName])
+	assert_eq(registry.tags, GameplayTagGenerator.tags_in_file())
+	assert_signal_emit_count(registry, "changed", 2)
+	ProjectSettings.set_setting(setting, previous)
+	GameplayTagRedirects.forget()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH_SCRIPT))
 #endregion

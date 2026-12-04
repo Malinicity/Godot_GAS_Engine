@@ -79,12 +79,10 @@ func add_tag(
 	if prefix_owner != GameplayTagRestrictions.NOBODY:
 		return ERROR_PREFIX + GameplayTagRestrictions.refusal(prefix_owner, new_tag)
 
-	var previous_tags: Array[StringName] = tags.duplicate()
-	tags.append(new_tag)
-	tags.sort_custom(_compare_tags)
-	emit_changed()
-
-	if not _persist(previous_tags):
+	var candidate: Array[StringName] = tags.duplicate()
+	candidate.append(new_tag)
+	candidate.sort_custom(_compare_tags)
+	if not _publish(candidate):
 		return ERROR_PREFIX + "Could not persist tag '" + formatted_tag + "'."
 	return formatted_tag
 
@@ -137,45 +135,26 @@ func _compare_tags(left: StringName, right: StringName) -> bool:
 	return String(left) < String(right)
 
 
-## Write the registry and the constants it generates, in that order.
-##
-## Returns whether both landed. The generator used to be called and its answer
-## dropped, so a failed write left the tag in memory, no constant on disk, and
-## the caller believing it had succeeded.
-## Write the project's tags.
-##
-## One file, so one write and one rollback. This used to save a resource and
-## then generate a script from it, which is two places a tag could live and one
-## chance for them to disagree - and they did, the moment anybody edited the
-## resource by hand. The script is the registry now.
-##
-## A working copy writes nothing. Doing so would replace every tag in the
-## project with whatever that copy happened to hold.
-func _persist(previous_tags: Array[StringName]) -> bool:
-	if not speaks_for_project:
-		return true
-	if GameplayTagGenerator.generate_tags_file(tags):
-		# The file that was just written is the one the redirects were read from.
-		# Without this a rename saved in the editor is not in force until the
-		# project is reopened, which is exactly when somebody tests it.
+## Persist the candidate before publishing any change to the live registry.
+## The staged writer leaves the existing file intact on failure; a second
+## write would only repeat the failure. Observers see committed state only.
+func _publish(candidate: Array[StringName]) -> bool:
+	if speaks_for_project:
+		if not GameplayTagGenerator.generate_tags_file(candidate):
+			return false
 		GameplayTagRedirects.forget()
-		return true
-
-	tags.assign(previous_tags)
+	tags.assign(candidate)
 	emit_changed()
-	if not GameplayTagGenerator.generate_tags_file(tags):
-		push_error("GameplayTagRegistry: rollback failed after a failed write.")
-	return false
+	return true
 
 
 ## Remove an exact tag.
 func remove_tag(tag_name: StringName) -> bool:
 	if not has_tag(tag_name):
 		return false
-	var previous_tags: Array[StringName] = tags.duplicate()
-	tags.erase(tag_name)
-	emit_changed()
-	return _persist(previous_tags)
+	var candidate: Array[StringName] = tags.duplicate()
+	candidate.erase(tag_name)
+	return _publish(candidate)
 #endregion
 
 

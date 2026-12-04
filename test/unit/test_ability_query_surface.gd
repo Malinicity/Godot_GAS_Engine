@@ -313,6 +313,7 @@ func test_suppressed_cues_do_not_play_and_say_so_once() -> void:
 	asc.execute_cue(params)
 
 	assert_signal_not_emitted(asc, "cue_executed", "nothing played")
+	assert_push_warning("cues are suppressed on this component")
 
 
 func test_suppressed_grants_are_refused_in_the_shape_a_grant_refuses_in() -> void:
@@ -326,12 +327,14 @@ func test_suppressed_grants_are_refused_in_the_shape_a_grant_refuses_in() -> voi
 	var handle: GameplayAbilityHandle = asc.give_ability(scene)
 
 	assert_false(handle.is_valid(), "an invalid handle, not a silent nothing")
+	assert_push_warning("ability grants are suppressed on this component")
 	assert_true(asc.get_ability_specs().is_empty(), "and nothing was granted")
 
 
 func test_switching_suppression_off_again_lets_things_through() -> void:
 	asc.suppress_ability_grants = true
 	assert_false(asc.give_ability(_scene()).is_valid(), "refused while it is on")
+	assert_push_warning("ability grants are suppressed on this component")
 
 	asc.suppress_ability_grants = false
 	assert_true(asc.give_ability(_scene()).is_valid(), "and allowed once it is not")

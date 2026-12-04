@@ -34,23 +34,6 @@ func before_each() -> void:
 func after_each() -> void:
 	fixture = null
 	asc = null
-	restore_error_reporting()
-
-
-## Declare that the engine is expected to report an error in this test.
-##
-## The engine refuses invalid input loudly, which is right: a caller passing a
-## bad modifier index or a negative delta has a bug. GUT counts any push_error
-## during a test as a failure, so a test that deliberately provokes one says so
-## here. Lowering the engine's own severity to keep the suite quiet would trade
-## a real diagnostic for a green tick.
-func expect_engine_error() -> void:
-	GutUtils.get_error_tracker().treat_push_error_as = GutUtils.TREAT_AS.NOTHING
-
-
-## Restore the default so the next test still fails on an unexpected error.
-func restore_error_reporting() -> void:
-	GutUtils.get_error_tracker().treat_push_error_as = GutUtils.TREAT_AS.FAILURE
 
 
 func _tick(delta: float) -> void:
@@ -100,8 +83,8 @@ func test_many_small_frames_do_not_drift() -> void:
 func test_a_negative_delta_is_refused() -> void:
 	fixture.set_base(HEALTH, 50.0)
 	Factory.apply(asc, Factory.infinite_periodic([Factory.add(HEALTH, -1.0)], 1.0))
-	expect_engine_error()
 	_tick(-5.0)
+	assert_push_error("refused a non-finite or negative delta of -5.0")
 	# Running the catch-up loop backwards is not a smaller mistake than crashing.
 	assert_almost_eq(fixture.base_of(HEALTH), 50.0, TOLERANCE, "nothing happened")
 
@@ -109,8 +92,8 @@ func test_a_negative_delta_is_refused() -> void:
 func test_a_non_finite_delta_is_refused() -> void:
 	fixture.set_base(HEALTH, 50.0)
 	Factory.apply(asc, Factory.infinite_periodic([Factory.add(HEALTH, -1.0)], 1.0))
-	expect_engine_error()
 	_tick(INF)
+	assert_push_error("refused a non-finite or negative delta of inf")
 	assert_almost_eq(fixture.base_of(HEALTH), 50.0, TOLERANCE, "no infinite catch-up loop")
 #endregion
 

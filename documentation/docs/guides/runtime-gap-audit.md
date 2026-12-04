@@ -1,6 +1,8 @@
 # Runtime gap review
 
-Baseline: 915ced74 (P0/P1 verified on 7fd8f33; new code-authoring test file failed to parse). This commit is implementation evidence, not an execution certificate.
+Verified baseline: `dea96762`, user-supplied local verification and Godot 4.7.2 log (1,694 tests, 38,292 assertions, zero orphans, 203 gate self-tests; full verifier PASS). This subsequent diagnostic and tag-persistence change is implementation evidence until independently executed.
+
+The baseline log included 18 warnings and 18 errors from deliberately invalid inputs, bounded reentrancy, suppression, migration and filesystem failures. The tag registry also attempted a redundant rollback write on failure. The registry now stages the candidate and publishes only after successful persistence; the GUT runner refuses unhandled diagnostics, and negative tests assert their specific errors and warnings. Production diagnostics remain enabled. No Graph Core or new UI work is authorized.
 
 | Gap | Current implementation and remaining boundary |
 |---|---|

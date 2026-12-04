@@ -127,9 +127,8 @@ func test_a_write_that_cannot_be_staged_leaves_the_original_untouched() -> void:
 	out.close()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(blocked))
 
-	_expect_engine_error()
 	var wrote: bool = GDScriptSource.write(path, "# something else entirely")
-	_handle_tracked_errors()
+	assert_push_error(GDScriptSource.STAGING_FAILED % blocked)
 
 	assert_false(wrote, "it refused")
 	assert_eq(FileAccess.get_file_as_string(path), before, "and the original is untouched")
@@ -163,9 +162,8 @@ func test_a_write_that_cannot_be_committed_leaves_the_original_untouched() -> vo
 	out.close()
 	var held: FileAccess = FileAccess.open(path, FileAccess.READ)
 
-	_expect_engine_error()
 	var wrote: bool = GDScriptSource.write(path, "# a replacement nobody gets")
-	_handle_tracked_errors()
+	assert_push_error(GDScriptSource.WRITE_FAILED % path)
 	held.close()
 
 	assert_false(wrote, "it could not be put in place")
@@ -178,19 +176,4 @@ func test_a_write_that_cannot_be_committed_leaves_the_original_untouched() -> vo
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
-## The engine is expected to complain here: a write it cannot make is a write
-## it should say it cannot make.
-func _expect_engine_error() -> void:
-	GutUtils.get_error_tracker().treat_push_error_as = GutUtils.TREAT_AS.NOTHING
-
-
-## Mark them handled and put the default back, so the next test still fails on
-## an error nobody asked for.
-func _handle_tracked_errors() -> void:
-	@warning_ignore_start("unsafe_cast")
-	var tracker: GutErrorTracker = GutUtils.get_error_tracker() as GutErrorTracker
-	@warning_ignore_restore("unsafe_cast")
-	for tracked: GutTrackedError in tracker.get_current_test_errors():
-		tracked.handled = true
-	GutUtils.get_error_tracker().treat_push_error_as = GutUtils.TREAT_AS.FAILURE
 #endregion

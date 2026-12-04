@@ -26,18 +26,6 @@ const MANA: StringName = TestAttributeSet.MANA
 const MAX_MANA: StringName = TestAttributeSet.MAX_MANA
 
 
-func after_each() -> void:
-	restore_error_reporting()
-
-
-func expect_engine_error() -> void:
-	GutUtils.get_error_tracker().treat_push_error_as = GutUtils.TREAT_AS.NOTHING
-
-
-func restore_error_reporting() -> void:
-	GutUtils.get_error_tracker().treat_push_error_as = GutUtils.TREAT_AS.FAILURE
-
-
 func _victim(actor_name: String) -> ASCFixture:
 	var victim: ASCFixture = Fixture.create(actor_name)
 	add_child_autofree(victim.owner)

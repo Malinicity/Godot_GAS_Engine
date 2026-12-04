@@ -126,7 +126,28 @@ func _on_run_finished() -> void:
 		)
 		return
 
+	var unexpected: PackedStringArray = _unhandled_diagnostics()
+	print("GAS_ENGINE_DIAGNOSTICS: unhandled=", unexpected.size())
+	if not unexpected.is_empty():
+		_report(passes, maxi(failures, 1), pending, "UNHANDLED DIAGNOSTICS: " + "; ".join(unexpected), orphans)
+		return
 	_report(passes, failures, pending, _test_names_matching(_did_not_pass), orphans)
+
+
+## GUT treats push_warning as non-failing by default. Keep all engine output,
+## but require each deliberately generated diagnostic to be asserted explicitly.
+func _unhandled_diagnostics() -> PackedStringArray:
+	var found: PackedStringArray = []
+	@warning_ignore_start("unsafe_method_access", "unsafe_property_access")
+	var gut: Object = _runner.get_gut()
+	var buckets: Dictionary = gut.error_tracker.errors.items
+	for test_id: String in buckets:
+		var entries: Array = buckets[test_id]
+		for finding: GutTrackedError in entries:
+			if not finding.handled:
+				found.append("%s: %s" % [test_id, finding.code])
+	@warning_ignore_restore("unsafe_method_access", "unsafe_property_access")
+	return found
 
 
 ## Nodes still alive after GUT finished, counted by GUT itself.

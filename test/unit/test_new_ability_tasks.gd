@@ -42,9 +42,6 @@ func after_each() -> void:
 	fixture = null
 	asc = null
 	ability = null
-	# Restored here rather than inside a test: GUT reads the tracker when the
-	# test ends, so a test that put it back itself would put it back too early.
-	GutUtils.get_error_tracker().treat_push_error_as = GutUtils.TREAT_AS.FAILURE
 
 
 #region Getting there
@@ -144,10 +141,6 @@ func test_every_task_ends_exactly_once() -> void:
 ## The area is handed in, never built: an engine that made one would be choosing
 ## a game's collision layers, shape and placement.
 func test_wait_overlap_refuses_anything_that_is_not_an_area() -> void:
-	# The refusal is loud on purpose - a caller passing the wrong node has a bug -
-	# so this test says it expects one rather than lowering the engine's severity.
-	GutUtils.get_error_tracker().treat_push_error_as = GutUtils.TREAT_AS.NOTHING
-
 	var not_an_area: Node = Node.new()
 	add_child_autofree(not_an_area)
 
@@ -155,6 +148,7 @@ func test_wait_overlap_refuses_anything_that_is_not_an_area() -> void:
 		AbilityTaskWaitOverlap.create(ability, not_an_area),
 		"a plain node is not something overlaps happen in"
 	)
+	assert_push_error("wait_overlap needs an Area2D or an Area3D.")
 
 
 func test_wait_overlap_ends_on_the_first_thing_that_gets_through() -> void:

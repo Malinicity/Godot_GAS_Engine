@@ -135,8 +135,8 @@ func test_a_kit_with_an_empty_entry_publishes_nothing() -> void:
 	var kit: GameplayAbilitySet = _full_kit()
 	kit.abilities.append(GameplayAbilitySetEntry.new())
 
-	GutUtils.get_error_tracker().treat_push_error_as = GutUtils.TREAT_AS.NOTHING
 	var receipt: GameplayAbilitySetHandles = kit.grant(asc)
+	assert_push_error("an ability set entry names no scene.")
 
 	assert_true(receipt.undo_steps.is_empty(), "nothing was published")
 	assert_true(asc.get_ability_specs().is_empty(), "and nothing is on")

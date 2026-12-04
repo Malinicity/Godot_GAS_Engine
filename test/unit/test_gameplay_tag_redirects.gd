@@ -85,6 +85,8 @@ func test_a_chain_of_renames_resolves_to_the_last_name() -> void:
 
 	assert_eq(GameplayTagRedirects.resolve(OLD, redirects), NEWER, "all the way along")
 	assert_eq(GameplayTagRedirects.resolve(NEW, redirects), NEWER, "and from the middle")
+	assert_push_warning(GameplayTagRedirects.RENAMED % [String(OLD), String(NEWER)])
+	assert_push_warning(GameplayTagRedirects.RENAMED % [String(NEW), String(NEWER)])
 
 
 ## A cycle answers with the tag as it arrived.
@@ -97,6 +99,7 @@ func test_a_cycle_answers_with_the_tag_as_it_arrived() -> void:
 
 	assert_eq(GameplayTagRedirects.resolve(OLD, redirects), OLD, "unchanged, not half-followed")
 	assert_true(GameplayTagRedirects.mentioned(OLD), "and the author is told about it")
+	assert_push_warning(GameplayTagRedirects.CYCLE % String(OLD))
 
 
 ## A chain that leads into a cycle answers with the tag that arrived, not with
@@ -115,6 +118,7 @@ func test_a_chain_that_leads_into_a_cycle_still_answers_with_what_arrived() -> v
 		GameplayTagRedirects.resolve(outside, redirects), outside,
 		"the tag as it arrived, not the one the walk stopped on"
 	)
+	assert_push_warning(GameplayTagRedirects.CYCLE % String(outside))
 
 
 ## A chain at the limit is followed and one past it is not.
@@ -143,6 +147,10 @@ func test_a_chain_past_the_limit_is_not_followed(
 	assert_eq(
 		GameplayTagRedirects.resolve(&"Chain.T0", _chain(hops)), expected, described
 	)
+	if followed:
+		assert_push_warning(GameplayTagRedirects.RENAMED % ["Chain.T0", String(expected)])
+	else:
+		assert_push_warning(GameplayTagRedirects.TOO_DEEP % ["Chain.T0", GameplayTagRedirects.MAX_DEPTH])
 
 
 ## The author is told once, however many times the tag is resolved.
@@ -157,6 +165,7 @@ func test_a_rename_is_mentioned_once_and_then_again_after_forgetting() -> void:
 	assert_true(GameplayTagRedirects.mentioned(OLD), "said once")
 	GameplayTagRedirects.resolve(OLD, redirects)
 	assert_true(GameplayTagRedirects.mentioned(OLD), "and not unsaid by asking again")
+	assert_push_warning(GameplayTagRedirects.RENAMED % [String(OLD), String(NEW)])
 
 	GameplayTagRedirects.forget()
 	assert_false(
@@ -180,6 +189,8 @@ func test_resolving_a_rename_never_rewrites_the_tags_file() -> void:
 	var redirects: Dictionary[StringName, StringName] = {OLD: NEW, NEW: NEWER}
 	GameplayTagRedirects.resolve(OLD, redirects)
 	GameplayTagRedirects.resolve(&"Chain.T0", _chain(GameplayTagRedirects.MAX_DEPTH + 1))
+	assert_push_warning(GameplayTagRedirects.RENAMED % [String(OLD), String(NEWER)])
+	assert_push_warning(GameplayTagRedirects.TOO_DEEP % ["Chain.T0", GameplayTagRedirects.MAX_DEPTH])
 
 	assert_eq(
 		FileAccess.get_file_as_string(path), before, "byte for byte as it was"
@@ -261,6 +272,7 @@ func test_an_old_name_grants_the_tag_the_project_has_now() -> void:
 	var runtime: GameplayTagRuntime = GameplayTagRuntime.new()
 
 	assert_eq(runtime.add(OLD), GameplayTagRuntime.Change.ADDED, "granted by its old name")
+	assert_push_warning(GameplayTagRedirects.RENAMED % [String(OLD), String(NEW)])
 	assert_eq(
 		runtime.active_tags(), [NEW] as Array[StringName],
 		"and held under the one the project has now"

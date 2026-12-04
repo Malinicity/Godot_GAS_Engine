@@ -297,6 +297,7 @@ func test_the_process_wide_suppression_is_asked_beside_the_component_s_own() -> 
 
 	GasDebugOptions.set_switch(GasDebugOptions.SUPPRESS_ABILITY_GRANTS, true)
 	var refused: GameplayAbilityHandle = asc.give_ability(_a_scene())
+	assert_push_warning("ability grants are suppressed on this component")
 
 	assert_false(
 		refused != null and refused.is_valid(),

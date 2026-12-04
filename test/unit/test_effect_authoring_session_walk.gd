@@ -62,6 +62,7 @@ func test_the_whole_authoring_contract_walks_from_an_empty_effect_to_an_aimed_ar
 	_choose_the_attribute(document, modifier)
 	var gate: GameplayTagQuery = _nest_the_query(document)
 	_redirect_the_old_tag()
+	assert_push_warning(GameplayTagRedirects.RENAMED % [String(OLD_TAG), String(NEW_TAG)])
 
 	var applied: ActiveGameplayEffect = _apply(document.effect)
 	_inspect_four_pages(applied)

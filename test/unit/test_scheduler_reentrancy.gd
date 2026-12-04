@@ -141,6 +141,7 @@ func test_a_finite_effect_ticks_for_its_lifetime_and_never_past_it() -> void:
 		assert_eq(asc.effects.active_count(), 0, "%s: and then it is over" % described)
 		checked += 1
 	assert_eq(checked, PAID.size(), "every frame rate was paid")
+	assert_push_warning("136 ticks behind; the backlog will be paid over the following updates")
 #endregion
 
 

@@ -200,6 +200,7 @@ func test_a_self_oscillating_ongoing_query_stabilizes_inhibited_without_hanging(
 
 	assert_not_null(active)
 	assert_true(active.inhibited, "left inhibited as the fail-safe")
+	assert_push_warning("ongoing-requirement reevaluation did not converge within")
 	assert_signal_emitted(target.asc, "effect_requirement_cycle_aborted")
 	assert_false(target.asc.has_tag(&"Status.SelfLock"), "detached, so never actually held")
 #endregion
