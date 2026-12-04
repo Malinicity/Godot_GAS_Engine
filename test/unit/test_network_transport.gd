@@ -55,6 +55,14 @@ func test_the_base_transport_is_safe_to_ask_anything() -> void:
 #endregion
 
 
+func test_loopback_returns_typed_recipients_in_both_connection_states() -> void:
+	var connected: Array[int] = wires[0].peers()
+	assert_eq(connected, [wires[1].peer_id] as Array[int])
+	wires[0].other = null
+	var disconnected: Array[int] = wires[0].peers()
+	assert_true(disconnected.is_empty())
+
+
 #region With a wire and without one
 ## Without a transport, the runtime announces and nothing leaves.
 ##

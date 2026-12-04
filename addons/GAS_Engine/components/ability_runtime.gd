@@ -615,15 +615,7 @@ func _release_input(spec: GameplayAbilitySpec) -> void:
 func remote_input(spec: GameplayAbilitySpec, pressed: bool) -> void:
 	if not _specs.has(spec):
 		return
-	for task: GameplayAbilityTask in tasks.active_tasks():
-		if task.is_finished() or not is_instance_valid(task.owner_ability):
-			continue
-		if task.owner_ability.current_spec != spec:
-			continue
-		if pressed:
-			task.handle_input_pressed(spec.input_id)
-		else:
-			task.handle_input_released(spec.input_id)
+	tasks.input_for_spec(spec, pressed)
 	if not _specs.has(spec):
 		return
 	if pressed:

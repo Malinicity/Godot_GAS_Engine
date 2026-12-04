@@ -98,6 +98,22 @@ func input_released(input_id: int) -> void:
 	_dispatch(func(task: GameplayAbilityTask) -> void: task.handle_input_released(input_id))
 
 
+## Remote input reaches tasks owned by the authorized grant only.
+func input_for_spec(spec: GameplayAbilitySpec, pressed: bool) -> void:
+	if spec == null:
+		return
+	_dispatch(func(task: GameplayAbilityTask) -> void:
+		if not is_instance_valid(task.owner_ability):
+			return
+		if task.owner_ability.current_spec != spec:
+			return
+		if pressed:
+			task.handle_input_pressed(spec.input_id)
+		else:
+			task.handle_input_released(spec.input_id)
+	)
+
+
 func input_action_pressed(action: StringName) -> void:
 	_dispatch(func(task: GameplayAbilityTask) -> void: task.handle_input_action_pressed(action))
 

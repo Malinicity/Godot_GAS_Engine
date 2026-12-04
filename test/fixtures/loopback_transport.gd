@@ -77,7 +77,11 @@ func local_peer() -> int:
 
 
 func peers() -> Array[int]:
-	return [other.peer_id] if other != null else [] as Array[int]
+	var found: Array[int] = []
+	var remote: LoopbackTransport = other
+	if remote != null:
+		found.append(remote.peer_id)
+	return found
 
 
 func is_connected_to_network() -> bool:

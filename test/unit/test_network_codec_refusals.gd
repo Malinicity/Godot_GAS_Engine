@@ -113,7 +113,7 @@ func _malformed_cases() -> Array:
 		["a version this does not speak", PackedByteArray([GameplayNetCodec.SCHEMA_VERSION + 1, 0]), GameplayNetCodec.REASON_UNSUPPORTED_SCHEMA],
 		["a header and nothing after it", PackedByteArray([GameplayNetCodec.SCHEMA_VERSION, 0]), GameplayNetCodec.REASON_MALFORMED],
 		["flags nobody defined", unknown_flags, GameplayNetCodec.REASON_MALFORMED],
-		["a kind that is not one", _packet(_body(15, 0)), GameplayNetCodec.REASON_MALFORMED],
+		["an acknowledgement without its sequence", _packet(_body(GameplayNetMessage.Kind.STATE_ACK, 0)), GameplayNetCodec.REASON_INCOMPLETE],
 		["a grant with no definition", _packet(_body(GameplayNetMessage.Kind.GRANT, 0)), GameplayNetCodec.REASON_INCOMPLETE],
 		["a presence bit followed by the value that means nothing", _packet(zero_definition), GameplayNetCodec.REASON_MALFORMED],
 		["a body on a kind that has none", _packet(_body(GameplayNetMessage.Kind.GENERIC_CONFIRM, _carrying(GameplayNetCodec.Carries.BODY))), GameplayNetCodec.REASON_MALFORMED],
