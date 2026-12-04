@@ -342,9 +342,14 @@ func test_old_coroutine_cannot_end_the_replacement_activation() -> void:
 	ability.owner_asc = asc
 	ability._begin_runtime_activation(null)
 	var old_id: int = ability.activation_id
+	var old_execution: AbilityLifecycleRuntime.ActivationExecution = ability._execution
+	assert_not_null(old_execution)
 	ability.abort_ability()
+	assert_true(old_execution.is_queued_for_deletion(), "abort retires the execution owner")
+	assert_null(ability._execution)
 	ability._begin_runtime_activation(null)
 	var new_id: int = ability.activation_id
+	assert_not_same(ability._execution, old_execution, "the replacement owns an independent execution")
 	assert_ne(old_id, new_id, "the replacement has its own activation identity")
 	assert_eq(ability.runs, 2, "both invocation bodies started")
 	assert_true(ability.is_activation_current(new_id), "replacement is running before the old return")
@@ -355,6 +360,32 @@ func test_old_coroutine_cannot_end_the_replacement_activation() -> void:
 	ability.new_gate.emit()
 	assert_eq(ability.returns, [1, 2] as Array[int], "both bodies returned")
 	assert_false(ability.is_active, "the replacement ends only on its own return")
+	assert_null(ability._execution)
+	await wait_process_frames(2)
+	assert_false(is_instance_valid(old_execution))
+	assert_eq(ability.get_child_count(true), 0, "both execution owners are released")
+
+
+func test_replacement_survives_old_execution_retirement_across_frames() -> void:
+	var ability: DeferredProbe = DeferredProbe.new()
+	add_child_autofree(ability)
+	ability.owner_asc = asc
+	ability._begin_runtime_activation(null)
+	var old_execution: AbilityLifecycleRuntime.ActivationExecution = ability._execution
+	ability.abort_ability()
+	ability._begin_runtime_activation(null)
+	var new_id: int = ability.activation_id
+	await wait_process_frames(2)
+	assert_false(is_instance_valid(old_execution), "the retired owner is already freed")
+	assert_eq(ability.get_child_count(true), 1, "only the replacement owner remains")
+	ability.old_gate.emit()
+	assert_eq(ability.returns, [1] as Array[int], "the old body may still return")
+	assert_true(ability.is_activation_current(new_id), "the old body no longer owns completion")
+	ability.new_gate.emit()
+	assert_eq(ability.returns, [1, 2] as Array[int])
+	assert_false(ability.is_active)
+	await wait_process_frames(2)
+	assert_eq(ability.get_child_count(true), 0)
 
 
 func test_commit_listener_cannot_pay_again_during_the_first_commit() -> void:

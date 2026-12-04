@@ -25,6 +25,43 @@ func next_activation_id() -> int:
 	return _activations
 
 
+## Godot adapter for one body invocation. Unlike the PER_ACTOR ability, this
+## internal Node is never reused. The parent owns it even across suspension.
+## Retirement revokes completion synchronously and releases the Node at the
+## frame boundary. The authored body may still return, but cannot publish
+## completion through a retired owner.
+class ActivationExecution extends Node:
+	var _ability: GameplayAbility = null
+	var _identity: int = 0
+	var _retired: bool = false
+	var _started: bool = false
+
+
+	func configure(ability: GameplayAbility, identity: int) -> void:
+		if _started or _retired or _ability != null:
+			return
+		_ability = ability
+		_identity = identity
+
+
+	func execute() -> void:
+		if _started or _retired or not is_instance_valid(_ability):
+			return
+		_started = true
+		var outcome: Variant = await _ability._activate_ability()
+		if not _retired and is_instance_valid(_ability):
+			_ability._finish_runtime_activation(self, _identity, outcome)
+		retire()
+
+
+	func retire() -> void:
+		if _retired:
+			return
+		_retired = true
+		_ability = null
+		queue_free()
+
+
 #region Canonical activation
 ## Resolve, gate, instantiate and start - returns the moment activation
 ## begins, never waiting for `_activate_ability()` to finish. A channelled

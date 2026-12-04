@@ -260,13 +260,10 @@ var current_spec: GameplayAbilitySpec = null
 
 var is_active: bool = false
 
-## Which activation of this instance is running, counting from one.
-##
-## An instance is reused - a PER_ACTOR ability activated twice is the same
-## Node both times - so "this ability" is not enough to say whose a piece of
-## work is. An animation started by the activation before this one is not this
-## one's to wait on, and a retrigger is exactly that case. Zero while idle.
+## Identity of the most recent activation. PER_ACTOR reuses this Node,
+## not its completion authority; each body receives its own execution owner.
 var activation_id: int = 0
+var _execution: AbilityLifecycleRuntime.ActivationExecution = null
 
 ## Whether this activation has already paid. One activation charges once.
 var _committed: bool = false
@@ -276,7 +273,7 @@ var _ending: bool = false
 
 var _reported_drift: bool = false
 
-## What _run_activation() resolved to - read after try_activate() awaits `ability_ended`.
+## Outcome read after the blocking activation door awaits ability_ended.
 var _last_activation_succeeded: bool = false
 
 
@@ -443,11 +440,18 @@ func _prepare_runtime_activation(
 
 
 func _execute_runtime_activation() -> void:
-	if is_active:
-		_run_activation(activation_id)
+	if not is_active or _execution != null:
+		return
+	var execution: AbilityLifecycleRuntime.ActivationExecution = AbilityLifecycleRuntime.ActivationExecution.new()
+	execution.configure(self, activation_id)
+	_execution = execution
+	add_child(execution, false, Node.INTERNAL_MODE_BACK)
+	execution.execute()
 
 
 func _begin_runtime_activation(context: GameplayEffectContext) -> void:
+	if is_active or is_lifecycle_busy() or owner_asc == null:
+		return
 	_prepare_runtime_activation(context)
 	_execute_runtime_activation()
 
@@ -464,13 +468,11 @@ func _ends_when_activation_returns() -> bool:
 	return auto_end_on_activate_return
 
 
-## The invocation's identity is a value parameter, not a local copied from
-## the mutable member in an awaiting function. Keep the await on the ability:
-## a detached static coroutine does not reliably resume on Godot 4.7.2.
-func _run_activation(started: int) -> void:
-	var outcome: Variant = await _activate_ability()
-	if not is_activation_current(started):
+## Only the current execution owner may publish completion.
+func _finish_runtime_activation(execution: AbilityLifecycleRuntime.ActivationExecution, started: int, outcome: Variant) -> void:
+	if _execution != execution or not is_activation_current(started):
 		return
+	_execution = null
 	var success: bool = outcome is bool and outcome
 	_last_activation_succeeded = success
 	if _ends_when_activation_returns():
@@ -779,6 +781,9 @@ func end_ability(
 		return
 	_ending = true
 	is_active = false
+	if is_instance_valid(_execution):
+		_execution.retire()
+	_execution = null
 	_last_activation_succeeded = not was_cancelled
 	_committed = false
 	# Before anything else that ends: a provider still previewing is a preview on
