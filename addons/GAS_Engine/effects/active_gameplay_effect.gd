@@ -203,3 +203,10 @@ func get_target_nodes() -> Array[Node]:
 func has_contributions() -> bool:
 	return not contributed_modifiers.is_empty()
 #endregion
+
+
+## Called after removal notification, never during provisional detachment.
+func clear_removal_receipts() -> void:
+	granted_tags.clear()
+	component_states.clear()
+	contributed_modifiers.clear()

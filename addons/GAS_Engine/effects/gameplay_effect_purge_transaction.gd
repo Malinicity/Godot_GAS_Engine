@@ -33,7 +33,10 @@ class TagRemoval extends RefCounted:
 	var change: GameplayTagRuntime.Change = GameplayTagRuntime.Change.NONE
 	var count_after: int = 0
 
-var _runtime: GameplayEffectRuntime = null
+var _membership: GameplayEffectActiveRegistry = null
+var _handles: GameplayEffectHandleRegistry = null
+var _tags: GameplayTagRuntime = null
+var _attributes: GameplayAttributeRuntime = null
 
 ## The effects removed, and the index each was removed from - so a rollback
 ## reinserts in the order that reconstructs the original array, not merely one
@@ -62,18 +65,23 @@ var _resolved: bool = false
 ## what matched at this moment - an effect applied after this runs, even by
 ## the same incoming application, is never touched by it.
 static func begin(
-	runtime: GameplayEffectRuntime, query: GameplayEffectQuery
+	membership: GameplayEffectActiveRegistry, handles: GameplayEffectHandleRegistry,
+	tags: GameplayTagRuntime, attributes: GameplayAttributeRuntime, query: GameplayEffectQuery
 ) -> GameplayEffectPurgeTransaction:
 	var transaction: GameplayEffectPurgeTransaction = GameplayEffectPurgeTransaction.new()
-	transaction._runtime = runtime
+	transaction._membership = membership
+	transaction._handles = handles
+	transaction._tags = tags
+	transaction._attributes = attributes
 	if query == null or query.is_empty():
 		transaction._resolved = true
+		transaction._release()
 		return transaction
 
-	var live: Array[ActiveGameplayEffect] = runtime.live_active_effects()
+	var live: Array[ActiveGameplayEffect] = membership.live_view()
 	for index: int in range(live.size() - 1, -1, -1):
 		var active: ActiveGameplayEffect = live[index]
-		if not query.matches(active, runtime.owner_asc):
+		if not query.matches_with_tags(active, tags):
 			continue
 		transaction._removed.append(active)
 		transaction._removed_at.append(index)
@@ -81,28 +89,29 @@ static func begin(
 		transaction._was_attached.append(was_attached)
 		if was_attached:
 			for tag: StringName in active.granted_tags:
-				transaction._tag_removals.append(_remove_one_tag(runtime, tag))
-			runtime.attributes.remove_contributions_of(active.application_order)
-		runtime.extract_active(active)
-		runtime.handles.forget(active)
+				transaction._tag_removals.append(_remove_one_tag(tags, tag))
+			attributes.remove_contributions_of(active.application_order)
+		membership.extract(active)
+		handles.forget(active)
 
 	if transaction._removed.is_empty():
 		transaction._resolved = true
+		transaction._release()
 		return transaction
 
 	# Recomposed now, not merely staged: an evaluation that reads current_value
 	# right after this - the whole reason the purge runs before the incoming is
 	# evaluated - has to see the post-purge numbers, whether or not this
 	# transaction is ultimately kept.
-	transaction._attribute_mutations = runtime.attributes.recompose_all()
+	transaction._attribute_mutations = attributes.recompose_all()
 	return transaction
 
 
-static func _remove_one_tag(runtime: GameplayEffectRuntime, tag: StringName) -> TagRemoval:
+static func _remove_one_tag(tags: GameplayTagRuntime, tag: StringName) -> TagRemoval:
 	var removal: TagRemoval = TagRemoval.new()
 	removal.tag = tag
-	removal.change = runtime.tags.remove(tag)
-	removal.count_after = runtime.tags.count_exact(tag)
+	removal.change = tags.remove(tag)
+	removal.count_after = tags.count_exact(tag)
 	return removal
 #endregion
 
@@ -112,26 +121,22 @@ static func _remove_one_tag(runtime: GameplayEffectRuntime, tag: StringName) -> 
 ## exactly what detaching already decided, once each, in the order it
 ## happened - the same notifications and signals an ordinary `remove()` of
 ## each effect would have produced, reason CLEANSE.
-func commit() -> void:
+func commit(publication: GameplayPurgePublicationPort) -> void:
 	if _resolved:
 		return
 	_resolved = true
 
-	var owner_asc: AbilitySystemComponent = _runtime.owner_asc
-	for removal: TagRemoval in _tag_removals:
-		if owner_asc != null:
-			owner_asc.emit_tag_change(removal.tag, removal.change, removal.count_after)
-	for mutation: AttributeMutationResult in _attribute_mutations:
-		GodotAttributePublication.publish(owner_asc, mutation, null)
+	if publication != null:
+		for removal: TagRemoval in _tag_removals:
+			publication.publish_tag_removal(removal.tag, removal.change, removal.count_after)
+		for mutation: AttributeMutationResult in _attribute_mutations:
+			if mutation.current_changed:
+				publication.publish_attribute_mutation(mutation)
 	for active: ActiveGameplayEffect in _removed:
-		_runtime.inhibition.finalize_purged(active)
-		_runtime.components.notify_removed(active.spec, active, owner_asc)
-		_runtime.chain.fire_on_removal(active, ActiveGameplayEffect.RemovalReason.CLEANSE)
-		GodotEffectPublication.removed(owner_asc, active, ActiveGameplayEffect.RemovalReason.CLEANSE)
-		# After the announcement, for the reason GameplayEffectRuntime
-		# .discard_receipts() gives: a subscriber is handed an effect that
-		# still knows what it granted.
-		_runtime.discard_receipts(active)
+		if publication != null:
+			publication.publish_purged_effect(active)
+		active.clear_removal_receipts()
+	_release()
 
 
 ## The incoming effect failed. Put every purged effect back exactly as found -
@@ -144,13 +149,27 @@ func rollback() -> void:
 	_resolved = true
 
 	for removal: TagRemoval in _tag_removals:
-		_runtime.tags.add(removal.tag)
+		_tags.add(removal.tag)
 	for i: int in range(_removed.size() - 1, -1, -1):
 		var active: ActiveGameplayEffect = _removed[i]
 		if _was_attached[i]:
-			_runtime.attributes.add_contributions(active.contributed_modifiers)
-		_runtime.restore_active(active, _removed_at[i])
-		_runtime.handles.register(active)
+			_attributes.add_contributions(active.contributed_modifiers)
+		_membership.restore(active, _removed_at[i])
+		_handles.register(active)
 	if not _removed.is_empty():
-		_runtime.attributes.recompose_all()
+		_attributes.recompose_all()
+	_release()
 #endregion
+
+
+## Do not keep the provisional rows and their source data alive after resolution.
+func _release() -> void:
+	_membership = null
+	_handles = null
+	_tags = null
+	_attributes = null
+	_removed.clear()
+	_removed_at.clear()
+	_was_attached.clear()
+	_tag_removals.clear()
+	_attribute_mutations.clear()

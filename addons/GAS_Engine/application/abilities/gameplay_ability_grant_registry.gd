@@ -4,30 +4,24 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayAbilityGrantRegistry extends RefCounted
 
-var _owner_identity: int = 0
-var _next_id: int = 1
-var _closed: bool = false
+var _identities: GameplayEntityIdentitySequence = GameplayEntityIdentitySequence.new()
 var _ordered: Array[GameplayAbilitySpec] = []
 var _by_id: Dictionary[int, GameplayAbilitySpec] = {}
 
 
 func bind_owner(identity: int) -> void:
-	if not _closed and _owner_identity == 0:
-		_owner_identity = identity
+	_identities.bind_owner(identity)
 
 
 func issue_handle() -> GameplayAbilityHandle:
 	var handle: GameplayAbilityHandle = GameplayAbilityHandle.new()
-	if _closed or _owner_identity == 0:
-		return handle
-	handle.owner_instance_id = _owner_identity
-	handle.id = _next_id
-	_next_id += 1
+	handle.owner_instance_id = _identities.owner_identity()
+	handle.id = _identities.issue()
 	return handle
 
 
 func _owns(handle: GameplayAbilityHandle) -> bool:
-	return not _closed and handle != null and handle.is_valid() and handle.owner_instance_id == _owner_identity
+	return handle != null and _identities.owns(handle.owner_instance_id, handle.id)
 
 
 func register(spec: GameplayAbilitySpec) -> bool:
@@ -64,5 +58,4 @@ func clear() -> void:
 
 func close() -> void:
 	clear()
-	_closed = true
-	_owner_identity = 0
+	_identities.close()

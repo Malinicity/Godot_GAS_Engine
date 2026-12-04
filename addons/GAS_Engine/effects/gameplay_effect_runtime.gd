@@ -158,7 +158,7 @@ func apply(spec: GameplayEffectSpec) -> GameplayEffectApplicationResult:
 	# Runs before evaluation so the new math sees the state it will land in,
 	# reversible until the incoming effect's own outcome is known.
 	var purge: GameplayEffectPurgeTransaction = GameplayEffectPurgeTransaction.begin(
-		self, effect.get_remove_other_effects_query()
+		membership, handles, tags, attributes, effect.get_remove_other_effects_query()
 	)
 
 	# TARGET+SNAPSHOT reads this post-purge state, never what stood before.
@@ -173,7 +173,7 @@ func apply(spec: GameplayEffectSpec) -> GameplayEffectApplicationResult:
 		# STACK_OVERFLOW_DENIED - so this never has to know which one it got.
 		var stack_result: GameplayEffectApplicationResult = stacking.apply_to_existing(stack_candidate, spec)
 		if stack_result.is_ok():
-			purge.commit()
+			purge.commit(operations)
 		else:
 			purge.rollback()
 			components.discard_for(spec)
@@ -190,7 +190,7 @@ func apply(spec: GameplayEffectSpec) -> GameplayEffectApplicationResult:
 			spec, evaluation.status, evaluation.error_attribute_name
 		)
 
-	purge.commit()
+	purge.commit(operations)
 	_next_application_order += 1
 	var active: ActiveGameplayEffect = _commit(spec, evaluation, order)
 	return GameplayEffectApplicationResult.ok(spec, active)
@@ -351,9 +351,7 @@ func _detach(active: ActiveGameplayEffect) -> void:
 ## `AbilityTaskFactory.wait_gameplay_effect_removed_matching()` asks of it.
 ## Ordering only: the receipts are still emptied, just after the announcement.
 func discard_receipts(active: ActiveGameplayEffect) -> void:
-	active.granted_tags.clear()
-	active.component_states.clear()
-	active.contributed_modifiers.clear()
+	active.clear_removal_receipts()
 
 
 ## Snapshots matching effects first, then removes - so removing while
@@ -452,6 +450,9 @@ func dispose() -> void:
 	operations.attributes = null
 	operations.refusal_log = null
 	operations.cue_params = null
+	operations.inhibition = null
+	operations.components = null
+	operations.chain = null
 	chain.delivery = null
 	cue_params.owner_asc = null
 	cue_params.attributes = null

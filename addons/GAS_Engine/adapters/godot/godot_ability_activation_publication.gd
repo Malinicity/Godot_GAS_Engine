@@ -1,7 +1,23 @@
 ## Synchronous Godot publication boundary for grant and activation lifecycle.
 ## @meta_addon: GAS_Engine
 ## @meta_license: GAS_Engine Community Use License 1.0
-class_name GodotAbilityActivationPublication extends RefCounted
+class_name GodotAbilityActivationPublication extends GameplayActivationPublicationPort
+
+var _owner: AbilitySystemComponent = null
+
+
+func bind(owner: AbilitySystemComponent) -> void:
+	_owner = owner
+
+
+func publish_refused(
+	spec: GameplayAbilitySpec, handle: GameplayAbilityHandle, error: GameplayAbilityActivationVerdict.Code
+) -> void:
+	refused(_owner, spec, handle, error)
+
+
+func publish_started(handle: GameplayAbilityHandle, instance: GameplayAbility, identity: int) -> void:
+	started(_owner, handle, instance, identity)
 
 
 static func refused(

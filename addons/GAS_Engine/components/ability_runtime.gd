@@ -298,7 +298,7 @@ func dispose() -> void:
 	policies.tags = null
 	policies.tag_semantics = null
 	policies.registry = null
-	lifecycle.owner_asc = null
+	lifecycle.publication = null
 	lifecycle.registry = null
 	lifecycle.gate = null
 	lifecycle.instancing = null

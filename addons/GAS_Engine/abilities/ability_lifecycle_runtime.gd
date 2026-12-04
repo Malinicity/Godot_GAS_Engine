@@ -9,7 +9,7 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name AbilityLifecycleRuntime extends RefCounted
 
-var owner_asc: AbilitySystemComponent = null
+var publication: GameplayActivationPublicationPort = null
 var registry: GameplayAbilityGrantRegistry = null
 var gate: AbilityActivationGate = null
 var instancing: AbilityInstancingRuntime = null
@@ -119,7 +119,8 @@ func try_activate_with(
 	if error != GameplayAbilityActivationVerdict.Code.NONE:
 		result.status = _translate(error)
 		spec.last_activation_result = result.receipt()
-		GodotAbilityActivationPublication.refused(owner_asc, spec, handle, error)
+		if publication != null:
+			publication.publish_refused(spec, handle, error)
 		return result
 
 	# Retriggering replaces rather than stacks: the activation in flight is
@@ -134,7 +135,7 @@ func try_activate_with(
 	):
 		running.end_ability(false)
 		# End listeners may revoke the grant or start a different run.
-		if registry.resolve(handle) != spec or spec.pending_remove:
+		if registry == null or registry.resolve(handle) != spec or spec.pending_remove:
 			result.status = GameplayAbilityActivationResult.Status.SPEC_NOT_FOUND
 			result.capture_receipt()
 			return result
@@ -157,7 +158,8 @@ func try_activate_with(
 	result.status = GameplayAbilityActivationResult.Status.SUCCESS
 	spec.last_activation_result = result.receipt()
 
-	GodotAbilityActivationPublication.started(owner_asc, handle, instance, started)
+	if publication != null:
+		publication.publish_started(handle, instance, started)
 
 	# The activation callback may have cancelled or removed the instance.
 	if is_instance_valid(instance) and instance.is_activation_current(started):

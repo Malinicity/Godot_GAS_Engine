@@ -191,3 +191,25 @@ class HexagonalBoundaryTests(unittest.TestCase):
                 self.assertFalse(identifiers(source) & {"AbilitySystemComponent", "owner_asc"})
         scheduler = (ADDON / "adapters/godot/effects/gameplay_effect_scheduler.gd").read_text(encoding="utf-8")
         self.assertNotIn("GameplayEffectRuntime", identifiers(scheduler))
+
+
+    def test_identity_allocation_and_purge_publication_have_inverted_dependencies(self) -> None:
+        for filename in (
+            "application/abilities/gameplay_ability_grant_registry.gd",
+            "adapters/godot/effects/gameplay_effect_handle_registry.gd",
+        ):
+            source = (ADDON / filename).read_text(encoding="utf-8")
+            names = identifiers(source)
+            self.assertIn("GameplayEntityIdentitySequence", names)
+            self.assertNotIn("_next_id", names)
+            self.assertNotIn("_owner_identity", names)
+        for filename in (
+            "abilities/ability_lifecycle_runtime.gd",
+            "effects/gameplay_effect_purge_transaction.gd",
+        ):
+            source = (ADDON / filename).read_text(encoding="utf-8")
+            self.assertFalse(identifiers(source) & {
+                "AbilitySystemComponent", "owner_asc", "GameplayEffectRuntime",
+                "GodotAbilityActivationPublication", "GodotEffectPublication",
+                "GodotAttributePublication",
+            }, filename)

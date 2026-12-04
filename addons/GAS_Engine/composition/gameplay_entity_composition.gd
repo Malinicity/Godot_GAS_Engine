@@ -21,6 +21,7 @@ var _event_delivery: GodotGameplayEventDelivery = GodotGameplayEventDelivery.new
 var _chain_delivery: GodotEffectChainDelivery = GodotEffectChainDelivery.new()
 var _effect_commands: GodotEffectLifecycleCommands = GodotEffectLifecycleCommands.new()
 var _ability_rules: GodotAbilityRules = GodotAbilityRules.new()
+var _activation_publication: GodotAbilityActivationPublication = GodotAbilityActivationPublication.new()
 var _wired: bool = false
 var _disposed: bool = false
 var _resetting: bool = false
@@ -55,6 +56,9 @@ func _wire(owner: AbilitySystemComponent) -> void:
 	effects.operations.attributes = attributes
 	effects.operations.refusal_log = effects.refusal_log
 	effects.operations.cue_params = effects.cue_params
+	effects.operations.inhibition = effects.inhibition
+	effects.operations.components = effects.components
+	effects.operations.chain = effects.chain
 	effects.inhibition.owner_asc = owner
 	effects.inhibition.membership = effects.membership
 	effects.inhibition.tags = tags
@@ -96,7 +100,8 @@ func _wire(owner: AbilitySystemComponent) -> void:
 	ability_runtime.gate.tags = tags
 	ability_runtime.gate.queries = ability_runtime.queries
 	ability_runtime.gate.tag_semantics = ability_runtime.tag_semantics
-	ability_runtime.lifecycle.owner_asc = owner
+	_activation_publication.bind(owner)
+	ability_runtime.lifecycle.publication = _activation_publication
 	ability_runtime.lifecycle.registry = ability_runtime.grants
 	ability_runtime.lifecycle.gate = ability_runtime.gate
 	ability_runtime.lifecycle.instancing = ability_runtime.instancing
@@ -172,6 +177,7 @@ func dispose(owner: AbilitySystemComponent) -> void:
 
 	ability_runtime.dispose()
 	_ability_rules.bind(null)
+	_activation_publication.bind(null)
 	effects.dispose()
 	_chain_delivery.bind(null)
 	_effect_commands.bind(null)

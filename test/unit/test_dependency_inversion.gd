@@ -71,3 +71,62 @@ func test_effect_identity_registry_never_accepts_foreign_or_replaced_rows() -> v
 	registry.close()
 	assert_null(registry.resolve(active.handle))
 	assert_false(registry.new_handle().is_valid())
+
+
+func test_identity_sequence_does_not_rebind_recycle_or_reopen() -> void:
+	var ids: GameplayEntityIdentitySequence = GameplayEntityIdentitySequence.new()
+	assert_eq(ids.issue(), 0)
+	ids.bind_owner(41)
+	var first: int = ids.issue()
+	assert_eq(first, 1)
+	ids.bind_owner(42)
+	assert_true(ids.owns(41, first))
+	assert_false(ids.owns(42, first))
+	assert_eq(ids.issue(), first + 1)
+	ids.close()
+	ids.bind_owner(41)
+	assert_eq(ids.issue(), 0)
+	assert_false(ids.owns(41, first))
+
+
+class RecordingPurge extends GameplayPurgePublicationPort:
+	var removed: Array[ActiveGameplayEffect] = []
+	var receipt_counts: Array[int] = []
+
+	func publish_purged_effect(active: ActiveGameplayEffect) -> void:
+		removed.append(active)
+		receipt_counts.append(active.granted_tags.size())
+
+
+func test_purge_rollback_and_commit_do_not_require_effect_coordinator() -> void:
+	var membership: GameplayEffectActiveRegistry = GameplayEffectActiveRegistry.new()
+	var handles: GameplayEffectHandleRegistry = GameplayEffectHandleRegistry.new()
+	handles.bind_owner(25)
+	var tags: GameplayTagRuntime = GameplayTagRuntime.new()
+	var attributes: GameplayAttributeRuntime = GameplayAttributeRuntime.new()
+	var definition: GameplayEffect = Factory.infinite([])
+	var active: ActiveGameplayEffect = ActiveGameplayEffect.new(GameplayEffectSpec.new(definition), 1)
+	active.handle = handles.new_handle()
+	active.granted_tags = [&"State.PurgeProbe"]
+	active.state_attached = false
+	membership.append(active)
+	handles.register(active)
+	var query: GameplayEffectQuery = GameplayEffectQuery.new()
+	query.effect_definition = definition
+	var publication: RecordingPurge = RecordingPurge.new()
+	var rolled: GameplayEffectPurgeTransaction = GameplayEffectPurgeTransaction.begin(membership, handles, tags, attributes, query)
+	assert_false(membership.contains(active))
+	assert_null(handles.resolve(active.handle))
+	rolled.rollback()
+	rolled.commit(publication)
+	assert_true(membership.contains(active))
+	assert_same(handles.resolve(active.handle), active)
+	assert_true(publication.removed.is_empty())
+	var committed: GameplayEffectPurgeTransaction = GameplayEffectPurgeTransaction.begin(membership, handles, tags, attributes, query)
+	committed.commit(publication)
+	committed.rollback()
+	assert_eq(publication.receipt_counts, [1] as Array[int])
+	assert_eq(publication.removed.size(), 1)
+	assert_true(active.granted_tags.is_empty())
+	assert_false(membership.contains(active))
+	assert_null(handles.resolve(active.handle))

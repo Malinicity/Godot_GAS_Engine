@@ -12,20 +12,15 @@
 class_name GameplayEffectHandleRegistry extends RefCounted
 
 var tags: GameplayTagRuntime = null
-var _owner_identity: int = 0
-var _closed: bool = false
+var _identities: GameplayEntityIdentitySequence = GameplayEntityIdentitySequence.new()
 
 var _by_id: Dictionary[int, ActiveGameplayEffect] = {}
-var _next_id: int = 1
 
 
 func new_handle() -> GameplayEffectHandle:
 	var handle: GameplayEffectHandle = GameplayEffectHandle.new()
-	if _closed or _owner_identity == 0:
-		return handle
-	handle.owner_instance_id = _owner_identity
-	handle.id = _next_id
-	_next_id += 1
+	handle.owner_instance_id = _identities.owner_identity()
+	handle.id = _identities.issue()
 	return handle
 
 
@@ -88,16 +83,14 @@ func turns_remaining(handle: GameplayEffectHandle) -> int:
 
 
 func bind_owner(identity: int) -> void:
-	if not _closed and _owner_identity == 0:
-		_owner_identity = identity
+	_identities.bind_owner(identity)
 
 
 func _owns(handle: GameplayEffectHandle) -> bool:
-	return not _closed and handle != null and handle.is_valid() and handle.owner_instance_id == _owner_identity
+	return handle != null and _identities.owns(handle.owner_instance_id, handle.id)
 
 
 func close() -> void:
-	_closed = true
-	_owner_identity = 0
+	_identities.close()
 	_by_id.clear()
 	tags = null

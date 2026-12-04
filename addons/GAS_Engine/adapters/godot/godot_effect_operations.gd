@@ -1,12 +1,15 @@
 ## Shared Godot effect evaluation and publication operations, with no coordinator reference.
 ## @meta_addon: GAS_Engine
 ## @meta_license: GAS_Engine Community Use License 1.0
-class_name GodotEffectOperations extends RefCounted
+class_name GodotEffectOperations extends GameplayPurgePublicationPort
 
 var owner_asc: AbilitySystemComponent = null
 var attributes: GameplayAttributeRuntime = null
 var refusal_log: GameplayEffectRefusalLog = null
 var cue_params: GameplayCueParamsRuntime = null
+var inhibition: GameplayEffectInhibitionRuntime = null
+var components: GameplayEffectComponentRuntime = null
+var chain: GameplayEffectChainRuntime = null
 
 
 func evaluate_spec(
@@ -76,3 +79,22 @@ func dispatch_events(spec: GameplayEffectSpec) -> void:
 
 func notify_received(spec: GameplayEffectSpec) -> void:
 	GodotEffectPublication.received(owner_asc, spec)
+
+
+func publish_tag_removal(tag: StringName, change: GameplayTagRuntime.Change, count: int) -> void:
+	if is_instance_valid(owner_asc):
+		owner_asc.emit_tag_change(tag, change, count)
+
+
+func publish_attribute_mutation(mutation: AttributeMutationResult) -> void:
+	GodotAttributePublication.publish(owner_asc, mutation, null)
+
+
+func publish_purged_effect(active: ActiveGameplayEffect) -> void:
+	if inhibition != null:
+		inhibition.finalize_purged(active)
+	if components != null:
+		components.notify_removed(active.spec, active, owner_asc)
+	if chain != null:
+		chain.fire_on_removal(active, ActiveGameplayEffect.RemovalReason.CLEANSE)
+	GodotEffectPublication.removed(owner_asc, active, ActiveGameplayEffect.RemovalReason.CLEANSE)

@@ -1,6 +1,6 @@
 # Runtime gap review
 
-Last full verified baseline: `e9423227` (212 gate self-tests, 15 parity receipts, clean Godot import/GUT, full verifier PASS). HEX-009/010 validated; HEX-002 scheduler, handle identity and rule-port migration pending local verification.
+Last full verified baseline: `e9423227`. `6f03f7bd` passes 213 gate self-tests, clean import and 1714/1714 GUT tests (39482 assertions, zero orphans/unhandled diagnostics), but fails one structural duplication. Shared domain identity sequence resolves the duplicate; activation and purge publication boundaries extended. Full acceptance pending.
 
 The baseline log included 18 warnings and 18 errors from deliberately invalid inputs, bounded reentrancy, suppression, migration and filesystem failures. The tag registry also attempted a redundant rollback write on failure. The registry now stages the candidate and publishes only after successful persistence; the GUT runner refuses unhandled diagnostics, and negative tests assert their specific errors and warnings. Production diagnostics remain enabled. No Graph Core or new UI work is authorized.
 
