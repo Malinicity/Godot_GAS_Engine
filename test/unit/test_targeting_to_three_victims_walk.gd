@@ -57,6 +57,11 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	# Retire the active ability while its ASC and avatar still exist.
+	# The reticle is freed at the end of a frame, not during confirmation.
+	if is_instance_valid(caster_asc):
+		caster_asc.cleanup()
+	await wait_process_frames(2)
 	caster = null
 	caster_asc = null
 	ability = null
@@ -160,6 +165,8 @@ func test_the_whole_targeting_contract_walks_from_a_spot_to_three_victims() -> v
 	assert_true(taken[0].has_locations(), "3: and it is a place")
 	assert_true(drawing.is_finished(), "3: the drawing is over")
 	assert_null(drawing.reticle, "3: and nothing is left on screen")
+	await wait_process_frames(2)
+	assert_false(is_instance_valid(reticle), "3: the reticle instance was freed")
 
 	# 4. The place becomes a list of people: everything within six metres of it,
 	#    that is an enemy, nearest to the spot first, the first three.
