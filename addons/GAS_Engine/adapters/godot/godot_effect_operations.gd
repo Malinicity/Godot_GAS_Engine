@@ -73,15 +73,18 @@ func notify_received(spec: GameplayEffectSpec) -> void:
 	GodotEffectPublication.received(owner_asc, spec)
 
 
-func publish_tag_removal(tag: StringName, change: GameplayTagRuntime.Change, count: int) -> void:
-	publish_tag_change(tag, change, count)
+func publish_tag_removal(tag: StringName, change: GameplayTagState.Change, count: int) -> void:
+	publish_tag_change(tag, int(change) as GameplayTagRuntime.Change, count)
 
 
 func publish_attribute_mutation(mutation: AttributeMutationResult) -> void:
 	GodotAttributePublication.publish(owner_asc, mutation, null)
 
 
-func publish_purged_effect(active: ActiveGameplayEffect) -> void:
+func publish_purged_effect(row: GameplayEffectIndexedRow) -> void:
+	var active: ActiveGameplayEffect = row as ActiveGameplayEffect
+	if active == null:
+		return
 	var inhibition: GameplayEffectInhibitionRuntime = _inhibition_ref.get_ref() as GameplayEffectInhibitionRuntime if _inhibition_ref != null else null
 	if inhibition != null:
 		inhibition.finalize_purged(active)

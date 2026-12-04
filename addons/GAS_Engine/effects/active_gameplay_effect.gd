@@ -17,7 +17,7 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 
 @icon("res://addons/GAS_Engine/icons/gas_engine_asc.svg")
-class_name ActiveGameplayEffect extends GameplayEffectTimingState
+class_name ActiveGameplayEffect extends GameplayEffectIndexedRow
 
 ## Why an active effect stopped being active. Natural (the clock ran out on
 ## its own) fires on_natural_expiration; every other gameplay-caused removal
@@ -45,10 +45,6 @@ var spec: GameplayEffectSpec = null
 ## Null for INSTANT - it never persists to be referenced later.
 var handle: GameplayEffectHandle = null
 
-## Monotonic order in which this effect was applied to its ASC. Identifies this
-## application's contributions inside the aggregator and decides which OVERRIDE
-## wins.
-var application_order: int = -1
 
 ## How many applications this stack represents. Always 1 for
 ## `stacking_type == NONE`. Kept synchronized with `spec.stack_count` -
@@ -216,3 +212,33 @@ static func timing_views(active_effects: Array[ActiveGameplayEffect]) -> Array[G
 	var views: Array[GameplayEffectTimingState] = []
 	views.assign(active_effects)
 	return views
+
+
+func stack_identity() -> String:
+	return spec.stack_identity() if spec != null else ""
+
+
+func grants_immunity() -> bool:
+	var definition: GameplayEffect = get_effect_def()
+	return definition != null and definition.get_immunity_query() != null
+
+
+func requirement_tags() -> Array[StringName]:
+	var ongoing: GameplayTagQuery = get_effect_def().get_ongoing_query()
+	var removal: GameplayTagQuery = get_effect_def().get_removal_query()
+	return GameplayEffectRequirementDependencies.of(
+		ongoing.root if ongoing != null else null,
+		removal.root if removal != null else null
+	)
+
+
+func has_requirements() -> bool:
+	var definition: GameplayEffect = get_effect_def()
+	if definition == null:
+		return false
+	var ongoing: GameplayTagQuery = definition.get_ongoing_query()
+	var removal: GameplayTagQuery = definition.get_removal_query()
+	return GameplayEffectRequirementDependencies.has_requirements(
+		ongoing.root if ongoing != null else null,
+		removal.root if removal != null else null
+	)

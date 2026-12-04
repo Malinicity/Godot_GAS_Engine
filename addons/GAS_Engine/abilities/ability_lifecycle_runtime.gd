@@ -120,7 +120,7 @@ func try_activate_with(
 		result.status = _translate(error)
 		spec.last_activation_result = result.receipt()
 		if publication != null:
-			publication.publish_refused(spec, handle, error)
+			publication.publish_refused(instance_identity(spec.per_actor_instance), handle, error)
 		return result
 
 	# Retriggering replaces rather than stacks: the activation in flight is
@@ -159,7 +159,7 @@ func try_activate_with(
 	spec.last_activation_result = result.receipt()
 
 	if publication != null:
-		publication.publish_started(handle, instance, started)
+		publication.publish_started(handle, instance_identity(instance), started)
 
 	# The activation callback may have cancelled or removed the instance.
 	if is_instance_valid(instance) and instance.is_activation_current(started):
@@ -190,3 +190,7 @@ static func _translate(error: GameplayAbilityActivationVerdict.Code) -> Gameplay
 		_:
 			return GameplayAbilityActivationResult.Status.INVALID_DEFINITION
 #endregion
+
+
+static func instance_identity(instance: GameplayAbility) -> int:
+	return instance.get_instance_id() if is_instance_valid(instance) else 0

@@ -11,23 +11,30 @@ func bind(owner: AbilitySystemComponent) -> void:
 
 
 func publish_refused(
-	spec: GameplayAbilitySpec, handle: GameplayAbilityHandle, error: GameplayAbilityActivationVerdict.Code
+	instance_identity: int, handle: GameplayAbilityHandle, error: GameplayAbilityActivationVerdict.Code
 ) -> void:
-	refused(_owner, spec, handle, error)
+	_refuse_instance(_owner, _resolve_instance(instance_identity), handle, error)
 
 
-func publish_started(handle: GameplayAbilityHandle, instance: GameplayAbility, identity: int) -> void:
-	started(_owner, handle, instance, identity)
+func publish_started(handle: GameplayAbilityHandle, instance_identity: int, identity: int) -> void:
+	started(_owner, handle, _resolve_instance(instance_identity), identity)
 
 
 static func refused(
 	owner: AbilitySystemComponent, spec: GameplayAbilitySpec,
 	handle: GameplayAbilityHandle, error: GameplayAbilityActivationVerdict.Code
 ) -> void:
+	_refuse_instance(owner, spec.per_actor_instance if spec != null else null, handle, error)
+
+
+static func _refuse_instance(
+	owner: AbilitySystemComponent, instance: GameplayAbility,
+	handle: GameplayAbilityHandle, error: GameplayAbilityActivationVerdict.Code
+) -> void:
 	if not is_instance_valid(owner):
 		return
 	var legacy: AbilityRuntime.ActivationError = int(error) as AbilityRuntime.ActivationError
-	refused_legacy(owner, spec.per_actor_instance, legacy)
+	refused_legacy(owner, instance, legacy)
 	if is_instance_valid(owner):
 		owner.ability_activation_failed_with_tag.emit(handle, legacy, AbilityFailureTags.of(legacy))
 
@@ -72,5 +79,12 @@ func publish_granted(handle: GameplayAbilityHandle) -> void:
 	granted(_owner, handle)
 
 
-func publish_legacy_refusal(instance: GameplayAbility, error: GameplayAbilityActivationVerdict.Code) -> void:
-	refused_legacy(_owner, instance, int(error) as AbilityRuntime.ActivationError)
+func publish_legacy_refusal(instance_identity: int, error: GameplayAbilityActivationVerdict.Code) -> void:
+	refused_legacy(_owner, _resolve_instance(instance_identity), int(error) as AbilityRuntime.ActivationError)
+
+
+## Local callback identity only. No network or persistent identity is derived here.
+static func _resolve_instance(identity: int) -> GameplayAbility:
+	if identity == 0 or not is_instance_id_valid(identity):
+		return null
+	return instance_from_id(identity) as GameplayAbility

@@ -4,7 +4,7 @@
 class_name GameplayPurgePublicationPort extends RefCounted
 
 
-func publish_tag_removal(_tag: StringName, _change: GameplayTagRuntime.Change, _count: int) -> void:
+func publish_tag_removal(_tag: StringName, _change: GameplayTagState.Change, _count: int) -> void:
 	pass
 
 
@@ -12,5 +12,5 @@ func publish_attribute_mutation(_mutation: AttributeMutationResult) -> void:
 	pass
 
 
-func publish_purged_effect(_active: ActiveGameplayEffect) -> void:
+func publish_purged_effect(_active: GameplayEffectIndexedRow) -> void:
 	pass

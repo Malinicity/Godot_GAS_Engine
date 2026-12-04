@@ -99,9 +99,11 @@ class RecordingPurge extends GameplayPurgePublicationPort:
 	var removed: Array[ActiveGameplayEffect] = []
 	var receipt_counts: Array[int] = []
 
-	func publish_purged_effect(active: ActiveGameplayEffect) -> void:
-		removed.append(active)
-		receipt_counts.append(active.granted_tags.size())
+	func publish_purged_effect(row: GameplayEffectIndexedRow) -> void:
+		var active: ActiveGameplayEffect = row as ActiveGameplayEffect
+		if active != null:
+			removed.append(active)
+			receipt_counts.append(row.granted_tags.size())
 
 
 func test_purge_rollback_and_commit_do_not_require_effect_coordinator() -> void:

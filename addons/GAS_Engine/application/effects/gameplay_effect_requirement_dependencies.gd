@@ -35,44 +35,37 @@ const MAX_DEPTH: int = 64
 ## effect is in force and the removal query says whether it is still there at
 ## all, and an index that carried one would leave the other reevaluating
 ## everything.
-static func of(effect: GameplayEffect) -> Array[StringName]:
+static func of(
+	ongoing: GameplayTagQueryExpression, removal: GameplayTagQueryExpression
+) -> Array[StringName]:
 	var found: Array[StringName] = []
-	if effect == null:
-		return found
-	_gather(effect.get_ongoing_query(), found)
-	_gather(effect.get_removal_query(), found)
+	_gather(ongoing, found)
+	_gather(removal, found)
 	return found
 
 
-## Whether this effect can transition at all when a tag moves.
-##
-## False for the overwhelming majority: an effect with neither query is one no
-## tag change can affect, and asking it is the cost this index removes.
-static func has_requirements(effect: GameplayEffect) -> bool:
-	if effect == null:
-		return false
-	return _asks_something(effect.get_ongoing_query()) or _asks_something(effect.get_removal_query())
+## An expression with no terminal tags still needs reevaluation.
+static func has_requirements(
+	ongoing: GameplayTagQueryExpression, removal: GameplayTagQueryExpression
+) -> bool:
+	return ongoing != null or removal != null
 
 
 ## Every tag a query names, at any depth, each of them once.
 ##
 ## Terminal tags only: an expression is a shape over tags and contributes
 ## nothing of its own to what the query is about.
-static func tags_in(query: GameplayTagQuery) -> Array[StringName]:
+static func tags_in(expression: GameplayTagQueryExpression) -> Array[StringName]:
 	var found: Array[StringName] = []
-	_gather(query, found)
+	_gather(expression, found)
 	return found
 
 
-static func _asks_something(query: GameplayTagQuery) -> bool:
-	return query != null and not query.is_empty()
-
-
-static func _gather(query: GameplayTagQuery, into: Array[StringName]) -> void:
-	if not _asks_something(query):
+static func _gather(expression: GameplayTagQueryExpression, into: Array[StringName]) -> void:
+	if expression == null:
 		return
 	var visiting: Array[GameplayTagQueryExpression] = []
-	_walk(query.root, visiting, into, MAX_DEPTH)
+	_walk(expression, visiting, into, MAX_DEPTH)
 
 
 static func _walk(

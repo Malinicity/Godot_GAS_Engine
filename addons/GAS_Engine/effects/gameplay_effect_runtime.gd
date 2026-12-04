@@ -58,10 +58,8 @@ func active_effects() -> Array[ActiveGameplayEffect]:
 	return membership.snapshot()
 
 
-## The live array, not a copy - the scheduler walks it every frame and a copy
-## would allocate for nothing. Whoever takes it must either not remove while
-## walking, or walk backwards by index; the purge transaction does the second,
-## the handle registry only reads. Anything else wants `active_effects()`.
+## A typed native read view. Membership owns its ordered storage; callers
+## cannot mutate it through this compatibility accessor.
 func live_active_effects() -> Array[ActiveGameplayEffect]:
 	return membership.live_view()
 

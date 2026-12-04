@@ -5,13 +5,13 @@ class_name GameplayActivationPublicationPort extends RefCounted
 
 
 func publish_refused(
-	_spec: GameplayAbilitySpec, _handle: GameplayAbilityHandle, _error: GameplayAbilityActivationVerdict.Code
+	_instance_identity: int, _handle: GameplayAbilityHandle, _error: GameplayAbilityActivationVerdict.Code
 ) -> void:
 	pass
 
 
 func publish_started(
-	_handle: GameplayAbilityHandle, _instance: GameplayAbility, _identity: int
+	_handle: GameplayAbilityHandle, _instance_identity: int, _identity: int
 ) -> void:
 	pass
 
@@ -20,5 +20,5 @@ func publish_granted(_handle: GameplayAbilityHandle) -> void:
 	pass
 
 
-func publish_legacy_refusal(_instance: GameplayAbility, _error: GameplayAbilityActivationVerdict.Code) -> void:
+func publish_legacy_refusal(_instance_identity: int, _error: GameplayAbilityActivationVerdict.Code) -> void:
 	pass

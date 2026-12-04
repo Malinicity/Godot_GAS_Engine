@@ -553,3 +553,14 @@ func is_applicable() -> bool:
 ## Local stack discrimination only; this value is never a wire identity.
 func source_identity() -> int:
 	return source_asc.get_instance_id() if is_instance_valid(source_asc) else 0
+
+
+## The native definition and source identities are projected once per lookup.
+func stack_identity() -> String:
+	if effect_def == null:
+		return ""
+	return GameplayEffectIndexedRow.stack_key(
+		effect_def.get_instance_id(), int(effect_def.stacking_type),
+		effect_def.stacking_type == GameplayEffect.StackingType.AGGREGATE_BY_SOURCE,
+		source_identity()
+	)

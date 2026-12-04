@@ -128,7 +128,7 @@ func commit(publication: GameplayPurgePublicationPort) -> void:
 
 	if publication != null:
 		for removal: TagRemoval in _tag_removals:
-			publication.publish_tag_removal(removal.tag, removal.change, removal.count_after)
+			publication.publish_tag_removal(removal.tag, int(removal.change) as GameplayTagState.Change, removal.count_after)
 		for mutation: AttributeMutationResult in _attribute_mutations:
 			if mutation.current_changed:
 				publication.publish_attribute_mutation(mutation)

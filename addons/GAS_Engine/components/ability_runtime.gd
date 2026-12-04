@@ -355,7 +355,7 @@ func can_activate_spec(
 		return true
 	if announce_refusal and lifecycle.publication != null:
 		lifecycle.publication.publish_legacy_refusal(
-			named if named != null else spec.per_actor_instance,
+			AbilityLifecycleRuntime.instance_identity(named if named != null else spec.per_actor_instance),
 			int(reason) as GameplayAbilityActivationVerdict.Code
 		)
 	return false
