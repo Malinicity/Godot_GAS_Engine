@@ -1,5 +1,4 @@
-## Output port for queued commands. The compatibility activation result is
-## retained until the separate immutable activation-result migration.
+## Output port for queued commands; activation returns an immutable receipt.
 ## @meta_addon: GAS_Engine
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayCommandExecutionPort extends RefCounted
@@ -15,7 +14,7 @@ func is_available() -> bool:
 	return false
 
 
-func activate(_handle: GameplayAbilityHandle) -> GameplayAbilityActivationResult:
+func activate(_handle: GameplayAbilityHandle) -> GameplayAbilityActivationReceipt:
 	return null
 
 

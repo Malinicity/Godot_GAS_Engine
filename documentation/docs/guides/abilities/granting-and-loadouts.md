@@ -52,7 +52,7 @@ A `GameplayAbilityHandle` is the identity of a grant. It outlives every activati
 | `per_actor_instance` | The `PER_ACTOR` node, or `null`. |
 | `active_instances` | The running `PER_EXECUTION` and `NON_INSTANCED` nodes. |
 | `pending_remove` | Whether the grant is waiting to be removed. |
-| `last_activation_result` | The result of the most recent activation attempt. |
+| `last_activation_result` | Immutable `GameplayAbilityActivationReceipt` of the most recent recorded activation attempt. |
 
 | Finding grants | Returns |
 |---|---|

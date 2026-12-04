@@ -18,7 +18,7 @@ class Receipt extends RefCounted:
 	var sequence: int = 0
 	var kind: GameplayAbilityCommandQueue.Kind = Kind.ACTIVATE
 	var status: GameplayAbilityCommandQueue.Status = Status.QUEUED
-	var activation: GameplayAbilityActivationResult = null
+	var activation: GameplayAbilityActivationReceipt = null
 	var activation_id: int = 0
 	var parent_sequence: int = 0
 
@@ -152,7 +152,7 @@ static func _execute(request: Request, target: GameplayCommandExecutionPort) -> 
 	var receipt: Receipt = request.receipt
 	match request.kind:
 		Kind.ACTIVATE:
-			var result: GameplayAbilityActivationResult = target.activate(request.handle)
+			var result: GameplayAbilityActivationReceipt = target.activate(request.handle)
 			if result == null:
 				receipt.status = Status.REFUSED
 				return

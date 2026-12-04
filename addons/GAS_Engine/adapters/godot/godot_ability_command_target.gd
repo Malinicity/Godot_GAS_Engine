@@ -18,10 +18,11 @@ func entity_identity() -> int:
 	return _owner.get_instance_id() if is_available() else 0
 
 
-func activate(handle: GameplayAbilityHandle) -> GameplayAbilityActivationResult:
+func activate(handle: GameplayAbilityHandle) -> GameplayAbilityActivationReceipt:
 	if not is_available():
 		return null
-	return _owner.try_activate_ability_handle(handle)
+	var result: GameplayAbilityActivationResult = _owner.try_activate_ability_handle(handle)
+	return result.receipt()
 
 
 func retire(handle: GameplayAbilityHandle, policy: GameplayCommandExecutionPort.Retirement) -> bool:

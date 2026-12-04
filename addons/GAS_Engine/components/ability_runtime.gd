@@ -419,6 +419,7 @@ func give_and_activate_once(
 	if not handle.is_valid():
 		var refused: GameplayAbilityActivationResult = GameplayAbilityActivationResult.new()
 		refused.status = GameplayAbilityActivationResult.Status.INVALID_DEFINITION
+		refused.capture_receipt()
 		return refused
 
 	var result: GameplayAbilityActivationResult = try_activate(handle, context)

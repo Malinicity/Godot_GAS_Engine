@@ -19,7 +19,7 @@ description: Every way an ability starts - calls, activation policies, event and
 | Being granted | The `ON_GRANTED` policy. |
 | Its own requirements | The `PASSIVE` policy. |
 
-All of them go through the same gates and produce the same `GameplayAbilityActivationResult`: `status`, `handle` and, when it started, `instance`.
+All of them go through the same gates. Direct calls return `GameplayAbilityActivationResult`: `status`, `handle`, `activation_id` and a compatibility `instance` view. That view may be null after disposal or reuse. `receipt()` returns the captured value-only outcome; queued activation and grant history retain this receipt, never a scene instance.
 
 ## Activation policies
 

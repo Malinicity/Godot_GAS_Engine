@@ -1,12 +1,12 @@
 # Runtime gap review
 
-Last full verified baseline: `855b3ed6`. `f6381bd6`: 207 self-tests, zero blocking duplication, clean import, GUT failed without a detailed traceback in the supplied summary. HEX-003 completion batch removes all twelve identified direct coordinator/collaborator reverse dependencies; new engine verification pending.
+Last full verified baseline: `345f6e52` (207 self-tests, zero blocking duplication, 379 nonblocking findings, clean import and GUT, full verifier PASS). HEX-003 direct collaborator cycle removal validated. HEX-007 value-only activation receipts separate the command and diagnostic contracts from scene lookup; new engine verification pending.
 
 The baseline log included 18 warnings and 18 errors from deliberately invalid inputs, bounded reentrancy, suppression, migration and filesystem failures. The tag registry also attempted a redundant rollback write on failure. The registry now stages the candidate and publishes only after successful persistence; the GUT runner refuses unhandled diagnostics, and negative tests assert their specific errors and warnings. Production diagnostics remain enabled. No Graph Core or new UI work is authorized.
 
 | Gap | Current implementation and remaining boundary |
 |---|---|
-| 01 Hexagonal dependencies | Combined with GAP-02: canonical tag state, typed command output port and event dispatcher/delivery port separated into physical layers; direct boundary checks added; grant registry, timing queries, chained-effect delivery port and attribute publication extracted; all twelve identified collaborator reverse edges removed; full package dependency inversion remains open. See [architecture review](hexagonal-architecture-audit.md). |
+| 01 Hexagonal dependencies | Combined with GAP-02: canonical tag state, typed command output port and event dispatcher/delivery port separated into physical layers; direct boundary checks added; grant registry, timing queries, chained-effect delivery port and attribute publication extracted; all twelve identified collaborator reverse edges removed and verified; immutable activation receipt separates command and debugger outcomes; full package dependency inversion remains open. See [architecture review](hexagonal-architecture-audit.md). |
 | 02 ASC composition | Combined with GAP-01: dedicated entity composition root owns construction, wiring, frame order, reset and disposal; existing facade retains compatibility and residual use cases. Full facade decomposition remains open. |
 | 03 Activation context | Independent execution owners, monotonic activation IDs, captured result identity. Authored raw awaits remain cooperative. |
 | 04 Definitions | Field replacements refused after capture, array membership read-only. Native nested resources remain mutable identity-bearing objects. |

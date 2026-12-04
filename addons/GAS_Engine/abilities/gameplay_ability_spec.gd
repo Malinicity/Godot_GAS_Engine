@@ -47,4 +47,4 @@ var active_instances: Array[GameplayAbility] = []
 ## by reading this rather than requiring a listener already connected to
 ## AbilitySystemComponent.ability_activation_failed at the moment it fired.
 ## Never gameplay authority: nothing reads this to decide anything.
-var last_activation_result: GameplayAbilityActivationResult = null
+var last_activation_result: GameplayAbilityActivationReceipt = null

@@ -128,7 +128,7 @@ func test_queue_copies_handle_identity_and_refuses_stale_handles() -> void:
 	var stale: GameplayAbilityCommandQueue.Receipt = asc.command_queue.enqueue_activate(handle)
 	asc.command_queue.flush(asc)
 	assert_eq(stale.status, GameplayAbilityCommandQueue.Status.REFUSED)
-	assert_eq(stale.activation.status, GameplayAbilityActivationResult.Status.SPEC_NOT_FOUND)
+	assert_eq(stale.activation.status, GameplayAbilityActivationReceipt.Status.SPEC_NOT_FOUND)
 
 
 func test_queue_is_bounded_and_terminal_close_refuses_new_work() -> void:
@@ -224,3 +224,67 @@ func test_seeded_queue_model_matches_fifo_flush_and_cleanup() -> void:
 					assert_eq(receipt.status, GameplayAbilityCommandQueue.Status.CANCELLED)
 				expected.clear()
 		assert_eq(asc.command_queue.pending_count(), expected.size())
+
+
+func test_command_receipt_is_independent_of_mutable_handles() -> void:
+	var handle: GameplayAbilityHandle = asc.give_ability_script(ActorScript)
+	var queued: GameplayAbilityCommandQueue.Receipt = asc.command_queue.enqueue_activate(handle)
+	assert_eq(asc.command_queue.flush(asc), 1)
+	var outcome: GameplayAbilityActivationReceipt = queued.activation
+	assert_not_null(outcome)
+	if outcome == null:
+		return
+	var spec: GameplayAbilitySpec = asc.get_ability_spec(handle)
+	assert_not_null(spec)
+	if spec == null:
+		return
+	assert_same(outcome, spec.last_activation_result)
+	var copied: GameplayAbilityHandle = outcome.handle
+	var original_id: int = handle.id
+	copied.id = -1
+	assert_eq(outcome.handle.id, original_id)
+	assert_eq(outcome.handle.owner_instance_id, handle.owner_instance_id)
+	outcome.handle = null
+	outcome.status = GameplayAbilityActivationReceipt.Status.ACTIVATION_FAILED
+	outcome.activation_id = 0
+	assert_true(asc.remove_ability_handle(handle))
+	assert_true(outcome.is_ok())
+	assert_eq(outcome.activation_id, queued.activation_id)
+	assert_eq(outcome.handle.id, original_id)
+
+
+func test_previous_activation_result_does_not_resolve_a_reused_actor() -> void:
+	var handle: GameplayAbilityHandle = asc.give_ability_script(ActorScript)
+	var first: GameplayAbilityActivationResult = asc.try_activate_ability_handle(handle)
+	var first_receipt: GameplayAbilityActivationReceipt = first.receipt()
+	assert_true(first.is_ok())
+	assert_not_null(first.instance)
+	var second: GameplayAbilityActivationResult = asc.try_activate_ability_handle(handle)
+	assert_true(second.is_ok())
+	assert_gt(second.activation_id, first_receipt.activation_id)
+	assert_null(first.instance)
+	assert_not_null(second.instance)
+	first.status = GameplayAbilityActivationResult.Status.ACTIVATION_FAILED
+	first.activation_id = second.activation_id
+	assert_true(first_receipt.is_ok())
+	assert_same(first.receipt(), first_receipt)
+	assert_null(first.instance)
+	assert_true(asc.remove_ability_handle(handle))
+	await wait_process_frames(2)
+	assert_null(second.instance)
+	assert_true(second.receipt().is_ok())
+
+
+func test_refused_activation_receipt_captures_identity_without_a_scene() -> void:
+	var handle: GameplayAbilityHandle = GameplayAbilityHandle.new()
+	handle.owner_instance_id = asc.get_instance_id()
+	handle.id = 999999
+	var result: GameplayAbilityActivationResult = asc.try_activate_ability_handle(handle)
+	var outcome: GameplayAbilityActivationReceipt = result.receipt()
+	assert_false(outcome.is_ok())
+	assert_eq(outcome.status, GameplayAbilityActivationReceipt.Status.SPEC_NOT_FOUND)
+	assert_eq(outcome.activation_id, 0)
+	assert_null(result.instance)
+	assert_eq(outcome.handle.id, handle.id)
+	handle.id = 1
+	assert_eq(outcome.handle.id, 999999)

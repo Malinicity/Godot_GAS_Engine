@@ -107,6 +107,7 @@ func try_activate_with(
 	var spec: GameplayAbilitySpec = registry.resolve(handle) if registry != null else null
 	if spec == null:
 		result.status = GameplayAbilityActivationResult.Status.SPEC_NOT_FOUND
+		result.capture_receipt()
 		return result
 
 	var error: GameplayAbilityActivationVerdict.Code = gate.activation_error(spec)
@@ -117,7 +118,7 @@ func try_activate_with(
 		error = gate.source_gate_error(spec, activation.gameplay_event)
 	if error != GameplayAbilityActivationVerdict.Code.NONE:
 		result.status = _translate(error)
-		spec.last_activation_result = result
+		spec.last_activation_result = result.receipt()
 		GodotAbilityActivationPublication.refused(owner_asc, spec, handle, error)
 		return result
 
@@ -135,15 +136,17 @@ func try_activate_with(
 		# End listeners may revoke the grant or start a different run.
 		if registry.resolve(handle) != spec or spec.pending_remove:
 			result.status = GameplayAbilityActivationResult.Status.SPEC_NOT_FOUND
+			result.capture_receipt()
 			return result
 		if not is_instance_valid(running) or running.is_active or running.is_lifecycle_busy():
 			result.status = GameplayAbilityActivationResult.Status.ALREADY_ACTIVE
+			result.capture_receipt()
 			return result
 
 	var instance: GameplayAbility = instancing.instance_for_activation(spec)
 	if instance == null:
 		result.status = GameplayAbilityActivationResult.Status.ACTIVATION_FAILED
-		spec.last_activation_result = result
+		spec.last_activation_result = result.receipt()
 		return result
 
 	result.instance = instance
@@ -152,7 +155,7 @@ func try_activate_with(
 	result.activation_id = started
 
 	result.status = GameplayAbilityActivationResult.Status.SUCCESS
-	spec.last_activation_result = result
+	spec.last_activation_result = result.receipt()
 
 	if owner_asc != null and instance.is_activation_current(started):
 		owner_asc.ability_activated.emit(handle, instance)
@@ -161,6 +164,7 @@ func try_activate_with(
 	if is_instance_valid(instance) and instance.is_activation_current(started):
 		instance._execute_runtime_activation()
 
+	result.capture_receipt()
 	return result
 
 

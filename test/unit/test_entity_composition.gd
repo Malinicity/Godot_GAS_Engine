@@ -20,13 +20,11 @@ class RecordingTarget extends GameplayCommandExecutionPort:
 	func is_available() -> bool:
 		return available
 
-	func activate(handle: GameplayAbilityHandle) -> GameplayAbilityActivationResult:
+	func activate(handle: GameplayAbilityHandle) -> GameplayAbilityActivationReceipt:
 		activations.append(handle)
-		var result: GameplayAbilityActivationResult = GameplayAbilityActivationResult.new()
-		result.status = GameplayAbilityActivationResult.Status.SUCCESS
-		result.handle = handle
-		result.activation_id = 7
-		return result
+		return GameplayAbilityActivationReceipt.new(
+			GameplayAbilityActivationReceipt.Status.SUCCESS, handle, 7
+		)
 
 	func retire(_handle: GameplayAbilityHandle, policy: GameplayCommandExecutionPort.Retirement) -> bool:
 		retirements.append(policy)

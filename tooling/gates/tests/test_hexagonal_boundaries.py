@@ -24,7 +24,7 @@ APPLICATION_FORBIDDEN = ENGINE_DEPENDENCIES | frozenset({
     "GodotAbilityCommandTarget", "GodotGameplayEventDelivery",
     "GodotEffectChainDelivery", "GodotAttributePublication", "GameplayEffectRuntime",
     "GodotEffectLifecycleCommands", "GodotEffectOperations", "AbilityActivationGate",
-    "GodotAbilityActivationPublication",
+    "GodotAbilityActivationPublication", "GameplayAbilityActivationResult",
 })
 
 
@@ -80,3 +80,12 @@ class HexagonalBoundaryTests(unittest.TestCase):
             with self.subTest(script=filename):
                 source = (ADDON / filename).read_text(encoding="utf-8")
                 self.assertNotIn(coordinator, identifiers(source))
+
+    def test_activation_receipt_contains_no_scene_object_dependencies(self) -> None:
+        for filename in (
+            "application/abilities/gameplay_ability_activation_receipt.gd",
+            "abilities/gameplay_ability_handle.gd",
+        ):
+            source = (ADDON / filename).read_text(encoding="utf-8")
+            forbidden = APPLICATION_FORBIDDEN | {"GameplayAbility", "WeakRef", "Object", "Resource", "instance_from_id"}
+            self.assertFalse(identifiers(source) & forbidden, filename)
