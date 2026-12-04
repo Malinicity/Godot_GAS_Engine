@@ -256,6 +256,7 @@ func test_a_confirm_and_a_cancel_reach_the_component() -> void:
 #region An event
 ## An event crosses in the one shape events cross in, and arrives as one.
 func test_an_event_crosses_and_arrives_as_an_event() -> void:
+	assert_true(authority.requests.allow_remote_event(EVENT_TAG, 3.0))
 	var heard: Array[StringName] = []
 	asc.gameplay_event_received.connect(func(event: GameplayEventData) -> void:
 		heard.append(event.event_tag)
@@ -361,3 +362,31 @@ func _an_aim_at(spot: Vector3) -> GameplayNetMessage:
 	message.aim = GameplayTargetDataTranslator.to_aim(data, authority.registry)
 	return message
 #endregion
+
+
+func test_remote_event_is_denied_until_explicitly_allowed() -> void:
+	var event: GameplayEventData = GameplayEventData.new()
+	event.event_tag = EVENT_TAG
+	var request: GameplayNetMessage = client.send_gameplay_event(entity, event)
+	assert_false(authority.receive(request))
+	assert_true(refusals.has(GameplayNetworkRuntime.REASON_POLICY))
+
+
+func test_remote_event_rebuilds_authoritative_fields_and_rejects_other_targets() -> void:
+	authority.requests.allow_remote_event(EVENT_TAG, 7.0)
+	var seen: Array[GameplayEventData] = []
+	asc.gameplay_event_received.connect(func(event: GameplayEventData) -> void: seen.append(event))
+	var event: GameplayEventData = GameplayEventData.new()
+	event.event_tag = EVENT_TAG
+	event.magnitude = 999.0
+	event.instigator_tags = [&"Status.Forged"]
+	var request: GameplayNetMessage = client.send_gameplay_event(entity, event)
+	assert_true(authority.receive(request))
+	assert_eq(seen.size(), 1)
+	assert_eq(seen[0].magnitude, 7.0)
+	assert_eq(seen[0].instigator, asc.get_effect_target())
+	assert_false(seen[0].instigator_tags.has(&"Status.Forged"))
+	var forged: GameplayNetMessage = client.send_gameplay_event(entity, event)
+	forged.event.target = GameplayNetEntityId.of(9999)
+	assert_false(authority.receive(forged))
+	assert_eq(seen.size(), 1)

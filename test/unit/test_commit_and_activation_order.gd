@@ -303,3 +303,64 @@ func test_a_listener_that_removes_the_ability_leaves_nothing_to_run() -> void:
 	assert_null(asc.ability_runtime.get_spec(handle), "the ability is gone")
 	assert_eq(asc.ability_runtime.specs().size(), 0, "and nothing was left behind")
 #endregion
+
+#region P1 lifecycle regressions
+class DeferredProbe extends GameplayAbility:
+	signal old_gate
+	signal new_gate
+	var runs: int = 0
+
+	func _activate_ability() -> bool:
+		runs += 1
+		if runs == 1:
+			await old_gate
+			return false
+		await new_gate
+		return true
+
+
+func test_task_registration_is_single_use_and_cancel_reason_survives_completion() -> void:
+	var ability: ProbeAbility = _granted()
+	var task: GameplayAbilityTask = GameplayAbilityTask.new()
+	task.owner_ability = ability
+	assert_eq(asc.register_ability_task(task), task)
+	assert_null(asc.register_ability_task(task))
+	task.cancel(GameplayAbilityTask.CancelReason.MANUAL)
+	assert_null(asc.register_ability_task(task))
+	var succeeded: bool = await task.completed()
+	assert_false(succeeded)
+	assert_eq(task.cancel_reason, GameplayAbilityTask.CancelReason.MANUAL)
+	assert_eq(asc.ability_runtime.tasks.active_count(), 0)
+
+
+func test_old_coroutine_cannot_end_the_replacement_activation() -> void:
+	var ability: DeferredProbe = DeferredProbe.new()
+	add_child_autofree(ability)
+	ability.owner_asc = asc
+	ability._begin_runtime_activation(null)
+	var old_id: int = ability.activation_id
+	ability.abort_ability()
+	ability._begin_runtime_activation(null)
+	var new_id: int = ability.activation_id
+	assert_ne(old_id, new_id)
+	ability.old_gate.emit()
+	assert_true(ability.is_activation_current(new_id))
+	ability.new_gate.emit()
+	assert_false(ability.is_active)
+
+
+func test_commit_listener_cannot_pay_again_during_the_first_commit() -> void:
+	var ability: ProbeAbility = _granted(func(probe: ProbeAbility) -> void:
+		probe.costs = [_cost(10.0)]
+		probe.cooldown_effect = _cooldown()
+	)
+	fixture.set_base(MANA, 50.0)
+	var nested: Array[AbilityCommitResult.Status] = []
+	asc.tag_added.connect(func(_tag: StringName) -> void:
+		nested.append(ability.commit_ability().status)
+	)
+	var result: AbilityCommitResult = ability.commit_ability()
+	assert_true(result.is_ok())
+	assert_eq(nested, [AbilityCommitResult.Status.ALREADY_COMMITTED] as Array[AbilityCommitResult.Status])
+	assert_eq(fixture.base_of(MANA), 40.0)
+#endregion

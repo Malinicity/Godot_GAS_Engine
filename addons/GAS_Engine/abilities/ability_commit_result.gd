@@ -14,8 +14,8 @@
 class_name AbilityCommitResult extends RefCounted
 
 
-## Why the commit ended the way it did. SUCCESS is the only one that charged
-## anything; every other status leaves the owner exactly as it was found.
+## Why the commit ended the way it did. SUCCESS confirms payment. ROLLBACK_FAILED reports compensation that could
+## not be verified; other failures report refusal or restored charges.
 enum Status {
 	SUCCESS,
 	OWNER_MISSING,
@@ -27,6 +27,8 @@ enum Status {
 	COOLDOWN_APPLICATION_FAILED,
 	COST_APPLICATION_FAILED,
 	RESOURCES_CHANGED_DURING_COMMIT,
+	ACTIVATION_CHANGED_DURING_COMMIT,
+	ROLLBACK_FAILED,
 }
 
 var status: AbilityCommitResult.Status = Status.SUCCESS

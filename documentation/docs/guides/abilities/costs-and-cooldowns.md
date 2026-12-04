@@ -176,11 +176,12 @@ func commit() -> bool:
 	return true
 
 
-func rollback() -> void:
+func rollback() -> bool:
 	_magazine.loaded += _rounds
+	return true
 ```
 
-`Magazine` stands for your game's own node. `commit()` must take everything or nothing, and `rollback()` must put back exactly what `commit()` took; the engine calls `rollback()` only on a cost whose `commit()` answered `true`.
+`Magazine` stands for your game's own node. `commit()` must take everything or nothing, and `rollback()` must put back exactly what `commit()` took and return true only on successful compensation; the engine calls `rollback()` only on a cost whose `commit()` answered `true`.
 
 ## Checking affordability
 
@@ -265,3 +266,6 @@ Ask again each frame rather than keeping the state: it is a snapshot.
 ## While testing
 
 The debug commands `gas.ignore_costs` and `gas.ignore_cooldowns` make every ability free or cooldown-free in debug builds, without touching any attribute or tag. See [Debugging](../debugging.md).
+
+
+Attribute charges are restored from the actual base values recorded before payment, not from inverse effects. A failed compensation reports `ROLLBACK_FAILED`. A custom cost must not mutate during check or prepare, and must not publish irreversible side effects during commit. Rollback cannot undo external arbitrary game code. Nested commit attempts during commit callbacks are refused without emitting another commit signal.

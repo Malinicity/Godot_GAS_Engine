@@ -82,7 +82,8 @@ func _activate_ability() -> bool:
 	# side of the handover, and the provider's confirmation arrives through it
 	# without this file knowing a provider was involved.
 	var waiting: AbilityTaskWaitTargetData = wait_target_data()
-	await waiting.completed()
+	if waiting == null or not (await waiting.completed()):
+		return false
 	_land(waiting.target_data)
 	return true
 

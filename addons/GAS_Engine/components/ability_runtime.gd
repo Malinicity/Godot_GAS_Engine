@@ -340,8 +340,7 @@ func activation_error(spec: GameplayAbilitySpec) -> AbilityRuntime.ActivationErr
 	var instance: GameplayAbility = spec.per_actor_instance
 	if (
 		instance != null
-		and instance.is_active
-		and not spec.definition.retrigger_while_active
+		and (instance.is_lifecycle_busy() or (instance.is_active and not spec.definition.retrigger_while_active))
 	):
 		return ActivationError.ALREADY_ACTIVE
 	if query_matches_runtime(spec.definition.activation_blocked_query, tags):

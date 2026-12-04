@@ -270,6 +270,9 @@ var activation_id: int = 0
 
 ## Whether this activation has already paid. One activation charges once.
 var _committed: bool = false
+var _committing: bool = false
+var _starting: bool = false
+var _ending: bool = false
 
 var _reported_drift: bool = false
 
@@ -389,40 +392,60 @@ func get_ability_handle() -> GameplayAbilityHandle:
 
 
 #region Execution
-## Compat: blocks until this finishes, unlike AbilityRuntime.try_activate().
+## Legacy blocking activation. Never consume the result of a replacement run.
 func try_activate(context: GameplayEffectContext = null) -> bool:
-	if is_active or owner_asc == null:
+	if is_active or owner_asc == null or is_lifecycle_busy():
 		return false
 	if not owner_asc.can_activate_ability(self, true):
 		return false
-	_begin_runtime_activation(context)
-	if is_active:
+	_prepare_runtime_activation(context)
+	var started: int = activation_id
+	_execute_runtime_activation()
+	if is_activation_current(started):
 		await ability_ended
-	return _last_activation_succeeded
+	return activation_id == started and _last_activation_succeeded
 
 
-## Registers active state only. The lifecycle runtime must announce activation
-## before user code is allowed to finish/cancel/remove it.
-func _prepare_runtime_activation(context: GameplayEffectContext) -> void:
+func is_lifecycle_busy() -> bool:
+	return _starting or _ending or _committing
+
+
+func is_ending_activation() -> bool:
+	return _ending
+
+
+func is_activation_current(expected: int) -> bool:
+	return is_active and not _ending and activation_id == expected
+
+
+## Stamp identity and context before any tag or activation callback.
+func _prepare_runtime_activation(
+	context: GameplayEffectContext, activation: GameplayAbilityActivationContext = null
+) -> void:
+	if is_active or is_lifecycle_busy() or owner_asc == null:
+		return
+	_starting = true
+	activation_id = owner_asc.ability_runtime.lifecycle.next_activation_id()
+	_last_activation_succeeded = false
+	current_context = context
+	_activation_context = activation
 	is_active = true
 	if current_spec != null:
 		current_spec.active_count += 1
 		if current_spec.active_count == 1:
 			_set_activation_owned_tags(true)
-		owner_asc.ability_runtime.request_passive_reevaluation()
-	current_context = context
-	_cancel_conflicting_abilities()
+		if is_active and is_instance_valid(owner_asc):
+			owner_asc.ability_runtime.request_passive_reevaluation()
+	if is_active:
+		_cancel_conflicting_abilities()
+	_starting = false
 
 
-## Execute only while this activation is still alive. A listener of
-## ability_activated is allowed to cancel/remove it before this runs.
 func _execute_runtime_activation() -> void:
-	if not is_active:
-		return
-	_run_activation()
+	if is_active:
+		_run_activation()
 
 
-## Compatibility wrapper for old direct callers.
 func _begin_runtime_activation(context: GameplayEffectContext) -> void:
 	_prepare_runtime_activation(context)
 	_execute_runtime_activation()
@@ -441,38 +464,30 @@ func _ends_when_activation_returns() -> bool:
 
 
 func _run_activation() -> void:
-	# `await` hands a coroutine's value back untyped - a channelled ability
-	# crashed on resume with an Object where a bool belonged.
+	var started: int = activation_id
 	var outcome: Variant = await _activate_ability()
+	if not is_activation_current(started):
+		return
 	var success: bool = outcome is bool and outcome
 	_last_activation_succeeded = success
-
-	# Only close if the subclass hasn't already, so `ability_ended` fires once -
-	# and only if this ability ends when its activation function returns. One
-	# that waits on something and finishes later says so, and closing it here
-	# would end it before the thing it is waiting for ever happens.
-	if is_active and _ends_when_activation_returns():
+	if _ends_when_activation_returns():
 		end_ability(not success)
-		current_context = null
 
 
 ## Pay cost and start cooldowns as one transaction, called from
 ## `_activate_ability` once committed - all-or-nothing, no cues/events by
 ## contract, so a rollback leaves nothing observable.
-## What this ability's cost would be, and whether it can be paid right now.
-##
-## Asked without charging, so a caller can offer an ability greyed out rather
-## than let somebody press it and be refused. Resolving is not free, and what it
-## produces is carried out rather than recomputed: two resolutions of one cost
-## are two opinions about what an ability costs.
+## Resolve and validate the price before charging.
 func check_cost() -> AbilityCommitPreflight:
 	var preflight: AbilityCommitPreflight = AbilityCommitPreflight.new()
-	if owner_asc == null or current_spec == null:
+	if owner_asc == null or current_spec == null or current_spec.definition == null:
 		preflight.status = AbilityCommitPreflight.Status.INVALID_COST
 		return preflight
 
+	var caster: AbilitySystemComponent = owner_asc
+	var grant: GameplayAbilitySpec = current_spec
 	var resolved: GameplayResolvedCost = GameplayAbilityCostResolver.resolve(
-		current_spec.definition.costs, owner_asc, current_spec.level
+		grant.definition.costs, caster, grant.level
 	)
 	preflight.resolved_cost = resolved
 
@@ -492,20 +507,23 @@ func check_cost() -> AbilityCommitPreflight:
 	# anything is charged: an effect with executions, cues or a duration
 	# cannot be taken back, and a commit that cannot be taken back is not
 	# the thing this engine promised.
-	var authored: GameplayEffect = current_spec.definition.cost_effect
+	var authored: GameplayEffect = grant.definition.cost_effect
 	if authored != null and not AbilityCommitContract.is_reversible_charge(
-		authored, current_spec.level
+		authored, grant.level
 	):
 		preflight.status = AbilityCommitPreflight.Status.INVALID_COST
 		return preflight
 	# And every custom cost is asked, without being taken.
-	for custom: GameplayAbilityCustomCost in current_spec.definition.custom_costs:
+	for custom: GameplayAbilityCustomCost in grant.definition.custom_costs:
 		if custom == null:
 			preflight.status = AbilityCommitPreflight.Status.INVALID_COST
 			return preflight
 		var asked: GameplayAbilityCustomCostCheck = custom.check(
-			owner_asc, current_spec, current_spec.level
+			caster, grant, grant.level
 		)
+		if not is_instance_valid(caster) or owner_asc != caster or current_spec != grant:
+			preflight.status = AbilityCommitPreflight.Status.INVALID_COST
+			return preflight
 		if asked == null or not asked.can_pay:
 			preflight.refused_custom_cost = asked
 			preflight.status = AbilityCommitPreflight.Status.INSUFFICIENT_RESOURCES
@@ -516,14 +534,10 @@ func check_cost() -> AbilityCommitPreflight:
 	return preflight
 
 
-## Which cooldowns this ability would start, and whether one is already running.
-##
-## Both halves, because either alone lets an ability through that should not
-## be: a cooldown that cannot legally be applied is a definition mistake, and
-## one that is already running means somebody else got there first.
+## Validate the cooldown definitions and gate.
 func check_cooldown() -> AbilityCommitPreflight:
 	var preflight: AbilityCommitPreflight = AbilityCommitPreflight.new()
-	if owner_asc == null or current_spec == null:
+	if owner_asc == null or current_spec == null or current_spec.definition == null:
 		preflight.status = AbilityCommitPreflight.Status.INVALID_COOLDOWN
 		return preflight
 
@@ -560,10 +574,12 @@ func apply_cooldown(
 			)
 		result.applied_cooldowns.append(started)
 		result.transaction.applied_cooldowns.append(started)
+		if not result.transaction.is_current(self):
+			return _fail_commit(result, AbilityCommitResult.Status.ACTIVATION_CHANGED_DURING_COMMIT)
 	return true
 
 
-## Take the charge the preflight resolved, or undo the cooldowns already started.
+## Pay the latest preflight, journaling the actual attribute state.
 func apply_cost(preflight: AbilityCommitPreflight, result: AbilityCommitResult) -> bool:
 	# Nothing is taken while costs are ignored: not the resolved charge, not the
 	# authored effect, not a custom cost. The resolver has already answered
@@ -578,6 +594,7 @@ func apply_cost(preflight: AbilityCommitPreflight, result: AbilityCommitResult) 
 	if not _prepare_custom_costs(result):
 		return false
 
+	result.transaction.capture_attributes()
 	var charge: GameplayEffect = preflight.resolved_cost.absolute_effect
 	if charge != null:
 		var charged: ActiveGameplayEffect = owner_asc.apply_gameplay_effect(
@@ -586,7 +603,8 @@ func apply_cost(preflight: AbilityCommitPreflight, result: AbilityCommitResult) 
 		if charged == null:
 			return _fail_commit(result, AbilityCommitResult.Status.COST_APPLICATION_FAILED)
 		result.applied_cost = charged
-		result.transaction.charged(charge, 1.0)
+		if not result.transaction.is_current(self):
+			return _fail_commit(result, AbilityCommitResult.Status.ACTIVATION_CHANGED_DURING_COMMIT)
 
 	var authored: GameplayEffect = current_spec.definition.cost_effect
 	if authored != null:
@@ -595,16 +613,15 @@ func apply_cost(preflight: AbilityCommitPreflight, result: AbilityCommitResult) 
 		)
 		if applied == null:
 			return _fail_commit(result, AbilityCommitResult.Status.COST_APPLICATION_FAILED)
-		result.transaction.charged(authored, current_spec.level)
+		if not result.transaction.is_current(self):
+			return _fail_commit(result, AbilityCommitResult.Status.ACTIVATION_CHANGED_DURING_COMMIT)
 
-	if not result.transaction.commit_custom_costs():
+	if not result.transaction.commit_custom_costs(self):
 		return _fail_commit(result, AbilityCommitResult.Status.COST_APPLICATION_FAILED)
 	return true
 
 
-## Ask every custom cost to work out what it would take, before any of them
-## takes it. One that cannot be prepared refuses while nothing has been
-## touched, which is the cheapest possible failure.
+## Prepare every custom cost before taking any charge.
 func _prepare_custom_costs(result: AbilityCommitResult) -> bool:
 	for custom: GameplayAbilityCustomCost in current_spec.definition.custom_costs:
 		var prepared: GameplayAbilityPreparedCustomCost = custom.prepare(
@@ -613,6 +630,8 @@ func _prepare_custom_costs(result: AbilityCommitResult) -> bool:
 		if prepared == null:
 			return _fail_commit(result, AbilityCommitResult.Status.COST_APPLICATION_FAILED)
 		result.transaction.prepared(prepared)
+		if not result.transaction.is_current(self):
+			return _fail_commit(result, AbilityCommitResult.Status.ACTIVATION_CHANGED_DURING_COMMIT)
 	return true
 
 
@@ -623,33 +642,39 @@ func _prepare_custom_costs(result: AbilityCommitResult) -> bool:
 func _fail_commit(
 	result: AbilityCommitResult, why: AbilityCommitResult.Status
 ) -> bool:
-	_roll_back(result)
-	result.status = why
+	result.status = why if _roll_back(result) else AbilityCommitResult.Status.ROLLBACK_FAILED
 	return false
 
 
-## The whole price, or none of it.
-##
-## The only transactional coordinator: check, check again, pay, and undo what
-## was paid if the second half cannot be finished. Both checks run twice on
-## purpose - once to decide, and once immediately before the first write,
-## because starting a cooldown raises signals and a listener is entitled to move
-## the resources this was about to take.
+## The guarded coordinator owns the transaction through its final announcement.
 func commit_ability() -> AbilityCommitResult:
 	var result: AbilityCommitResult = AbilityCommitResult.new()
+	# Do not announce a nested refusal into the listener that caused it.
+	if _committing or _ending:
+		result.status = AbilityCommitResult.Status.ALREADY_COMMITTED
+		return result
+	_committing = true
+	var was_active: bool = is_active
+	result.transaction.begin(self)
 	_attempt_commit(result)
+	result.transaction.finish()
 	_announce_commit(result)
+	_committing = false
+	if was_active and not is_active and is_instance_valid(owner_asc):
+		owner_asc.ability_runtime.request_passive_reevaluation()
 	return result
 
 
-## The commit itself. Every way out only settles `result`, so the one
-## announcement in `commit_ability()` covers each refusal as well as the success.
+## Every exit settles the result; nested requests never enter here.
 func _attempt_commit(result: AbilityCommitResult) -> void:
 	if owner_asc == null:
 		result.status = AbilityCommitResult.Status.OWNER_MISSING
 		return
 	if _committed:
 		result.status = AbilityCommitResult.Status.ALREADY_COMMITTED
+		return
+	if current_spec == null or current_spec.definition == null:
+		result.status = AbilityCommitResult.Status.INVALID_COST_DEFINITION
 		return
 
 	# The snapshot froze this ability's authoring, so it is what can tell when
@@ -660,11 +685,17 @@ func _attempt_commit(result: AbilityCommitResult) -> void:
 
 	var cost: AbilityCommitPreflight = check_cost()
 	result.resolved_cost = cost.resolved_cost
+	if not result.transaction.is_current(self):
+		_fail_commit(result, AbilityCommitResult.Status.ACTIVATION_CHANGED_DURING_COMMIT)
+		return
 	if not cost.is_ok():
 		result.status = cost.as_commit_status()
 		return
 
 	var cooldown: AbilityCommitPreflight = check_cooldown()
+	if not result.transaction.is_current(self):
+		_fail_commit(result, AbilityCommitResult.Status.ACTIVATION_CHANGED_DURING_COMMIT)
+		return
 	if not cooldown.is_ok():
 		result.status = cooldown.as_commit_status()
 		return
@@ -676,40 +707,38 @@ func _attempt_commit(result: AbilityCommitResult) -> void:
 	# started raised signals, and a listener is allowed to have spent the
 	# resources this is about to take.
 	var again: AbilityCommitPreflight = check_cost()
+	if not result.transaction.is_current(self):
+		_fail_commit(result, AbilityCommitResult.Status.ACTIVATION_CHANGED_DURING_COMMIT)
+		return
+	result.resolved_cost = again.resolved_cost
 	if not again.is_ok():
-		_roll_back(result)
-		result.status = AbilityCommitResult.Status.RESOURCES_CHANGED_DURING_COMMIT
+		_fail_commit(result, AbilityCommitResult.Status.RESOURCES_CHANGED_DURING_COMMIT)
 		return
 
 	if not apply_cost(again, result):
 		return
 
+	if not result.transaction.is_current(self):
+		_fail_commit(result, AbilityCommitResult.Status.ACTIVATION_CHANGED_DURING_COMMIT)
+		return
 	_committed = true
 	result.status = AbilityCommitResult.Status.SUCCESS
 
 
-## Say what a commit did, whichever way it went.
-##
-## Every attempt passes through here, so a listener hears about the commits
-## that were refused as well - which are the ones somebody is debugging. Only a
-## missing owner goes unsaid: there is no component to say it on.
+## Notify the owning grant of a completed commit attempt.
 func _announce_commit(result: AbilityCommitResult) -> void:
 	if owner_asc == null or current_spec == null:
 		return
 	owner_asc.ability_committed.emit(current_spec.handle, result)
 
 
-## Undo cooldowns a failed commit already started; emptied too, so the result reports nothing applied.
-## Put back everything this commit took, in the order that makes putting it
-## back mean anything.
-##
-## Delegated to the transaction, which is the thing that knows what was taken:
-## a rollback written here would have to be kept in step with every route a
-## cost can arrive by, and there are three of those now.
-func _roll_back(result: AbilityCommitResult) -> void:
-	result.transaction.undo(owner_asc)
+## Restore recorded values instead of applying a second gameplay effect.
+func _roll_back(result: AbilityCommitResult) -> bool:
+	if not result.transaction.undo():
+		return false
 	result.applied_cooldowns.clear()
 	result.applied_cost = null
+	return true
 
 
 ## Override this. The default succeeds immediately.
@@ -743,9 +772,12 @@ func end_ability(
 	was_cancelled: bool = false,
 	reason: GameplayAbilityTask.CancelReason = GameplayAbilityTask.CancelReason.ABILITY_ENDED
 ) -> void:
-	if not is_active:
+	if not is_active or _ending:
 		return
+	_ending = true
 	is_active = false
+	_last_activation_succeeded = not was_cancelled
+	_committed = false
 	# Before anything else that ends: a provider still previewing is a preview on
 	# screen for an ability that is over, and whoever is waiting on it is waiting
 	# for an answer nobody will give.
@@ -760,12 +792,14 @@ func end_ability(
 			_set_activation_owned_tags(false)
 	if owner_asc != null:
 		owner_asc.cancel_ability_tasks(self, reason)
-		owner_asc.ability_runtime.request_passive_reevaluation()
-		if current_spec != null:
+		if current_spec != null and is_instance_valid(owner_asc):
 			owner_asc.ability_runtime_ended.emit(current_spec.handle, self, was_cancelled, reason)
-	# The one place a commit is forgotten - two owners for one transition otherwise.
-	_committed = false
+	current_context = null
+	_activation_context = null
 	ability_ended.emit(was_cancelled)
+	_ending = false
+	if is_instance_valid(owner_asc):
+		owner_asc.ability_runtime.request_passive_reevaluation()
 
 
 ## See AbilityTagSemanticsRuntime.set_activation_owned_tags.

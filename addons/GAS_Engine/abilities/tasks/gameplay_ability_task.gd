@@ -57,6 +57,9 @@ var owner_ability: GameplayAbility = null
 var instance_name: StringName = &""
 
 var state: GameplayAbilityTask.State = State.CREATED
+var cancel_reason: GameplayAbilityTask.CancelReason = CancelReason.NONE
+var _activation: int = 0
+var _scoped: bool = false
 
 
 ## What this task is actually waiting for - a tag, an attribute, a handle -
@@ -73,6 +76,8 @@ func debug_description() -> String:
 func start() -> void:
 	if state != State.CREATED:
 		return
+	_scoped = is_instance_valid(owner_ability) and owner_ability.is_active
+	_activation = owner_ability.activation_id if _scoped else 0
 	state = State.RUNNING
 	_on_start()
 
@@ -93,6 +98,7 @@ func cancel(reason: GameplayAbilityTask.CancelReason) -> void:
 	if state != State.CREATED and state != State.RUNNING:
 		return
 	state = State.CANCELLED
+	cancel_reason = reason
 	_on_finish()
 	finished.emit(self, false, reason)
 
@@ -113,10 +119,17 @@ func is_finished() -> bool:
 ## This is the same wait without the trap, and it keeps the promise this class
 ## opens with: a caller is woken up however the task ended, including when it
 ## ended before the caller could ask.
-func completed() -> void:
-	if is_finished():
-		return
-	await finished
+func completed() -> bool:
+	if not is_finished():
+		await finished
+	return succeeded_for_activation()
+
+
+## Also reject a successful result whose activation ended before consumption.
+func succeeded_for_activation() -> bool:
+	return state == State.SUCCEEDED and (not _scoped or (
+		is_instance_valid(owner_ability) and owner_ability.is_activation_current(_activation)
+	))
 #endregion
 
 

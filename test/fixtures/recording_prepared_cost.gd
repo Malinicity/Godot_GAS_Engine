@@ -16,5 +16,6 @@ func commit() -> bool:
 	return succeeds
 
 
-func rollback() -> void:
+func rollback() -> bool:
 	RecordingCustomCost.said("rollback", label)
+	return true

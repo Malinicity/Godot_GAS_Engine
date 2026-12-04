@@ -25,6 +25,7 @@ func commit() -> bool:
 
 
 ## Put back exactly what commit() took. Called only on a prepared cost whose
-## commit() answered true, and never twice.
-func rollback() -> void:
-	pass
+## commit() answered true, and never twice. Return true only after restoring
+## the external state; false becomes ROLLBACK_FAILED.
+func rollback() -> bool:
+	return false

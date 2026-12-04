@@ -191,3 +191,17 @@ func test_custom_costs_are_not_predicted_without_an_explicit_prediction_kind() -
 		"nothing is promised about an inventory across a wire"
 	)
 #endregion
+
+
+func test_failed_custom_cost_restores_the_actual_clamped_charge() -> void:
+	fixture.set_base(HEALTH, 5.0)
+	var failing: RecordingCustomCost = _cost(&"unpaid")
+	failing.commits = false
+	var ability: ProbeAbility = _granted(func(probe: ProbeAbility) -> void:
+		probe.cost_effect = _reversible_charge(10.0)
+		probe.custom_costs = [failing] as Array[GameplayAbilityCustomCost]
+	)
+	var result: AbilityCommitResult = _commit(ability)
+	assert_eq(result.status, AbilityCommitResult.Status.COST_APPLICATION_FAILED)
+	assert_eq(fixture.base_of(HEALTH), 5.0)
+	assert_eq(fixture.current_of(HEALTH), 5.0)

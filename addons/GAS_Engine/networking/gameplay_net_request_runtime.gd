@@ -203,19 +203,56 @@ func honour_target_data(message: GameplayNetMessage, apply: bool = true) -> bool
 	return true
 
 
-## An event a client sent, in the one shape events cross a wire in.
-##
-## `apply` false decodes and stops there - R7-01 - so a batch can ask whether
-## this member would be honoured without sending it anywhere.
-func honour_event(message: GameplayNetMessage, apply: bool = true) -> bool:
-	var event: GameplayEventData = GameplayEventTranslator.from_wire(message.event, net.registry)
-	if event == null:
-		if apply:
-			net._refuse(message, GameplayNetworkRuntime.REASON_INCOMPLETE)
+## Server-owned allowlist. A client may request a named self-event; it
+## cannot author damage, source tags, target tags or arbitrary objects.
+var _remote_events: Dictionary[StringName, float] = {}
+
+
+func allow_remote_event(tag: StringName, magnitude: float = 0.0) -> bool:
+	if tag == &"" or not is_finite(magnitude):
 		return false
-	if apply:
-		net.registry.asc_for(message.entity).send_gameplay_event(event)
+	_remote_events[tag] = magnitude
 	return true
+
+
+func disallow_remote_event(tag: StringName) -> void:
+	_remote_events.erase(tag)
+
+
+func honour_event(message: GameplayNetMessage, apply: bool = true) -> bool:
+	var asc: AbilitySystemComponent = net.registry.asc_for(message.entity)
+	var wire: GameplayEventWire = message.event
+	if asc == null or wire == null or not _remote_events.has(wire.event_tag):
+		return _refuse_event(message, apply)
+	if not _self_or_unspecified(wire.instigator, message.entity):
+		return _refuse_event(message, apply)
+	if not _self_or_unspecified(wire.target, message.entity):
+		return _refuse_event(message, apply)
+	if wire.optional_definition != null or wire.optional_definition2 != null:
+		return _refuse_event(message, apply)
+	if not is_finite(wire.magnitude):
+		return _refuse_event(message, apply)
+	if not apply:
+		return true
+	var event: GameplayEventData = GameplayEventData.new()
+	event.event_tag = wire.event_tag
+	event.instigator = asc.get_effect_target()
+	event.target = event.instigator
+	event.instigator_tags = asc.tags.active_tags()
+	event.target_tags = event.instigator_tags.duplicate()
+	event.magnitude = _remote_events[wire.event_tag]
+	asc.send_gameplay_event(event)
+	return true
+
+
+static func _self_or_unspecified(claimed: GameplayNetEntityId, entity: GameplayNetEntityId) -> bool:
+	return claimed == null or claimed.same_as(entity)
+
+
+func _refuse_event(message: GameplayNetMessage, apply: bool) -> bool:
+	if apply:
+		net._refuse(message, GameplayNetworkRuntime.REASON_POLICY)
+	return false
 
 
 ## Resolve the exact granted scene and slot, never dispatch globally by

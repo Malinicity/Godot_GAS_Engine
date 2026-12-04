@@ -1,0 +1,6 @@
+# Runtime lifecycle and remote-event contracts
+
+- A task is registered once, in CREATED state. `await task.completed()` returns a bool, including when the task already finished; false means cancellation or an expired activation. `cancel_reason` persists. Always branch before continuing gameplay.
+- Capture `activation_id` before any arbitrary await and use `is_activation_current(id)` before resuming writes, cues or commits. Godot cannot forcibly cancel user-authored raw signal awaits. The framework ignores stale activation returns and protects start/end/commit transitions.
+- The authority rejects remote gameplay events by default. Explicitly opt in with `network.requests.allow_remote_event(tag, magnitude)`. The approved tag is exact, the magnitude is chosen by the authority, and both source and target are reconstructed from the addressed entity with server-owned tags. Foreign identities and optional objects are refused. Use separately validated game-specific commands for cross-entity actions. Remove permission with `disallow_remote_event(tag)`. Local ASC gameplay events are unaffected.
+- Custom cost compensation now returns bool. This is an intentional API change. A failed rollback is reported, never silently presented as a clean refusal.

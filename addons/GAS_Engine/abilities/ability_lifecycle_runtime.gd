@@ -20,6 +20,11 @@ var ability_runtime: AbilityRuntime = null
 var _activations: int = 0
 
 
+func next_activation_id() -> int:
+	_activations += 1
+	return _activations
+
+
 #region Canonical activation
 ## Resolve, gate, instantiate and start - returns the moment activation
 ## begins, never waiting for `_activate_ability()` to finish. A channelled
@@ -91,6 +96,13 @@ func try_activate_with(
 		and spec.definition.retrigger_while_active
 	):
 		running.end_ability(false)
+		# End listeners may revoke the grant or start a different run.
+		if ability_runtime.get_spec(handle) != spec or spec.pending_remove:
+			result.status = GameplayAbilityActivationResult.Status.SPEC_NOT_FOUND
+			return result
+		if not is_instance_valid(running) or running.is_active or running.is_lifecycle_busy():
+			result.status = GameplayAbilityActivationResult.Status.ALREADY_ACTIVE
+			return result
 
 	var instance: GameplayAbility = ability_runtime.instancing.instance_for_activation(spec)
 	if instance == null:
@@ -99,19 +111,17 @@ func try_activate_with(
 		return result
 
 	result.instance = instance
-	instance._prepare_runtime_activation(context)
-	instance._activation_context = activation
-	_activations += 1
-	instance.activation_id = _activations
+	instance._prepare_runtime_activation(context, activation)
+	var started: int = instance.activation_id
 
 	result.status = GameplayAbilityActivationResult.Status.SUCCESS
 	spec.last_activation_result = result
 
-	if ability_runtime.owner_asc != null:
+	if ability_runtime.owner_asc != null and instance.is_activation_current(started):
 		ability_runtime.owner_asc.ability_activated.emit(handle, instance)
 
 	# The activation callback may have cancelled or removed the instance.
-	if is_instance_valid(instance) and instance.is_active:
+	if is_instance_valid(instance) and instance.is_activation_current(started):
 		instance._execute_runtime_activation()
 
 	return result

@@ -66,7 +66,8 @@ static func _is_add_only_non_positive(effect: GameplayEffect, level: float) -> b
 		var scalable: GameplayScalableMagnitude = modifier.magnitude as GameplayScalableMagnitude
 		if scalable == null or scalable.value == null:
 			return false
-		if scalable.value.evaluate(level) > 0.0:
+		var amount: float = scalable.value.evaluate(level)
+		if not is_finite(amount) or amount > 0.0:
 			return false
 	return true
 #endregion

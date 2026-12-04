@@ -24,15 +24,17 @@ var _tasks: Array[GameplayAbilityTask] = []
 ## reverse order would leave it in the list forever, because the finish would
 ## have happened before anyone was listening.
 func register(task: GameplayAbilityTask) -> GameplayAbilityTask:
-	if task == null:
+	if task == null or task.state != GameplayAbilityTask.State.CREATED or _tasks.has(task):
 		return null
-	if task.owner_ability == null:
+	if not is_instance_valid(task.owner_ability):
 		push_error("GAS_Engine: an ability task must name the ability that owns it.")
 		return null
 	if task.owner_ability.owner_asc != owner_asc:
 		push_error("GAS_Engine: an ability task cannot run on an ASC that does not own its ability.")
 		return null
 
+	if task.owner_ability.is_ending_activation():
+		return null
 	_tasks.append(task)
 	task.finished.connect(_on_task_finished)
 	task.start()
