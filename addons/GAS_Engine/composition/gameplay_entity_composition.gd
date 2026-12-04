@@ -17,6 +17,7 @@ var actor_info: GameplayAbilityActorInfo = GameplayAbilityActorInfo.new()
 
 var debug_channel: GasDebugChannel = GasDebugChannel.new()
 var _command_target: GodotAbilityCommandTarget = GodotAbilityCommandTarget.new()
+var _event_delivery: GodotGameplayEventDelivery = GodotGameplayEventDelivery.new()
 var _wired: bool = false
 var _disposed: bool = false
 var _resetting: bool = false
@@ -66,8 +67,8 @@ func _wire(owner: AbilitySystemComponent) -> void:
 	ability_runtime.cooldowns.ability_runtime = ability_runtime
 	ability_runtime.queries.ability_runtime = ability_runtime
 
-	events.owner_asc = owner
-	events.ability_runtime = ability_runtime
+	_event_delivery.bind(owner)
+	events.delivery = _event_delivery
 
 
 func advance_time(delta: float) -> void:
@@ -124,8 +125,8 @@ func dispose(owner: AbilitySystemComponent) -> void:
 
 	scheduler.effects = null
 
-	events.owner_asc = null
-	events.ability_runtime = null
+	_event_delivery.bind(null)
+	events.delivery = null
 
 	ability_runtime.dispose()
 	effects.dispose()

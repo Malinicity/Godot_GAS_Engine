@@ -4,7 +4,14 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayTagRuntime extends RefCounted
 
-enum Change { NONE, ADDED, INCREMENTED, DECREMENTED, REMOVED }
+## Preserve the public enum and take each value from the canonical domain.
+enum Change {
+	NONE = GameplayTagState.Change.NONE,
+	ADDED = GameplayTagState.Change.ADDED,
+	INCREMENTED = GameplayTagState.Change.INCREMENTED,
+	DECREMENTED = GameplayTagState.Change.DECREMENTED,
+	REMOVED = GameplayTagState.Change.REMOVED,
+}
 
 const SEPARATOR: String = GameplayTagFamily.SEPARATOR
 var _state: GameplayTagState = GameplayTagState.new()
@@ -14,32 +21,18 @@ static func _current(tag: StringName) -> StringName:
 	return GameplayTagRedirects.resolve(tag)
 
 
-static func _change(value: GameplayTagState.Change) -> GameplayTagRuntime.Change:
-	match value:
-		GameplayTagState.Change.ADDED:
-			return Change.ADDED
-		GameplayTagState.Change.INCREMENTED:
-			return Change.INCREMENTED
-		GameplayTagState.Change.DECREMENTED:
-			return Change.DECREMENTED
-		GameplayTagState.Change.REMOVED:
-			return Change.REMOVED
-		_:
-			return Change.NONE
-
-
 func add(tag: StringName) -> GameplayTagRuntime.Change:
 	if tag == &"":
 		return Change.NONE
-	return _change(_state.add(_current(tag)))
+	return int(_state.add(_current(tag))) as GameplayTagRuntime.Change
 
 
 func remove(tag: StringName) -> GameplayTagRuntime.Change:
-	return _change(_state.remove(_current(tag)))
+	return int(_state.remove(_current(tag))) as GameplayTagRuntime.Change
 
 
 func clear(tag: StringName) -> GameplayTagRuntime.Change:
-	return _change(_state.clear(_current(tag)))
+	return int(_state.clear(_current(tag))) as GameplayTagRuntime.Change
 
 
 func clear_all() -> void:

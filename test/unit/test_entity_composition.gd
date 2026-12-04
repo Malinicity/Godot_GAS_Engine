@@ -96,7 +96,9 @@ func test_composition_has_stable_entity_local_runtime_identity() -> void:
 	assert_same(asc.effects.attributes, asc.attributes)
 	assert_same(asc.effects.tags, asc.tags)
 	assert_same(asc.scheduler.effects, asc.effects)
-	assert_same(asc.events.ability_runtime, asc.ability_runtime)
+	var delivery: GameplayEventDispatchPort = asc.events.delivery
+	assert_true(delivery.is_available())
+	assert_ne(delivery, second.asc.events.delivery)
 	var tags: GameplayTagRuntime = asc.tags
 	asc.add_tag(&"State.First")
 	asc.cleanup()
@@ -106,7 +108,8 @@ func test_composition_has_stable_entity_local_runtime_identity() -> void:
 	asc.dispose()
 	assert_null(asc.scheduler.effects)
 	assert_null(asc.effects.owner_asc)
-	assert_null(asc.events.owner_asc)
+	assert_null(asc.events.delivery)
+	assert_false(delivery.is_available())
 	assert_null(asc.ability_runtime.instancing.ability_runtime)
 
 
@@ -122,7 +125,81 @@ func test_terminal_request_from_reset_callback_finishes_after_reset() -> void:
 	asc.active_effect_removed.connect(func(_removed: ActiveGameplayEffect) -> void: asc.dispose())
 	asc.cleanup()
 	assert_null(asc.scheduler.effects)
-	assert_null(asc.events.ability_runtime)
+	assert_null(asc.events.delivery)
 	assert_true(asc.get_active_effects().is_empty())
 	var refused: GameplayAbilityCommandQueue.Receipt = asc.command_queue.enqueue_self_event(&"Event.Closed")
 	assert_eq(refused.status, GameplayAbilityCommandQueue.Status.CLOSED)
+
+
+class RecordingEventDelivery extends GameplayEventDispatchPort:
+	var available: bool = true
+	var close_on_publish: bool = false
+	var steps: Array[StringName] = []
+	var activated: Array[int] = []
+
+	func is_available() -> bool:
+		return available
+
+	func capture_missing_tags(event: GameplayEventData) -> void:
+		steps.append(&"capture")
+		event.instigator_tags = [&"Actor.Probe"]
+
+	func publish(_event: GameplayEventData) -> void:
+		steps.append(&"publish")
+		if close_on_publish:
+			available = false
+
+	func accepts(spec: GameplayAbilitySpec, _event: GameplayEventData) -> bool:
+		steps.append(&"accept")
+		return spec.handle.id != 2
+
+	func activate(handle: GameplayAbilityHandle, _event: GameplayEventData) -> void:
+		steps.append(&"activate")
+		activated.append(handle.id)
+
+
+static func _event_listener(id: int, tag: StringName) -> GameplayAbilitySpec:
+	var spec: GameplayAbilitySpec = GameplayAbilitySpec.new()
+	spec.definition = GameplayAbilityDefinitionSnapshot.new()
+	spec.definition.activation_policy = GameplayAbility.ActivationPolicy.ON_GAMEPLAY_EVENT
+	spec.definition.gameplay_event_triggers = [GameplayAbilityEventTrigger.for_tag(tag)]
+	spec.handle = GameplayAbilityHandle.new()
+	spec.handle.owner_instance_id = 1
+	spec.handle.id = id
+	return spec
+
+
+func test_event_dispatch_uses_a_typed_port_in_publication_order() -> void:
+	var delivery: RecordingEventDelivery = RecordingEventDelivery.new()
+	var event: GameplayEventData = GameplayEventData.new()
+	event.event_tag = &"Event.Hit.Critical"
+	var specs: Array[GameplayAbilitySpec] = [
+		_event_listener(1, &"Event.Hit"),
+		_event_listener(2, &"Event.Hit.Critical"),
+		_event_listener(3, &"Event.Heal"),
+	]
+	GameplayEventDispatcher.dispatch(event, specs, delivery)
+	assert_eq(delivery.steps, [&"capture", &"publish", &"accept", &"activate", &"accept"] as Array[StringName])
+	assert_eq(delivery.activated, [1] as Array[int])
+	assert_eq(event.instigator_tags, [&"Actor.Probe"] as Array[StringName])
+
+
+func test_event_dispatch_stops_if_the_port_is_retired_by_publication() -> void:
+	var delivery: RecordingEventDelivery = RecordingEventDelivery.new()
+	delivery.close_on_publish = true
+	var event: GameplayEventData = GameplayEventData.new()
+	event.event_tag = &"Event.Close"
+	GameplayEventDispatcher.dispatch(event, [_event_listener(1, event.event_tag)], delivery)
+	assert_eq(delivery.steps, [&"capture", &"publish"] as Array[StringName])
+	assert_true(delivery.activated.is_empty())
+
+
+func test_legacy_tag_mutations_share_the_canonical_enum_values() -> void:
+	var runtime: GameplayTagRuntime = GameplayTagRuntime.new()
+	var tag: StringName = &"State.EnumContract"
+	assert_eq(runtime.remove(tag), GameplayTagRuntime.Change.NONE)
+	assert_eq(runtime.add(tag), GameplayTagState.Change.ADDED)
+	assert_eq(runtime.add(tag), GameplayTagState.Change.INCREMENTED)
+	assert_eq(runtime.remove(tag), GameplayTagState.Change.DECREMENTED)
+	assert_eq(runtime.clear(tag), GameplayTagState.Change.REMOVED)
+	assert_eq(runtime.count_exact(tag), 0)
