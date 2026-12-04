@@ -84,7 +84,7 @@ func _advance_one(active: ActiveGameplayEffect, delta: float) -> void:
 	# only long enough to pay that already-created debt. Later updates pass a
 	# zero tick horizon, so no post-expiry tick can be invented.
 	if active.time_remaining <= 0.0 and backlog <= 0:
-		commands.expire(active)
+		commands.expire(active.handle)
 
 
 ## Run the ticks this effect owes, up to the per-update cap. Returns only debt
@@ -115,7 +115,7 @@ func _pay_ticks(active: ActiveGameplayEffect, delta: float) -> int:
 			_skip_ticks_while_inhibited(active, owed - paid)
 			return 0
 
-		commands.tick(active)
+		commands.tick(active.handle)
 
 		# The callback may remove/inhibit this effect.
 		if not _contains(active):
@@ -192,7 +192,7 @@ func _advance_one_turn(active: ActiveGameplayEffect) -> void:
 
 	# tick_on_turn_start=true means before consuming the turn.
 	if active.is_periodic() and effect.tick_on_turn_start and not active.inhibited:
-		commands.tick(active)
+		commands.tick(active.handle)
 		if not _contains(active):
 			return
 		active.consume_ticks(1)
@@ -204,13 +204,13 @@ func _advance_one_turn(active: ActiveGameplayEffect) -> void:
 
 	# tick_on_turn_start=false is explicitly the end-of-turn tick.
 	if active.is_periodic() and not effect.tick_on_turn_start and not active.inhibited:
-		commands.tick(active)
+		commands.tick(active.handle)
 		if not _contains(active):
 			return
 		active.consume_ticks(1)
 
 	if active.spec.remaining_turns <= 0:
-		commands.expire(active)
+		commands.expire(active.handle)
 #endregion
 
 

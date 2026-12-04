@@ -47,19 +47,20 @@ func get_ability_cooldown_state(
 	if spec == null or held == null:
 		return state
 
+	var timing_views: Array[GameplayEffectTimingState] = ActiveGameplayEffect.timing_views(active_effects)
 	for tag: StringName in get_cooldown_tags(spec):
 		# A tag shared between two of its cooldowns is one wait, not two.
 		if state.tags.has(tag):
 			continue
 		state.tags.append(tag)
 
-		var seconds: float = GameplayEffectTimingQueries.tag_duration_remaining(tag, active_effects)
+		var seconds: float = GameplayEffectTimingQueries.tag_duration_remaining(tag, timing_views)
 		if is_inf(seconds):
 			state.infinite = true
 		elif seconds > state.seconds_remaining:
 			state.seconds_remaining = seconds
 
-		var turns: int = GameplayEffectTimingQueries.tag_turns_remaining(tag, active_effects)
+		var turns: int = GameplayEffectTimingQueries.tag_turns_remaining(tag, timing_views)
 		if turns > state.turns_remaining:
 			state.turns_remaining = turns
 

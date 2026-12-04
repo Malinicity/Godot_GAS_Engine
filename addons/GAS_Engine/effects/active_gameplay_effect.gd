@@ -17,25 +17,25 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 
 @icon("res://addons/GAS_Engine/icons/gas_engine_asc.svg")
-class_name ActiveGameplayEffect extends RefCounted
+class_name ActiveGameplayEffect extends GameplayEffectTimingState
 
 ## Why an active effect stopped being active. Natural (the clock ran out on
 ## its own) fires on_natural_expiration; every other gameplay-caused removal
 ## is premature and fires on_premature_removal; both fire on_any_removal.
 ## ASC_CLEANUP fires neither - see GameplayEffectAdditionalEffectsComponent.
 enum RemovalReason {
-	NATURAL_EXPIRATION,
-	EXPLICIT,
-	CLEANSE,
-	SOURCE_REMOVED,
-	STACK_OVERFLOW,
-	ASC_CLEANUP,
+	NATURAL_EXPIRATION = GameplayEffectRemovalReason.Code.NATURAL_EXPIRATION,
+	EXPLICIT = GameplayEffectRemovalReason.Code.EXPLICIT,
+	CLEANSE = GameplayEffectRemovalReason.Code.CLEANSE,
+	SOURCE_REMOVED = GameplayEffectRemovalReason.Code.SOURCE_REMOVED,
+	STACK_OVERFLOW = GameplayEffectRemovalReason.Code.STACK_OVERFLOW,
+	ASC_CLEANUP = GameplayEffectRemovalReason.Code.ASC_CLEANUP,
 	## An invariant violation, not a gameplay branch: GameplayEffectGrant-
 	## AbilitiesComponent's post-commit finalization failed after its own
 	## prepare already validated everything. Fires no chain, same as
 	## ASC_CLEANUP - this is the runtime unwinding its own failure, not
 	## something gameplay decided.
-	GRANT_FINALIZATION_FAILED,
+	GRANT_FINALIZATION_FAILED = GameplayEffectRemovalReason.Code.GRANT_FINALIZATION_FAILED,
 }
 
 ## This application's own spec. Never shared with another target.
@@ -59,10 +59,6 @@ var stack_count: int = 1
 ## effects, which mutate the base instead.
 var contributed_modifiers: Array[AttributeModifierContribution] = []
 
-## The logical receipt of tags this effect grants - kept even while
-## inhibited. Whether it is actually applied to the tag runtime right now is
-## `state_attached`, owned by GameplayEffectInhibitionRuntime alone.
-var granted_tags: Array[StringName] = []
 
 ## False while an ongoing-requirement failure has detached this effect's
 ## contributions/tags without removing it. It stays registered in `_active`,
@@ -70,11 +66,6 @@ var granted_tags: Array[StringName] = []
 ## again - see GameplayEffectInhibitionRuntime.
 var inhibited: bool = false
 
-## Whether `granted_tags`/`contributed_modifiers` are currently applied to
-## the tag runtime/aggregator. False exactly when `inhibited` is true, plus
-## the brief window during removal after they have been dropped but before
-## the receipt itself is cleared.
-var state_attached: bool = true
 
 ## Prepared state for each of this application's components, indexed the
 ## same as spec.effect_def.components - null where a component prepared
@@ -92,8 +83,6 @@ var granted_ability_handles: Array[GameplayAbilityHandle] = []
 ## pool each other's handle.
 var persistent_cue_handles: Array[GameplayCueHandle] = []
 
-## Seconds left, for a DURATION effect.
-var time_remaining: float = 0.0
 
 ## Seconds this effect has been active. The periodic clock reads this rather
 ## than a countdown, so ticks cannot drift.
@@ -210,3 +199,20 @@ func clear_removal_receipts() -> void:
 	granted_tags.clear()
 	component_states.clear()
 	contributed_modifiers.clear()
+
+
+func duration_policy() -> GameplayEffectTimingState.Policy:
+	var definition: GameplayEffect = get_effect_def()
+	if definition == null:
+		return GameplayEffectTimingState.Policy.INSTANT
+	return int(definition.policy) as GameplayEffectTimingState.Policy
+
+
+func turns_remaining() -> int:
+	return spec.remaining_turns if spec != null else 0
+
+
+static func timing_views(active_effects: Array[ActiveGameplayEffect]) -> Array[GameplayEffectTimingState]:
+	var views: Array[GameplayEffectTimingState] = []
+	views.assign(active_effects)
+	return views

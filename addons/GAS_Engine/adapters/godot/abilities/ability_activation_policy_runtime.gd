@@ -106,7 +106,7 @@ func unbind() -> void:
 func _on_tag_added(tag: StringName) -> void:
 	if is_suspended() or registry == null or lifecycle == null:
 		return
-	for spec: GameplayAbilitySpec in registry.snapshot():
+	for spec: GameplayAbilitySpec in GameplayAbilitySpec.snapshot_from(registry):
 		if _declares_trigger(spec, GameplayAbilityEventTrigger.Source.OWNED_TAG_ADDED, tag):
 			_wake(spec)
 	_drain()
@@ -118,7 +118,7 @@ func _on_tag_added(tag: StringName) -> void:
 func _on_tag_presence_changed(tag: StringName, present: bool) -> void:
 	if is_suspended() or registry == null or lifecycle == null:
 		return
-	for spec: GameplayAbilitySpec in registry.snapshot():
+	for spec: GameplayAbilitySpec in GameplayAbilitySpec.snapshot_from(registry):
 		if not _declares_trigger(
 			spec, GameplayAbilityEventTrigger.Source.OWNED_TAG_PRESENT, tag
 		):
@@ -280,7 +280,7 @@ func reevaluate() -> void:
 
 
 func _reevaluate_one_pass() -> void:
-	for spec: GameplayAbilitySpec in registry.snapshot():
+	for spec: GameplayAbilitySpec in GameplayAbilitySpec.snapshot_from(registry):
 		if spec.definition == null or spec.definition.activation_policy != GameplayAbility.ActivationPolicy.PASSIVE:
 			continue
 		_reevaluate_one_spec(spec)

@@ -15,20 +15,26 @@ func _target() -> GameplayEffectRuntime:
 
 
 func remove_effect(
-	active: ActiveGameplayEffect, reason: ActiveGameplayEffect.RemovalReason = ActiveGameplayEffect.RemovalReason.EXPLICIT
+	handle: GameplayEffectHandle, reason: GameplayEffectRemovalReason.Code = GameplayEffectRemovalReason.Code.EXPLICIT
 ) -> void:
 	var runtime: GameplayEffectRuntime = _target()
 	if runtime != null:
-		runtime.remove(active, reason)
+		var active: ActiveGameplayEffect = runtime.handles.resolve(handle)
+		if active != null:
+			runtime.remove(active, int(reason) as ActiveGameplayEffect.RemovalReason)
 
 
-func tick(active: ActiveGameplayEffect) -> void:
+func tick(handle: GameplayEffectHandle) -> void:
 	var runtime: GameplayEffectRuntime = _target()
 	if runtime != null:
-		runtime.run_periodic_tick(active)
+		var active: ActiveGameplayEffect = runtime.handles.resolve(handle)
+		if active != null:
+			runtime.run_periodic_tick(active)
 
 
-func expire(active: ActiveGameplayEffect) -> void:
+func expire(handle: GameplayEffectHandle) -> void:
 	var runtime: GameplayEffectRuntime = _target()
 	if runtime != null:
-		runtime.expire(active)
+		var active: ActiveGameplayEffect = runtime.handles.resolve(handle)
+		if active != null:
+			runtime.expire(active)

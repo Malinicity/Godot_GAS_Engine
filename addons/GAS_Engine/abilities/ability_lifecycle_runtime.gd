@@ -104,7 +104,7 @@ func try_activate_with(
 	)
 	var result: GameplayAbilityActivationResult = GameplayAbilityActivationResult.new()
 	result.handle = handle
-	var spec: GameplayAbilitySpec = registry.resolve(handle) if registry != null else null
+	var spec: GameplayAbilitySpec = registry.resolve(handle) as GameplayAbilitySpec if registry != null else null
 	if spec == null:
 		result.status = GameplayAbilityActivationResult.Status.SPEC_NOT_FOUND
 		result.capture_receipt()

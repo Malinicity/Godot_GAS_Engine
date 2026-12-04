@@ -408,3 +408,28 @@ class HexagonalBoundaryTests(unittest.TestCase):
         self.assertIn("var session: DispatchSession = DispatchSession.new()", adapter)
         self.assertIn("session.specs.assign(specs)", adapter)
         self.assertIn("_selected[handle] = spec", adapter)
+
+
+    def test_semantic_grants_timing_and_lifecycle_have_no_native_route(self) -> None:
+        from hexagonal_dependency_report import graph_of, native_path
+        graph = graph_of(ADDON)
+        for path in (
+            "domain/abilities/gameplay_ability_grant_state.gd",
+            "application/abilities/gameplay_ability_grant_registry.gd",
+            "domain/effects/gameplay_effect_timing_state.gd",
+            "application/effects/gameplay_effect_timing_queries.gd",
+            "application/ports/gameplay_effect_lifecycle_port.gd",
+        ):
+            with self.subTest(script=path):
+                self.assertIn(path, graph)
+                self.assertEqual(native_path(graph, path), [], path)
+
+    def test_native_grants_and_effects_inherit_single_semantic_state(self) -> None:
+        spec = (ADDON / "abilities/gameplay_ability_spec.gd").read_text(encoding="utf-8")
+        active = (ADDON / "effects/active_gameplay_effect.gd").read_text(encoding="utf-8")
+        self.assertIn("extends GameplayAbilityGrantState", spec)
+        self.assertIn("extends GameplayEffectTimingState", active)
+        self.assertNotRegex(mask_source(spec), r"\bvar\s+(?:active_count|input_id|pending_remove|handle)\s*:")
+        self.assertNotRegex(mask_source(active), r"\bvar\s+(?:time_remaining|state_attached|granted_tags)\s*:")
+        commands = (ADDON / "adapters/godot/godot_effect_lifecycle_commands.gd").read_text(encoding="utf-8")
+        self.assertIn("runtime.handles.resolve(handle)", commands)

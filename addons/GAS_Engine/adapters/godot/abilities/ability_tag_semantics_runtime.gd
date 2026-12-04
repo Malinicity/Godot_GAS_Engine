@@ -36,7 +36,7 @@ static func effective_ability_tags(spec: GameplayAbilitySpec) -> Array[StringNam
 ## effect's GameplayEffectBlockAbilityTagsComponent query.
 func blocked_by_active_ability(spec: GameplayAbilitySpec) -> bool:
 	var candidate_tags: Array[StringName] = effective_ability_tags(spec)
-	for other: GameplayAbilitySpec in registry.snapshot():
+	for other: GameplayAbilitySpec in GameplayAbilitySpec.snapshot_from(registry):
 		if other == spec or other.active_count <= 0 or other.definition == null:
 			continue
 		var query: GameplayTagQuery = other.definition.block_abilities_query
@@ -68,7 +68,7 @@ func blocked_by_active_ability(spec: GameplayAbilitySpec) -> bool:
 func cancel_matching_query(query: GameplayTagQuery, excluding: GameplayAbilitySpec = null) -> void:
 	if query == null or query.is_empty():
 		return
-	for spec: GameplayAbilitySpec in registry.snapshot():
+	for spec: GameplayAbilitySpec in GameplayAbilitySpec.snapshot_from(registry):
 		if spec == excluding or spec.definition == null:
 			continue
 		if query.matches_tags(effective_ability_tags(spec)):

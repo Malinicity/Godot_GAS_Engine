@@ -5,14 +5,14 @@ class_name GameplayEffectLifecyclePort extends RefCounted
 
 
 func remove_effect(
-	_active: ActiveGameplayEffect, _reason: ActiveGameplayEffect.RemovalReason = ActiveGameplayEffect.RemovalReason.EXPLICIT
+	_handle: GameplayEffectHandle, _reason: GameplayEffectRemovalReason.Code = GameplayEffectRemovalReason.Code.EXPLICIT
 ) -> void:
 	pass
 
 
-func tick(_active: ActiveGameplayEffect) -> void:
+func tick(_handle: GameplayEffectHandle) -> void:
 	pass
 
 
-func expire(_active: ActiveGameplayEffect) -> void:
+func expire(_handle: GameplayEffectHandle) -> void:
 	pass

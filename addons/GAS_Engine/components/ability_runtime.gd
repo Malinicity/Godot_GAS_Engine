@@ -168,12 +168,12 @@ func _give_source(
 #region Registry
 ## The spec a handle names, or null - never resolving by id coincidence.
 func get_spec(handle: GameplayAbilityHandle) -> GameplayAbilitySpec:
-	return grants.resolve(handle)
+	return grants.resolve(handle) as GameplayAbilitySpec
 
 
 ## Every granted spec, as a copy, for the same reason the effects are.
 func specs() -> Array[GameplayAbilitySpec]:
-	return grants.snapshot()
+	return GameplayAbilitySpec.snapshot_from(grants)
 
 
 ## CANCEL_IMMEDIATELY aborts and drops the spec now. AFTER_ACTIVE_END defers
@@ -247,7 +247,7 @@ func abort_all(
 ) -> void:
 	# A passive aborted below must not restart mid-loop - see begin_suspension().
 	policies.begin_suspension()
-	for spec: GameplayAbilitySpec in grants.snapshot():
+	for spec: GameplayAbilitySpec in GameplayAbilitySpec.snapshot_from(grants):
 		var instance: GameplayAbility = spec.per_actor_instance
 		if instance != null and is_instance_valid(instance) and instance.is_active:
 			instance.abort_ability(reason)
@@ -263,7 +263,7 @@ func abort_all(
 
 func clear() -> void:
 	policies.begin_suspension()
-	for spec: GameplayAbilitySpec in grants.snapshot():
+	for spec: GameplayAbilitySpec in GameplayAbilitySpec.snapshot_from(grants):
 		_retire(spec, false)
 	tasks.cancel_all(GameplayAbilityTask.CancelReason.ASC_CLEANUP)
 	grants.clear()
@@ -462,7 +462,7 @@ func bind_spec_to_input(
 		return false
 
 	if unbind_others:
-		for spec: GameplayAbilitySpec in grants.snapshot():
+		for spec: GameplayAbilitySpec in GameplayAbilitySpec.snapshot_from(grants):
 			if spec != bound and spec.input_id == input_id:
 				spec.input_id = -1
 
@@ -499,7 +499,7 @@ func _route_action(action: StringName, pressed: bool) -> void:
 		tasks.input_action_pressed(action)
 	else:
 		tasks.input_action_released(action)
-	for spec: GameplayAbilitySpec in grants.snapshot():
+	for spec: GameplayAbilitySpec in GameplayAbilitySpec.snapshot_from(grants):
 		if spec.input_action != action:
 			continue
 		if pressed:
@@ -512,7 +512,7 @@ func input_pressed(input_id: int) -> void:
 	if not _held_inputs.has(input_id):
 		_held_inputs.append(input_id)
 	tasks.input_pressed(input_id)
-	for spec: GameplayAbilitySpec in grants.snapshot():
+	for spec: GameplayAbilitySpec in GameplayAbilitySpec.snapshot_from(grants):
 		if spec.input_id == input_id:
 			_press(spec)
 
@@ -536,7 +536,7 @@ func _press(spec: GameplayAbilitySpec) -> void:
 func input_released(input_id: int) -> void:
 	_held_inputs.erase(input_id)
 	tasks.input_released(input_id)
-	for spec: GameplayAbilitySpec in grants.snapshot():
+	for spec: GameplayAbilitySpec in GameplayAbilitySpec.snapshot_from(grants):
 		if spec.input_id == input_id:
 			_release_input(spec)
 

@@ -9,9 +9,12 @@ class RecordingCommands extends GameplayEffectLifecyclePort:
 	var membership: GameplayEffectActiveRegistry = null
 	var expired: Array[ActiveGameplayEffect] = []
 
-	func expire(active: ActiveGameplayEffect) -> void:
-		expired.append(active)
-		membership.erase(active)
+	func expire(handle: GameplayEffectHandle) -> void:
+		for active: ActiveGameplayEffect in membership.snapshot():
+			if active.handle != null and active.handle.same_as(handle):
+				expired.append(active)
+				membership.erase(active)
+				return
 
 
 func test_scheduler_expires_through_injected_command_port() -> void:
@@ -25,6 +28,9 @@ func test_scheduler_expires_through_injected_command_port() -> void:
 	var spec: GameplayEffectSpec = GameplayEffectSpec.new(definition)
 	var active: ActiveGameplayEffect = ActiveGameplayEffect.new(spec, 1)
 	active.time_remaining = 2.0
+	active.handle = GameplayEffectHandle.new()
+	active.handle.owner_instance_id = 1
+	active.handle.id = 1
 	membership.append(active)
 	scheduler.advance_time(1.0)
 	assert_eq(active.time_remaining, 1.0)

@@ -108,11 +108,11 @@ func restore_active(active: ActiveGameplayEffect, at_index: int) -> void:
 
 
 func tag_duration_remaining(tag: StringName) -> float:
-	return GameplayEffectTimingQueries.tag_duration_remaining(tag, membership.live_view())
+	return GameplayEffectTimingQueries.tag_duration_remaining(tag, ActiveGameplayEffect.timing_views(membership.live_view()))
 
 
 func tag_turns_remaining(tag: StringName) -> int:
-	return GameplayEffectTimingQueries.tag_turns_remaining(tag, membership.live_view())
+	return GameplayEffectTimingQueries.tag_turns_remaining(tag, ActiveGameplayEffect.timing_views(membership.live_view()))
 #endregion
 
 

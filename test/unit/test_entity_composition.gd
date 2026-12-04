@@ -236,7 +236,7 @@ func test_grant_registry_owns_identity_order_and_terminal_state() -> void:
 	assert_true(registry.register(first))
 	assert_true(registry.register(second))
 	assert_false(registry.register(first))
-	var ordered: Array[GameplayAbilitySpec] = registry.snapshot()
+	var ordered: Array[GameplayAbilityGrantState] = registry.snapshot()
 	assert_eq(ordered.size(), 2)
 	if ordered.size() != 2:
 		return
@@ -246,7 +246,7 @@ func test_grant_registry_owns_identity_order_and_terminal_state() -> void:
 	foreign.owner_instance_id = 72
 	foreign.id = first.handle.id
 	assert_null(registry.resolve(foreign))
-	var copy: Array[GameplayAbilitySpec] = registry.snapshot()
+	var copy: Array[GameplayAbilityGrantState] = registry.snapshot()
 	copy.clear()
 	assert_same(registry.resolve(first.handle), first)
 	registry.forget(first)

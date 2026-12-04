@@ -183,7 +183,7 @@ func _apply_removal_if_due(active: ActiveGameplayEffect) -> bool:
 		return false
 	if not operations.is_available() or not query.matches_runtime(tags):
 		return false
-	commands.remove_effect(active)
+	commands.remove_effect(active.handle)
 	return true
 
 
@@ -312,7 +312,7 @@ func _resume_periodic_clock(active: ActiveGameplayEffect) -> void:
 			# gone by under inhibition, so an effect inhibited for a fifth of
 			# its period executed there and did nothing here - a difference
 			# neither reading looked wrong for.
-			commands.tick(active)
+			commands.tick(active.handle)
 			active.restart_period_clock()
 		GameplayEffect.PeriodInhibitionPolicy.RESET_PERIOD_ON_UNINHIBIT:
 			active.restart_period_clock()

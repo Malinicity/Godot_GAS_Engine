@@ -156,7 +156,7 @@ func _handle_overflow(existing: ActiveGameplayEffect, spec: GameplayEffectSpec) 
 		result = _refresh_without_growing(existing, spec)
 
 	if effect.clear_stack_on_overflow and membership.contains(existing):
-		commands.remove_effect(existing, ActiveGameplayEffect.RemovalReason.STACK_OVERFLOW)
+		commands.remove_effect(existing.handle, GameplayEffectRemovalReason.Code.STACK_OVERFLOW)
 	return result
 
 
@@ -203,14 +203,14 @@ func _apply_overflow_effects(effect: GameplayEffect, incoming_spec: GameplayEffe
 func expire(active: ActiveGameplayEffect) -> void:
 	var effect: GameplayEffect = active.get_effect_def()
 	if effect.stacking_type == GameplayEffect.StackingType.NONE:
-		commands.remove_effect(active, ActiveGameplayEffect.RemovalReason.NATURAL_EXPIRATION)
+		commands.remove_effect(active.handle, GameplayEffectRemovalReason.Code.NATURAL_EXPIRATION)
 		return
 	match effect.stack_expiration_policy:
 		GameplayEffect.StackExpirationPolicy.CLEAR_ENTIRE_STACK:
-			commands.remove_effect(active, ActiveGameplayEffect.RemovalReason.NATURAL_EXPIRATION)
+			commands.remove_effect(active.handle, GameplayEffectRemovalReason.Code.NATURAL_EXPIRATION)
 		GameplayEffect.StackExpirationPolicy.REMOVE_SINGLE_STACK_AND_REFRESH_DURATION:
 			if active.stack_count <= 1:
-				commands.remove_effect(active, ActiveGameplayEffect.RemovalReason.NATURAL_EXPIRATION)
+				commands.remove_effect(active.handle, GameplayEffectRemovalReason.Code.NATURAL_EXPIRATION)
 			else:
 				_settle_expiring(active, active.stack_count - 1)
 		GameplayEffect.StackExpirationPolicy.REFRESH_DURATION:

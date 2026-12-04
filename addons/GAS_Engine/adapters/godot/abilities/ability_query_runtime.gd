@@ -91,7 +91,7 @@ func specs_matching(query: GameplayTagQuery) -> Array[GameplayAbilitySpec]:
 	var found: Array[GameplayAbilitySpec] = []
 	if query == null or query.is_empty():
 		return found
-	for spec: GameplayAbilitySpec in registry.snapshot():
+	for spec: GameplayAbilitySpec in GameplayAbilitySpec.snapshot_from(registry):
 		if query.matches_tags(AbilityTagSemanticsRuntime.effective_ability_tags(spec)):
 			found.append(spec)
 	return found
@@ -99,7 +99,7 @@ func specs_matching(query: GameplayTagQuery) -> Array[GameplayAbilitySpec]:
 
 ## The first grant bound to this input slot, or nothing.
 func spec_for_input(input_id: int) -> GameplayAbilitySpec:
-	for spec: GameplayAbilitySpec in registry.snapshot():
+	for spec: GameplayAbilitySpec in GameplayAbilitySpec.snapshot_from(registry):
 		if spec.input_id == input_id:
 			return spec
 	return null
@@ -110,7 +110,7 @@ func spec_for_input(input_id: int) -> GameplayAbilitySpec:
 func spec_for_script(script: Script) -> GameplayAbilitySpec:
 	if script == null:
 		return null
-	for spec: GameplayAbilitySpec in registry.snapshot():
+	for spec: GameplayAbilitySpec in GameplayAbilitySpec.snapshot_from(registry):
 		if spec.definition != null and spec.definition.ability_script == script:
 			return spec
 	return null
@@ -119,7 +119,7 @@ func spec_for_script(script: Script) -> GameplayAbilitySpec:
 ## Snapshot the grants bound to this slot. Retirement belongs to the coordinator.
 func specs_for_input(input_id: int) -> Array[GameplayAbilitySpec]:
 	var matching: Array[GameplayAbilitySpec] = []
-	for spec: GameplayAbilitySpec in registry.snapshot():
+	for spec: GameplayAbilitySpec in GameplayAbilitySpec.snapshot_from(registry):
 		if spec.input_id == input_id:
 			matching.append(spec)
 	return matching
@@ -127,7 +127,7 @@ func specs_for_input(input_id: int) -> Array[GameplayAbilitySpec]:
 
 ## Which effect granted this ability, when one did.
 func effect_that_granted(handle: GameplayAbilityHandle) -> GameplayEffectHandle:
-	var spec: GameplayAbilitySpec = registry.resolve(handle)
+	var spec: GameplayAbilitySpec = registry.resolve(handle) as GameplayAbilitySpec
 	if spec == null:
 		return null
 	var from_effect: GameplayAbilityEffectSource = spec.source as GameplayAbilityEffectSource
@@ -141,7 +141,7 @@ func effect_that_granted(handle: GameplayAbilityHandle) -> GameplayEffectHandle:
 ## moved under it.
 func previewing_providers(deaf: Array[GameplayAbility] = []) -> Array[GameplayTargetProvider]:
 	var waiting: Array[GameplayTargetProvider] = []
-	for spec: GameplayAbilitySpec in registry.snapshot():
+	for spec: GameplayAbilitySpec in GameplayAbilitySpec.snapshot_from(registry):
 		for instance: GameplayAbility in _instances_of(spec):
 			if deaf.has(instance):
 				continue
@@ -174,7 +174,7 @@ func provider_for_activation(activation: GameplayNetActivationId) -> GameplayTar
 ## instances behind that grant are what comes back.
 func deaf_to_remote_cancellation() -> Array[GameplayAbility]:
 	var deaf: Array[GameplayAbility] = []
-	for spec: GameplayAbilitySpec in registry.snapshot():
+	for spec: GameplayAbilitySpec in GameplayAbilitySpec.snapshot_from(registry):
 		if spec.definition == null or spec.definition.accepts_remote_termination():
 			continue
 		deaf.append_array(_instances_of(spec))
@@ -193,7 +193,7 @@ func spec_for_scene(scene: PackedScene) -> GameplayAbilitySpec:
 func spec_for_source(source: Resource) -> GameplayAbilitySpec:
 	if source == null:
 		return null
-	for spec: GameplayAbilitySpec in registry.snapshot():
+	for spec: GameplayAbilitySpec in GameplayAbilitySpec.snapshot_from(registry):
 		if spec.definition != null and spec.definition.source_resource() == source:
 			return spec
 	return null
