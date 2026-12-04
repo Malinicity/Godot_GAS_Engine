@@ -29,7 +29,7 @@ func copied() -> GameplayCaptureLedger:
 
 
 func snapshot(
-	actor: GameplayAttributeCaptureDefinition.Actor, reader: GameplayEvaluationReadPort
+	actor: GameplayAttributeCaptureDefinition.Actor, reader: GameplayAttributeReadPort
 ) -> bool:
 	var ok: bool = true
 	for definition: GameplayAttributeCaptureDefinition in _entries:
@@ -48,7 +48,7 @@ func snapshot(
 
 
 func resolve(
-	definition: GameplayAttributeCaptureDefinition, reader: GameplayEvaluationReadPort
+	definition: GameplayAttributeCaptureDefinition, reader: GameplayAttributeReadPort
 ) -> AttributeCaptureResult:
 	if definition == null:
 		return _read(definition, reader)
@@ -62,7 +62,7 @@ func resolve(
 
 
 static func _read(
-	definition: GameplayAttributeCaptureDefinition, reader: GameplayEvaluationReadPort
+	definition: GameplayAttributeCaptureDefinition, reader: GameplayAttributeReadPort
 ) -> AttributeCaptureResult:
 	var result: AttributeCaptureResult = AttributeCaptureResult.new()
 	if definition == null or definition.resolved_attribute_name() == &"":

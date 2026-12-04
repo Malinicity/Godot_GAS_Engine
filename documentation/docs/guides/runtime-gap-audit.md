@@ -1,6 +1,6 @@
 # Runtime gap review
 
-Last full verified baseline: `9b9bc1a2`. `e7891237` was blocked by a new audit file in the sealed globs. Audit moved into tests; native registration tokens, component context factory and typed fallback arrays corrected. New revision requires full local acceptance; filtered GUT diagnostics alone are not a verdict.
+Last full verified baseline: `68f58098` (user supplied GAS_ENGINE_LOCAL_VERIFY_PASS). Graph: 379 scripts, 1709 edges, 26/41 roots reaching native boundaries. Narrow attribute reader, scalar network admission, tag semantics and effect source-index key extraction await local acceptance.
 
 The baseline log included 18 warnings and 18 errors from deliberately invalid inputs, bounded reentrancy, suppression, migration and filesystem failures. The tag registry also attempted a redundant rollback write on failure. The registry now stages the candidate and publishes only after successful persistence; the GUT runner refuses unhandled diagnostics, and negative tests assert their specific errors and warnings. Production diagnostics remain enabled. No Graph Core or new UI work is authorized.
 

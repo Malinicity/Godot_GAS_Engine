@@ -69,11 +69,10 @@ func _author(
 func start(actor: GameplayNetActorPort, definition: Resource) -> GameplayNetAuthority.Start:
 	if actor == null:
 		return GameplayNetAuthority.Start.REFUSED
-	var spec_policy: GameplayAbility.NetExecutionPolicy = actor.execution_of(definition)
-	var decided: GameplayNetAuthority.Start = (
-		GameplayNetAuthority.authority_start(spec_policy) if exchange.is_authority()
-		else GameplayNetAuthority.client_start(spec_policy)
-	)
+	var spec_policy: GameplayNetworkRules.Execution = actor.execution_of(definition)
+	var decided: GameplayNetAuthority.Start = int(
+		GameplayNetworkRules.start_for(exchange.is_authority(), spec_policy)
+	) as GameplayNetAuthority.Start
 	if decided == GameplayNetAuthority.Start.RUN_NOW or decided == GameplayNetAuthority.Start.REFUSED:
 		return decided
 
@@ -197,14 +196,12 @@ func _why_not(
 	var actor: GameplayNetActorPort = exchange.actor_for(message.entity)
 	if actor == null:
 		return GameplayNetCommandPort.REASON_POLICY
-	var where: GameplayAbility.NetExecutionPolicy = actor.execution_of(definition)
-	if not GameplayNetAuthority.honours_request(true, where):
+	var where: GameplayNetworkRules.Execution = actor.execution_of(definition)
+	if not GameplayNetworkRules.honours_request(true, where):
 		return GameplayNetCommandPort.REASON_POLICY
 	# And what this ability accepts from somebody else, which is a different
 	# question from where it runs.
-	if not GameplayNetAuthority.accepts_remote_start(
-		actor.security_of(definition)
-	):
+	if not GameplayNetworkRules.accepts_remote_start(actor.security_of(definition)):
 		return GameplayNetCommandPort.REASON_POLICY
 	return &""
 

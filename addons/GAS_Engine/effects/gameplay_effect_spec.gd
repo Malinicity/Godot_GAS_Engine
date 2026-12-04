@@ -548,3 +548,8 @@ static func _resolved_or(
 func is_applicable() -> bool:
 	return effect_def != null and is_finite(duration) and is_finite(period)
 #endregion
+
+
+## Local stack discrimination only; this value is never a wire identity.
+func source_identity() -> int:
+	return source_asc.get_instance_id() if is_instance_valid(source_asc) else 0

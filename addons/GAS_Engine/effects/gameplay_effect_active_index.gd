@@ -89,7 +89,7 @@ func add(active: ActiveGameplayEffect) -> void:
 		return
 	drop(active)
 
-	var key: String = stack_key_of(active.get_effect_def(), active.spec.source_asc)
+	var key: String = _stack_key(active.get_effect_def(), active.spec.source_identity())
 	_push(_by_stack_key, key, active)
 	_filed_stack_key[active] = key
 
@@ -161,14 +161,12 @@ func clear() -> void:
 ## does not stack gets a key nothing else shares, so it is filed and dropped by
 ## the same statements as everything else rather than being a special case at
 ## every call site.
-static func stack_key_of(
-	effect: GameplayEffect, source_asc: AbilitySystemComponent
-) -> String:
+static func _stack_key(effect: GameplayEffect, source_identity: int) -> String:
 	if effect == null:
 		return ""
 	var key: String = str(effect.get_instance_id()) + KEY_SEPARATOR + str(effect.stacking_type)
 	if effect.stacking_type == GameplayEffect.StackingType.AGGREGATE_BY_SOURCE:
-		key += KEY_SEPARATOR + (str(source_asc.get_instance_id()) if source_asc != null else "")
+		key += KEY_SEPARATOR + (str(source_identity) if source_identity != 0 else "")
 	return key
 
 
@@ -180,7 +178,7 @@ func stack_candidates(spec: GameplayEffectSpec) -> Array[ActiveGameplayEffect]:
 	var found: Array[ActiveGameplayEffect] = []
 	if spec == null or spec.effect_def == null:
 		return found
-	var key: String = stack_key_of(spec.effect_def, spec.source_asc)
+	var key: String = _stack_key(spec.effect_def, spec.source_identity())
 	if _by_stack_key.has(key):
 		found.assign(_by_stack_key[key])
 	# In application order, which is the order the full list is in: a bucket is

@@ -16,12 +16,12 @@ func identity() -> GameplayNetEntityId:
 	return _identity
 
 
-func execution_of(definition: Resource) -> GameplayAbility.NetExecutionPolicy:
-	return GameplayNetAbilityPolicy.execution_of(definition, _owner)
+func execution_of(definition: Resource) -> GameplayNetworkRules.Execution:
+	return int(GameplayNetAbilityPolicy.execution_of(definition, _owner)) as GameplayNetworkRules.Execution
 
 
-func security_of(definition: Resource) -> GameplayAbility.NetSecurityPolicy:
-	return GameplayNetAbilityPolicy.security_of(definition, _owner)
+func security_of(definition: Resource) -> GameplayNetworkRules.Security:
+	return int(GameplayNetAbilityPolicy.security_of(definition, _owner)) as GameplayNetworkRules.Security
 
 
 func replicates_input(definition: Resource) -> bool:
@@ -35,15 +35,26 @@ func input_slot(definition: Resource) -> int:
 	return spec.input_id if spec != null else GameplayNetMessage.NO_INPUT
 
 
-func grants() -> Array[GameplayAbilitySpec]:
-	var result: Array[GameplayAbilitySpec] = []
-	if is_instance_valid(_owner):
-		result.assign(_owner.get_ability_specs())
+func input_grants(definition: Resource) -> Array[GameplayRemoteInputGrant]:
+	var result: Array[GameplayRemoteInputGrant] = []
+	if not is_instance_valid(_owner):
+		return result
+	for spec: GameplayAbilitySpec in _owner.get_ability_specs():
+		if spec.definition == null or spec.pending_remove or spec.definition.source_resource() != definition:
+			continue
+		var frozen: GameplayAbilityDefinitionSnapshot = spec.definition
+		result.append(GameplayRemoteInputGrant.new(
+			spec.handle, spec.input_id, int(frozen.net_security_policy) as GameplayNetworkRules.Security,
+			frozen.replicate_input_directly, frozen.server_respects_remote_cancellation
+		))
 	return result
 
 
-func deliver_input(spec: GameplayAbilitySpec, pressed: bool) -> void:
-	if is_instance_valid(_owner):
+func deliver_input(handle: GameplayAbilityHandle, pressed: bool) -> void:
+	if not is_instance_valid(_owner):
+		return
+	var spec: GameplayAbilitySpec = _owner.get_ability_spec(handle)
+	if spec != null and not spec.pending_remove:
 		_owner.ability_runtime.remote_input(spec, pressed)
 
 

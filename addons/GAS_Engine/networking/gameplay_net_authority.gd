@@ -58,7 +58,12 @@ const EITHER_WAY: Array[GameplayNetMessage.Kind] = [
 ## PREDICT_AND_ASK: run it here now and ask; a refusal is reversed.
 ## ASK_AND_WAIT: ask, and let nothing happen here until the answer comes.
 ## REFUSED: this machine may not start this ability at all.
-enum Start { RUN_NOW, PREDICT_AND_ASK, ASK_AND_WAIT, REFUSED }
+enum Start {
+	RUN_NOW = GameplayNetworkRules.Start.RUN_NOW,
+	PREDICT_AND_ASK = GameplayNetworkRules.Start.PREDICT_AND_ASK,
+	ASK_AND_WAIT = GameplayNetworkRules.Start.ASK_AND_WAIT,
+	REFUSED = GameplayNetworkRules.Start.REFUSED,
+}
 
 
 ## What the owning client may do with an ability granted under this policy.
@@ -68,15 +73,7 @@ enum Start { RUN_NOW, PREDICT_AND_ASK, ASK_AND_WAIT, REFUSED }
 ## LOCAL_PREDICTED and SERVER_INITIATED is not what is allowed but what happens
 ## while the answer is in flight.
 static func client_start(policy: GameplayAbility.NetExecutionPolicy) -> GameplayNetAuthority.Start:
-	match policy:
-		GameplayAbility.NetExecutionPolicy.LOCAL_ONLY:
-			return Start.RUN_NOW
-		GameplayAbility.NetExecutionPolicy.LOCAL_PREDICTED:
-			return Start.PREDICT_AND_ASK
-		GameplayAbility.NetExecutionPolicy.SERVER_INITIATED:
-			return Start.ASK_AND_WAIT
-		_:
-			return Start.REFUSED
+	return int(GameplayNetworkRules.start_for(false, int(policy) as GameplayNetworkRules.Execution)) as GameplayNetAuthority.Start
 
 
 ## And what the authority may do, which is run it.
@@ -85,8 +82,8 @@ static func client_start(policy: GameplayAbility.NetExecutionPolicy) -> Gameplay
 ## is the machine whose answer is the answer, so there is nobody for it to ask
 ## and nothing for it to predict. LOCAL_ONLY included - an ability nobody else
 ## is told about still runs on the machine that owns the character.
-static func authority_start(_policy: GameplayAbility.NetExecutionPolicy) -> GameplayNetAuthority.Start:
-	return Start.RUN_NOW
+static func authority_start(policy: GameplayAbility.NetExecutionPolicy) -> GameplayNetAuthority.Start:
+	return int(GameplayNetworkRules.start_for(true, int(policy) as GameplayNetworkRules.Execution)) as GameplayNetAuthority.Start
 
 
 ## Whether a machine in this role may act on a message that arrived.
@@ -114,7 +111,7 @@ static func accepts(role: GameplayNetAuthority.Role, message: GameplayNetMessage
 static func honours_request(
 	owns_the_entity: bool, policy: GameplayAbility.NetExecutionPolicy
 ) -> bool:
-	return owns_the_entity and client_start(policy) != Start.REFUSED
+	return GameplayNetworkRules.honours_request(owns_the_entity, int(policy) as GameplayNetworkRules.Execution)
 
 
 ## Whether the authority acts on a remote request to START this ability.
@@ -125,10 +122,7 @@ static func honours_request(
 ## and deriving either from the other is how an ability comes to refuse the
 ## request it was written for.
 static func accepts_remote_start(policy: GameplayAbility.NetSecurityPolicy) -> bool:
-	return (
-		policy == GameplayAbility.NetSecurityPolicy.CLIENT_OR_SERVER
-		or policy == GameplayAbility.NetSecurityPolicy.SERVER_ONLY_TERMINATION
-	)
+	return GameplayNetworkRules.accepts_remote_start(int(policy) as GameplayNetworkRules.Security)
 
 
 ## Whether the authority acts on a remote request to END or cancel it.
@@ -141,12 +135,9 @@ static func accepts_remote_start(policy: GameplayAbility.NetSecurityPolicy) -> b
 static func accepts_remote_end(
 	policy: GameplayAbility.NetSecurityPolicy, respects_remote_cancellation: bool
 ) -> bool:
-	if (
-		policy == GameplayAbility.NetSecurityPolicy.SERVER_ONLY_TERMINATION
-		or policy == GameplayAbility.NetSecurityPolicy.SERVER_ONLY
-	):
-		return false
-	return respects_remote_cancellation
+	return GameplayNetworkRules.accepts_remote_end(
+		int(policy) as GameplayNetworkRules.Security, respects_remote_cancellation
+	)
 
 
 ## Whether a machine in this role may write state of its own accord.

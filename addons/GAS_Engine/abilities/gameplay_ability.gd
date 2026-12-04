@@ -62,10 +62,10 @@ enum ActivationPolicy {
 ## decided when it is granted, not by editing the scene it came from while a
 ## match is running.
 enum NetExecutionPolicy {
-	LOCAL_ONLY,
-	LOCAL_PREDICTED,
-	SERVER_INITIATED,
-	SERVER_ONLY,
+	LOCAL_ONLY = GameplayNetworkRules.Execution.LOCAL_ONLY,
+	LOCAL_PREDICTED = GameplayNetworkRules.Execution.LOCAL_PREDICTED,
+	SERVER_INITIATED = GameplayNetworkRules.Execution.SERVER_INITIATED,
+	SERVER_ONLY = GameplayNetworkRules.Execution.SERVER_ONLY,
 }
 
 ## What the authority accepts from somebody else about this ability.
@@ -86,10 +86,10 @@ enum NetExecutionPolicy {
 ##
 ## Frozen at grant time like everything beside it.
 enum NetSecurityPolicy {
-	CLIENT_OR_SERVER,
-	SERVER_ONLY_EXECUTION,
-	SERVER_ONLY_TERMINATION,
-	SERVER_ONLY,
+	CLIENT_OR_SERVER = GameplayNetworkRules.Security.CLIENT_OR_SERVER,
+	SERVER_ONLY_EXECUTION = GameplayNetworkRules.Security.SERVER_ONLY_EXECUTION,
+	SERVER_ONLY_TERMINATION = GameplayNetworkRules.Security.SERVER_ONLY_TERMINATION,
+	SERVER_ONLY = GameplayNetworkRules.Security.SERVER_ONLY,
 }
 
 ## Whether this activation's own state reaches the peer that owns it.

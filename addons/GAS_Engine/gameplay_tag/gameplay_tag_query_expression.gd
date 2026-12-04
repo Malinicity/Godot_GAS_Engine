@@ -10,9 +10,9 @@
 class_name GameplayTagQueryExpression extends Resource
 
 enum Operator {
-	ALL,
-	ANY,
-	NONE,
+	ALL = GameplayTagLogic.Operator.ALL,
+	ANY = GameplayTagLogic.Operator.ANY,
+	NONE = GameplayTagLogic.Operator.NONE,
 }
 
 @export var operator: GameplayTagQueryExpression.Operator = Operator.ALL

@@ -19,7 +19,7 @@ class_name GameplayTagRegistry extends Resource
 
 ## A tag is one or more dot-separated segments, each starting with an uppercase
 ## letter. Compiled once, lazily, rather than per call.
-const TAG_PATTERN: String = "^([A-Z][a-zA-Z0-9]*)(\\.[A-Z][a-zA-Z0-9]*)*$"
+const TAG_PATTERN: String = GameplayTagGrammar.PATTERN
 
 const SEGMENT_SEPARATOR: String = "."
 const ERROR_PREFIX: String = "Error: "
@@ -41,7 +41,6 @@ var speaks_for_project: bool = false
 ## registry itself, and the Dialogic bridge parsing a message from outside -
 ## asks the same compiled expression. A second copy of the pattern is how two
 ## parts of a project end up disagreeing about what a tag is.
-static var _shared_validator: RegEx = null
 
 
 #region Tag Management
@@ -109,12 +108,6 @@ func format_tag(tag_string: String) -> String:
 	return SEGMENT_SEPARATOR.join(formatted_parts)
 
 
-static func _tag_validator() -> RegEx:
-	if _shared_validator == null:
-		_shared_validator = RegEx.new()
-		var compile_error: Error = _shared_validator.compile(TAG_PATTERN)
-		assert(compile_error == OK, "GameplayTagRegistry TAG_PATTERN must compile")
-	return _shared_validator
 
 
 ## Whether this string is already a legal tag, exactly as written.
@@ -124,7 +117,7 @@ static func _tag_validator() -> RegEx:
 ## project is not typed by a designer, and silently correcting it would let a
 ## sender believe it addressed a tag it did not.
 static func is_valid_tag_string(candidate: String) -> bool:
-	return _tag_validator().search(candidate) != null
+	return GameplayTagGrammar.is_valid(candidate)
 
 
 func _matches_tag_grammar(candidate: String) -> bool:

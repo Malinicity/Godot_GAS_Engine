@@ -50,3 +50,73 @@ func test_context_factory_keeps_callback_type_and_index_distinct() -> void:
 	assert_eq(removed.component_index, 3)
 	assert_false(context.target_access().is_available())
 	assert_false(removed.target_access().is_available())
+
+
+class CaptureOnlyReader extends GameplayAttributeReadPort:
+	func is_available() -> bool:
+		return true
+
+	func read_attribute(
+		_reference: GameplayAttributeRef, _reading: GameplayAttributeCaptureDefinition.Value
+	) -> AttributeCaptureResult:
+		var result: AttributeCaptureResult = AttributeCaptureResult.new()
+		result.value = 7.0
+		return result
+
+
+func test_capture_ledger_only_requires_attribute_capability() -> void:
+	var ledger: GameplayCaptureLedger = GameplayCaptureLedger.new()
+	var reader: CaptureOnlyReader = CaptureOnlyReader.new()
+	var definition: GameplayAttributeCaptureDefinition = GameplayAttributeCaptureDefinition.new()
+	definition.attribute_name = &"Mana"
+	assert_true(ledger.register(definition))
+	assert_true(ledger.snapshot(GameplayAttributeCaptureDefinition.Actor.SOURCE, reader))
+	assert_eq(ledger.resolve(definition, null).value, 7.0)
+
+
+func test_network_policy_ordinals_and_authority() -> void:
+	assert_eq(int(GameplayAbility.NetExecutionPolicy.LOCAL_ONLY), 0)
+	assert_eq(int(GameplayAbility.NetExecutionPolicy.LOCAL_PREDICTED), 1)
+	assert_eq(int(GameplayAbility.NetExecutionPolicy.SERVER_INITIATED), 2)
+	assert_eq(int(GameplayAbility.NetExecutionPolicy.SERVER_ONLY), 3)
+	assert_eq(int(GameplayAbility.NetSecurityPolicy.SERVER_ONLY), 3)
+	assert_eq(GameplayNetworkRules.start_for(false, GameplayNetworkRules.Execution.SERVER_ONLY), GameplayNetworkRules.Start.REFUSED)
+	assert_eq(GameplayNetworkRules.start_for(true, GameplayNetworkRules.Execution.SERVER_ONLY), GameplayNetworkRules.Start.RUN_NOW)
+	assert_false(GameplayNetworkRules.accepts_remote_end(GameplayNetworkRules.Security.SERVER_ONLY_TERMINATION, true))
+	assert_true(GameplayNetworkRules.accepts_remote_end(GameplayNetworkRules.Security.SERVER_ONLY_EXECUTION, true))
+
+
+func test_remote_input_projection_refuses_ambiguity_and_copies_handle() -> void:
+	var handle: GameplayAbilityHandle = GameplayAbilityHandle.new()
+	handle.owner_instance_id = 5
+	handle.id = 7
+	var first: GameplayRemoteInputGrant = GameplayRemoteInputGrant.new(
+		handle, 2, GameplayNetworkRules.Security.CLIENT_OR_SERVER, true, true
+	)
+	var second: GameplayRemoteInputGrant = GameplayRemoteInputGrant.new(
+		handle, 2, GameplayNetworkRules.Security.SERVER_ONLY, false, false
+	)
+	var candidates: Array[GameplayRemoteInputGrant] = [first, second]
+	assert_null(GameplayRemoteInputGrant.unique_for_slot(candidates, 2))
+	candidates.pop_back()
+	assert_same(GameplayRemoteInputGrant.unique_for_slot(candidates, 2), first)
+	assert_null(GameplayRemoteInputGrant.unique_for_slot(candidates, -1))
+	assert_true(first.permits(true))
+	assert_true(first.permits(false))
+	assert_false(second.permits(true))
+	handle.id = 99
+	assert_eq(first.handle().id, 7)
+	var returned: GameplayAbilityHandle = first.handle()
+	returned.id = 88
+	assert_eq(first.handle().id, 7)
+
+
+func test_tag_logic_and_grammar_without_authored_resources() -> void:
+	var empty: Array[bool] = []
+	assert_true(GameplayTagLogic.combine(GameplayTagLogic.Operator.ALL, empty))
+	assert_false(GameplayTagLogic.combine(GameplayTagLogic.Operator.ANY, empty))
+	assert_true(GameplayTagLogic.combine(GameplayTagLogic.Operator.NONE, empty))
+	assert_true(GameplayTagGrammar.is_valid("State.Stunned"))
+	assert_false(GameplayTagGrammar.is_valid("state.Stunned"))
+	assert_false(GameplayTagGrammar.is_valid("State..Stunned"))
+	assert_eq(GameplayTagRegistry.TAG_PATTERN, GameplayTagGrammar.PATTERN)

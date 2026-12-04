@@ -8,12 +8,12 @@ func identity() -> GameplayNetEntityId:
 	return GameplayNetEntityId.new()
 
 
-func execution_of(_definition: Resource) -> GameplayAbility.NetExecutionPolicy:
-	return GameplayAbility.NetExecutionPolicy.LOCAL_ONLY
+func execution_of(_definition: Resource) -> GameplayNetworkRules.Execution:
+	return GameplayNetworkRules.Execution.LOCAL_ONLY
 
 
-func security_of(_definition: Resource) -> GameplayAbility.NetSecurityPolicy:
-	return GameplayAbility.NetSecurityPolicy.CLIENT_OR_SERVER
+func security_of(_definition: Resource) -> GameplayNetworkRules.Security:
+	return GameplayNetworkRules.Security.CLIENT_OR_SERVER
 
 
 func replicates_input(_definition: Resource) -> bool:
@@ -24,12 +24,12 @@ func input_slot(_definition: Resource) -> int:
 	return GameplayNetMessage.NO_INPUT
 
 
-func grants() -> Array[GameplayAbilitySpec]:
-	var empty: Array[GameplayAbilitySpec] = []
+func input_grants(_definition: Resource) -> Array[GameplayRemoteInputGrant]:
+	var empty: Array[GameplayRemoteInputGrant] = []
 	return empty
 
 
-func deliver_input(_spec: GameplayAbilitySpec, _pressed: bool) -> void:
+func deliver_input(_handle: GameplayAbilityHandle, _pressed: bool) -> void:
 	pass
 
 

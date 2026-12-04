@@ -103,23 +103,7 @@ static func _matches(
 static func _combine(
 	operator: GameplayTagQueryExpression.Operator, results: Array[bool]
 ) -> bool:
-	match operator:
-		GameplayTagQueryExpression.Operator.ALL:
-			for result: bool in results:
-				if not result:
-					return false
-			return true
-		GameplayTagQueryExpression.Operator.ANY:
-			for result: bool in results:
-				if result:
-					return true
-			return false
-		GameplayTagQueryExpression.Operator.NONE:
-			for result: bool in results:
-				if result:
-					return false
-			return true
-	return false
+	return GameplayTagLogic.combine(int(operator) as GameplayTagLogic.Operator, results)
 #endregion
 
 
@@ -142,7 +126,7 @@ static func _validate(
 		if String(tag).is_empty():
 			result.status = GameplayTagQueryValidationResult.Status.EMPTY_TAG
 			break
-		if not GameplayTagRegistry.is_valid_tag_string(String(tag)):
+		if not GameplayTagGrammar.is_valid(String(tag)):
 			result.status = GameplayTagQueryValidationResult.Status.INVALID_TAG
 			result.invalid_tag = tag
 			break

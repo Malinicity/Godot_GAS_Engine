@@ -210,36 +210,14 @@ func honour_input(message: GameplayNetMessage, apply: bool = true) -> bool:
 	if definition == null:
 		return _refuse_request(message, GameplayNetCommandPort.REASON_UNKNOWN_DEFINITION, apply)
 	var actor: GameplayNetActorPort = exchange.actor_for(message.entity)
-	var spec: GameplayAbilitySpec = _input_grant(actor, definition, message.input_id)
+	if actor == null:
+		return _refuse_request(message, GameplayNetCommandPort.REASON_POLICY, apply)
+	var selected: GameplayRemoteInputGrant = GameplayRemoteInputGrant.unique_for_slot(
+		actor.input_grants(definition), message.input_id
+	)
 	var pressed: bool = message.kind == GameplayNetMessage.Kind.INPUT_PRESSED
-	if spec == null or not _input_allowed(spec, pressed):
+	if selected == null or not selected.permits(pressed):
 		return _refuse_request(message, GameplayNetCommandPort.REASON_POLICY, apply)
 	if apply:
-		actor.deliver_input(spec, pressed)
+		actor.deliver_input(selected.handle(), pressed)
 	return true
-
-
-static func _input_grant(actor: GameplayNetActorPort, definition: Resource, slot: int) -> GameplayAbilitySpec:
-	if actor == null or slot < 0:
-		return null
-	var matched: GameplayAbilitySpec = null
-	for spec: GameplayAbilitySpec in actor.grants():
-		if spec.definition == null or spec.pending_remove or spec.input_id != slot:
-			continue
-		if spec.definition.source_resource() != definition:
-			continue
-		if matched != null:
-			return null
-		matched = spec
-	return matched
-
-
-static func _input_allowed(spec: GameplayAbilitySpec, pressed: bool) -> bool:
-	var frozen: GameplayAbilityDefinitionSnapshot = spec.definition
-	if not frozen.replicate_input_directly:
-		return false
-	if pressed:
-		return GameplayNetAuthority.accepts_remote_start(frozen.net_security_policy)
-	return GameplayNetAuthority.accepts_remote_end(
-		frozen.net_security_policy, frozen.server_respects_remote_cancellation
-	)

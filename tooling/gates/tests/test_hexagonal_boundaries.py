@@ -356,3 +356,28 @@ class HexagonalBoundaryTests(unittest.TestCase):
                              {"domain/value.gd", "adapters/native.gd"})
             self.assertEqual(native_path(graph, "application/use.gd"),
                              ["application/use.gd", "adapters/native.gd"])
+
+
+    def test_capture_reader_and_ledger_do_not_reach_native_boundaries(self) -> None:
+        from hexagonal_dependency_report import graph_of, native_path
+        graph = graph_of(ADDON)
+        for path in (
+            "application/ports/gameplay_attribute_read_port.gd",
+            "application/effects/gameplay_capture_ledger.gd",
+        ):
+            self.assertIn(path, graph)
+            self.assertEqual(native_path(graph, path), [], path)
+
+    def test_remote_input_admission_uses_scalar_policy_and_exact_handle(self) -> None:
+        source = (ADDON / "networking/gameplay_net_request_runtime.gd").read_text(encoding="utf-8")
+        names = identifiers(source)
+        self.assertIn("GameplayRemoteInputGrant", names)
+        self.assertFalse(names & {"GameplayAbility", "GameplayAbilitySpec", "GameplayAbilityDefinitionSnapshot"})
+        actor = (ADDON / "adapters/godot/godot_net_actor.gd").read_text(encoding="utf-8")
+        self.assertIn("spec.definition.source_resource() != definition", actor)
+        self.assertIn("_owner.get_ability_spec(handle)", actor)
+
+    def test_effect_index_does_not_read_native_entity(self) -> None:
+        source = (ADDON / "effects/gameplay_effect_active_index.gd").read_text(encoding="utf-8")
+        self.assertFalse(identifiers(source) & {"AbilitySystemComponent", "source_asc"})
+        self.assertIn("spec.source_identity()", source)
