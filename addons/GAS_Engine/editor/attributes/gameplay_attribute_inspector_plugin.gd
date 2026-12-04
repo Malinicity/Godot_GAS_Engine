@@ -15,7 +15,7 @@
 extends GASResourceInspectorPlugin
 
 const AttributeProperty = preload(
-	"res://addons/GAS_Engine/attributes/gameplay_attribute_editor_property.gd"
+	"res://addons/GAS_Engine/editor/attributes/gameplay_attribute_editor_property.gd"
 )
 
 ## The class a property must be for the picker to stand in for it.

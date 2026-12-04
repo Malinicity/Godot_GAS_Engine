@@ -18,7 +18,7 @@
 extends GASResourceInspectorPlugin
 
 const QueryProperty = preload(
-	"res://addons/GAS_Engine/gameplay_tag/gameplay_tag_query_editor_property.gd"
+	"res://addons/GAS_Engine/editor/tags/gameplay_tag_query_editor_property.gd"
 )
 
 ## The class a property must be for the editor to stand in for it.

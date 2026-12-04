@@ -23,7 +23,7 @@ const Params = preload("res://addons/GAS_Engine/cues/gameplay_cue_params.gd")
 
 
 const EffectContext = preload("res://addons/GAS_Engine/target_data/gameplay_effect_context.gd")
-const EffectHandle = preload("res://addons/GAS_Engine/effects/gameplay_effect_handle.gd")
+const EffectHandle = preload("res://addons/GAS_Engine/domain/effects/gameplay_effect_handle.gd")
 const TargetHit = preload("res://addons/GAS_Engine/target_data/gameplay_target_hit.gd")
 const NetEntityId = preload("res://addons/GAS_Engine/networking/gameplay_net_entity_id.gd")
 

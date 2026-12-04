@@ -10,9 +10,9 @@ Baseline: `81c6cba654e80cf7bdf3f9eb4dc5d398b3c312c6`, verified locally (148 scri
 | HEX-004 domain I/O | GameplayTagRuntime resolves redirects through generated-file reader | Canonical tag count state separated |
 | HEX-005 command execution | Queue _execute directly addresses ASC | Typed output port and Godot target; compatibility flush remains |
 | HEX-006 lifecycle in facade | _ready, _process, cleanup and dispose own wiring and teardown | Moved to composition root |
-| HEX-007 non-value contracts | Activation result retains running instance | Value receipt separated from legacy scene lookup; local acceptance pending |
+| HEX-007 non-value contracts | Activation result retains running instance | Value receipt separated from legacy scene lookup; verified on 5ef27f8b |
 | HEX-008 network ownership | ASC disposal clears pointer without forgetting registry entry | Route disposal through network detach |
-| HEX-009 mixed directories | Existing feature folders mix domain, application and adapters | Introduced physical layer folders; remaining paths preserved |
+| HEX-009 mixed directories | Existing feature folders mix domain, application and adapters | Relocated 33 eligible implementations into domain/application/Godot adapters/editor; local acceptance pending; pinned and legacy paths documented |
 | HEX-010 publication order | Direct signal emission inside effect and ability collaborators | Open; preserve existing synchronous ordering until transaction boundary migration |
 
 ## Physical boundaries established
@@ -56,3 +56,47 @@ The five remaining direct cycles are removed: instancing emits an explicitly typ
 The full local verifier for `345f6e52cb0a009cc18875e7f004a641b688018b` passed: 207 gate self-tests, 15 parity receipts, zero blocking duplication/LOC/magic-string findings, current Godot import and GUT evidence, and git diff check. This closes the twelve identified direct collaborator edges of HEX-003, not the full transitive graph audit.
 
 The command output port, queue receipt and debugger history now use an immutable GameplayAbilityActivationReceipt. The receipt captures handle identity and activation id before activation/refusal publication, and reconstructs a handle on reads. The legacy direct GameplayAbilityActivationResult API retains its status vocabulary and instance property, but the latter resolves a scalar object id and refuses reused instances rather than storing a scene object. No scene lookup is performed by the value receipt. Tests cover independent handle reads, attempted receipt mutation, preserved history after removal, stale per-actor results and refused activation. Other legacy context/definition contracts are tracked by their respective gaps. Godot/GUT and full verifier acceptance remain required. No Graph Core or UI work.
+
+## HEX-009: physical ownership and layer separation
+
+Verified baseline `5ef27f8b35c0666f4e700f97dbb2b6297868a2d4`: 208 self-tests, 15 parity receipts, zero blocking LOC, magic strings or duplication, 379 nonblocking duplication findings, clean Godot import, GUT and git diff check; full verifier PASS. HEX-007 is validated.
+
+33 existing scripts and their original .gd.uid sidecars move together. No class is duplicated, no scene or resource type is renamed, and the in-repository preloads and boundary-test paths move atomically. Domain now owns ability/effect handle identities, attribute evaluation/mutation/capture results, grant validation and magnitude results. Application owns the commit contract, effect chain orchestration and requirement dependency analysis. The Godot adapter layer owns the scene-facing ability collaborators, effect mutation/inhibition/scheduling/handle collaborators, diagnostics, attribute rollback, cues and event facade. The existing attribute and query inspector implementations move to the editor layer without changes to UI behavior.
+
+| Original path | New path |
+| --- | --- |
+| `attributes/attribute_evaluation_result.gd` | `domain/attributes/attribute_evaluation_result.gd` |
+| `attributes/attribute_aggregate_validation_result.gd` | `domain/attributes/attribute_aggregate_validation_result.gd` |
+| `attributes/attribute_mutation_result.gd` | `domain/attributes/attribute_mutation_result.gd` |
+| `effects/attribute_capture_result.gd` | `domain/attributes/attribute_capture_result.gd` |
+| `abilities/gameplay_ability_handle.gd` | `domain/abilities/gameplay_ability_handle.gd` |
+| `abilities/ability_grant_validation_result.gd` | `domain/abilities/ability_grant_validation_result.gd` |
+| `effects/gameplay_effect_handle.gd` | `domain/effects/gameplay_effect_handle.gd` |
+| `magnitudes/gameplay_magnitude_result.gd` | `domain/magnitudes/gameplay_magnitude_result.gd` |
+| `abilities/ability_commit_contract.gd` | `application/abilities/ability_commit_contract.gd` |
+| `effects/gameplay_effect_chain_runtime.gd` | `application/effects/gameplay_effect_chain_runtime.gd` |
+| `effects/gameplay_effect_requirement_dependencies.gd` | `application/effects/gameplay_effect_requirement_dependencies.gd` |
+| `abilities/ability_instancing_runtime.gd` | `adapters/godot/abilities/ability_instancing_runtime.gd` |
+| `abilities/ability_activation_policy_runtime.gd` | `adapters/godot/abilities/ability_activation_policy_runtime.gd` |
+| `abilities/ability_query_runtime.gd` | `adapters/godot/abilities/ability_query_runtime.gd` |
+| `abilities/ability_tag_semantics_runtime.gd` | `adapters/godot/abilities/ability_tag_semantics_runtime.gd` |
+| `abilities/ability_cooldown_runtime.gd` | `adapters/godot/abilities/ability_cooldown_runtime.gd` |
+| `abilities/ability_failure_tags.gd` | `adapters/godot/abilities/ability_failure_tags.gd` |
+| `abilities/gameplay_ability_activation_result.gd` | `adapters/godot/abilities/gameplay_ability_activation_result.gd` |
+| `effects/gameplay_effect_handle_registry.gd` | `adapters/godot/effects/gameplay_effect_handle_registry.gd` |
+| `effects/gameplay_effect_inhibition_runtime.gd` | `adapters/godot/effects/gameplay_effect_inhibition_runtime.gd` |
+| `effects/gameplay_live_magnitude_registry.gd` | `adapters/godot/effects/gameplay_live_magnitude_registry.gd` |
+| `effects/gameplay_effect_mutations.gd` | `adapters/godot/effects/gameplay_effect_mutations.gd` |
+| `effects/gameplay_effect_scheduler.gd` | `adapters/godot/effects/gameplay_effect_scheduler.gd` |
+| `effects/gameplay_effect_refusal_log.gd` | `adapters/godot/effects/gameplay_effect_refusal_log.gd` |
+| `effects/gameplay_effect_refusal_record.gd` | `adapters/godot/effects/gameplay_effect_refusal_record.gd` |
+| `attributes/gameplay_attribute_rollback.gd` | `adapters/godot/attributes/gameplay_attribute_rollback.gd` |
+| `cues/gameplay_cue_params_runtime.gd` | `adapters/godot/cues/gameplay_cue_params_runtime.gd` |
+| `events/gameplay_event_runtime.gd` | `adapters/godot/events/gameplay_event_runtime.gd` |
+| `attributes/gameplay_attribute_editor_property.gd` | `editor/attributes/gameplay_attribute_editor_property.gd` |
+| `attributes/gameplay_attribute_inspector_plugin.gd` | `editor/attributes/gameplay_attribute_inspector_plugin.gd` |
+| `gameplay_tag/gameplay_tag_query_editor_property.gd` | `editor/tags/gameplay_tag_query_editor_property.gd` |
+| `gameplay_tag/gameplay_tag_query_inspector_plugin.gd` | `editor/tags/gameplay_tag_query_inspector_plugin.gd` |
+| `gameplay_tag/gameplay_tag_query_edits.gd` | `editor/tags/gameplay_tag_query_edits.gd` |
+
+Remaining feature folders contain compatibility-facing Resources, Nodes and mixed legacy use cases that must retain their authored paths or are awaiting dependency inversion (HEX-002/010). In particular, `abilities/ability_lifecycle_runtime.gd`, `effects/gameplay_effect_stacking_runtime.gd`, `gameplay_tag/gameplay_tag_editor_property.gd` and `gameplay_tag/gameplay_tag_inspector_plugin.gd` have sealed-policy path dependencies and remain in place; no allowlist or policy hash is changed. Existing external consumers using the old raw script paths must update preloads to the new locations; class_name and UIDs remain unchanged. This relocation does not assert that legacy transitive dependencies are resolved. Enforcement tests check relocated paths and UID sidecars, prohibit outward direct application references to physical adapter/editor/composition classes, and pin the remaining inspector exceptions. Engine and full-gate evidence for the new revision is required. Graph Core and new UI remain out of scope.

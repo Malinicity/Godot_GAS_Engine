@@ -63,18 +63,18 @@ class HexagonalBoundaryTests(unittest.TestCase):
 
     def test_migrated_collaborators_do_not_depend_on_owning_coordinator(self) -> None:
         boundaries = {
-            "abilities/ability_query_runtime.gd": "AbilityRuntime",
-            "abilities/ability_instancing_runtime.gd": "AbilityRuntime",
-            "abilities/ability_activation_policy_runtime.gd": "AbilityRuntime",
+            "adapters/godot/abilities/ability_query_runtime.gd": "AbilityRuntime",
+            "adapters/godot/abilities/ability_instancing_runtime.gd": "AbilityRuntime",
+            "adapters/godot/abilities/ability_activation_policy_runtime.gd": "AbilityRuntime",
             "abilities/ability_lifecycle_runtime.gd": "AbilityRuntime",
-            "effects/gameplay_effect_inhibition_runtime.gd": "GameplayEffectRuntime",
+            "adapters/godot/effects/gameplay_effect_inhibition_runtime.gd": "GameplayEffectRuntime",
             "effects/gameplay_effect_stacking_runtime.gd": "GameplayEffectRuntime",
-            "abilities/ability_tag_semantics_runtime.gd": "AbilityRuntime",
-            "abilities/ability_cooldown_runtime.gd": "AbilityRuntime",
-            "effects/gameplay_effect_handle_registry.gd": "GameplayEffectRuntime",
-            "effects/gameplay_effect_chain_runtime.gd": "GameplayEffectRuntime",
-            "cues/gameplay_cue_params_runtime.gd": "GameplayEffectRuntime",
-            "effects/gameplay_live_magnitude_registry.gd": "GameplayEffectRuntime",
+            "adapters/godot/abilities/ability_tag_semantics_runtime.gd": "AbilityRuntime",
+            "adapters/godot/abilities/ability_cooldown_runtime.gd": "AbilityRuntime",
+            "adapters/godot/effects/gameplay_effect_handle_registry.gd": "GameplayEffectRuntime",
+            "application/effects/gameplay_effect_chain_runtime.gd": "GameplayEffectRuntime",
+            "adapters/godot/cues/gameplay_cue_params_runtime.gd": "GameplayEffectRuntime",
+            "adapters/godot/effects/gameplay_live_magnitude_registry.gd": "GameplayEffectRuntime",
         }
         for filename, coordinator in boundaries.items():
             with self.subTest(script=filename):
@@ -84,8 +84,76 @@ class HexagonalBoundaryTests(unittest.TestCase):
     def test_activation_receipt_contains_no_scene_object_dependencies(self) -> None:
         for filename in (
             "application/abilities/gameplay_ability_activation_receipt.gd",
-            "abilities/gameplay_ability_handle.gd",
+            "domain/abilities/gameplay_ability_handle.gd",
         ):
             source = (ADDON / filename).read_text(encoding="utf-8")
             forbidden = APPLICATION_FORBIDDEN | {"GameplayAbility", "WeakRef", "Object", "Resource", "instance_from_id"}
             self.assertFalse(identifiers(source) & forbidden, filename)
+
+    def test_relocated_classes_are_in_their_own_physical_layer(self) -> None:
+        # A relocation includes the UID. Do not leave a second class or a
+        # dead script at the old path after reorganizing an implementation.
+        relocations = {
+            "attributes/attribute_evaluation_result.gd": "domain/attributes/attribute_evaluation_result.gd",
+            "attributes/attribute_aggregate_validation_result.gd": "domain/attributes/attribute_aggregate_validation_result.gd",
+            "attributes/attribute_mutation_result.gd": "domain/attributes/attribute_mutation_result.gd",
+            "effects/attribute_capture_result.gd": "domain/attributes/attribute_capture_result.gd",
+            "abilities/gameplay_ability_handle.gd": "domain/abilities/gameplay_ability_handle.gd",
+            "abilities/ability_grant_validation_result.gd": "domain/abilities/ability_grant_validation_result.gd",
+            "effects/gameplay_effect_handle.gd": "domain/effects/gameplay_effect_handle.gd",
+            "magnitudes/gameplay_magnitude_result.gd": "domain/magnitudes/gameplay_magnitude_result.gd",
+            "abilities/ability_commit_contract.gd": "application/abilities/ability_commit_contract.gd",
+            "effects/gameplay_effect_chain_runtime.gd": "application/effects/gameplay_effect_chain_runtime.gd",
+            "effects/gameplay_effect_requirement_dependencies.gd": "application/effects/gameplay_effect_requirement_dependencies.gd",
+            "abilities/ability_instancing_runtime.gd": "adapters/godot/abilities/ability_instancing_runtime.gd",
+            "abilities/ability_activation_policy_runtime.gd": "adapters/godot/abilities/ability_activation_policy_runtime.gd",
+            "abilities/ability_query_runtime.gd": "adapters/godot/abilities/ability_query_runtime.gd",
+            "abilities/ability_tag_semantics_runtime.gd": "adapters/godot/abilities/ability_tag_semantics_runtime.gd",
+            "abilities/ability_cooldown_runtime.gd": "adapters/godot/abilities/ability_cooldown_runtime.gd",
+            "abilities/ability_failure_tags.gd": "adapters/godot/abilities/ability_failure_tags.gd",
+            "abilities/gameplay_ability_activation_result.gd": "adapters/godot/abilities/gameplay_ability_activation_result.gd",
+            "effects/gameplay_effect_handle_registry.gd": "adapters/godot/effects/gameplay_effect_handle_registry.gd",
+            "effects/gameplay_effect_inhibition_runtime.gd": "adapters/godot/effects/gameplay_effect_inhibition_runtime.gd",
+            "effects/gameplay_live_magnitude_registry.gd": "adapters/godot/effects/gameplay_live_magnitude_registry.gd",
+            "effects/gameplay_effect_mutations.gd": "adapters/godot/effects/gameplay_effect_mutations.gd",
+            "effects/gameplay_effect_scheduler.gd": "adapters/godot/effects/gameplay_effect_scheduler.gd",
+            "effects/gameplay_effect_refusal_log.gd": "adapters/godot/effects/gameplay_effect_refusal_log.gd",
+            "effects/gameplay_effect_refusal_record.gd": "adapters/godot/effects/gameplay_effect_refusal_record.gd",
+            "attributes/gameplay_attribute_rollback.gd": "adapters/godot/attributes/gameplay_attribute_rollback.gd",
+            "cues/gameplay_cue_params_runtime.gd": "adapters/godot/cues/gameplay_cue_params_runtime.gd",
+            "events/gameplay_event_runtime.gd": "adapters/godot/events/gameplay_event_runtime.gd",
+            "attributes/gameplay_attribute_editor_property.gd": "editor/attributes/gameplay_attribute_editor_property.gd",
+            "attributes/gameplay_attribute_inspector_plugin.gd": "editor/attributes/gameplay_attribute_inspector_plugin.gd",
+            "gameplay_tag/gameplay_tag_query_editor_property.gd": "editor/tags/gameplay_tag_query_editor_property.gd",
+            "gameplay_tag/gameplay_tag_query_inspector_plugin.gd": "editor/tags/gameplay_tag_query_inspector_plugin.gd",
+            "gameplay_tag/gameplay_tag_query_edits.gd": "editor/tags/gameplay_tag_query_edits.gd",
+        }
+        for previous, current in relocations.items():
+            with self.subTest(script=current):
+                self.assertFalse((ADDON / previous).exists())
+                self.assertFalse((ADDON / (previous + ".uid")).exists())
+                self.assertTrue((ADDON / current).is_file())
+                self.assertTrue((ADDON / (current + ".uid")).is_file())
+
+    def test_application_does_not_import_relocated_adapters_or_editor_classes(self) -> None:
+        outward: set[str] = set()
+        for layer in ("adapters", "editor", "composition"):
+            for path in (ADDON / layer).rglob("*.gd"):
+                outward.update(CLASS_DECLARATION.findall(mask_source(path.read_text(encoding="utf-8"))))
+        for path in (ADDON / "application").rglob("*.gd"):
+            with self.subTest(script=path.relative_to(ADDON)):
+                found = identifiers(path.read_text(encoding="utf-8")) & outward
+                self.assertFalse(found, f"outward application dependency: {sorted(found)}")
+
+    def test_inspector_implementations_are_not_runtime_feature_files(self) -> None:
+        # These two historic paths are pinned by the sealed quality policy.
+        pinned = {
+            "gameplay_tag/gameplay_tag_editor_property.gd",
+            "gameplay_tag/gameplay_tag_inspector_plugin.gd",
+        }
+        inspector = re.compile(r"\\bextends\\s+(?:EditorProperty|EditorInspectorPlugin|GASResourceInspectorPlugin)\\b")
+        for path in ADDON.rglob("*.gd"):
+            relative = path.relative_to(ADDON).as_posix()
+            if relative.startswith("editor/") or relative in pinned:
+                continue
+            self.assertIsNone(inspector.search(mask_source(path.read_text(encoding="utf-8"))), relative)

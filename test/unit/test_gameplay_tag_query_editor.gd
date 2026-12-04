@@ -18,7 +18,7 @@
 extends GutTest
 
 const InspectorPlugin = preload(
-	"res://addons/GAS_Engine/gameplay_tag/gameplay_tag_query_inspector_plugin.gd"
+	"res://addons/GAS_Engine/editor/tags/gameplay_tag_query_inspector_plugin.gd"
 )
 
 const A: StringName = &"Status.Burning"

@@ -46,10 +46,10 @@ var _effect_panel: GameplayEffectPanelHost = null
 
 const GameplayTagInspectorPlugin = preload("res://addons/GAS_Engine/gameplay_tag/gameplay_tag_inspector_plugin.gd")
 const GameplayAttributeInspectorPlugin = preload(
-	"res://addons/GAS_Engine/attributes/gameplay_attribute_inspector_plugin.gd"
+	"res://addons/GAS_Engine/editor/attributes/gameplay_attribute_inspector_plugin.gd"
 )
 const GameplayTagQueryInspectorPlugin = preload(
-	"res://addons/GAS_Engine/gameplay_tag/gameplay_tag_query_inspector_plugin.gd"
+	"res://addons/GAS_Engine/editor/tags/gameplay_tag_query_inspector_plugin.gd"
 )
 
 ## The autoload path as ProjectSettings stores it, for the idempotence check.

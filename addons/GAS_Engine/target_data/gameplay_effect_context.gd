@@ -25,7 +25,7 @@ const Context = preload("res://addons/GAS_Engine/target_data/gameplay_effect_con
 
 const TargetData = preload("res://addons/GAS_Engine/target_data/gameplay_ability_target_data.gd")
 const Payload = preload("res://addons/GAS_Engine/target_data/gameplay_effect_context_payload.gd")
-const AbilityHandle = preload("res://addons/GAS_Engine/abilities/gameplay_ability_handle.gd")
+const AbilityHandle = preload("res://addons/GAS_Engine/domain/abilities/gameplay_ability_handle.gd")
 
 ## The three actors a context names, kept behind their reading.
 ##

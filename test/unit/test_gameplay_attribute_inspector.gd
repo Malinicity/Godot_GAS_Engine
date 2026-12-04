@@ -12,7 +12,7 @@
 extends GutTest
 
 const InspectorPlugin = preload(
-	"res://addons/GAS_Engine/attributes/gameplay_attribute_inspector_plugin.gd"
+	"res://addons/GAS_Engine/editor/attributes/gameplay_attribute_inspector_plugin.gd"
 )
 
 

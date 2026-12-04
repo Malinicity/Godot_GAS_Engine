@@ -1,6 +1,6 @@
 # Runtime gap review
 
-Last full verified baseline: `345f6e52` (207 self-tests, zero blocking duplication, 379 nonblocking findings, clean import and GUT, full verifier PASS). HEX-003 direct collaborator cycle removal validated. HEX-007 value-only activation receipts separate the command and diagnostic contracts from scene lookup; new engine verification pending.
+Last full verified baseline: `5ef27f8b` (208 self-tests, 379 nonblocking duplication findings, zero blocking, clean import and GUT, full verifier PASS). HEX-007 validated; HEX-009 layer relocation and enforcement require new local acceptance.
 
 The baseline log included 18 warnings and 18 errors from deliberately invalid inputs, bounded reentrancy, suppression, migration and filesystem failures. The tag registry also attempted a redundant rollback write on failure. The registry now stages the candidate and publishes only after successful persistence; the GUT runner refuses unhandled diagnostics, and negative tests assert their specific errors and warnings. Production diagnostics remain enabled. No Graph Core or new UI work is authorized.
 
