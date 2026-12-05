@@ -1,12 +1,12 @@
 # Runtime gap review
 
-Last full verified baseline: `68f58098` (user supplied GAS_ENGINE_LOCAL_VERIFY_PASS). Graph: 379 scripts, 1709 edges, 26/41 roots reaching native boundaries. Narrow attribute reader, scalar network admission, tag semantics and effect source-index key extraction await local acceptance.
+Last full verified baseline: `3dca28b45b8d5c77000652ab1bc8379e235b3a41` (user supplied full local verifier PASS on 2026-12-04). Graph: 410 scripts, 1766 edges, 0/61 domain/application roots reaching native boundaries. HEX-002 closed within the audited dependency scope.
 
 The baseline log included 18 warnings and 18 errors from deliberately invalid inputs, bounded reentrancy, suppression, migration and filesystem failures. The tag registry also attempted a redundant rollback write on failure. The registry now stages the candidate and publishes only after successful persistence; the GUT runner refuses unhandled diagnostics, and negative tests assert their specific errors and warnings. Production diagnostics remain enabled. No Graph Core or new UI work is authorized.
 
 | Gap | Current implementation and remaining boundary |
 |---|---|
-| 01 Hexagonal dependencies | Combined with GAP-02: canonical tag state, typed command output port and event dispatcher/delivery port separated into physical layers; direct boundary checks added; grant registry, timing queries, chained-effect delivery port and attribute publication extracted; all twelve identified collaborator reverse edges removed and verified; immutable activation receipt separates command and debugger outcomes; full package dependency inversion remains open. See [architecture review](hexagonal-architecture-audit.md). |
+| 01 Hexagonal dependencies | Combined with GAP-02. HEX-002 closed and verified on `3dca28b4`: zero outward routes from all 61 domain/application roots under the unchanged dependency report. All twelve identified direct collaborator reverse edges removed and verified (HEX-003). Remaining native compatibility ingress, legacy coordinator internals and broader architectural acceptance remain tracked; do not confuse lexical closure with full framework independence. See [architecture review](hexagonal-architecture-audit.md). |
 | 02 ASC composition | Combined with GAP-01: dedicated entity composition root owns construction, wiring, frame order, reset and disposal; existing facade retains compatibility and residual use cases. Full facade decomposition remains open. |
 | 03 Activation context | Independent execution owners, monotonic activation IDs, captured result identity. Authored raw awaits remain cooperative. |
 | 04 Definitions | Field replacements refused after capture, array membership read-only. Native nested resources remain mutable identity-bearing objects. |
@@ -27,3 +27,5 @@ Run `python tooling/local_verify.py` and `python tooling/distribution_check.py`.
 Latest validated baseline: `d7ed8968`, user supplied full local verifier PASS. Latest measured graph is still `efaa95a1`; no count is inferred for the next revision. Commit admission, chain sequencing and cost read/arithmetic separation implemented; remaining native contracts and full verification still required.
 
 `ff8abb6f`: local Godot and GUT PASS, 233 gate self-tests PASS, full verifier blocked by LOC 463/450. Reported graph 10/54. Split architecture tests, extracted semantic active membership/index, requirement roots and activation/purge publication boundaries. New local validation pending; no inferred graph count.
+
+Closure update: `3dca28b4` full local verification PASS, graph 0/61. This supersedes earlier baseline and pending HEX-002 statements above. Next priority after the dependency milestone: audit remaining GAP-01/02 acceptance and deep authored definition immutability (GAP-04), then shared transaction scope (GAP-08), following the master backlog. No authorization to start GAP-12.
