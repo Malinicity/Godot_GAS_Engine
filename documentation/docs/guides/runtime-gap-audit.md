@@ -29,3 +29,7 @@ Latest validated baseline: `d7ed8968`, user supplied full local verifier PASS. L
 `ff8abb6f`: local Godot and GUT PASS, 233 gate self-tests PASS, full verifier blocked by LOC 463/450. Reported graph 10/54. Split architecture tests, extracted semantic active membership/index, requirement roots and activation/purge publication boundaries. New local validation pending; no inferred graph count.
 
 Closure update: `3dca28b4` full local verification PASS, graph 0/61. This supersedes earlier baseline and pending HEX-002 statements above. Next priority after the dependency milestone: audit remaining GAP-01/02 acceptance and deep authored definition immutability (GAP-04), then shared transaction scope (GAP-08), following the master backlog. No authorization to start GAP-12.
+
+## Auditoría posterior a HEX-002
+
+Auditoría estática dirigida de la revisión `17490a24`: [Runtime forensic audit](runtime-forensic-audit-17490a24.md). Inventario completo de rutas y 37 hallazgos accionables, con evidencia, severidad, distinción de condición comprobada/riesgo/evidencia faltante y aceptación. No sustituye la certificación de cada GAP ni las ejecuciones locales. Priorizar integridad de replicación y transacciones junto con la encapsulación residual; preservar el orden de dependencias del backlog. Graph Core y nueva UI bloqueados.
