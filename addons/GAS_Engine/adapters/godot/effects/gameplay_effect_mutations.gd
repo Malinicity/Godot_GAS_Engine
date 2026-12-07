@@ -148,7 +148,8 @@ static func _restacked(
 			GameplayEffectMutationResult.Status.INVALID_OPERATION
 		)
 	if not evaluation.is_ok():
-		original.stack_count = previous_count
+		# Identity and membership were revalidated above; this is the current spec.
+		active.spec.stack_count = previous_count
 		return GameplayEffectMutationResult.refused(
 			GameplayEffectMutationResult.Status.EVALUATION_FAILED
 		)

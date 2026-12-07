@@ -121,7 +121,7 @@ func tag_turns_remaining(tag: StringName) -> int:
 ## until this application's own outcome is known - and the evaluator run. A
 ## refusal at any stage is total.
 func apply(spec: GameplayEffectSpec) -> GameplayEffectApplicationResult:
-	if not operations.is_available() or spec == null or not spec.is_applicable():
+	if not operations.can_admit() or spec == null or not spec.is_applicable():
 		return _refuse(GameplayEffectApplicationResult.Status.INVALID_SPEC, spec)
 
 	if spec.chain_depth > MAX_EFFECT_CHAIN_DEPTH:
@@ -157,7 +157,7 @@ func apply(spec: GameplayEffectSpec) -> GameplayEffectApplicationResult:
 	if not components.prepare_all(request, prepared_states):
 		return _refuse(GameplayEffectApplicationResult.Status.COMPONENT_REJECTED, spec)
 	spec.set_prepared_component_states(prepared_states)
-	if not operations.is_available():
+	if not operations.can_admit():
 		components.discard_for(spec)
 		return _refuse(GameplayEffectApplicationResult.Status.INVALID_SPEC, spec)
 
@@ -196,7 +196,7 @@ func apply(spec: GameplayEffectSpec) -> GameplayEffectApplicationResult:
 			spec, evaluation.status, evaluation.error_attribute_name
 		)
 
-	if not operations.is_available():
+	if not operations.can_admit():
 		purge.rollback()
 		components.discard_for(spec)
 		return _refuse(GameplayEffectApplicationResult.Status.INVALID_SPEC, spec)

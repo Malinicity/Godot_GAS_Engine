@@ -11,7 +11,7 @@ func bind(owner: AbilitySystemComponent) -> void:
 
 
 func is_available() -> bool:
-	return is_instance_valid(_owner)
+	return is_instance_valid(_owner) and _owner.can_accept_gameplay()
 
 
 func entity_identity() -> int:
@@ -44,5 +44,4 @@ func send_self_event(tag: StringName, magnitude: float) -> bool:
 	event.magnitude = magnitude
 	event.instigator = _owner.get_effect_target()
 	event.target = event.instigator
-	_owner.send_gameplay_event(event)
-	return true
+	return _owner.try_send_gameplay_event(event)

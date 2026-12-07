@@ -303,3 +303,58 @@ func test_cyclic_query_snapshot_fails_closed_without_retaining_a_cycle() -> void
 	assert_eq(captured.validate().status, GameplayTagQueryValidationResult.Status.CYCLIC_EXPRESSION)
 	assert_true(captured.root.expressions.is_empty())
 	assert_true(query.matches_tags([]))
+
+
+func test_cleanup_refuses_new_gameplay_but_publishes_removal() -> void:
+	var asc: AbilitySystemComponent = fixture.asc
+	var effect: GameplayEffect = Factory.infinite([])
+	var removed: Array[ActiveGameplayEffect] = []
+	var admissions: Array[bool] = []
+	assert_not_null(Factory.apply(asc, effect))
+	asc.active_effect_removed.connect(func(row: ActiveGameplayEffect) -> void:
+		removed.append(row)
+		admissions.append(asc.apply_effect_spec_result(GameplayEffectSpec.new(effect)).is_ok())
+		var event: GameplayEventData = GameplayEventData.new()
+		event.event_tag = &"Event.ResetAdmission"
+		admissions.append(asc.try_send_gameplay_event(event))
+	)
+	asc.cleanup()
+	assert_eq(removed.size(), 1)
+	assert_eq(admissions, [false, false] as Array[bool])
+	assert_true(asc.get_active_effects().is_empty())
+	assert_true(asc.can_accept_gameplay())
+	assert_not_null(Factory.apply(asc, effect))
+
+
+func test_recursive_scheduler_turn_does_not_consume_an_extra_turn() -> void:
+	var asc: AbilitySystemComponent = fixture.asc
+	var effect: GameplayEffect = Factory.turn_based([], 3, 1.0)
+	effect.event_tags = [&"Event.RecursiveTurn"]
+	var active: ActiveGameplayEffect = Factory.apply(asc, effect)
+	assert_not_null(active)
+	if active == null:
+		return
+	asc.gameplay_event_received.connect(func(_event: GameplayEventData) -> void:
+		asc.scheduler.advance_turn()
+	)
+	asc.advance_turn()
+	assert_eq(active.spec.remaining_turns, 2)
+	assert_eq(active.completed_ticks, 1)
+
+
+func test_reset_during_multiple_turns_stops_the_old_generation() -> void:
+	var asc: AbilitySystemComponent = fixture.asc
+	var effect: GameplayEffect = Factory.turn_based([], 3, 1.0)
+	effect.event_tags = [&"Event.TurnReset"]
+	var created: Array[ActiveGameplayEffect] = []
+	assert_not_null(Factory.apply(asc, effect))
+	asc.gameplay_event_received.connect(func(_event: GameplayEventData) -> void:
+		asc.cleanup()
+		created.append(Factory.apply(asc, Factory.turn_based([], 5)))
+	)
+	asc.advance_turn(3)
+	assert_eq(created.size(), 1)
+	if created.size() == 1 and created[0] != null:
+		assert_eq(created[0].spec.remaining_turns, 5)
+		asc.advance_turn()
+		assert_eq(created[0].spec.remaining_turns, 4)

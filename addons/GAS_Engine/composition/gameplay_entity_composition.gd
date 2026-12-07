@@ -136,7 +136,13 @@ func advance_time(delta: float) -> void:
 
 ## An earlier frame cannot continue into a newly reset entity generation.
 func _can_advance(epoch: int) -> bool:
-	return _wired and not _disposed and not _retire_requested and not _resetting and epoch == _epoch
+	return accepts_gameplay() and epoch == _epoch
+
+
+## Admission differs from removal publication: teardown must still announce
+## its existing receipts while refusing new work.
+func accepts_gameplay() -> bool:
+	return _wired and not _disposed and not _retire_requested and not _resetting
 
 
 func is_disposed() -> bool:
@@ -154,9 +160,12 @@ func cleanup(owner: AbilitySystemComponent) -> void:
 	_resetting = false
 	if _retire_requested:
 		dispose(owner)
+	else:
+		scheduler.end_reset()
 
 
 func _reset() -> void:
+	scheduler.begin_reset()
 	command_queue.cancel_pending()
 	ability_runtime.abort_all(GameplayAbilityTask.CancelReason.ASC_CLEANUP)
 	effects.cleanup()

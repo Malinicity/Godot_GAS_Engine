@@ -15,7 +15,7 @@ func bind(owner: AbilitySystemComponent) -> void:
 
 
 func is_available() -> bool:
-	return is_instance_valid(_owner) and not _owner._disposed
+	return is_instance_valid(_owner) and _owner.can_accept_gameplay()
 
 
 ## Freeze what the two parties had on them, at the one moment that answers it.

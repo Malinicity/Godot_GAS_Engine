@@ -26,6 +26,9 @@ var commands: GameplayEffectLifecyclePort = null
 ## Effects that reported a backlog last update, so the diagnostic is emitted
 ## once per effect rather than once per frame for as long as it lasts.
 var _reported_backlog: Array[ActiveGameplayEffect] = []
+var _advancing: bool = false
+var _suspended: bool = false
+var _epoch: int = 0
 
 
 #region Real time
@@ -37,8 +40,9 @@ func advance_time(delta: float) -> void:
 	if not is_finite(delta) or delta < 0.0:
 		push_error("GAS_Engine: refused a non-finite or negative delta of " + str(delta))
 		return
-	if membership == null or commands == null:
+	if not _can_advance():
 		return
+	_advancing = true
 
 	# Snapshot identities. A callback may remove an earlier element, remove
 	# itself, or add a new effect. Each identity present at the beginning is
@@ -50,6 +54,7 @@ func advance_time(delta: float) -> void:
 			continue
 		_advance_one(active, delta)
 	_prune_backlog()
+	_advancing = false
 
 
 func _advance_one(active: ActiveGameplayEffect, delta: float) -> void:
@@ -163,13 +168,16 @@ func _diagnose_backlog(active: ActiveGameplayEffect, backlog: int) -> void:
 ##
 ## Called by an external turn manager, never by the frame loop.
 func advance_turn(turns: int = 1) -> void:
-	if turns <= 0 or membership == null or commands == null:
+	if turns <= 0 or not _can_advance():
 		return
+	_advancing = true
+	var epoch: int = _epoch
 	for _turn: int in turns:
-		if membership == null or commands == null:
+		if _suspended or epoch != _epoch:
 			break
 		_advance_single_turn()
 	_prune_backlog()
+	_advancing = false
 
 
 func _advance_single_turn() -> void:
@@ -214,7 +222,7 @@ func _advance_one_turn(active: ActiveGameplayEffect) -> void:
 
 ## A callback can retire the entity between two ticks.
 func _contains(active: ActiveGameplayEffect) -> bool:
-	return membership != null and commands != null and membership.contains(active)
+	return not _suspended and membership != null and commands != null and membership.contains(active)
 
 
 func _prune_backlog() -> void:
@@ -223,11 +231,26 @@ func _prune_backlog() -> void:
 			_reported_backlog.remove_at(index)
 
 
+func _can_advance() -> bool:
+	return not _advancing and not _suspended and membership != null and commands != null
+
+
+## Reset is a generation barrier, including for a direct scheduler caller.
+func begin_reset() -> void:
+	_suspended = true
+	_epoch += 1
+
+
+func end_reset() -> void:
+	_suspended = false
+
+
 func reset_diagnostics() -> void:
 	_reported_backlog.clear()
 
 
 func dispose() -> void:
+	begin_reset()
 	reset_diagnostics()
 	membership = null
 	commands = null

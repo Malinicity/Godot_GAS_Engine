@@ -102,6 +102,10 @@ func is_available() -> bool:
 	return is_instance_valid(owner_asc)
 
 
+func can_admit() -> bool:
+	return is_available() and owner_asc.can_accept_gameplay()
+
+
 func build_request(spec: GameplayEffectSpec) -> GameplayEffectComponentApplyRequest:
 	return components.build_request(spec, GodotEffectComponentContexts.new(owner_asc)) if components != null else null
 

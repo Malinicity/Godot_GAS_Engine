@@ -342,7 +342,13 @@ func _process(delta: float) -> void:
 ## Advance turn-based effects. Called by an external turn manager; the frame
 ## loop never consumes turns.
 func advance_turn(turns: int = 1) -> void:
-	scheduler.advance_turn(turns)
+	if can_accept_gameplay():
+		scheduler.advance_turn(turns)
+
+
+## Used by scene-facing admission adapters, not by teardown publication.
+func can_accept_gameplay() -> bool:
+	return _composition.accepts_gameplay()
 
 
 ## Stop everything and return to a clean state.
@@ -664,7 +670,7 @@ func initialize_attribute_overrides(overrides: Dictionary[StringName, float]) ->
 ## - `context.instigator` - before a required capture refuses.
 func apply_effect_spec_result(spec: GameplayEffectSpec) -> GameplayEffectApplicationResult:
 	var result: GameplayEffectApplicationResult
-	if spec == null:
+	if spec == null or not can_accept_gameplay():
 		result = GameplayEffectApplicationResult.failure(GameplayEffectApplicationResult.Status.INVALID_SPEC, spec)
 	elif not spec.prepare_captures(find_source_asc(spec)):
 		result = GameplayEffectApplicationResult.failure(GameplayEffectApplicationResult.Status.EVALUATION_FAILED, spec)
@@ -688,7 +694,7 @@ func apply_effect_spec_to_target_result(
 	target_asc: AbilitySystemComponent,
 	aimed_at: GameplayAbilityTargetData = null
 ) -> GameplayEffectApplicationResult:
-	if target_asc == null or spec == null:
+	if target_asc == null or spec == null or not can_accept_gameplay() or not target_asc.can_accept_gameplay():
 		return GameplayEffectApplicationResult.failure(GameplayEffectApplicationResult.Status.INVALID_SPEC, spec)
 	if not spec.prepare_captures(self):
 		return GameplayEffectApplicationResult.failure(GameplayEffectApplicationResult.Status.EVALUATION_FAILED, spec)
@@ -910,7 +916,7 @@ func give_ability(
 	input_id: int = -1,
 	source: GameplayAbilitySource = null
 ) -> GameplayAbilityHandle:
-	if _grants_are_off():
+	if not can_accept_gameplay() or _grants_are_off():
 		return GameplayAbilityHandle.new()
 	return ability_runtime.give_ability(ability_scene, level, input_id, source)
 
@@ -922,7 +928,7 @@ func give_ability(
 func give_ability_with_options(
 	ability_scene: PackedScene, options: GameplayAbilityGrantOptions
 ) -> GameplayAbilityHandle:
-	if _grants_are_off():
+	if not can_accept_gameplay() or _grants_are_off():
 		return GameplayAbilityHandle.new()
 	return ability_runtime.give_ability_with_options(ability_scene, options)
 
@@ -932,7 +938,7 @@ func give_ability_with_options(
 func give_ability_script(
 	script: GDScript, options: GameplayAbilityGrantOptions = null
 ) -> GameplayAbilityHandle:
-	if _grants_are_off() or _disposed:
+	if not can_accept_gameplay() or _grants_are_off():
 		return GameplayAbilityHandle.new()
 	return ability_runtime.give_ability_script(script, options)
 
@@ -964,14 +970,24 @@ func remove_ability_handle(
 func try_activate_ability_handle(
 	handle: GameplayAbilityHandle, context: GameplayAbilityActivationContext = null
 ) -> GameplayAbilityActivationResult:
+	if not can_accept_gameplay():
+		return _unavailable_activation(handle)
 	return ability_runtime.try_activate_with(handle, context)
+
+
+static func _unavailable_activation(handle: GameplayAbilityHandle = null) -> GameplayAbilityActivationResult:
+	var result: GameplayAbilityActivationResult = GameplayAbilityActivationResult.new()
+	result.status = GameplayAbilityActivationResult.Status.PENDING_REMOVAL
+	result.handle = handle
+	result.capture_receipt()
+	return result
 
 
 ## Whether what a handle names could start right now.
 func can_activate_ability_handle(
 	handle: GameplayAbilityHandle, emit_failure: bool = false
 ) -> bool:
-	return ability_runtime.can_activate_spec(
+	return can_accept_gameplay() and ability_runtime.can_activate_spec(
 		ability_runtime.get_spec(handle), null, emit_failure
 	)
 
@@ -1020,6 +1036,8 @@ func give_ability_and_activate_once(
 	source: GameplayAbilitySource = null,
 	context: GameplayEffectContext = null
 ) -> GameplayAbilityActivationResult:
+	if not can_accept_gameplay():
+		return _unavailable_activation()
 	return ability_runtime.give_and_activate_once(scene, level, source, context)
 
 
@@ -1072,6 +1090,8 @@ func try_activate_abilities_by_query(
 ) -> Array[GameplayAbilityHandle]:
 	var started: Array[GameplayAbilityHandle] = []
 	for spec: GameplayAbilitySpec in ability_runtime.queries.specs_matching(query):
+		if not can_accept_gameplay():
+			break
 		if ability_runtime.try_activate(spec.handle).is_ok():
 			started.append(spec.handle)
 	return started
@@ -1136,7 +1156,8 @@ func bind_ability_to_input(
 
 
 func ability_local_input_pressed(input_id: int) -> void:
-	ability_runtime.input_pressed(input_id)
+	if can_accept_gameplay():
+		ability_runtime.input_pressed(input_id)
 
 
 ## The same press, said by the name of an InputMap action.
@@ -1145,7 +1166,8 @@ func ability_local_input_pressed(input_id: int) -> void:
 ## two ways and is still one grant, so a project migrating from slots to
 ## actions can do it one ability at a time.
 func ability_local_input_action_pressed(action: StringName) -> void:
-	ability_runtime.input_action_pressed(action)
+	if can_accept_gameplay():
+		ability_runtime.input_action_pressed(action)
 
 
 func ability_local_input_action_released(action: StringName) -> void:
@@ -1218,5 +1240,5 @@ func send_gameplay_event(event: GameplayEventData) -> void:
 ## False for invalid, unavailable or uncopyable admission. True only promises
 ## admission; later callbacks may retire the component or refuse an activation.
 func try_send_gameplay_event(event: GameplayEventData) -> bool:
-	return events.dispatch(event, [], true)
+	return can_accept_gameplay() and events.dispatch(event, [], true)
 #endregion

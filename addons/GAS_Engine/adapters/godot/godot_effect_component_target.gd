@@ -21,7 +21,7 @@ func matches(query: GameplayTagQuery) -> bool:
 func prepare_grant(
 	scene: PackedScene, level: float, input_id: int, source: GameplayAbilitySource
 ) -> PreparedAbilityGrant:
-	if not is_available():
+	if not is_available() or not _owner.can_accept_gameplay():
 		return super.prepare_grant(scene, level, input_id, source)
 	return _owner.ability_runtime.prepare_ability_grant(scene, level, input_id, source)
 
@@ -34,7 +34,7 @@ func discard_grant(prepared: PreparedAbilityGrant) -> void:
 
 
 func commit_grant(prepared: PreparedAbilityGrant) -> GameplayAbilityHandle:
-	return _owner.ability_runtime.commit_prepared_grant(prepared) if is_available() else GameplayAbilityHandle.new()
+	return _owner.ability_runtime.commit_prepared_grant(prepared) if is_available() and _owner.can_accept_gameplay() else GameplayAbilityHandle.new()
 
 
 func retire_grant(handle: GameplayAbilityHandle, after_active: bool = false) -> void:

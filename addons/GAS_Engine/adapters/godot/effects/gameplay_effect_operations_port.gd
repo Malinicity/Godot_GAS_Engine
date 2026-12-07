@@ -10,6 +10,12 @@ static func mode_for(spec: GameplayEffectSpec) -> GameplayEffectEvaluator.Mode:
 	)) as GameplayEffectEvaluator.Mode
 
 
+## New gameplay admission may be suspended even while the publication
+## port remains available to release existing receipts.
+func can_admit() -> bool:
+	return is_available()
+
+
 func build_request(_spec: GameplayEffectSpec) -> GameplayEffectComponentApplyRequest:
 	return null
 
