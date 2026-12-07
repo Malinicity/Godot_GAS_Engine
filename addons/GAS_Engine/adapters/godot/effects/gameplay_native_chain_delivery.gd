@@ -7,6 +7,15 @@ func is_available() -> bool:
 	return false
 
 
+## Default generation supports isolated test/extension ports without an ASC.
+func generation() -> int:
+	return 0
+
+
+func accepts_generation(epoch: int) -> bool:
+	return is_available() and generation() == epoch
+
+
 func target_matches(_query: GameplayTagQuery) -> bool:
 	return false
 

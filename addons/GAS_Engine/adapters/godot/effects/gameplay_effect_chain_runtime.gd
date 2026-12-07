@@ -31,8 +31,9 @@ func fire_on_removal(active: ActiveGameplayEffect, reason: ActiveGameplayEffect.
 	var phase: GameplayEffectChainUseCase.RemovalPhase = GameplayEffectChainUseCase.removal_phase(
 		int(reason) as GameplayEffectRemovalReason.Code
 	)
-	if phase == GameplayEffectChainUseCase.RemovalPhase.NONE:
+	if phase == GameplayEffectChainUseCase.RemovalPhase.NONE or delivery == null:
 		return
+	var epoch: int = delivery.generation()
 	var component: GameplayEffectAdditionalEffectsComponent = active.lifetime_definition().additional_effects()
 	if component == null:
 		return
@@ -40,7 +41,8 @@ func fire_on_removal(active: ActiveGameplayEffect, reason: ActiveGameplayEffect.
 		_apply_matching(component.on_natural_expiration, active.spec)
 	else:
 		_apply_matching(component.on_premature_removal, active.spec)
-	_apply_matching(component.on_any_removal, active.spec)
+	if delivery != null and delivery.accepts_generation(epoch):
+		_apply_matching(component.on_any_removal, active.spec)
 
 
 ## Apply what an execution decided to apply as well, once its numbers landed.
@@ -59,6 +61,7 @@ func fire_from_execution(
 		return
 	var session: ChainSession = ChainSession.new()
 	session.bridge = self
+	session.epoch = delivery.generation() if delivery != null else -1
 	session.parent = parent_spec
 	session.children = evaluation.execution_output.conditional_effects
 	session.from_execution = true
@@ -68,6 +71,7 @@ func fire_from_execution(
 func _apply_matching(conditionals: Array[GameplayEffectConditionalEffect], parent_spec: GameplayEffectSpec) -> void:
 	var session: ChainSession = ChainSession.new()
 	session.bridge = self
+	session.epoch = delivery.generation() if delivery != null else -1
 	session.parent = parent_spec
 	session.conditionals = conditionals
 	GameplayEffectChainUseCase.run(session)
@@ -82,9 +86,10 @@ class ChainSession extends GameplayEffectChainPort:
 	var conditionals: Array[GameplayEffectConditionalEffect] = []
 	var children: Array[GameplayEffect] = []
 	var from_execution: bool = false
+	var epoch: int = -1
 
 	func is_available() -> bool:
-		return bridge != null and bridge.delivery != null and bridge.delivery.is_available()
+		return bridge != null and bridge.delivery != null and bridge.delivery.accepts_generation(epoch)
 
 	func count() -> int:
 		return children.size() if from_execution else conditionals.size()
@@ -102,7 +107,9 @@ class ChainSession extends GameplayEffectChainPort:
 			return
 		var child: GameplayEffect = children[index] if from_execution else conditionals[index].effect
 		if child != null:
-			bridge.delivery.submit(bridge._build_child(child, parent))
+			var materialized: GameplayEffectSpec = bridge._build_child(child, parent)
+			if is_available():
+				bridge.delivery.submit(materialized)
 
 
 ## Every query configured on `conditional` must match: target_query against

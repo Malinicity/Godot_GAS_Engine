@@ -14,6 +14,14 @@ func is_available() -> bool:
 	return is_instance_valid(_owner)
 
 
+func generation() -> int:
+	return _owner.effects.generation() if is_available() else -1
+
+
+func accepts_generation(epoch: int) -> bool:
+	return is_available() and _owner.effects.accepts_generation(epoch)
+
+
 func target_matches(query: GameplayTagQuery) -> bool:
 	return is_available() and query.matches_runtime(_owner.tags)
 

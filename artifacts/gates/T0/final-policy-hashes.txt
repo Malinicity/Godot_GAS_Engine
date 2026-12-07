@@ -13,7 +13,8 @@
 # Policy amendment: remove retired editor feature allowances; other hashes unchanged.
 # Policy amendment: seal local verification driver; other hashes unchanged.
 # Policy amendment: share local CLI vocabulary; no gate thresholds or allowances changed.
-3181504aafe232308263f9ddebc75c9fb557d17afcfb49265a9bf0a08f0e018d  tooling/.quality-gates.json
+# Policy amendment: remove two obsolete file-length exceptions after coordinator split; all other sealed bytes unchanged.
+7490da0128117ee219cd262484260c0dd51fbbee93842efafaaa6a2c7a5ed218  tooling/.quality-gates.json
 2b7092f3138b34ade93407195188ac84235a177ab88d7de54113151cabbf82cb  tooling/_gatelib.py
 419029e89712cce0350085a2488099a39e23fde11cdeb8a936fd047c10fab383  tooling/distribution_check.py
 30db797571667a79b91b5634e7c69c262414e45de3724c7a7bf4c8374b4a63bf  tooling/engine_cli.py

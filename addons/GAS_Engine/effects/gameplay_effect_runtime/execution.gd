@@ -9,6 +9,7 @@ class_name GameplayEffectRuntimeExecution extends RefCounted
 static func commit(
 	state: GameplayEffectRuntimeState, spec: GameplayEffectSpec, evaluation: GameplayEffectEvaluationResult, order: int
 ) -> ActiveGameplayEffect:
+	var epoch: int = state.generation()
 	# Periodic writes nothing here - its modifiers are tick mutations, and
 	# committing now would double-deal a DoT's first tick.
 	var commits_base: bool = spec.period <= 0.0
@@ -39,22 +40,38 @@ static func commit(
 		# already unsatisfied registers inhibited from the start.
 		state.inhibition.initialize(active)
 
+	if not state.owns_publication(epoch, active, spec):
+		return active
 	state.recompose_and_emit(spec)
+	if not state.owns_publication(epoch, active, spec):
+		return active
 	if commits_base:
 		state.notify_execute_hooks(evaluation.base_mutations)
+	if not state.owns_publication(epoch, active, spec):
+		return active
 
 	if not is_instant:
 		state.operations.publish_added(active)
+	if not state.owns_publication(epoch, active, spec):
+		return active
 
 	state.operations.component_applied(spec, active)
+	if not state.owns_publication(epoch, active, spec):
+		return active
 	if evaluation.plays_cues_for_spec(spec):
 		state.play_cues(spec.lifetime_definition().application_cues(), spec, active.handle)
+	if not state.owns_publication(epoch, active, spec):
+		return active
 	state.dispatch_events(spec)
+	if not state.owns_publication(epoch, active, spec):
+		return active
 	state.notify_received(spec)
+	if not state.owns_publication(epoch, active, spec):
+		return active
 	state.chain.fire_on_application(spec)
 	# An execution's own children follow its numbers, so a periodic effect fires
 	# none here - nothing of its was committed - and fires them per tick instead.
-	if commits_base:
+	if commits_base and state.owns_publication(epoch, active, spec):
 		state.chain.fire_from_execution(evaluation, spec)
 
 	# A periodic effect that says so ticks the moment it lands, rather than one
@@ -62,6 +79,7 @@ static func commit(
 	# entirely happened - its tags granted, its cues played, its listeners told.
 	if (
 		not is_instant
+		and state.owns_publication(epoch, active, spec)
 		and active.is_periodic()
 		and spec.lifetime_definition().ticks_on_application()
 	):
@@ -76,37 +94,49 @@ static func tick(state: GameplayEffectRuntimeState, active: ActiveGameplayEffect
 	if active == null or not state.contains_active(active) or active.inhibited:
 		return
 
+	var epoch: int = state.generation()
 	var spec: GameplayEffectSpec = active.spec
+	if not _owns_tick(state, epoch, active, spec):
+		return
 	var evaluation: GameplayEffectEvaluationResult = state.evaluate_spec(
 		spec, active.application_order, active.handle
 	)
+	if not _owns_tick(state, epoch, active, spec):
+		return
 	if not evaluation.is_ok():
 		state.report_refusal(evaluation)
-		return
-	if not state.contains_active(active) or active.spec != spec or active.inhibited:
 		return
 
 	for staged: AttributeBaseMutation in evaluation.base_mutations:
 		state.attributes.commit_base_write(staged)
 
 	state.recompose_and_emit(spec)
+	if not _owns_tick(state, epoch, active, spec):
+		return
 	state.notify_execute_hooks(evaluation.base_mutations)
 
-	if not state.contains_active(active) or active.inhibited:
+	if not _owns_tick(state, epoch, active, spec):
 		return
 
 	state.operations.component_executed(spec, active)
-	if not state.contains_active(active) or active.inhibited:
+	if not _owns_tick(state, epoch, active, spec):
 		return
 
 	state.operations.publish_executed(spec, active)
-	if not state.contains_active(active) or active.inhibited:
+	if not _owns_tick(state, epoch, active, spec):
 		return
 
 	if evaluation.plays_cues_for_spec(spec):
 		state.play_cues(spec.lifetime_definition().periodic_cues(), spec, active.handle)
-	if not state.contains_active(active) or active.inhibited:
+	if not _owns_tick(state, epoch, active, spec):
 		return
 
 	state.dispatch_events(spec)
-	state.chain.fire_from_execution(evaluation, spec)
+	if _owns_tick(state, epoch, active, spec):
+		state.chain.fire_from_execution(evaluation, spec)
+
+
+static func _owns_tick(
+	state: GameplayEffectRuntimeState, epoch: int, active: ActiveGameplayEffect, spec: GameplayEffectSpec
+) -> bool:
+	return state.owns_publication(epoch, active, spec) and not active.inhibited

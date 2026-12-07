@@ -408,3 +408,33 @@ func test_nested_application_reserves_a_distinct_contribution_order() -> void:
 	assert_eq(fixture.current_of(&"attack"), base + 2.0)
 	asc.remove_active_effect(nested[0])
 	assert_eq(fixture.current_of(&"attack"), base)
+
+func test_reset_from_added_callback_stops_old_application_outputs() -> void:
+	var asc: AbilitySystemComponent = fixture.asc
+	var effect: GameplayEffect = Factory.infinite([])
+	effect.event_tags = [&"Event.Lifetime.Retired"]
+	var received: Array[GameplayEventData] = []
+	asc.gameplay_event_received.connect(func(event: GameplayEventData) -> void:
+		received.append(event)
+	)
+	asc.active_effect_added.connect(func(_row: ActiveGameplayEffect) -> void:
+		asc.cleanup()
+	)
+	Factory.apply(asc, effect)
+	assert_eq(asc.effects.active_count(), 0)
+	assert_true(received.is_empty())
+	assert_true(asc.can_accept_gameplay())
+
+
+func test_reset_from_first_effect_event_stops_later_events() -> void:
+	var asc: AbilitySystemComponent = fixture.asc
+	var effect: GameplayEffect = Factory.instant([])
+	effect.event_tags = [&"Event.Lifetime.First", &"Event.Lifetime.Second"]
+	var seen: Array[StringName] = []
+	asc.gameplay_event_received.connect(func(event: GameplayEventData) -> void:
+		seen.append(event.event_tag)
+		asc.cleanup()
+	)
+	Factory.apply(asc, effect)
+	assert_eq(seen.size(), 1)
+	assert_true(asc.can_accept_gameplay())

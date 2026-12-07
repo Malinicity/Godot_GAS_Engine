@@ -120,6 +120,14 @@ func accepts_generation(epoch: int) -> bool:
 	return not _cleaning and epoch == _generation and operations.can_admit()
 
 
+## Publication may invoke game callbacks. Do not continue an old admission
+## after reset, removal or replacement of its admitted spec.
+func owns_publication(epoch: int, active: ActiveGameplayEffect, spec: GameplayEffectSpec) -> bool:
+	if not accepts_generation(epoch) or active == null or active.spec != spec:
+		return false
+	return active.duration_policy() == GameplayEffectTimingState.Policy.INSTANT or contains_active(active)
+
+
 func _rollback_purge(purge: GameplayEffectPurgeTransaction) -> void:
 	_pending_purges.erase(purge)
 	purge.rollback()
