@@ -35,17 +35,49 @@ const RESULT_PREFIX: String = "GAS_ENGINE_GUT_RESULT:"
 const HEADLESS_DISPLAY: String = "headless"
 
 var _runner: Node = null
+var _shard_index: int = -1
+var _shard_total: int = 0
+var _expected_scripts: int = -1
 
 
 func _ready() -> void:
-	if FileAccess.file_exists(RESULT_PATH):
-		var removed: Error = DirAccess.remove_absolute(RESULT_PATH)
+	_parse_shard_args()
+	var result_file: String = _result_path()
+	if FileAccess.file_exists(result_file):
+		var removed: Error = DirAccess.remove_absolute(result_file)
 		if removed != OK:
 			push_error("could not remove the previous GUT result")
 			if DisplayServer.get_name() == HEADLESS_DISPLAY:
 				get_tree().quit(1)
 			return
 	_start_suite()
+
+
+func _parse_shard_args() -> void:
+	for raw: String in OS.get_cmdline_user_args():
+		if raw.begins_with("--shard="):
+			var parts: PackedStringArray = raw.trim_prefix("--shard=").split("/")
+			if parts.size() == 2 and parts[0].is_valid_int() and parts[1].is_valid_int():
+				var idx: int = int(parts[0])
+				var total: int = int(parts[1])
+				if total > 0 and idx >= 0 and idx < total:
+					_shard_index = idx
+					_shard_total = total
+
+
+func _result_path() -> String:
+	if _shard_index >= 0:
+		return "user://gut/last-run-shard-" + str(_shard_index) + ".txt"
+	return RESULT_PATH
+
+
+func _sorted_test_files() -> Array[String]:
+	var files: Array[String] = []
+	for file_name: String in DirAccess.get_files_at(TEST_DIRECTORY):
+		if file_name.begins_with("test_") and file_name.ends_with(".gd"):
+			files.append(TEST_DIRECTORY + "/" + file_name)
+	files.sort()
+	return files
 
 
 func _start_suite() -> void:
@@ -57,7 +89,18 @@ func _start_suite() -> void:
 
 	@warning_ignore_start("unsafe_method_access", "unsafe_property_access", "unsafe_call_argument")
 	var config: RefCounted = config_script.new()
-	config.options.dirs = [TEST_DIRECTORY]
+	if _shard_index >= 0:
+		var all_files: Array[String] = _sorted_test_files()
+		var shard_files: Array[String] = []
+		for i: int in range(all_files.size()):
+			if i % _shard_total == _shard_index:
+				shard_files.append(all_files[i])
+		_expected_scripts = shard_files.size()
+		config.options.dirs = []
+		config.options.tests = shard_files
+	else:
+		config.options.dirs = [TEST_DIRECTORY]
+		_expected_scripts = -1
 	config.options.include_subdirs = true
 	config.options.should_exit = false
 	config.options.should_maximize = false
@@ -81,7 +124,10 @@ func _on_run_finished() -> void:
 	@warning_ignore_restore("unsafe_method_access")
 
 	var collected: int = _collected_script_count()
-	var present: int = _test_files_on_disk()
+	var present: int = _expected_scripts if _expected_scripts >= 0 else _test_files_on_disk()
+	if _expected_scripts == 0:
+		_report(1, 0, 0, "none", 0)
+		return
 	if collected != present:
 		# A script that fails to parse is silently absent from the run, and the
 		# suite then reports PASS over tests it never loaded. That happened, and
@@ -266,10 +312,11 @@ func _finish_headless(exit_code: int) -> void:
 
 
 func _write_result(verdict: String, line: String, note: String) -> bool:
-	DirAccess.make_dir_recursive_absolute(RESULT_PATH.get_base_dir())
-	var file: FileAccess = FileAccess.open(RESULT_PATH, FileAccess.WRITE)
+	var result_file: String = _result_path()
+	DirAccess.make_dir_recursive_absolute(result_file.get_base_dir())
+	var file: FileAccess = FileAccess.open(result_file, FileAccess.WRITE)
 	if file == null:
-		printerr("could not write the GUT result to " + RESULT_PATH)
+		printerr("could not write the GUT result to " + result_file)
 		return false
 	# Stamped so a stale file is visible. A previous Godot process holding the
 	# session made two runs silently not happen, and the old file read as a

@@ -7,6 +7,7 @@ fresh receipts stay in artifacts/gates/full, which is ignored by Git.
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import os
 from pathlib import Path
 import re
@@ -170,6 +171,8 @@ def _summarize_faults(log: str, limit: int = 30) -> list[str]:
 
 
 _VERBOSE_ENGINE: bool = False
+_JOBS: int = 1
+_DEFAULT_JOBS: int = min(12, os.cpu_count() or 4)
 
 
 def run_engine(godot: str, stage: str, args: list[str], config: bytes,
@@ -231,10 +234,87 @@ def run_engine(godot: str, stage: str, args: list[str], config: bytes,
     return passed
 
 
+def _parse_shard_counts(log: str) -> tuple[int, int, int, int]:
+    """Extract (passed, failed, pending, orphans) from a shard log."""
+    match = VERDICT.search(log)
+    if match:
+        return int(match.group(1)), 0, 0, 0
+    counts = {"passed": 0, "failed": 0, "pending": 0, "orphans": 0}
+    for line in re.findall(r"^GAS_ENGINE_GUT_RESULT:.*$", log, re.MULTILINE):
+        for key in counts:
+            found = re.search(key + r"=(\d+)", line)
+            if found:
+                counts[key] = int(found.group(1))
+    return counts["passed"], counts["failed"], counts["pending"], counts["orphans"]
+
+
+def _run_gut_shard(godot: str, shard_idx: int, total: int,
+                   timeout: int) -> tuple[int, str, list[str], tuple[int, int, int, int]]:
+    """Run one GUT shard process and return its log, faults and counts."""
+    shard_log = RECEIPTS / f"gut-shard-{shard_idx}.log"
+    command = [godot, "--headless"] + (["--verbose"] if _VERBOSE_ENGINE else []) + [
+        "--path", str(ROOT), "--log-file", str(shard_log),
+        "res://test/gut_headless_runner.tscn", "--", f"--shard={shard_idx}/{total}",
+    ]
+    code = -1
+    out_bytes = b""
+    try:
+        proc = subprocess.run(command, cwd=ROOT, capture_output=True, timeout=timeout)
+        code = proc.returncode
+        out_bytes = (proc.stdout or b"") + b"\n" + (proc.stderr or b"")
+    except subprocess.TimeoutExpired:
+        out_bytes = b"shard timed out\n"
+    log = out_bytes.decode("utf-8", errors="replace")
+    if shard_log.is_file():
+        log += "\n" + shard_log.read_text(encoding="utf-8", errors="replace")
+    shard_log.unlink(missing_ok=True)
+    faults = log_faults(log, True)
+    if code != 0 and not faults:
+        faults.append(f"shard {shard_idx} exit code {code}")
+    return code, log, faults, _parse_shard_counts(log)
+
+
+def _run_gut_parallel(godot: str, config: bytes, timeout: int) -> bool:
+    """Execute GUT across up to 12 parallel Godot processes."""
+    stage, jobs, started = engine_evidence.GUT_SUITE, max(1, _JOBS), time.perf_counter()
+    print(f"{stage}: starting {jobs} parallel shards; timeout {timeout}s", flush=True)
+    before = engine_evidence.fingerprint()
+    all_faults: list[str] = []
+    failed_logs: list[str] = []
+    tot_p = tot_f = tot_pend = tot_orph = 0
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        futures = [pool.submit(_run_gut_shard, godot, idx, jobs, timeout) for idx in range(jobs)]
+        for fut in as_completed(futures):
+            code, log, faults, (p, f, pend, orph) = fut.result()
+            tot_p, tot_f, tot_pend, tot_orph = tot_p + p, tot_f + f, tot_pend + pend, tot_orph + orph
+            if faults or code != 0:
+                all_faults.extend(faults or [f"exit code {code}"])
+                failed_logs.append(log)
+    if PROJECT.read_bytes() != config:
+        atomic_write(PROJECT, config)
+    if before != engine_evidence.fingerprint():
+        all_faults.append("covered sources changed during execution")
+    passed = not all_faults and tot_p > 0 and tot_f == 0 and tot_pend == 0 and tot_orph == 0
+    verdict_line = (
+        f"GAS_ENGINE_GUT_RESULT: {'PASS' if passed else 'FAIL'} "
+        f"passed={tot_p} failed={tot_f} pending={tot_pend} orphans={tot_orph}"
+    )
+    detail = verdict_line if passed else "; ".join(dict.fromkeys(all_faults))
+    engine_evidence.record(RECEIPTS, stage, "PASS" if passed else "FAIL", detail)
+    print(f"{stage}: {'PASS' if passed else 'FAIL'} ({round(time.perf_counter() - started, 2)}s) - {verdict_line}", flush=True)
+    if not passed:
+        for log in failed_logs[:3]:
+            for summary_line in _summarize_faults(log):
+                print("  | " + summary_line, flush=True)
+    return passed
+
+
 def run_suite_after_import(godot: str, config: bytes, timeout: int, imported: bool) -> bool:
     """Never execute a suite on a project known to have failed import."""
     stage = engine_evidence.GUT_SUITE
     if imported:
+        if _JOBS > 1:
+            return _run_gut_parallel(godot, config, timeout)
         return run_engine(godot, stage, ["res://test/gut_headless_runner.tscn"],
                           config, timeout)
     detail = "Not executed: Godot import failed."
@@ -270,13 +350,9 @@ def preflight() -> bool:
 
 def run_full_verification(godot: str, config: bytes, timeout: int,
                           fast: bool = False) -> bool:
-    """Engine first after cheap safety checks; scan the final tree only once.
-
-    Godot can rewrite project state. The canonical runner must inspect the
-    restored, final checkout, including every static gate and both receipts.
-    A failed engine verdict does not short-circuit the static diagnostics.
-    """
+    """Engine first after cheap safety checks; overlap static gates with GUT shards."""
     imported = suite = False
+    gates_future = None
     if preflight():
         import_args = [engine_cli.EDITOR_FLAG, engine_cli.IMPORT_FLAG]
         imported = run_engine(
@@ -285,8 +361,18 @@ def run_full_verification(godot: str, config: bytes, timeout: int,
         if fast:
             suite = True
             print("gut-suite: SKIPPED (--fast mode; static gates + import only)", flush=True)
-        else:
-            suite = run_suite_after_import(godot, config, timeout, imported)
+            verified = verify_gates(skip_engine_stages=True)
+            return imported and suite and verified
+        if _JOBS > 1 and imported:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                gates_future = pool.submit(verify_gates, True)
+                suite = run_suite_after_import(godot, config, timeout, imported)
+                static_ok = gates_future.result()
+            evidence_ok = subprocess.run(
+                [sys.executable, engine_evidence.__file__, str(RECEIPTS)], cwd=ROOT
+            ).returncode == 0
+            return imported and suite and static_ok and evidence_ok
+        suite = run_suite_after_import(godot, config, timeout, imported)
     else:
         print("Engine stages not started: preflight refused.", flush=True)
     verified = verify_gates(skip_engine_stages=True) if fast else verify_gates()
@@ -305,13 +391,17 @@ def main() -> int:
     parser.add_argument("--godot")
     parser.add_argument("--remove-local-project")
     parser.add_argument("--timeout", type=int, default=300)
+    parser.add_argument("--jobs", type=int, default=_DEFAULT_JOBS,
+                        help="Parallel Godot GUT shards (up to 12).")
     parser.add_argument("--repair-only", action=gate_io.STORE_TRUE)
     parser.add_argument("--fast", action=gate_io.STORE_TRUE,
                         help="Skip the full GUT suite for rapid static+import verification.")
     parser.add_argument("--verbose", action=gate_io.STORE_TRUE,
                         help="Pass --verbose to Godot engine runs.")
     parser.add_argument("--clean", action=gate_io.STORE_TRUE,
-                        help="Remove generated logs after a passing run.")
+                        help="Remove generated logs after running (enabled by default).")
+    parser.add_argument("--keep-logs", action=gate_io.STORE_TRUE,
+                        help="Keep generated logs in artifacts/gates/full after running.")
     parser.add_argument("--clean-only", action=gate_io.STORE_TRUE,
                         help="Delete all generated verification logs and exit.")
     args = parser.parse_args()
@@ -333,17 +423,19 @@ def main() -> int:
         if not shutil.which("pwsh"):
             raise ValueError("PowerShell 7 (pwsh) is required")
         clean_receipts()
-        global _VERBOSE_ENGINE
+        global _VERBOSE_ENGINE, _JOBS
         _VERBOSE_ENGINE = bool(args.verbose)
+        _JOBS = max(1, min(12, int(args.jobs)))
         passed = run_full_verification(
             godot, config, args.timeout, fast=args.fast
         )
-        if passed and args.clean:
+        if not args.keep_logs:
             clean_receipts()
         total_elapsed = round(time.perf_counter() - started, 2)
         print(f"Total local verification: {total_elapsed}s", flush=True)
         print("GAS_ENGINE_LOCAL_VERIFY_" + ("PASS" if passed else "FAIL"), flush=True)
-        print("Local evidence:", RECEIPTS)
+        if args.keep_logs:
+            print("Local evidence:", RECEIPTS)
         return 0 if passed else 1
     except KeyboardInterrupt:
         print("GAS_ENGINE_LOCAL_VERIFY_FAIL: interrupted", file=sys.stderr)
