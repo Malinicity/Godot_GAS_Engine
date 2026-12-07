@@ -197,3 +197,47 @@ func test_reset_during_command_prevents_old_frame_advancing_new_effects() -> voi
 		assert_eq(created[0].time_remaining, 5.0)
 		asc._process(1.0)
 		assert_eq(created[0].time_remaining, 4.0)
+
+
+func test_spec_clock_is_independent_of_later_authoring_edits() -> void:
+	var effect: GameplayEffect = Factory.duration([], 5.0)
+	var spec: GameplayEffectSpec = GameplayEffectSpec.new(effect)
+	effect.policy = GameplayEffect.DurationPolicy.INSTANT
+	var active: ActiveGameplayEffect = fixture.asc.apply_effect_spec(spec)
+	assert_not_null(active)
+	if active != null:
+		assert_eq(active.duration_policy(), GameplayEffectTimingState.Policy.DURATION)
+		assert_eq(active.time_remaining, 5.0)
+		assert_true(fixture.asc.effects.contains_active(active))
+
+
+func test_periodic_events_keep_captured_membership() -> void:
+	const TICK_EVENT: StringName = &"Event.Lifetime.Tick"
+	var effect: GameplayEffect = Factory.infinite_periodic([Factory.add(&"health", -1.0)], 1.0)
+	effect.event_tags = [TICK_EVENT]
+	var seen: Array[StringName] = []
+	fixture.asc.gameplay_event_received.connect(func(event: GameplayEventData) -> void:
+		seen.append(event.event_tag)
+	)
+	var active: ActiveGameplayEffect = Factory.apply(fixture.asc, effect)
+	assert_not_null(active)
+	effect.event_tags.clear()
+	fixture.asc.scheduler.advance_time(1.0)
+	assert_eq(seen.count(TICK_EVENT), 2)
+
+
+func test_removal_chain_keeps_the_admitted_child_identity() -> void:
+	var parent: GameplayEffect = Factory.infinite([])
+	var component: GameplayEffectAdditionalEffectsComponent = GameplayEffectAdditionalEffectsComponent.new()
+	var entry: GameplayEffectConditionalEffect = GameplayEffectConditionalEffect.new()
+	entry.effect = Factory.instant([Factory.add(&"health", -7.0)])
+	component.on_any_removal = [entry]
+	parent.components = [component]
+	var active: ActiveGameplayEffect = Factory.apply(fixture.asc, parent)
+	assert_not_null(active)
+	if active == null:
+		return
+	entry.effect = Factory.instant([Factory.add(&"health", -30.0)])
+	component.on_any_removal.clear()
+	fixture.asc.remove_active_effect(active)
+	assert_eq(fixture.base_of(&"health"), 93.0)

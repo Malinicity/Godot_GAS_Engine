@@ -6,7 +6,7 @@ class_name GameplayEffectOperationsPort extends GameplayEffectStatePublicationPo
 
 static func mode_for(spec: GameplayEffectSpec) -> GameplayEffectEvaluator.Mode:
 	return int(GameplayEffectWritePolicy.mode_for(
-		int(spec.effect_def.policy) as GameplayEffectTimingState.Policy, spec.period
+		spec.lifetime_definition().clock_rules().policy(), spec.period
 	)) as GameplayEffectEvaluator.Mode
 
 

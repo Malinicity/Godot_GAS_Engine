@@ -481,7 +481,7 @@ func find_source_asc(spec: GameplayEffectSpec) -> AbilitySystemComponent:
 
 ## Broadcast an effect's static and injected event tags.
 func dispatch_effect_events(spec: GameplayEffectSpec) -> void:
-	for event_tag: StringName in spec.effect_def.event_tags:
+	for event_tag: StringName in spec.lifetime_definition().event_tags():
 		send_gameplay_event(GameplayEventRuntime.from_spec(event_tag, spec, get_effect_target()))
 	for dynamic_tag: StringName in spec.dynamic_tags:
 		send_gameplay_event(GameplayEventRuntime.from_spec(dynamic_tag, spec, get_effect_target()))

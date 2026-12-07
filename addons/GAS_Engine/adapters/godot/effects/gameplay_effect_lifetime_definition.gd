@@ -12,7 +12,8 @@ const ScalableScript = preload("res://addons/GAS_Engine/magnitudes/gameplay_scal
 const CallerScript = preload("res://addons/GAS_Engine/magnitudes/gameplay_set_by_caller_magnitude.gd")
 const AttributeScript = preload("res://addons/GAS_Engine/magnitudes/gameplay_attribute_based_magnitude.gd")
 const CustomScript = preload("res://addons/GAS_Engine/magnitudes/gameplay_custom_magnitude.gd")
-const ScalableFloatScript = preload("res://addons/GAS_Engine/magnitudes/gameplay_scalable_float.gd")
+const AdditionalScript = preload("res://addons/GAS_Engine/effects/components/gameplay_effect_additional_effects_component.gd")
+const ConditionalScript = preload("res://addons/GAS_Engine/effects/gameplay_effect_conditional_effect.gd")
 
 var _components: Array[GameplayEffectComponent] = []
 var _modifiers: Array[GameplayEffectModifier] = []
@@ -21,6 +22,14 @@ var _capture_aliases: Dictionary[GameplayAttributeCaptureDefinition, GameplayAtt
 var _duration_magnitude: GameplayMagnitude = null
 var _period_magnitude: GameplayMagnitude = null
 var _scale_stacks: bool
+var _clock: GameplayEffectClockRules
+var _tick_on_application: bool
+var _requires_cue_change: bool
+var _suppresses_stack_cues: bool
+var _application_cues: Array[GameplayCueBinding] = []
+var _periodic_cues: Array[GameplayCueBinding] = []
+var _events: Array[StringName] = []
+var _additional: GameplayEffectAdditionalEffectsComponent = null
 var _asset_tags: Array[StringName] = []
 var _granted_tags: Array[StringName] = []
 var _ongoing: GameplayTagQuery = null
@@ -47,6 +56,18 @@ func _init(effect: GameplayEffect) -> void:
 	_duration_magnitude = _copy_magnitude(effect.duration_magnitude)
 	_period_magnitude = _copy_magnitude(effect.period_magnitude)
 	_scale_stacks = effect.factor_in_stack_count
+	_clock = GameplayEffectClockRules.new(
+		int(effect.policy) as GameplayEffectTimingState.Policy,
+		effect.tick_on_turn_start, effect.duration_turns,
+		int(effect.period_inhibition_policy) as GameplayEffectClockRules.Inhibition
+	)
+	_tick_on_application = effect.execute_periodic_on_application
+	_requires_cue_change = effect.require_modifier_success_to_trigger_cues
+	_suppresses_stack_cues = effect.suppress_stacking_cues
+	_application_cues = _copy_cues(effect.get_application_cue_bindings())
+	_periodic_cues = _copy_cues(effect.get_periodic_cue_bindings())
+	_events = effect.event_tags.duplicate()
+	_additional = _copy_additional(effect.get_additional_effects_component())
 	_asset_tags = effect.get_asset_tags()
 	_granted_tags = effect.get_granted_tags()
 	_ongoing = _copy_tag_query(effect.get_ongoing_query())
@@ -113,14 +134,6 @@ func _copy_capture(authored: GameplayAttributeCaptureDefinition) -> GameplayAttr
 	return _capture_aliases[authored]
 
 
-static func _copy_scalable(value: GameplayScalableFloat) -> GameplayScalableFloat:
-	if value == null or value.get_script() != ScalableFloatScript:
-		return value
-	var reading: GameplayScalableFloat = value.duplicate(false) as GameplayScalableFloat
-	reading.freeze_definition()
-	return reading
-
-
 func _copy_modifier(authored: GameplayEffectModifier) -> GameplayEffectModifier:
 	if authored == null or authored.get_script() != ModifierScript:
 		return authored
@@ -143,7 +156,7 @@ func _copy_magnitude(authored: GameplayMagnitude) -> GameplayMagnitude:
 	var kind: Script = authored.get_script() as Script
 	if kind == ScalableScript:
 		var scalable: GameplayScalableMagnitude = authored.duplicate(false) as GameplayScalableMagnitude
-		scalable.value = _copy_scalable(scalable.value)
+		scalable.value = GameplayShapedMagnitude.detached_scalar(scalable.value)
 		scalable.freeze_definition()
 		return scalable
 	if kind == CallerScript:
@@ -160,9 +173,6 @@ func _copy_magnitude(authored: GameplayMagnitude) -> GameplayMagnitude:
 func _copy_attribute_magnitude(authored: GameplayAttributeBasedMagnitude) -> GameplayAttributeBasedMagnitude:
 	var reading: GameplayAttributeBasedMagnitude = authored.duplicate(false) as GameplayAttributeBasedMagnitude
 	reading.capture = _copy_capture(authored.capture)
-	reading.coefficient = _copy_scalable(authored.coefficient)
-	reading.pre_add = _copy_scalable(authored.pre_add)
-	reading.post_add = _copy_scalable(authored.post_add)
 	if authored.attribute_curve != null:
 		reading.attribute_curve = authored.attribute_curve.duplicate(true) as Curve
 	reading.source_requirements = _copy_tag_query(authored.source_requirements)
@@ -174,13 +184,64 @@ func _copy_attribute_magnitude(authored: GameplayAttributeBasedMagnitude) -> Gam
 static func _copy_custom_magnitude(authored: GameplayCustomMagnitude) -> GameplayCustomMagnitude:
 	var reading: GameplayCustomMagnitude = authored.duplicate(false) as GameplayCustomMagnitude
 	reading.calculation = authored.calculation
-	reading.coefficient = _copy_scalable(authored.coefficient)
-	reading.pre_add = _copy_scalable(authored.pre_add)
-	reading.post_add = _copy_scalable(authored.post_add)
 	if authored.final_curve != null:
 		reading.final_curve = authored.final_curve.duplicate(true) as Curve
 	reading.freeze_definition()
 	return reading
+
+
+## Capture chain edges and predicates, never recursively clone child effects.
+static func _copy_conditionals(entries: Array[GameplayEffectConditionalEffect]) -> Array[GameplayEffectConditionalEffect]:
+	var result: Array[GameplayEffectConditionalEffect] = []
+	for entry: GameplayEffectConditionalEffect in entries:
+		if entry == null or entry.get_script() != ConditionalScript:
+			result.append(entry)
+			continue
+		var reading: GameplayEffectConditionalEffect = GameplayEffectConditionalEffect.new()
+		reading.effect = entry.effect
+		reading.target_query = _copy_tag_query(entry.target_query)
+		reading.source_query = _copy_tag_query(entry.source_query)
+		result.append(reading)
+	return result
+
+
+static func _copy_additional(component: GameplayEffectAdditionalEffectsComponent) -> GameplayEffectAdditionalEffectsComponent:
+	if component == null or component.get_script() != AdditionalScript:
+		return component
+	var reading: GameplayEffectAdditionalEffectsComponent = GameplayEffectAdditionalEffectsComponent.new()
+	reading.on_application = _copy_conditionals(component.on_application)
+	reading.on_natural_expiration = _copy_conditionals(component.on_natural_expiration)
+	reading.on_premature_removal = _copy_conditionals(component.on_premature_removal)
+	reading.on_any_removal = _copy_conditionals(component.on_any_removal)
+	return reading
+
+
+func clock_rules() -> GameplayEffectClockRules:
+	return _clock
+
+
+func ticks_on_application() -> bool:
+	return _tick_on_application
+
+
+func requires_cue_change() -> bool:
+	return _requires_cue_change
+
+
+func suppresses_stack_cues() -> bool:
+	return _suppresses_stack_cues
+
+
+func application_cues() -> Array[GameplayCueBinding]:
+	return _copy_cues(_application_cues)
+
+
+func periodic_cues() -> Array[GameplayCueBinding]:
+	return _copy_cues(_periodic_cues)
+
+
+func event_tags() -> Array[StringName]:
+	return _events.duplicate()
 
 
 func modifier_count() -> int:
@@ -226,6 +287,10 @@ func can_share_stack(other: GameplayEffectLifetimeDefinition) -> bool:
 		other != null and _components == other._components
 		and _granted_tags == other._granted_tags and _asset_tags == other._asset_tags
 		and _stack_type == other._stack_type
+		and _clock.policy() == other._clock.policy()
+		and _clock.ticks_on_turn_start() == other._clock.ticks_on_turn_start()
+		and _clock.initial_turns() == other._clock.initial_turns()
+		and _clock.inhibition_policy() == other._clock.inhibition_policy()
 	)
 
 
@@ -258,11 +323,7 @@ func persistent_cues() -> Array[GameplayCueBinding]:
 
 
 func additional_effects() -> GameplayEffectAdditionalEffectsComponent:
-	for component: GameplayEffectComponent in _components:
-		var additional: GameplayEffectAdditionalEffectsComponent = component as GameplayEffectAdditionalEffectsComponent
-		if additional != null:
-			return additional
-	return null
+	return _copy_additional(_additional)
 
 
 func stack_type() -> GameplayEffect.StackingType:

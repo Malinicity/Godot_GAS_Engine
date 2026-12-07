@@ -39,11 +39,17 @@ var execution_output: GameplayExecutionOutput = null
 ## hundred numbers and one sound - and an effect can say it wants no cue for an
 ## application that changed no number.
 func plays_cues_for(effect: GameplayEffect) -> bool:
+	return _plays_cues(effect != null and effect.require_modifier_success_to_trigger_cues)
+
+
+func plays_cues_for_spec(spec: GameplayEffectSpec) -> bool:
+	return _plays_cues(spec != null and spec.effect_def != null and spec.lifetime_definition().requires_cue_change())
+
+
+func _plays_cues(requires_change: bool) -> bool:
 	if execution_output != null and not execution_output.trigger_cues:
 		return false
-	if effect != null and effect.require_modifier_success_to_trigger_cues:
-		return changed_a_number()
-	return true
+	return not requires_change or changed_a_number()
 
 
 ## Whether this evaluation actually moved anything.

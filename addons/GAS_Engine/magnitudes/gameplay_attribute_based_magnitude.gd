@@ -9,7 +9,7 @@
 ##
 ## @meta_addon: GAS_Engine
 ## @meta_license: GAS_Engine Community Use License 1.0
-class_name GameplayAttributeBasedMagnitude extends GameplayMagnitude
+class_name GameplayAttributeBasedMagnitude extends GameplayShapedMagnitude
 
 ## Which reading of the captured attribute this magnitude is about.
 enum Calculation {
@@ -47,19 +47,6 @@ enum Calculation {
 	set(next):
 		if not _definition_frozen:
 			final_channel = next
-
-@export var coefficient: GameplayScalableFloat = null:
-	set(next):
-		if not _definition_frozen:
-			coefficient = next
-@export var pre_add: GameplayScalableFloat = null:
-	set(next):
-		if not _definition_frozen:
-			pre_add = next
-@export var post_add: GameplayScalableFloat = null:
-	set(next):
-		if not _definition_frozen:
-			post_add = next
 
 ## Applied last, to the finished number.
 ##

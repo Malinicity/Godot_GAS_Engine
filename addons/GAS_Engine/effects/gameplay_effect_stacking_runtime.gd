@@ -34,7 +34,7 @@ func find_candidate(spec: GameplayEffectSpec) -> ActiveGameplayEffect:
 	for active: ActiveGameplayEffect in membership.index.stack_candidates(spec):
 		if active.get_effect_def() != effect:
 			continue
-		if int(active.duration_policy()) != int(effect.policy) or active.is_periodic() != (spec.period > 0.0) or not active.lifetime_definition().can_share_stack(definition):
+		if active.is_periodic() != (spec.period > 0.0) or not active.lifetime_definition().can_share_stack(definition):
 			continue
 		if definition.stack_type() == GameplayEffect.StackingType.AGGREGATE_BY_SOURCE:
 			if spec.source_asc == null or active.spec.source_asc != spec.source_asc:
@@ -322,7 +322,7 @@ func _finish_reapplication(
 	operations.component_applied(spec, existing)
 	if _reapplication_plays_cues(spec, evaluation):
 		operations.play_cues(
-			spec.effect_def.get_application_cue_bindings(), spec, existing.handle
+			spec.lifetime_definition().application_cues(), spec, existing.handle
 		)
 	operations.dispatch_events(spec)
 	operations.notify_received(spec)
@@ -344,7 +344,7 @@ func _finish_reapplication(
 func _reapplication_plays_cues(
 	spec: GameplayEffectSpec, evaluation: GameplayEffectEvaluationResult
 ) -> bool:
-	if not evaluation.plays_cues_for(spec.effect_def):
+	if not evaluation.plays_cues_for_spec(spec):
 		return false
-	return not spec.effect_def.suppress_stacking_cues
+	return not spec.lifetime_definition().suppresses_stack_cues()
 #endregion

@@ -264,7 +264,7 @@ func _commit(
 	active.contributed_modifiers = evaluation.contributions
 	active.stack_count = spec.stack_count
 
-	var is_instant: bool = spec.effect_def.policy == GameplayEffect.DurationPolicy.INSTANT
+	var is_instant: bool = spec.lifetime_definition().clock_rules().policy() == GameplayEffectTimingState.Policy.INSTANT
 	if is_instant:
 		# Grants no tags and never persists: nothing to attach.
 		attributes.add_contributions(evaluation.contributions)
@@ -286,8 +286,8 @@ func _commit(
 		operations.publish_added(active)
 
 	operations.component_applied(spec, active)
-	if evaluation.plays_cues_for(spec.effect_def):
-		play_cues(spec.effect_def.get_application_cue_bindings(), spec, active.handle)
+	if evaluation.plays_cues_for_spec(spec):
+		play_cues(spec.lifetime_definition().application_cues(), spec, active.handle)
 	dispatch_events(spec)
 	notify_received(spec)
 	chain.fire_on_application(spec)
@@ -302,7 +302,7 @@ func _commit(
 	if (
 		not is_instant
 		and active.is_periodic()
-		and spec.effect_def.execute_periodic_on_application
+		and spec.lifetime_definition().ticks_on_application()
 	):
 		run_periodic_tick(active)
 
@@ -515,6 +515,8 @@ func run_periodic_tick(active: ActiveGameplayEffect) -> void:
 	if not evaluation.is_ok():
 		report_refusal(evaluation)
 		return
+	if not contains_active(active) or active.spec != spec or active.inhibited:
+		return
 
 	for staged: AttributeBaseMutation in evaluation.base_mutations:
 		attributes.commit_base_write(staged)
@@ -533,8 +535,8 @@ func run_periodic_tick(active: ActiveGameplayEffect) -> void:
 	if not contains_active(active) or active.inhibited:
 		return
 
-	if evaluation.plays_cues_for(spec.effect_def):
-		play_cues(spec.effect_def.get_periodic_cue_bindings(), spec, active.handle)
+	if evaluation.plays_cues_for_spec(spec):
+		play_cues(spec.lifetime_definition().periodic_cues(), spec, active.handle)
 	if not contains_active(active) or active.inhibited:
 		return
 

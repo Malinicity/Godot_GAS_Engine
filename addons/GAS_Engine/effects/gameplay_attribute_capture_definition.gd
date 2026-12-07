@@ -9,7 +9,6 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayAttributeCaptureDefinition extends Resource
 
-const CaptureScript = preload("res://addons/GAS_Engine/effects/gameplay_attribute_capture_definition.gd")
 var _definition_frozen: bool = false
 
 ## Whose attribute this reads: the instigator of the effect, or whoever it is
@@ -71,9 +70,10 @@ func attribute_ref() -> GameplayAttributeRef:
 ## Native extension subclasses preserve their identity and behaviour.
 ## Built-in readings detach scalar fields and their attribute reference.
 func detached_reading() -> GameplayAttributeCaptureDefinition:
-	if _definition_frozen or get_script() != CaptureScript:
+	var script: Script = get_script() as Script
+	if _definition_frozen or script == null or script.get_global_name() != &"GameplayAttributeCaptureDefinition":
 		return self
-	var reading: GameplayAttributeCaptureDefinition = CaptureScript.new()
+	var reading: GameplayAttributeCaptureDefinition = GameplayAttributeCaptureDefinition.new()
 	reading.actor = actor
 	reading.attribute_name = attribute_name
 	reading.value = value

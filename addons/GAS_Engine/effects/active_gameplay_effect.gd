@@ -108,13 +108,8 @@ func _init(in_spec: GameplayEffectSpec = null, in_application_order: int = -1) -
 	application_order = in_application_order
 	if in_spec == null or in_spec.effect_def == null:
 		return
-	var definition: GameplayEffect = in_spec.effect_def
 	_lifetime_definition = in_spec.lifetime_definition()
-	_clock_rules = GameplayEffectClockRules.new(
-		int(definition.policy) as GameplayEffectTimingState.Policy,
-		definition.tick_on_turn_start, definition.duration_turns,
-		int(definition.period_inhibition_policy) as GameplayEffectClockRules.Inhibition
-	)
+	_clock_rules = _lifetime_definition.clock_rules()
 	_stack_key = in_spec.stack_identity()
 	if duration_policy() == GameplayEffectTimingState.Policy.DURATION:
 		time_remaining = in_spec.duration

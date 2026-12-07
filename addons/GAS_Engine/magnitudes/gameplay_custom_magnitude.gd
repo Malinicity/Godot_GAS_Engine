@@ -22,26 +22,12 @@
 ##
 ## @meta_addon: GAS_Engine
 ## @meta_license: GAS_Engine Community Use License 1.0
-class_name GameplayCustomMagnitude extends GameplayMagnitude
+class_name GameplayCustomMagnitude extends GameplayShapedMagnitude
 
 @export var calculation: GameplayMagnitudeCalculation = null:
 	set(next):
 		if not _definition_frozen:
 			calculation = next
-
-## Evaluated at the spec's own level, like every other scalable float here.
-@export var coefficient: GameplayScalableFloat = null:
-	set(next):
-		if not _definition_frozen:
-			coefficient = next
-@export var pre_add: GameplayScalableFloat = null:
-	set(next):
-		if not _definition_frozen:
-			pre_add = next
-@export var post_add: GameplayScalableFloat = null:
-	set(next):
-		if not _definition_frozen:
-			post_add = next
 
 ## Applied after the multiplication and before `post_add`. Null leaves the
 ## number alone, which is what every custom magnitude authored before these
