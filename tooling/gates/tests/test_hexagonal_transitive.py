@@ -270,3 +270,13 @@ class HexagonalTransitiveTests(unittest.TestCase):
         self.assertIn("return _stack_key", active)
         mutations = (ADDON / "adapters/godot/effects/gameplay_effect_mutations.gd").read_text(encoding="utf-8")
         self.assertIn("active.spec.stack_count = previous_count", mutations)
+
+    def test_revision_checked_prediction_and_terminal_cost_rollback(self) -> None:
+        operation = (ADDON / "networking/gameplay_prediction_operation.gd").read_text(encoding="utf-8")
+        reversal = operation.split("func _take_back_the_change(", 1)[1].split("func _take_off_the_effect(", 1)[0]
+        self.assertLess(reversal.index("base_revision() != _expected_revision"), reversal.index("target.restore_attribute("))
+        self.assertIn("made._attribute_receipt = captured", operation)
+        transaction = (ADDON / "abilities/costs/gameplay_ability_cost_transaction.gd").read_text(encoding="utf-8")
+        undo = transaction.split("func undo(", 1)[1].split("func _restore_attributes(", 1)[0]
+        self.assertLess(undo.index("_undoing = true"), undo.index("cost.rollback()"))
+        self.assertIn("return _rolled_back and _rollback_ok", undo)

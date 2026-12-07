@@ -94,8 +94,8 @@ func test_active_lifetime_is_not_rewritten_by_editing_authoring() -> void:
 	assert_eq(fixture.asc.effects.handles.duration_remaining(handle), 2.0)
 	fixture.asc.scheduler.advance_time(2.0)
 	assert_null(fixture.asc.get_active_effect(handle))
-	var next: ActiveGameplayEffect = Factory.apply(fixture.asc, definition)
-	assert_eq(next.duration_policy(), GameplayEffectTimingState.Policy.INFINITE)
+	var next_effect: ActiveGameplayEffect = Factory.apply(fixture.asc, definition)
+	assert_eq(next_effect.duration_policy(), GameplayEffectTimingState.Policy.INFINITE)
 
 
 func test_turn_clock_rules_are_captured_separately_from_runtime_turns() -> void:

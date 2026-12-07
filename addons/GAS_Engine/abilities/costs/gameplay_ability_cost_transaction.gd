@@ -14,6 +14,10 @@ var _grant: GameplayAbilitySpec = null
 var _activation: int = 0
 var _was_active: bool = false
 var _before: Dictionary[StringName, GameplayAttributeRollback] = {}
+var _undoing: bool = false
+var _finished: bool = false
+var _rolled_back: bool = false
+var _rollback_ok: bool = false
 
 
 func begin(ability: GameplayAbility) -> void:
@@ -25,7 +29,7 @@ func begin(ability: GameplayAbility) -> void:
 
 func is_current(ability: GameplayAbility) -> bool:
 	return (
-		is_instance_valid(_owner) and ability.owner_asc == _owner
+		not _finished and not _undoing and is_instance_valid(_owner) and ability.owner_asc == _owner
 		and _grant != null and ability.current_spec == _grant
 		and ability.activation_id == _activation and ability.is_active == _was_active
 	)
@@ -62,6 +66,11 @@ func commit_custom_costs(ability: GameplayAbility) -> bool:
 ## Reverse execution order, then check the restored values. A changed attribute
 ## set is not the original storage, so never overwrite a replacement.
 func undo() -> bool:
+	if _undoing:
+		return false
+	if _finished:
+		return _rolled_back and _rollback_ok
+	_undoing = true
 	var restored: bool = true
 	for index: int in range(committed_custom_costs.size() - 1, -1, -1):
 		var cost: GameplayAbilityPreparedCustomCost = committed_custom_costs[index]
@@ -80,6 +89,9 @@ func undo() -> bool:
 			_owner.remove_active_effect(started)
 		if is_instance_valid(_owner) and _owner.effects.contains_active(started):
 			restored = false
+	_rollback_ok = restored
+	_rolled_back = true
+	_undoing = false
 	finish()
 	return restored
 
@@ -107,6 +119,9 @@ func _restore_attributes() -> bool:
 
 ## The result does not retain the owner, grant, or rollback journal.
 func finish() -> void:
+	if _undoing or _finished:
+		return
+	_finished = true
 	prepared_custom_costs.clear()
 	committed_custom_costs.clear()
 	applied_cooldowns.clear()

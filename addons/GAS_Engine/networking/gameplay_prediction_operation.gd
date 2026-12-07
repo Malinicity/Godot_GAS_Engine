@@ -62,6 +62,7 @@ var attribute: StringName = &""
 var applied_delta: float = 0.0
 var _attribute_receipt: GameplayAttributeRollback = null
 var _expected_base: float = 0.0
+var _expected_revision: int = -1
 
 ## For COOLDOWN: the effect the client applied to itself, to be taken off again.
 var effect_handle: GameplayEffectHandle = null
@@ -112,13 +113,21 @@ static func attribute_delta(
 static func attribute_write(
 	under: GameplayPredictionKey, before: GameplayAttributeRollback, committed_base: float
 ) -> GameplayPredictionOperation:
-	if before == null or not is_finite(committed_base):
+	if before == null or before.identity == null or not is_finite(committed_base):
 		return null
 	var made: GameplayPredictionOperation = _of(
 		Kind.ATTRIBUTE_DELTA, under, before.attribute_name, committed_base - before.base_before
 	)
-	made._attribute_receipt = before
+	# Copy the preimage: an observer retaining the input receipt cannot alter
+	# what this operation compensates.
+	var captured: GameplayAttributeRollback = GameplayAttributeRollback.new()
+	captured.attribute_name = before.attribute_name
+	captured.identity = before.identity
+	captured.base_before = before.base_before
+	captured.current_before = before.current_before
+	made._attribute_receipt = captured
 	made._expected_base = committed_base
+	made._expected_revision = captured.identity.base_revision()
 	return made
 
 
@@ -230,6 +239,8 @@ func reverse_with(target: GameplayPredictionReversalPort) -> bool:
 
 func _take_back_the_change(target: GameplayPredictionReversalPort) -> bool:
 	if _attribute_receipt != null:
+		if _attribute_receipt.identity == null or _attribute_receipt.identity.base_revision() != _expected_revision:
+			return false
 		return target.restore_attribute(
 			_attribute_receipt.attribute_name, _attribute_receipt.identity,
 			_attribute_receipt.base_before, _attribute_receipt.current_before, _expected_base

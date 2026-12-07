@@ -12,7 +12,7 @@ var exchange: GameplayNetExchangePort = GameplayNetExchangePort.new()
 const RETRY_MSEC: int = 500
 
 
-class Stream extends RefCounted:
+class DeliveryStream extends RefCounted:
 	var visibility: int = -1
 	var confirmed: GameplayNetState = null
 	var confirmed_sequence: int = 0
@@ -21,7 +21,7 @@ class Stream extends RefCounted:
 	var retry_at: int = 0
 
 
-var _streams: Dictionary[String, Stream] = {}
+var _streams: Dictionary[String, DeliveryStream] = {}
 var _counted: Dictionary[int, int] = {}
 var _applied_sequence: Dictionary[int, int] = {}
 var _received: Dictionary[int, GameplayNetState] = {}
@@ -64,7 +64,7 @@ func invalidate(message: GameplayNetMessage) -> void:
 	if not message.is_state():
 		return
 	var remembered: String = _key(message.entity.value, message.to_peer)
-	var stream: Stream = _streams.get(remembered)
+	var stream: DeliveryStream = _streams.get(remembered)
 	if stream != null and (
 		stream.pending_sequence == message.sequence
 		or (stream.pending == null and stream.confirmed_sequence == message.sequence)
@@ -73,17 +73,17 @@ func invalidate(message: GameplayNetMessage) -> void:
 
 
 ## Permissions may change while an ACK is travelling. Never retry a reading
-## captured for a different visibility scope, nor promote its old ACK.
-func _stream_for(id: GameplayNetEntityId, peer: int) -> Stream:
+## captured for a different visibility visibility_scope, nor promote its old ACK.
+func _stream_for(id: GameplayNetEntityId, peer: int) -> DeliveryStream:
 	var remembered: String = _key(id.value, peer)
-	var scope: int = exchange.visibility_for(id, peer)
-	if scope < 0:
+	var visibility_scope: int = exchange.visibility_for(id, peer)
+	if visibility_scope < 0:
 		_streams.erase(remembered)
 		return null
-	var stream: Stream = _streams.get(remembered)
-	if stream == null or stream.visibility != scope:
-		stream = Stream.new()
-		stream.visibility = scope
+	var stream: DeliveryStream = _streams.get(remembered)
+	if stream == null or stream.visibility != visibility_scope:
+		stream = DeliveryStream.new()
+		stream.visibility = visibility_scope
 		_streams[remembered] = stream
 	return stream
 
@@ -101,7 +101,7 @@ func _message(
 ) -> GameplayNetMessage:
 	if not exchange.is_authority() or id == null or to_peer <= 0:
 		return null
-	var stream: Stream = _stream_for(id, to_peer)
+	var stream: DeliveryStream = _stream_for(id, to_peer)
 	if stream == null:
 		return null
 	if stream.pending != null:
@@ -139,7 +139,7 @@ func _message(
 	return message
 
 
-func _retry(stream: Stream, id: GameplayNetEntityId, peer: int) -> GameplayNetMessage:
+func _retry(stream: DeliveryStream, id: GameplayNetEntityId, peer: int) -> GameplayNetMessage:
 	var clock: int = exchange.monotonic_msec()
 	if clock < stream.retry_at:
 		return null
@@ -156,7 +156,7 @@ func acknowledge(message: GameplayNetMessage, from_peer: int) -> bool:
 	if not exchange.is_authority() or message == null or message.entity == null or from_peer <= 0:
 		return false
 	var remembered: String = _key(message.entity.value, from_peer)
-	var stream: Stream = _streams.get(remembered)
+	var stream: DeliveryStream = _streams.get(remembered)
 	if stream == null or stream.visibility != exchange.visibility_for(message.entity, from_peer):
 		_streams.erase(remembered)
 		return false
@@ -179,6 +179,8 @@ func _valid_next(message: GameplayNetMessage, previous: int) -> bool:
 
 
 func apply(message: GameplayNetMessage, commit: bool = true) -> bool:
+	if message == null or message.entity == null:
+		return false
 	var entity: GameplayReplicationEntityPort = exchange.resolve_entity(message.entity)
 	var previous: int = _applied_sequence.get(message.entity.value, 0)
 	# An already applied retry only re-ACKs the exact confirmed sequence.
@@ -213,6 +215,8 @@ func apply_atomic(messages: Array[GameplayNetMessage]) -> bool:
 	if messages.is_empty() or _applying:
 		return false
 	var first: GameplayNetMessage = messages[0]
+	if first == null or first.entity == null:
+		return false
 	var id: int = first.entity.value
 	var entity: GameplayReplicationEntityPort = exchange.resolve_entity(first.entity)
 	if entity == null or not entity.is_available():
@@ -222,7 +226,7 @@ func apply_atomic(messages: Array[GameplayNetMessage]) -> bool:
 	var staged: GameplayNetState = before
 	var full: bool = false
 	for member: GameplayNetMessage in messages:
-		if member.entity.value != id or not _valid_next(member, previous):
+		if member == null or member.entity == null or member.entity.value != id or not _valid_next(member, previous):
 			return false
 		staged = _merge(staged, member.state)
 		if staged == null:

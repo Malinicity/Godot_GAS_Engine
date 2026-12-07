@@ -13,11 +13,11 @@ var _inhibition: GameplayEffectClockRules.Inhibition
 
 
 func _init(
-	policy: GameplayEffectTimingState.Policy = GameplayEffectTimingState.Policy.INSTANT,
+	initial_policy: GameplayEffectTimingState.Policy = GameplayEffectTimingState.Policy.INSTANT,
 	turn_start: bool = true, turns: int = 1,
 	inhibition: GameplayEffectClockRules.Inhibition = Inhibition.SKIP_MISSED_TICKS
 ) -> void:
-	_policy = policy
+	_policy = initial_policy
 	_turn_start = turn_start
 	_turns = turns
 	_inhibition = inhibition

@@ -33,7 +33,7 @@ func find_candidate(spec: GameplayEffectSpec) -> ActiveGameplayEffect:
 	for active: ActiveGameplayEffect in membership.index.stack_candidates(spec):
 		if active.get_effect_def() != effect:
 			continue
-		if active.duration_policy() != int(effect.policy) as GameplayEffectTimingState.Policy:
+		if int(active.duration_policy()) != int(effect.policy):
 			continue
 		if effect.stacking_type == GameplayEffect.StackingType.AGGREGATE_BY_SOURCE:
 			if spec.source_asc == null or active.spec.source_asc != spec.source_asc:

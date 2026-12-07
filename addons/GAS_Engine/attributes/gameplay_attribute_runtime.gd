@@ -183,6 +183,8 @@ func apply_replicated_attribute(
 		mutation.status = AttributeEvaluationResult.Status.NON_FINITE_VALUE
 		return mutation
 	var old_current: float = attribute.current_value
+	if has_base or has_current:
+		attribute.invalidate_base_receipts()
 	if has_base:
 		var staged: AttributeBaseMutation = stage_base_write(attribute_name, new_base)
 		if staged == null or find(attribute_name) != attribute:
@@ -203,8 +205,6 @@ func apply_replicated_attribute(
 	mutation.new_current_value = attribute.current_value
 	mutation.current_changed = not is_equal_approx(old_current, attribute.current_value)
 	return mutation
-
-
 ## Every attribute name across every set, for a full recomposition.
 func all_attribute_names() -> Array[StringName]:
 	return _index.names()
