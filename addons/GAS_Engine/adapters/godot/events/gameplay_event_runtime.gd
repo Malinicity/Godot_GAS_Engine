@@ -8,9 +8,25 @@ class_name GameplayEventRuntime extends RefCounted
 var delivery: GodotGameplayEventDelivery = null
 
 
-func dispatch(event: GameplayEventData, specs: Array[GameplayAbilitySpec]) -> void:
+func dispatch(
+	event: GameplayEventData, specs: Array[GameplayAbilitySpec], include_owner_tasks: bool = false
+) -> bool:
+	if delivery == null:
+		return false
+	return GameplayEventDispatcher.dispatch(delivery.open_dispatch(event, specs, include_owner_tasks))
+
+
+func register_external_task(task: GameplayAbilityTask) -> bool:
+	return delivery != null and delivery.register_external_task(task)
+
+
+func has_external_task(task: GameplayAbilityTask) -> bool:
+	return delivery != null and delivery.has_external_task(task)
+
+
+func unregister_external_task(task: GameplayAbilityTask) -> void:
 	if delivery != null:
-		GameplayEventDispatcher.dispatch(delivery.open_dispatch(event, specs))
+		delivery.unregister_external_task(task)
 
 
 static func eligible_listeners(

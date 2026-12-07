@@ -4,14 +4,18 @@
 class_name GodotGameplayEventDelivery extends RefCounted
 
 var _owner: AbilitySystemComponent = null
+## Non-owning subscriptions: the task's own runtime retains cancellation ownership.
+var _external_tasks: Dictionary[int, WeakRef] = {}
 
 
 func bind(owner: AbilitySystemComponent) -> void:
+	if _owner != owner:
+		_external_tasks.clear()
 	_owner = owner
 
 
 func is_available() -> bool:
-	return is_instance_valid(_owner)
+	return is_instance_valid(_owner) and not _owner._disposed
 
 
 ## Freeze what the two parties had on them, at the one moment that answers it.
@@ -21,10 +25,16 @@ func is_available() -> bool:
 ## each about whenever that listener happened to run. A sender that filled
 ## them in itself is left alone - it knew something this does not.
 func capture_missing_tags(event: GameplayEventData) -> void:
-	if event.instigator_tags.is_empty():
-		event.instigator_tags = _tags_of(event.instigator)
-	if event.target_tags.is_empty():
-		event.target_tags = _tags_of(event.target)
+	if not event.instigator_tags_captured:
+		if event.instigator_tags.is_empty():
+			var instigator: Node = event.instigator if is_instance_valid(event.instigator) else null
+			event.instigator_tags = _tags_of(instigator)
+		event.instigator_tags_captured = true
+	if not event.target_tags_captured:
+		if event.target_tags.is_empty():
+			var target: Node = event.target if is_instance_valid(event.target) else null
+			event.target_tags = _tags_of(target)
+		event.target_tags_captured = true
 
 
 ## What a node's ability system currently holds, or nothing at all.
@@ -35,7 +45,7 @@ static func _tags_of(node: Node) -> Array[StringName]:
 	var found: Array[StringName] = []
 	if is_instance_valid(node):
 		var asc: AbilitySystemComponent = AbilitySystemLocator.find_for_node(node)
-		if asc != null:
+		if is_instance_valid(asc) and not asc._disposed:
 			found.assign(asc.tags.active_tags())
 	return found
 
@@ -52,9 +62,70 @@ func accepts(spec: GameplayAbilitySpec, event: GameplayEventData) -> bool:
 	return instance.should_respond_to_event(event)
 
 
+## Local tasks run before selecting the event-triggered grants, as before.
+func deliver_waiting_tasks(event: GameplayEventData) -> Array[GameplayAbilitySpec]:
+	if not is_available():
+		return []
+	_owner.ability_runtime.tasks.gameplay_event(event)
+	if not is_available():
+		return []
+	return _owner.ability_runtime.specs()
+
+
+func register_external_task(task: GameplayAbilityTask) -> bool:
+	if not is_available() or not is_instance_valid(task) or task.is_finished():
+		return false
+	if not is_instance_valid(task.owner_ability) or task.owner_ability.owner_asc == _owner:
+		return false
+	if not has_external_task(task):
+		_external_tasks[task.get_instance_id()] = weakref(task)
+	return true
+
+
+func has_external_task(task: GameplayAbilityTask) -> bool:
+	if not is_instance_valid(task):
+		return false
+	var entry: WeakRef = _external_tasks.get(task.get_instance_id())
+	return entry != null and entry.get_ref() == task
+
+
+func unregister_external_task(task: GameplayAbilityTask) -> void:
+	if has_external_task(task):
+		_external_tasks.erase(task.get_instance_id())
+
+
+## Snapshot subscriptions and re-check membership after copying: another
+## waiter or a custom payload may end a task during delivery.
+func _publish_external_tasks(event: GameplayEventData) -> void:
+	var subscriptions: Dictionary[int, WeakRef] = _external_tasks.duplicate()
+	for identity: int in subscriptions:
+		if not is_available():
+			break
+		var entry: WeakRef = subscriptions[identity]
+		if _external_tasks.get(identity) != entry:
+			continue
+		var task: GameplayAbilityTask = entry.get_ref() as GameplayAbilityTask
+		if task == null or task.is_finished():
+			_external_tasks.erase(identity)
+			continue
+		var reading: GameplayEventData = event.copied()
+		if (
+			reading != null and is_available()
+			and _external_tasks.get(identity) == entry and not task.is_finished()
+		):
+			task.handle_gameplay_event(reading)
+
+
+## The public Godot signal broadcasts once, with a separate mutable copy.
 func publish(event: GameplayEventData) -> void:
-	if is_available():
-		_owner.gameplay_event_received.emit(event)
+	if not is_available():
+		return
+	_publish_external_tasks(event)
+	if not is_available():
+		return
+	var reading: GameplayEventData = event.copied()
+	if reading != null and is_available():
+		_owner.gameplay_event_received.emit(reading)
 
 
 func activate(handle: GameplayAbilityHandle, event: GameplayEventData) -> void:
@@ -68,6 +139,7 @@ class DispatchSession extends GameplayEventDispatchPort:
 	var delivery: GodotGameplayEventDelivery = null
 	var event: GameplayEventData = null
 	var specs: Array[GameplayAbilitySpec] = []
+	var include_owner_tasks: bool = false
 	var _selected: Dictionary[GameplayAbilityHandle, GameplayAbilitySpec] = {}
 	var _reading: GameplayEventData = null
 
@@ -77,9 +149,14 @@ class DispatchSession extends GameplayEventDispatchPort:
 	func event_tag() -> StringName:
 		return event.event_tag if event != null else &""
 
-	func capture_missing_tags() -> void:
+	func admit() -> bool:
 		delivery.capture_missing_tags(event)
 		_reading = event.copied()
+		return _reading != null and is_available()
+
+	func deliver_waiting_tasks() -> void:
+		if include_owner_tasks:
+			specs = delivery.deliver_waiting_tasks(_reading)
 
 	func listeners() -> Array[GameplayAbilityHandle]:
 		var found: Array[GameplayAbilityHandle] = []
@@ -97,22 +174,25 @@ class DispatchSession extends GameplayEventDispatchPort:
 		return found
 
 	func publish() -> void:
-		delivery.publish(event)
+		delivery.publish(_reading)
 
 	func accepts(handle: GameplayAbilityHandle) -> bool:
 		var spec: GameplayAbilitySpec = _selected.get(handle)
 		var candidate: GameplayEventData = _reading.copied() if _reading != null else null
-		return spec != null and candidate != null and delivery.accepts(spec, candidate)
+		return spec != null and candidate != null and is_available() and delivery.accepts(spec, candidate)
 
 	func activate(handle: GameplayAbilityHandle) -> void:
 		delivery.activate(handle, _reading)
 
 
-func open_dispatch(event: GameplayEventData, specs: Array[GameplayAbilitySpec]) -> GameplayEventDispatchPort:
+func open_dispatch(
+	event: GameplayEventData, specs: Array[GameplayAbilitySpec], include_owner_tasks: bool = false
+) -> GameplayEventDispatchPort:
 	var session: DispatchSession = DispatchSession.new()
 	session.delivery = self
 	session.event = event
 	session.specs.assign(specs)
+	session.include_owner_tasks = include_owner_tasks
 	return session
 
 

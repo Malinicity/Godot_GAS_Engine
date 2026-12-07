@@ -155,6 +155,9 @@ class RecordingEventDelivery extends GameplayEventDispatchPort:
 		steps.append(&"capture")
 		event.instigator_tags = [&"Actor.Probe"]
 
+	func deliver_waiting_tasks() -> void:
+		steps.append(&"tasks")
+
 	func listeners() -> Array[GameplayAbilityHandle]:
 		var found: Array[GameplayAbilityHandle] = []
 		for spec: GameplayAbilitySpec in GodotGameplayEventDelivery.eligible_listeners(event.event_tag, specs):
@@ -198,7 +201,7 @@ func test_event_dispatch_uses_a_typed_port_in_publication_order() -> void:
 	delivery.event = event
 	delivery.specs.assign(specs)
 	GameplayEventDispatcher.dispatch(delivery)
-	assert_eq(delivery.steps, [&"capture", &"publish", &"accept", &"activate", &"accept"] as Array[StringName])
+	assert_eq(delivery.steps, [&"capture", &"tasks", &"publish", &"accept", &"activate", &"accept"] as Array[StringName])
 	assert_eq(delivery.activated, [1] as Array[int])
 	assert_eq(event.instigator_tags, [&"Actor.Probe"] as Array[StringName])
 
@@ -211,7 +214,7 @@ func test_event_dispatch_stops_if_the_port_is_retired_by_publication() -> void:
 	delivery.event = event
 	delivery.specs.append(_event_listener(1, event.event_tag))
 	GameplayEventDispatcher.dispatch(delivery)
-	assert_eq(delivery.steps, [&"capture", &"publish"] as Array[StringName])
+	assert_eq(delivery.steps, [&"capture", &"tasks", &"publish"] as Array[StringName])
 	assert_true(delivery.activated.is_empty())
 
 

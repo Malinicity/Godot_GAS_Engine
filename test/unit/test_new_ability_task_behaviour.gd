@@ -425,14 +425,15 @@ func test_gameplay_event_wait_disconnects_from_external_asc_on_finish() -> void:
 		EVENT_DAMAGE, false, other.asc
 	)
 	assert_true(
-		other.asc.gameplay_event_received.is_connected(task.handle_gameplay_event),
+		other.asc.events.has_external_task(task),
 		"listening while it runs"
 	)
+	assert_false(other.asc.gameplay_event_received.is_connected(task.handle_gameplay_event))
 
 	task.cancel(GameplayAbilityTask.CancelReason.ABILITY_ABORTED)
 
 	assert_false(
-		other.asc.gameplay_event_received.is_connected(task.handle_gameplay_event),
+		other.asc.events.has_external_task(task),
 		"and let go on the way out, however it went out"
 	)
 #endregion

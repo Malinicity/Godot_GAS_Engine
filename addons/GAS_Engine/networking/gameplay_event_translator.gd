@@ -63,5 +63,8 @@ static func from_wire(
 	event.optional_object2 = registry_of.definition_for(said.optional_definition2)
 	event.instigator_tags = said.instigator_tags.duplicate()
 	event.target_tags = said.target_tags.duplicate()
+	# The wire carries snapshots, including a legitimate empty tag set.
+	event.instigator_tags_captured = true
+	event.target_tags_captured = true
 	event.magnitude = said.magnitude
 	return event

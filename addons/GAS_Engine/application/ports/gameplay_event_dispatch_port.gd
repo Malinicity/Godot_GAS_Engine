@@ -12,7 +12,18 @@ func event_tag() -> StringName:
 	return &""
 
 
+## Compatibility hook for existing port implementations.
 func capture_missing_tags() -> void:
+	pass
+
+
+## Admission succeeds before any waiting task or publication is invoked.
+func admit() -> bool:
+	capture_missing_tags()
+	return is_available()
+
+
+func deliver_waiting_tasks() -> void:
 	pass
 
 

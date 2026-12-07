@@ -33,15 +33,15 @@ The event is delivered to the component it is sent to. To tell two characters, s
 | `instigator_tags`, `target_tags` | The tags each side held when the event was sent. |
 | `target_data` | What the event was aimed at, when it came from something aimed. |
 
-`instigator_tags` and `target_tags` are filled in when the event is dispatched, from the instigator's and the target's components, unless the sender filled them in already. A listener that runs later still sees the moment the event happened.
+`instigator_tags` and `target_tags` are captured at admission, before delivery to waiting tasks or gameplay observers, unless the sender filled them in already. For an explicitly empty snapshot set `instigator_tags_captured` or `target_tags_captured` to true. Captured flags travel with copies, so an empty reading is not recaptured after a callback. Use a new event for a new occurrence. The sender's tag fields retain the captured values. `try_send_gameplay_event(event)` returns false for null, empty-tag, unavailable, or uncopyable admission; true means admitted, not activation success. The existing void `send_gameplay_event` remains a compatibility entry point.
 
 ## Who receives it, and in what order
 
-1. **Tasks** waiting for a matching event hear it first, so an ability already waiting is not beaten to it by a second activation.
-2. The component emits **`gameplay_event_received(event)`**, for game code.
-3. **Abilities** with a matching `GAMEPLAY_EVENT` trigger and the `ON_GAMEPLAY_EVENT` policy are activated with the event.
+1. **Local tasks** already waiting hear independent copies of the admitted reading.
+2. Matching event-triggered grants are selected; subscribed external tasks each receive a separate reading, then **`gameplay_event_received(event)`** broadcasts once for game code.
+3. **Abilities** with matching `GAMEPLAY_EVENT` triggers and `ON_GAMEPLAY_EVENT` policy are evaluated and activated from the admitted reading, not the signal payload.
 
-Listeners are chosen before any of them runs: an ability granted or removed while the event is being handled affects the next event, not this one.
+The grant selection happens after local tasks but before external waiters and public notification, preserving the pre-existing grant-selection boundary. Later callbacks cannot add grants to that selection. Local tasks and each external subscription are independent; the public Godot signal still has ordinary broadcast semantics (its subscribers share one mutable signal copy), but that copy cannot alter task deliveries or activation. Native actor and opaque optional object identities remain identities, not deep-cloned state. Custom context payloads must implement deterministic independent copying.
 
 ### Matching
 
@@ -57,7 +57,7 @@ Matching is hierarchical and one-directional. A listener on `Event.Hit` receives
 | In a running ability | `wait_gameplay_event(tag)` for one event, or `wait_gameplay_events(tag, only_match_exact, from_asc)` for every event until the ability ends. See [Ability tasks](abilities/ability-tasks.md). |
 | In game code | The component's `gameplay_event_received` signal. |
 
-A running ability can listen on another character's component by passing `from_asc`:
+A running ability can also listen on another character's component by passing `from_asc`. It still hears its own component once per local event. The external subscription is non-owning, does not use the public signal, and is released on task completion/cancellation or source disposal:
 
 ```gdscript
 var hits: AbilityTaskWaitGameplayEvent = wait_gameplay_events(&"Event.Hit", false, guarded_ally_asc)

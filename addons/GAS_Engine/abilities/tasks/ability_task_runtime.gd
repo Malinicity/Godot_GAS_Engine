@@ -163,7 +163,7 @@ func gameplay_event(event: GameplayEventData) -> void:
 		return
 	_dispatch(func(task: GameplayAbilityTask) -> void:
 		var reading: GameplayEventData = event.copied()
-		if reading != null:
+		if reading != null and not task.is_finished():
 			task.handle_gameplay_event(reading)
 	)
 

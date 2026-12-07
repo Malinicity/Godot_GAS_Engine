@@ -22,6 +22,8 @@ const Probe = preload("res://test/fixtures/probe_ability.gd")
 
 const REACTS_TO: StringName = &"Event.Struck"
 const ABILITY_TAG: StringName = &"Ability.Counter"
+const BEFORE_TAG: StringName = &"Caster.Before"
+const AFTER_TAG: StringName = &"Caster.After"
 
 var fixture: ASCFixture = null
 var asc: AbilitySystemComponent = null
@@ -226,3 +228,183 @@ func test_waiting_task_cannot_rewrite_event_for_later_activation() -> void:
 		assert_eq(captured.magnitude, 37.5)
 		assert_eq(captured.event_tag, REACTS_TO)
 	mutator.cancel(GameplayAbilityTask.CancelReason.MANUAL)
+
+# S0: admission, snapshot ownership and external delivery.
+func test_task_callbacks_cannot_change_admitted_tags_for_later_consumers() -> void:
+	var listener: GameplayAbilitySpec = _listening()
+	var waiter: GameplayAbility = _called().per_actor_instance
+	var first: AbilityTaskWaitGameplayEvent = waiter.wait_gameplay_events(REACTS_TO)
+	var second: AbilityTaskWaitGameplayEvent = waiter.wait_gameplay_events(REACTS_TO)
+	asc.add_tag(BEFORE_TAG)
+	first.event_received.connect(func(event: GameplayEventData) -> void:
+		event.instigator_tags.clear()
+		event.target_tags.clear()
+		asc.remove_tag(BEFORE_TAG)
+		asc.add_tag(AFTER_TAG)
+	)
+	var sent: GameplayEventData = _blow(5.0)
+	assert_true(asc.try_send_gameplay_event(sent))
+	assert_not_null(second.matched_event)
+	var activated: GameplayEventData = listener.per_actor_instance.get_activation_event()
+	assert_not_null(activated)
+	if second.matched_event != null and activated != null:
+		assert_true(second.matched_event.instigator_tags.has(BEFORE_TAG))
+		assert_true(second.matched_event.target_tags.has(BEFORE_TAG))
+		assert_false(second.matched_event.instigator_tags.has(AFTER_TAG))
+		assert_eq(activated.instigator_tags, second.matched_event.instigator_tags)
+		assert_eq(activated.target_tags, second.matched_event.target_tags)
+	assert_true(sent.instigator_tags.has(BEFORE_TAG))
+	assert_true(sent.target_tags.has(BEFORE_TAG))
+	assert_true(asc.has_tag(AFTER_TAG))
+
+
+func test_captured_empty_tags_are_not_recaptured_after_a_task_callback() -> void:
+	var listener: GameplayAbilitySpec = _listening()
+	var waiter: GameplayAbility = _called().per_actor_instance
+	var task: AbilityTaskWaitGameplayEvent = waiter.wait_gameplay_events(REACTS_TO)
+	task.event_received.connect(func(_event: GameplayEventData) -> void: asc.add_tag(AFTER_TAG))
+	assert_true(asc.try_send_gameplay_event(_blow(3.0)))
+	var activated: GameplayEventData = listener.per_actor_instance.get_activation_event()
+	assert_not_null(activated)
+	if activated != null:
+		assert_true(activated.instigator_tags.is_empty())
+		assert_true(activated.target_tags.is_empty())
+		assert_true(activated.instigator_tags_captured)
+		assert_true(activated.target_tags_captured)
+
+
+func test_explicit_nonempty_and_empty_tag_readings_are_authoritative() -> void:
+	var listener: GameplayAbilitySpec = _listening()
+	asc.add_tag(AFTER_TAG)
+	var sent: GameplayEventData = _blow(4.0)
+	sent.instigator_tags = [BEFORE_TAG]
+	sent.target_tags_captured = true
+	assert_true(asc.try_send_gameplay_event(sent))
+	var activated: GameplayEventData = listener.per_actor_instance.get_activation_event()
+	assert_not_null(activated)
+	if activated != null:
+		assert_eq(activated.instigator_tags, [BEFORE_TAG] as Array[StringName])
+		assert_true(activated.target_tags.is_empty())
+
+
+func test_nested_dispatch_preserves_outer_snapshot_and_one_shot_cardinality() -> void:
+	var waiter: GameplayAbility = _called().per_actor_instance
+	var once: AbilityTaskWaitGameplayEvent = waiter.wait_gameplay_event(REACTS_TO)
+	var continuous: AbilityTaskWaitGameplayEvent = waiter.wait_gameplay_events(REACTS_TO)
+	var once_seen: Array[float] = []
+	var magnitudes: Array[float] = []
+	var readings: Array[GameplayEventData] = []
+	asc.add_tag(BEFORE_TAG)
+	once.event_received.connect(func(event: GameplayEventData) -> void:
+		once_seen.append(event.magnitude)
+		if event.magnitude == 1.0:
+			asc.remove_tag(BEFORE_TAG)
+			asc.add_tag(AFTER_TAG)
+			asc.send_gameplay_event(_blow(2.0))
+	)
+	continuous.event_received.connect(func(event: GameplayEventData) -> void:
+		magnitudes.append(event.magnitude)
+		readings.append(event)
+	)
+	asc.send_gameplay_event(_blow(1.0))
+	assert_eq(once_seen, [1.0] as Array[float])
+	assert_eq(once.state, GameplayAbilityTask.State.SUCCEEDED)
+	assert_eq(magnitudes, [2.0, 1.0] as Array[float])
+	if readings.size() == 2:
+		assert_true(readings[0].instigator_tags.has(AFTER_TAG))
+		assert_true(readings[1].instigator_tags.has(BEFORE_TAG))
+		assert_false(readings[1].instigator_tags.has(AFTER_TAG))
+
+
+class UncopyablePayload extends GameplayEffectContextPayload:
+	func create_application_copy() -> GameplayEffectContextPayload:
+		return null
+
+
+func test_invalid_and_uncopyable_events_are_refused_before_any_delivery() -> void:
+	var listener: GameplayAbilitySpec = _listening()
+	var waiter: GameplayAbility = _called().per_actor_instance
+	var task: AbilityTaskWaitGameplayEvent = waiter.wait_gameplay_events(REACTS_TO)
+	watch_signals(asc)
+	assert_false(asc.try_send_gameplay_event(null))
+	var empty: GameplayEventData = _blow(1.0)
+	empty.event_tag = &""
+	assert_false(asc.try_send_gameplay_event(empty))
+	var broken: GameplayEventData = _blow(2.0)
+	broken.context = GameplayEffectContext.new(fixture.owner)
+	broken.context.add_payload(UncopyablePayload.new())
+	assert_false(asc.try_send_gameplay_event(broken))
+	assert_null(task.matched_event)
+	assert_null(listener.per_actor_instance.get_activation_event())
+	assert_signal_not_emitted(asc, "gameplay_event_received")
+
+
+func test_unowned_and_freed_event_actors_have_safe_empty_readings() -> void:
+	var listener: GameplayAbilitySpec = _listening()
+	var actor: Node = Node.new()
+	var sent: GameplayEventData = _blow(1.0)
+	sent.instigator = actor
+	sent.target = actor
+	assert_true(asc.try_send_gameplay_event(sent))
+	var first: GameplayEventData = listener.per_actor_instance.get_activation_event()
+	assert_not_null(first)
+	if first != null:
+		assert_eq(first.instigator, actor)
+		assert_true(first.instigator_tags.is_empty())
+	actor.free()
+	sent.magnitude = 2.0
+	sent.instigator_tags_captured = false
+	sent.target_tags_captured = false
+	assert_true(asc.try_send_gameplay_event(sent))
+	var second: GameplayEventData = listener.per_actor_instance.get_activation_event()
+	assert_not_null(second)
+	if second != null:
+		assert_null(second.instigator)
+		assert_null(second.target)
+		assert_true(second.instigator_tags.is_empty())
+		assert_true(second.target_tags.is_empty())
+
+
+func test_cross_asc_waiters_get_independent_readings_before_public_mutation() -> void:
+	var source: ASCFixture = Fixture.create("ExternalEmitter")
+	add_child_autofree(source.owner)
+	source.asc.add_tag(BEFORE_TAG)
+	var waiter: GameplayAbility = _called().per_actor_instance
+	source.asc.gameplay_event_received.connect(func(event: GameplayEventData) -> void:
+		event.magnitude = -1.0
+		event.instigator_tags.clear()
+	)
+	var first: AbilityTaskWaitGameplayEvent = waiter.wait_gameplay_events(REACTS_TO, false, source.asc)
+	var second: AbilityTaskWaitGameplayEvent = waiter.wait_gameplay_events(REACTS_TO, false, source.asc)
+	first.event_received.connect(func(event: GameplayEventData) -> void:
+		event.magnitude = 99.0
+		event.instigator_tags.clear()
+	)
+	var received: Array[float] = []
+	second.event_received.connect(func(event: GameplayEventData) -> void: received.append(event.magnitude))
+	var sent: GameplayEventData = _blow(7.0)
+	sent.instigator = source.owner
+	sent.target = source.owner
+	assert_true(source.asc.try_send_gameplay_event(sent))
+	assert_eq(received, [7.0] as Array[float])
+	assert_not_null(second.matched_event)
+	if second.matched_event != null:
+		assert_true(second.matched_event.instigator_tags.has(BEFORE_TAG))
+	first.cancel(GameplayAbilityTask.CancelReason.MANUAL)
+	second.cancel(GameplayAbilityTask.CancelReason.MANUAL)
+	assert_false(source.asc.events.has_external_task(first))
+	assert_false(source.asc.events.has_external_task(second))
+	source.asc.send_gameplay_event(_blow(8.0))
+	assert_eq(received, [7.0] as Array[float])
+
+
+func test_external_subscription_releases_when_the_source_disposes_first() -> void:
+	var source: ASCFixture = Fixture.create("RetiringEmitter")
+	add_child_autofree(source.owner)
+	var waiter: GameplayAbility = _called().per_actor_instance
+	var task: AbilityTaskWaitGameplayEvent = waiter.wait_gameplay_events(REACTS_TO, false, source.asc)
+	assert_true(source.asc.events.has_external_task(task))
+	source.asc.dispose()
+	assert_false(source.asc.events.has_external_task(task))
+	task.cancel(GameplayAbilityTask.CancelReason.MANUAL)
+	assert_true(task.is_finished())

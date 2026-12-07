@@ -1212,8 +1212,11 @@ func submit_ability_target_data(ability: GameplayAbility, data: GameplayAbilityT
 
 
 func send_gameplay_event(event: GameplayEventData) -> void:
-	# A task already waiting for this event hears it before it can wake a
-	# sleeping ability that would then wait for the same one.
-	ability_runtime.tasks.gameplay_event(event)
-	events.dispatch(event, ability_runtime.specs())
+	try_send_gameplay_event(event)
+
+
+## False for invalid, unavailable or uncopyable admission. True only promises
+## admission; later callbacks may retire the component or refuse an activation.
+func try_send_gameplay_event(event: GameplayEventData) -> bool:
+	return events.dispatch(event, [], true)
 #endregion

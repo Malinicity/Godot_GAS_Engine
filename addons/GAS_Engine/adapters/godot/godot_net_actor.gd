@@ -83,5 +83,7 @@ func deliver_self_event(tag: StringName, magnitude: float) -> void:
 	event.target = event.instigator
 	event.instigator_tags = _owner.tags.active_tags()
 	event.target_tags = event.instigator_tags.duplicate()
+	event.instigator_tags_captured = true
+	event.target_tags_captured = true
 	event.magnitude = magnitude
 	_owner.send_gameplay_event(event)

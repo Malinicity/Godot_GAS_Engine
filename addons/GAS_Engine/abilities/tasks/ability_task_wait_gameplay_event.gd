@@ -11,10 +11,9 @@
 ##
 ## Three things it can be told, each of which was a loop somebody wrote by hand
 ## before: keep listening rather than end on the first match, match only the
-## exact tag, and listen to somebody else's component. The last one connects to
-## a signal rather than waiting to be handed events, because the runtime only
-## routes to tasks owned by its own abilities - and whatever it connects, it
-## disconnects on the way out.
+## exact tag, and listen to somebody else's component. The last one uses
+## a non-owning delivery subscription rather than the mutable public signal;
+## the task's own runtime still owns its lifetime and local event delivery.
 ##
 ## @meta_addon: GAS_Engine
 ## @meta_license: GAS_Engine Community Use License 1.0
@@ -49,6 +48,8 @@ var only_match_exact: bool = false
 ## Whose events this listens to. Null means the ability's own component, which
 ## is the ordinary case and needs no connection at all.
 var from_asc: AbilitySystemComponent = null
+var _subscribed_events: GameplayEventRuntime = null
+var _delivering_once: bool = false
 
 
 static func create(
@@ -67,35 +68,32 @@ static func create(
 	return task
 
 
-## Connect to the other component, when there is one.
-##
-## Only then: the ability's own component already routes its events here through
-## the task runtime, and connecting to that as well would deliver each event
-## twice.
+## Subscribe only to a different component. Local tasks are routed by ownership.
 func _on_start() -> void:
 	if not _listens_elsewhere():
 		return
-	if not from_asc.gameplay_event_received.is_connected(handle_gameplay_event):
-		from_asc.gameplay_event_received.connect(handle_gameplay_event)
+	var source_events: GameplayEventRuntime = from_asc.events
+	if source_events.register_external_task(self):
+		_subscribed_events = source_events
 
 
-## Always, however the task ended. One that stopped listening only when it
-## succeeded would keep answering a component it no longer belongs to.
+## Release the actual subscription, even if from_asc changed or was freed.
 func _on_finish() -> void:
-	if not _listens_elsewhere():
-		return
-	if from_asc.gameplay_event_received.is_connected(handle_gameplay_event):
-		from_asc.gameplay_event_received.disconnect(handle_gameplay_event)
+	if _subscribed_events != null:
+		_subscribed_events.unregister_external_task(self)
+		_subscribed_events = null
 
 
 func handle_gameplay_event(event: GameplayEventData) -> void:
-	if event == null or is_finished():
+	if event == null or is_finished() or _delivering_once:
 		return
 	if not _matches(event.event_tag):
 		return
+	var finishes: bool = only_trigger_once
+	_delivering_once = finishes
 	matched_event = event
 	event_received.emit(event)
-	if only_trigger_once:
+	if finishes:
 		succeed()
 
 
@@ -107,6 +105,6 @@ func _matches(dispatched: StringName) -> bool:
 
 ## Whether this task is listening to a component other than its own ability's.
 func _listens_elsewhere() -> bool:
-	if from_asc == null or not is_instance_valid(from_asc):
+	if not is_instance_valid(from_asc):
 		return false
-	return owner_ability == null or from_asc != owner_ability.owner_asc
+	return not is_instance_valid(owner_ability) or from_asc != owner_ability.owner_asc
