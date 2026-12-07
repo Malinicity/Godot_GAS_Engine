@@ -257,3 +257,16 @@ class HexagonalTransitiveTests(unittest.TestCase):
         rejection = journal.split("func reject_detailed_with(", 1)[1].split("func _forget(", 1)[0]
         self.assertLess(rejection.index("_forget(owed, key)"), rejection.index("operation.reverse_with(target)"))
         self.assertIn("GameplayPredictionRejection.new(reversed_count, no_change, unresolved)", rejection)
+
+    def test_delivery_retries_and_captured_clock_rules(self) -> None:
+        state = (ADDON / "networking/gameplay_net_state_runtime.gd").read_text(encoding="utf-8")
+        retry = state.split("func _retry(", 1)[1].split("func acknowledge(", 1)[0]
+        self.assertIn("message.sequence = stream.pending_sequence", retry)
+        self.assertIn("message.state = stream.pending.copied()", retry)
+        self.assertNotIn("_counted[", retry)
+        self.assertIn("stream.visibility != exchange.visibility_for", state)
+        active = (ADDON / "effects/active_gameplay_effect.gd").read_text(encoding="utf-8")
+        self.assertIn("return _clock_rules.policy()", active)
+        self.assertIn("return _stack_key", active)
+        mutations = (ADDON / "adapters/godot/effects/gameplay_effect_mutations.gd").read_text(encoding="utf-8")
+        self.assertIn("active.spec.stack_count = previous_count", mutations)

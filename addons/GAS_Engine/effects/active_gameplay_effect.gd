@@ -41,6 +41,9 @@ enum RemovalReason {
 ## This application's own spec. Never shared with another target.
 var spec: GameplayEffectSpec = null
 
+var _clock_rules: GameplayEffectClockRules = GameplayEffectClockRules.new()
+var _stack_key: String = ""
+
 ## The stable public identity a caller keeps instead of this object itself.
 ## Null for INSTANT - it never persists to be referenced later.
 var handle: GameplayEffectHandle = null
@@ -104,7 +107,14 @@ func _init(in_spec: GameplayEffectSpec = null, in_application_order: int = -1) -
 	application_order = in_application_order
 	if in_spec == null or in_spec.effect_def == null:
 		return
-	if in_spec.effect_def.policy == GameplayEffect.DurationPolicy.DURATION:
+	var definition: GameplayEffect = in_spec.effect_def
+	_clock_rules = GameplayEffectClockRules.new(
+		int(definition.policy) as GameplayEffectTimingState.Policy,
+		definition.tick_on_turn_start, definition.duration_turns,
+		int(definition.period_inhibition_policy) as GameplayEffectClockRules.Inhibition
+	)
+	_stack_key = in_spec.stack_identity()
+	if duration_policy() == GameplayEffectTimingState.Policy.DURATION:
 		time_remaining = in_spec.duration
 #endregion
 
@@ -197,11 +207,12 @@ func clear_removal_receipts() -> void:
 	contributed_modifiers.clear()
 
 
+func clock_rules() -> GameplayEffectClockRules:
+	return _clock_rules
+
+
 func duration_policy() -> GameplayEffectTimingState.Policy:
-	var definition: GameplayEffect = get_effect_def()
-	if definition == null:
-		return GameplayEffectTimingState.Policy.INSTANT
-	return int(definition.policy) as GameplayEffectTimingState.Policy
+	return _clock_rules.policy()
 
 
 func turns_remaining() -> int:
@@ -215,7 +226,7 @@ static func timing_views(active_effects: Array[ActiveGameplayEffect]) -> Array[G
 
 
 func stack_identity() -> String:
-	return spec.stack_identity() if spec != null else ""
+	return _stack_key
 
 
 func grants_immunity() -> bool:

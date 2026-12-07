@@ -28,6 +28,18 @@ func requires_ack() -> bool:
 	return runtime != null and runtime.transport != null
 
 
+func monotonic_msec() -> int:
+	return Time.get_ticks_msec()
+
+
+func visibility_for(id: GameplayNetEntityId, peer: int) -> int:
+	var runtime: GameplayNetworkRuntime = _target()
+	if runtime == null or not is_instance_valid(runtime.registry.asc_for(id)):
+		return -1
+	var mode: GameplayNetReplication.Mode = runtime.registry.replication_mode_for(id, runtime.replication_mode)
+	return int(mode) * 2 + int(runtime.registry.is_owned_by(id, peer))
+
+
 func snapshot_for(id: GameplayNetEntityId, peer: int) -> GameplayNetState:
 	var runtime: GameplayNetworkRuntime = _target()
 	if runtime == null or not runtime.is_authority() or peer <= 0:

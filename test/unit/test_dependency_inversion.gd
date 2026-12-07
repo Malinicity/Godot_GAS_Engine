@@ -320,14 +320,13 @@ func test_state_exchange_requires_ack_before_using_delta_baseline() -> void:
 	var first: GameplayNetMessage = state.snapshot_for(entity, 2)
 	assert_not_null(first)
 	exchange.current.attributes[&"Mana"] = 20.0
-	var pending: GameplayNetMessage = state.delta_for(entity, 2)
-	assert_eq(pending.kind, GameplayNetMessage.Kind.STATE_SNAPSHOT)
-	assert_false(state.acknowledge(first, 2))
-	assert_true(state.acknowledge(pending, 2))
+	assert_null(state.delta_for(entity, 2), "coalesce while the first reading awaits ACK")
+	assert_false(state.acknowledge(first, 3), "an unrelated peer cannot promote it")
+	assert_true(state.acknowledge(first, 2), "the late ACK remains valid")
 	exchange.current.attributes[&"Mana"] = 30.0
 	var delta: GameplayNetMessage = state.delta_for(entity, 2)
 	assert_eq(delta.kind, GameplayNetMessage.Kind.STATE_DELTA)
-	assert_eq(delta.baseline_sequence, pending.sequence)
+	assert_eq(delta.baseline_sequence, first.sequence)
 	assert_eq(delta.state.attributes[&"Mana"], 30.0)
 
 

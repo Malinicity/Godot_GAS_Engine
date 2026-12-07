@@ -18,6 +18,16 @@ func requires_ack() -> bool:
 	return false
 
 
+## Local-only clock; test substitutes can advance without sleeping.
+func monotonic_msec() -> int:
+	return 0
+
+
+## Changes whenever the recipient's replication view changes; -1 is unavailable.
+func visibility_for(_id: GameplayNetEntityId, _peer: int) -> int:
+	return 0
+
+
 func snapshot_for(_id: GameplayNetEntityId, _peer: int) -> GameplayNetState:
 	return null
 

@@ -129,7 +129,9 @@ func test_failed_state_write_does_not_advance_sequence_notify_or_ack() -> void:
 	assert_eq(exchange.sent[0].kind, GameplayNetMessage.Kind.STATE_ACK)
 	assert_eq(exchange.sent[0].sequence, 1)
 	assert_false(runtime.apply(message))
-	assert_eq(exchange.sent.size(), 1)
+	assert_eq(exchange.sent.size(), 2, "retry re-ACKs without applying twice")
+	assert_eq(exchange.notified, 1)
+	assert_eq(exchange.replica.writes, 2, "only the failed and successful attempts wrote")
 
 
 func test_invalid_attribute_and_tag_work_are_refused_before_writes() -> void:

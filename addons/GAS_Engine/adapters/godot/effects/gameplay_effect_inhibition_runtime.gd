@@ -305,8 +305,8 @@ func _deactivate_persistent_cues(active: ActiveGameplayEffect) -> void:
 func _resume_periodic_clock(active: ActiveGameplayEffect) -> void:
 	if not active.is_periodic():
 		return
-	match active.get_effect_def().period_inhibition_policy:
-		GameplayEffect.PeriodInhibitionPolicy.EXECUTE_IMMEDIATELY_ON_UNINHIBIT:
+	match active.clock_rules().inhibition_policy():
+		GameplayEffectClockRules.Inhibition.EXECUTE_IMMEDIATELY_ON_UNINHIBIT:
 			# Unconditionally, which is what the name says and what the
 			# reference does. It used to fire only when a whole period had
 			# gone by under inhibition, so an effect inhibited for a fifth of
@@ -314,8 +314,8 @@ func _resume_periodic_clock(active: ActiveGameplayEffect) -> void:
 			# neither reading looked wrong for.
 			commands.tick(active.handle)
 			active.restart_period_clock()
-		GameplayEffect.PeriodInhibitionPolicy.RESET_PERIOD_ON_UNINHIBIT:
+		GameplayEffectClockRules.Inhibition.RESET_PERIOD_ON_UNINHIBIT:
 			active.restart_period_clock()
-		GameplayEffect.PeriodInhibitionPolicy.SKIP_MISSED_TICKS:
+		GameplayEffectClockRules.Inhibition.SKIP_MISSED_TICKS:
 			pass
 #endregion

@@ -65,10 +65,10 @@ func duration_remaining(handle: GameplayEffectHandle) -> float:
 	var active: ActiveGameplayEffect = resolve(handle)
 	if active == null:
 		return 0.0
-	var policy: GameplayEffect.DurationPolicy = active.get_effect_def().policy
-	if policy == GameplayEffect.DurationPolicy.INFINITE:
+	var policy: GameplayEffectTimingState.Policy = active.duration_policy()
+	if policy == GameplayEffectTimingState.Policy.INFINITE:
 		return INF
-	if policy == GameplayEffect.DurationPolicy.DURATION:
+	if policy == GameplayEffectTimingState.Policy.DURATION:
 		return active.time_remaining
 	return 0.0
 
@@ -77,7 +77,7 @@ func turns_remaining(handle: GameplayEffectHandle) -> int:
 	var active: ActiveGameplayEffect = resolve(handle)
 	if active == null or active.spec == null:
 		return 0
-	if active.get_effect_def().policy != GameplayEffect.DurationPolicy.TURN_BASED:
+	if active.duration_policy() != GameplayEffectTimingState.Policy.TURN_BASED:
 		return 0
 	return active.spec.remaining_turns
 

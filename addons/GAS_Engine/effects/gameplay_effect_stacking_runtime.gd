@@ -33,6 +33,8 @@ func find_candidate(spec: GameplayEffectSpec) -> ActiveGameplayEffect:
 	for active: ActiveGameplayEffect in membership.index.stack_candidates(spec):
 		if active.get_effect_def() != effect:
 			continue
+		if active.duration_policy() != int(effect.policy) as GameplayEffectTimingState.Policy:
+			continue
 		if effect.stacking_type == GameplayEffect.StackingType.AGGREGATE_BY_SOURCE:
 			if spec.source_asc == null or active.spec.source_asc != spec.source_asc:
 				continue
@@ -103,7 +105,7 @@ func refresh_clocks_on_reapplication(existing: ActiveGameplayEffect) -> void:
 	var effect: GameplayEffect = existing.get_effect_def()
 	if (
 		effect.stack_duration_refresh_policy == GameplayEffect.StackDurationRefreshPolicy.ON_SUCCESSFUL_APPLICATION
-		and effect.policy == GameplayEffect.DurationPolicy.DURATION
+		and existing.duration_policy() == GameplayEffectTimingState.Policy.DURATION
 	):
 		existing.time_remaining = existing.spec.duration
 	if (
@@ -259,11 +261,10 @@ func _settle_expiring(active: ActiveGameplayEffect, new_count: int) -> void:
 ## and the stack is still here" has to mean the clock starts again, or the
 ## scheduler asks the same question on the next frame.
 func _restart_clocks(active: ActiveGameplayEffect) -> void:
-	var effect: GameplayEffect = active.get_effect_def()
-	if effect.policy == GameplayEffect.DurationPolicy.DURATION:
+	if active.duration_policy() == GameplayEffectTimingState.Policy.DURATION:
 		active.time_remaining = active.spec.duration
-	elif effect.policy == GameplayEffect.DurationPolicy.TURN_BASED:
-		active.spec.remaining_turns = effect.duration_turns
+	elif active.duration_policy() == GameplayEffectTimingState.Policy.TURN_BASED:
+		active.spec.remaining_turns = active.clock_rules().initial_turns()
 	if active.is_periodic():
 		active.restart_period_clock()
 

@@ -56,25 +56,24 @@ func _advance_one(active: ActiveGameplayEffect, delta: float) -> void:
 	if not _contains(active):
 		return
 
-	var definition: GameplayEffect = active.get_effect_def()
-	if definition == null:
+	if active.get_effect_def() == null:
 		return
 
-	var policy: GameplayEffect.DurationPolicy = definition.policy
-	if policy == GameplayEffect.DurationPolicy.TURN_BASED:
+	var policy: GameplayEffectTimingState.Policy = active.duration_policy()
+	if policy == GameplayEffectTimingState.Policy.TURN_BASED:
 		return
 
 	# A finite effect may only create ticks inside the part of this delta where
 	# it is logically alive. Existing backlog remains payable with tick_delta=0.
 	var tick_delta: float = delta
-	if policy == GameplayEffect.DurationPolicy.DURATION:
+	if policy == GameplayEffectTimingState.Policy.DURATION:
 		tick_delta = minf(delta, maxf(active.time_remaining, 0.0))
 
 	var backlog: int = _pay_ticks(active, tick_delta)
 	if not _contains(active):
 		return
 
-	if policy != GameplayEffect.DurationPolicy.DURATION:
+	if policy != GameplayEffectTimingState.Policy.DURATION:
 		return
 
 	# Lifetime advances independently from the per-frame work cap.
@@ -186,12 +185,11 @@ func _advance_one_turn(active: ActiveGameplayEffect) -> void:
 	if not _contains(active):
 		return
 
-	var effect: GameplayEffect = active.get_effect_def()
-	if effect == null or effect.policy != GameplayEffect.DurationPolicy.TURN_BASED:
+	if active.get_effect_def() == null or active.duration_policy() != GameplayEffectTimingState.Policy.TURN_BASED:
 		return
 
 	# tick_on_turn_start=true means before consuming the turn.
-	if active.is_periodic() and effect.tick_on_turn_start and not active.inhibited:
+	if active.is_periodic() and active.clock_rules().ticks_on_turn_start() and not active.inhibited:
 		commands.tick(active.handle)
 		if not _contains(active):
 			return
@@ -203,7 +201,7 @@ func _advance_one_turn(active: ActiveGameplayEffect) -> void:
 		return
 
 	# tick_on_turn_start=false is explicitly the end-of-turn tick.
-	if active.is_periodic() and not effect.tick_on_turn_start and not active.inhibited:
+	if active.is_periodic() and not active.clock_rules().ticks_on_turn_start() and not active.inhibited:
 		commands.tick(active.handle)
 		if not _contains(active):
 			return
