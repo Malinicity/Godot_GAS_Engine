@@ -21,6 +21,7 @@ var effect_def: GameplayEffect = null
 
 ## Explicitly scoped to a reversible ability debit; never copied to child specs.
 var cost_write_journal: GameplayAttributeWriteJournal = null
+var _lifetime_definition: GameplayEffectLifetimeDefinition = null
 
 ## The runtime context. Never shared between applications - it is mutable.
 var context: GameplayEffectContext = null
@@ -373,14 +374,24 @@ func inject_tag(tag: StringName) -> void:
 
 ## Every asset tag this application carries: the effect's own static asset
 ## tags plus whatever was injected at runtime.
+func lifetime_definition() -> GameplayEffectLifetimeDefinition:
+	if _lifetime_definition == null and effect_def != null:
+		_lifetime_definition = GameplayEffectLifetimeDefinition.new(effect_def)
+	return _lifetime_definition
+
+
 func get_asset_tags() -> Array[StringName]:
-	var tags: Array[StringName] = effect_def.get_asset_tags() if effect_def != null else []
+	var tags: Array[StringName] = []
+	if effect_def != null:
+		tags = _lifetime_definition.asset_tags() if _lifetime_definition != null else effect_def.get_asset_tags()
 	tags.append_array(dynamic_tags)
 	return tags
 
 
 ## Every tag this application grants to its target.
 func get_granted_tags() -> Array[StringName]:
+	if _lifetime_definition != null:
+		return _lifetime_definition.granted_tags()
 	return effect_def.get_granted_tags() if effect_def != null else []
 #endregion
 

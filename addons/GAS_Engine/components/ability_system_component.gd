@@ -239,6 +239,8 @@ var tags: GameplayTagRuntime:
 	get:
 		return _composition.tags
 
+var _owned_charge: GameplayOwnedCharge = null
+
 var effects: GameplayEffectRuntime:
 	get:
 		return _composition.effects
@@ -668,6 +670,8 @@ func apply_effect_spec_result(spec: GameplayEffectSpec) -> GameplayEffectApplica
 		result = GameplayEffectApplicationResult.failure(GameplayEffectApplicationResult.Status.EVALUATION_FAILED, spec)
 	else:
 		result = effects.apply(spec)
+	if spec != null:
+		spec.cost_write_journal = null
 	gameplay_effect_application_finished.emit(result)
 	return result
 
@@ -711,12 +715,32 @@ func apply_gameplay_effect_result(
 	var context: GameplayEffectContext = GameplayEffectContext.new(instigator)
 	var spec: GameplayEffectSpec = GameplayEffectSpec.new(effect, context, effect_level)
 	spec.source_asc = source_asc
+	if _owned_charge != null and source_asc == self and effect == _owned_charge.effect and effect_level == _owned_charge.level:
+		spec.cost_write_journal = _owned_charge.journal
+		_owned_charge.consumed = true
+		_owned_charge = null
 	return apply_effect_spec_result(spec)
 
 func apply_gameplay_effect(
 	effect: GameplayEffect, source_asc: AbilitySystemComponent = null, effect_level: float = 1.0
 ) -> ActiveGameplayEffect:
 	return apply_gameplay_effect_result(effect, source_asc, effect_level).active_effect
+
+
+## The existing virtual application door may refuse the charge. Only its
+## matching base implementation consumes the journal; it cannot escape into
+## subsequent notifications, nested ordinary effects or application copies.
+func apply_owned_charge(
+	effect: GameplayEffect, effect_level: float, journal: GameplayAttributeWriteJournal
+) -> ActiveGameplayEffect:
+	if _owned_charge != null or _disposed or effect == null or journal == null:
+		return null
+	var admission: GameplayOwnedCharge = GameplayOwnedCharge.new(effect, effect_level, journal)
+	_owned_charge = admission
+	var applied: ActiveGameplayEffect = apply_gameplay_effect(effect, self, effect_level)
+	if _owned_charge == admission:
+		_owned_charge = null
+	return applied if admission.consumed and journal.is_valid() else null
 
 
 func remove_active_effect(active_effect: ActiveGameplayEffect) -> void:

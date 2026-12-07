@@ -83,7 +83,7 @@ func cue_tags() -> Array[StringName]:
 	if not is_available():
 		return found
 	for active: ActiveGameplayEffect in _owner.get_active_effects():
-		for binding: GameplayCueBinding in active.get_effect_def().get_persistent_cue_bindings():
+		for binding: GameplayCueBinding in active.lifetime_definition().persistent_cues():
 			if binding.replication != GameplayCueBinding.Replication.LOCAL_ONLY and not found.has(binding.cue_tag):
 				found.append(binding.cue_tag)
 	return found

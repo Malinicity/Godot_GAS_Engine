@@ -17,7 +17,7 @@ var delivery: GameplayNativeChainDelivery = null
 
 ## Called once a fresh application, or a stack reapplication, has committed.
 func fire_on_application(spec: GameplayEffectSpec) -> void:
-	var component: GameplayEffectAdditionalEffectsComponent = spec.effect_def.get_additional_effects_component()
+	var component: GameplayEffectAdditionalEffectsComponent = spec.lifetime_definition().additional_effects()
 	if component == null:
 		return
 	_apply_matching(component.on_application, spec)
@@ -33,7 +33,7 @@ func fire_on_removal(active: ActiveGameplayEffect, reason: ActiveGameplayEffect.
 	)
 	if phase == GameplayEffectChainUseCase.RemovalPhase.NONE:
 		return
-	var component: GameplayEffectAdditionalEffectsComponent = active.get_effect_def().get_additional_effects_component()
+	var component: GameplayEffectAdditionalEffectsComponent = active.lifetime_definition().additional_effects()
 	if component == null:
 		return
 	if phase == GameplayEffectChainUseCase.RemovalPhase.NATURAL:

@@ -178,7 +178,7 @@ func _reevaluate_one_pass(over: Array[ActiveGameplayEffect]) -> Array[ActiveGame
 
 
 func _apply_removal_if_due(active: ActiveGameplayEffect) -> bool:
-	var query: GameplayTagQuery = active.get_effect_def().get_removal_query()
+	var query: GameplayTagQuery = active.lifetime_definition().removal_query()
 	if query == null or query.is_empty():
 		return false
 	if not operations.is_available() or not query.matches_runtime(tags):
@@ -196,7 +196,7 @@ func _apply_ongoing_transition(active: ActiveGameplayEffect) -> bool:
 
 
 func _ongoing_satisfied(active: ActiveGameplayEffect) -> bool:
-	var query: GameplayTagQuery = active.get_effect_def().get_ongoing_query()
+	var query: GameplayTagQuery = active.lifetime_definition().ongoing_query()
 	if query == null or query.is_empty():
 		return true
 	return operations.is_available() and query.matches_runtime(tags)

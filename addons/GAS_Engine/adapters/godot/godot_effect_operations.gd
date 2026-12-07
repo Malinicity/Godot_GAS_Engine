@@ -170,7 +170,7 @@ func publish_requirement_cycle(handle: GameplayEffectHandle) -> void:
 func attach_cues(active: ActiveGameplayEffect) -> void:
 	if owner_asc == null:
 		return
-	for binding: GameplayCueBinding in active.get_effect_def().get_persistent_cue_bindings():
+	for binding: GameplayCueBinding in active.lifetime_definition().persistent_cues():
 		var params: GameplayCueParams = cue_params.params_for(
 			binding.cue_tag, active.spec, active.handle, binding
 		)
@@ -183,7 +183,7 @@ func attach_cues(active: ActiveGameplayEffect) -> void:
 ## them, which `_activate_persistent_cues` builds in the same order.
 func detach_cues(active: ActiveGameplayEffect) -> void:
 	if owner_asc != null:
-		var bindings: Array[GameplayCueBinding] = active.get_effect_def().get_persistent_cue_bindings()
+		var bindings: Array[GameplayCueBinding] = active.lifetime_definition().persistent_cues()
 		for i: int in active.persistent_cue_handles.size():
 			var ending: GameplayCueBinding = bindings[i] if i < bindings.size() else null
 			var tag: StringName = ending.cue_tag if ending != null else &""

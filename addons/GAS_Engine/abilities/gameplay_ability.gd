@@ -396,7 +396,10 @@ func try_activate(context: GameplayEffectContext = null) -> bool:
 		return false
 	if not owner_asc.can_activate_ability(self, true):
 		return false
-	_prepare_runtime_activation(context)
+	var captured: GameplayEffectContext = context.copied_for_activation() if context != null else null
+	if context != null and captured == null:
+		return false
+	_prepare_runtime_activation(captured, GameplayAbilityActivationContext.from_effect_context(captured))
 	var started: int = activation_id
 	_execute_runtime_activation()
 	if is_activation_current(started):
@@ -452,7 +455,10 @@ func _execute_runtime_activation() -> void:
 func _begin_runtime_activation(context: GameplayEffectContext) -> void:
 	if is_active or is_lifecycle_busy() or owner_asc == null:
 		return
-	_prepare_runtime_activation(context)
+	var captured: GameplayEffectContext = context.copied_for_activation() if context != null else null
+	if context != null and captured == null:
+		return
+	_prepare_runtime_activation(captured, GameplayAbilityActivationContext.from_effect_context(captured))
 	_execute_runtime_activation()
 
 

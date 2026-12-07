@@ -159,7 +159,13 @@ func input_cancel(deaf: Array[GameplayAbility] = []) -> void:
 
 
 func gameplay_event(event: GameplayEventData) -> void:
-	_dispatch(func(task: GameplayAbilityTask) -> void: task.handle_gameplay_event(event))
+	if event == null:
+		return
+	_dispatch(func(task: GameplayAbilityTask) -> void:
+		var reading: GameplayEventData = event.copied()
+		if reading != null:
+			task.handle_gameplay_event(reading)
+	)
 
 
 ## Target data is addressed to one ability: a second ability waiting for targets

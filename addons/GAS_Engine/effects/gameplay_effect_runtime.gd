@@ -127,11 +127,12 @@ func apply(spec: GameplayEffectSpec) -> GameplayEffectApplicationResult:
 	if spec.chain_depth > MAX_EFFECT_CHAIN_DEPTH:
 		return _refuse(GameplayEffectApplicationResult.Status.CHAIN_DEPTH_EXCEEDED, spec)
 
+	var definition: GameplayEffectLifetimeDefinition = spec.lifetime_definition()
 	if _is_immune_to(spec):
 		return _refuse(GameplayEffectApplicationResult.Status.IMMUNE, spec)
 
 	var effect: GameplayEffect = spec.effect_def
-	if not components.validate_all(effect).is_ok():
+	if not components.validate_slots(effect, definition.component_slots()).is_ok():
 		return _refuse(GameplayEffectApplicationResult.Status.INVALID_DEFINITION, spec)
 
 	# Detected before the rest of preflight: which path this application
@@ -139,6 +140,11 @@ func apply(spec: GameplayEffectSpec) -> GameplayEffectApplicationResult:
 	# nothing about whether it is a legal application, only what happens once
 	# it is one.
 	var stack_candidate: ActiveGameplayEffect = stacking.find_candidate(spec)
+	var purge_query: GameplayEffectQuery = definition.purge_query()
+	# An application cleansing its own old stack is a fresh application.
+	# Never prepare a join against state that this transaction will extract.
+	if stack_candidate != null and purge_query != null and not purge_query.is_empty() and purge_query.matches_with_tags(stack_candidate, tags):
+		stack_candidate = null
 
 	var request: GameplayEffectComponentApplyRequest = operations.build_request(spec)
 	if request == null:
@@ -155,11 +161,11 @@ func apply(spec: GameplayEffectSpec) -> GameplayEffectApplicationResult:
 	# Runs before evaluation so the new math sees the state it will land in,
 	# reversible until the incoming effect's own outcome is known.
 	var purge: GameplayEffectPurgeTransaction = GameplayEffectPurgeTransaction.begin(
-		membership, handles, tags, attributes, effect.get_remove_other_effects_query()
+		membership, handles, tags, attributes, purge_query
 	)
 
 	# TARGET+SNAPSHOT reads this post-purge state, never what stood before.
-	if not operations.capture_target(spec):
+	if not operations.capture_target(spec) or (stack_candidate != null and not membership.contains(stack_candidate)):
 		purge.rollback()
 		components.discard_for(spec)
 		return _refuse(GameplayEffectApplicationResult.Status.EVALUATION_FAILED, spec)
@@ -202,8 +208,7 @@ func _is_immune_to(spec: GameplayEffectSpec) -> bool:
 	for active: ActiveGameplayEffect in index.immunities():
 		if active.inhibited:
 			continue
-		var query: GameplayEffectQuery = active.get_effect_def().get_immunity_query()
-		if query != null and query.matches_incoming_with_tags(spec, tags):
+		if active.lifetime_definition().immune_to(spec, tags):
 			return true
 	return false
 
@@ -246,10 +251,12 @@ func _commit(
 	# Periodic writes nothing here - its modifiers are tick mutations, and
 	# committing now would double-deal a DoT's first tick.
 	var commits_base: bool = spec.period <= 0.0
+	var owned_writes: GameplayAttributeWriteJournal = spec.cost_write_journal
+	spec.cost_write_journal = null
 	if commits_base:
 		for staged: AttributeBaseMutation in evaluation.base_mutations:
-			if spec.cost_write_journal != null:
-				spec.cost_write_journal.commit_write(attributes, staged)
+			if owned_writes != null:
+				owned_writes.commit_write(attributes, staged)
 			else:
 				attributes.commit_base_write(staged)
 

@@ -43,6 +43,7 @@ var spec: GameplayEffectSpec = null
 
 var _clock_rules: GameplayEffectClockRules = GameplayEffectClockRules.new()
 var _stack_key: String = ""
+var _lifetime_definition: GameplayEffectLifetimeDefinition = null
 
 ## The stable public identity a caller keeps instead of this object itself.
 ## Null for INSTANT - it never persists to be referenced later.
@@ -108,6 +109,7 @@ func _init(in_spec: GameplayEffectSpec = null, in_application_order: int = -1) -
 	if in_spec == null or in_spec.effect_def == null:
 		return
 	var definition: GameplayEffect = in_spec.effect_def
+	_lifetime_definition = in_spec.lifetime_definition()
 	_clock_rules = GameplayEffectClockRules.new(
 		int(definition.policy) as GameplayEffectTimingState.Policy,
 		definition.tick_on_turn_start, definition.duration_turns,
@@ -229,14 +231,19 @@ func stack_identity() -> String:
 	return _stack_key
 
 
+func lifetime_definition() -> GameplayEffectLifetimeDefinition:
+	if _lifetime_definition == null and spec != null:
+		_lifetime_definition = spec.lifetime_definition()
+	return _lifetime_definition
+
+
 func grants_immunity() -> bool:
-	var definition: GameplayEffect = get_effect_def()
-	return definition != null and definition.get_immunity_query() != null
+	return lifetime_definition() != null and lifetime_definition().has_immunity()
 
 
 func requirement_tags() -> Array[StringName]:
-	var ongoing: GameplayTagQuery = get_effect_def().get_ongoing_query()
-	var removal: GameplayTagQuery = get_effect_def().get_removal_query()
+	var ongoing: GameplayTagQuery = lifetime_definition().ongoing_query()
+	var removal: GameplayTagQuery = lifetime_definition().removal_query()
 	return GameplayEffectRequirementDependencies.of(
 		ongoing.root if ongoing != null else null,
 		removal.root if removal != null else null
@@ -244,11 +251,11 @@ func requirement_tags() -> Array[StringName]:
 
 
 func has_requirements() -> bool:
-	var definition: GameplayEffect = get_effect_def()
+	var definition: GameplayEffectLifetimeDefinition = lifetime_definition()
 	if definition == null:
 		return false
-	var ongoing: GameplayTagQuery = definition.get_ongoing_query()
-	var removal: GameplayTagQuery = definition.get_removal_query()
+	var ongoing: GameplayTagQuery = definition.ongoing_query()
+	var removal: GameplayTagQuery = definition.removal_query()
 	return GameplayEffectRequirementDependencies.has_requirements(
 		ongoing.root if ongoing != null else null,
 		removal.root if removal != null else null

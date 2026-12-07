@@ -29,7 +29,11 @@ func build_request(
 func validate_all(effect: GameplayEffect) -> GameplayEffectComponentValidationResult:
 	if effect == null:
 		return GameplayEffectComponentValidationResult.ok()
-	for component: GameplayEffectComponent in effect.components:
+	return validate_slots(effect, effect.components)
+
+
+func validate_slots(effect: GameplayEffect, slots: Array[GameplayEffectComponent]) -> GameplayEffectComponentValidationResult:
+	for component: GameplayEffectComponent in slots:
 		if component == null:
 			continue
 		var result: GameplayEffectComponentValidationResult = component.validate_definition(effect)
@@ -43,7 +47,7 @@ func validate_all(effect: GameplayEffect) -> GameplayEffectComponentValidationRe
 func can_apply_all(request: GameplayEffectComponentApplyRequest) -> GameplayEffectComponentDecision:
 	if request.spec == null or request.spec.effect_def == null:
 		return GameplayEffectComponentDecision.allow()
-	for component: GameplayEffectComponent in request.spec.effect_def.components:
+	for component: GameplayEffectComponent in request.spec.lifetime_definition().component_slots():
 		if component == null:
 			continue
 		var decision: GameplayEffectComponentDecision = component.can_apply(request)
@@ -66,7 +70,7 @@ func prepare_all(
 		return true
 	var session: PreparationSession = PreparationSession.new()
 	session.request = request
-	session.components = request.spec.effect_def.components
+	session.components = request.spec.lifetime_definition().component_slots()
 	session.states = states
 	return GameplayComponentPreparation.prepare(session)
 
@@ -110,7 +114,7 @@ func discard_for(spec: GameplayEffectSpec) -> void:
 	if spec == null or spec.effect_def == null:
 		return
 	var session: PreparationSession = PreparationSession.new()
-	session.components = spec.effect_def.components
+	session.components = spec.lifetime_definition().component_slots()
 	session.states = spec.prepared_component_states()
 	GameplayComponentPreparation.discard(session)
 	spec.set_prepared_component_states([])
@@ -138,7 +142,7 @@ func _notify_runtime(
 ) -> void:
 	if spec == null or spec.effect_def == null:
 		return
-	var components: Array[GameplayEffectComponent] = spec.effect_def.components
+	var components: Array[GameplayEffectComponent] = spec.lifetime_definition().component_slots()
 	var states: Array[GameplayEffectComponentState] = (
 		active_effect.component_states if active_effect != null else []
 	)
@@ -157,7 +161,7 @@ func notify_removed(
 ) -> void:
 	if spec == null or spec.effect_def == null:
 		return
-	var components: Array[GameplayEffectComponent] = spec.effect_def.components
+	var components: Array[GameplayEffectComponent] = spec.lifetime_definition().component_slots()
 	var states: Array[GameplayEffectComponentState] = (
 		active_effect.component_states if active_effect != null else []
 	)

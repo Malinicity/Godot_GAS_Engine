@@ -33,7 +33,7 @@ func find_candidate(spec: GameplayEffectSpec) -> ActiveGameplayEffect:
 	for active: ActiveGameplayEffect in membership.index.stack_candidates(spec):
 		if active.get_effect_def() != effect:
 			continue
-		if int(active.duration_policy()) != int(effect.policy):
+		if int(active.duration_policy()) != int(effect.policy) or not active.lifetime_definition().can_share_stack(spec.lifetime_definition()):
 			continue
 		if effect.stacking_type == GameplayEffect.StackingType.AGGREGATE_BY_SOURCE:
 			if spec.source_asc == null or active.spec.source_asc != spec.source_asc:
@@ -45,7 +45,7 @@ func find_candidate(spec: GameplayEffectSpec) -> ActiveGameplayEffect:
 ## True if `existing` has room for one more application under its effect's
 ## stack_limit_count. <= 0 is unlimited.
 func can_grow(existing: ActiveGameplayEffect) -> bool:
-	var limit: int = existing.get_effect_def().stack_limit_count
+	var limit: int = existing.lifetime_definition().stack_limit()
 	return limit <= 0 or existing.stack_count < limit
 
 
@@ -102,14 +102,14 @@ func _merged_component_states(
 ## stack_duration_refresh_policy/stack_period_reset_policy - the successful-
 ## reapplication path only.
 func refresh_clocks_on_reapplication(existing: ActiveGameplayEffect) -> void:
-	var effect: GameplayEffect = existing.get_effect_def()
+	var definition: GameplayEffectLifetimeDefinition = existing.lifetime_definition()
 	if (
-		effect.stack_duration_refresh_policy == GameplayEffect.StackDurationRefreshPolicy.ON_SUCCESSFUL_APPLICATION
+		definition.duration_refresh() == GameplayEffect.StackDurationRefreshPolicy.ON_SUCCESSFUL_APPLICATION
 		and existing.duration_policy() == GameplayEffectTimingState.Policy.DURATION
 	):
 		existing.time_remaining = existing.spec.duration
 	if (
-		effect.stack_period_reset_policy == GameplayEffect.StackPeriodResetPolicy.ON_SUCCESSFUL_APPLICATION
+		definition.period_reset() == GameplayEffect.StackPeriodResetPolicy.ON_SUCCESSFUL_APPLICATION
 		and existing.is_periodic()
 	):
 		existing.restart_period_clock()
@@ -132,6 +132,8 @@ func _grow(existing: ActiveGameplayEffect, spec: GameplayEffectSpec) -> Gameplay
 	var evaluation: GameplayEffectEvaluationResult = _evaluate_at(spec, existing, new_count)
 	if not evaluation.is_ok():
 		return _evaluation_failure(spec, evaluation)
+	if not membership.contains(existing):
+		return GameplayEffectApplicationResult.failure(GameplayEffectApplicationResult.Status.INVALID_SPEC, spec)
 
 	replace_stack_state(existing, spec, evaluation, new_count)
 	refresh_clocks_on_reapplication(existing)
@@ -146,18 +148,18 @@ func _grow(existing: ActiveGameplayEffect, spec: GameplayEffectSpec) -> Gameplay
 ## clear_stack_on_overflow removes the whole stack afterward, independently
 ## of that decision.
 func _handle_overflow(existing: ActiveGameplayEffect, spec: GameplayEffectSpec) -> GameplayEffectApplicationResult:
-	var effect: GameplayEffect = spec.effect_def
+	var definition: GameplayEffectLifetimeDefinition = existing.lifetime_definition()
 	operations.publish_overflow(existing.handle)
-	_apply_overflow_effects(effect, spec)
+	_apply_overflow_effects(definition.overflow_effects(), spec)
 
 	var result: GameplayEffectApplicationResult
-	if effect.deny_overflow_application:
+	if definition.denies_overflow() or not membership.contains(existing):
 		result = GameplayEffectApplicationResult.failure(GameplayEffectApplicationResult.Status.STACK_OVERFLOW_DENIED, spec)
 		refusal_log.record(result)
 	else:
 		result = _refresh_without_growing(existing, spec)
 
-	if effect.clear_stack_on_overflow and membership.contains(existing):
+	if definition.clears_overflow() and membership.contains(existing):
 		commands.remove_effect(existing.handle, GameplayEffectRemovalReason.Code.STACK_OVERFLOW)
 	return result
 
@@ -170,6 +172,8 @@ func _refresh_without_growing(existing: ActiveGameplayEffect, spec: GameplayEffe
 	var evaluation: GameplayEffectEvaluationResult = _evaluate_at(spec, existing, count)
 	if not evaluation.is_ok():
 		return _evaluation_failure(spec, evaluation)
+	if not membership.contains(existing):
+		return GameplayEffectApplicationResult.failure(GameplayEffectApplicationResult.Status.INVALID_SPEC, spec)
 
 	replace_stack_state(existing, spec, evaluation, count)
 	refresh_clocks_on_reapplication(existing)
@@ -183,10 +187,10 @@ func _refresh_without_growing(existing: ActiveGameplayEffect, spec: GameplayEffe
 ## same fallback GameplayEffectChainRuntime._build_child() uses. A child's
 ## own failure - refusal, or CHAIN_DEPTH_EXCEEDED once nesting runs too deep
 ## - never corrupts the stack that overflowed.
-func _apply_overflow_effects(effect: GameplayEffect, incoming_spec: GameplayEffectSpec) -> void:
+func _apply_overflow_effects(overflow_effects: Array[GameplayEffect], incoming_spec: GameplayEffectSpec) -> void:
 	if not operations.is_available():
 		return
-	for overflow_effect: GameplayEffect in effect.overflow_effects:
+	for overflow_effect: GameplayEffect in overflow_effects:
 		if overflow_effect == null:
 			continue
 		var context: GameplayEffectContext = GameplayEffectContext.derive_child_context(incoming_spec.context)
@@ -203,11 +207,11 @@ func _apply_overflow_effects(effect: GameplayEffect, incoming_spec: GameplayEffe
 ## (gameplay code, or a removal query), which always takes the whole stack
 ## down regardless of stack_expiration_policy.
 func expire(active: ActiveGameplayEffect) -> void:
-	var effect: GameplayEffect = active.get_effect_def()
-	if effect.stacking_type == GameplayEffect.StackingType.NONE:
+	var definition: GameplayEffectLifetimeDefinition = active.lifetime_definition()
+	if definition.stack_type() == GameplayEffect.StackingType.NONE:
 		commands.remove_effect(active.handle, GameplayEffectRemovalReason.Code.NATURAL_EXPIRATION)
 		return
-	match effect.stack_expiration_policy:
+	match definition.expiration():
 		GameplayEffect.StackExpirationPolicy.CLEAR_ENTIRE_STACK:
 			commands.remove_effect(active.handle, GameplayEffectRemovalReason.Code.NATURAL_EXPIRATION)
 		GameplayEffect.StackExpirationPolicy.REMOVE_SINGLE_STACK_AND_REFRESH_DURATION:

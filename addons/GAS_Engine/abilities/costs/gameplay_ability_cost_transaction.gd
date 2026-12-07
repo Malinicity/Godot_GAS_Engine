@@ -40,13 +40,8 @@ func is_current(ability: GameplayAbility) -> bool:
 func apply_charge(effect: GameplayEffect, level: float) -> ActiveGameplayEffect:
 	if _finished or _undoing or not is_instance_valid(_owner) or _owner._disposed:
 		return null
-	var context: GameplayEffectContext = GameplayEffectContext.new(_owner.get_effect_target())
-	var spec: GameplayEffectSpec = GameplayEffectSpec.new(effect, context, level)
-	spec.source_asc = _owner
-	spec.cost_write_journal = _writes
-	var result: GameplayEffectApplicationResult = _owner.apply_effect_spec_result(spec)
-	spec.cost_write_journal = null
-	return result.active_effect if result.is_ok() and _writes.is_valid() else null
+	return _owner.apply_owned_charge(effect, level, _writes)
+
 
 
 func prepared(cost: GameplayAbilityPreparedCustomCost) -> void:

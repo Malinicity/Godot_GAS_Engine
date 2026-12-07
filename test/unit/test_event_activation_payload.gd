@@ -205,3 +205,24 @@ func test_dispatch_observer_cannot_rewrite_a_later_activation_payload() -> void:
 	if captured != null:
 		assert_eq(captured.magnitude, 37.5)
 		assert_eq(captured.event_tag, REACTS_TO)
+
+
+class MutatingEventTask extends GameplayAbilityTask:
+	func handle_gameplay_event(event: GameplayEventData) -> void:
+		event.magnitude = 999.0
+		event.event_tag = &"Event.SomethingElse"
+
+
+func test_waiting_task_cannot_rewrite_event_for_later_activation() -> void:
+	var listener: GameplayAbilitySpec = _listening()
+	var other: GameplayAbilitySpec = _called()
+	var mutator: MutatingEventTask = MutatingEventTask.new()
+	mutator.owner_ability = other.per_actor_instance
+	assert_not_null(asc.register_ability_task(mutator))
+	asc.send_gameplay_event(_blow(37.5))
+	var captured: GameplayEventData = listener.per_actor_instance.get_activation_event()
+	assert_not_null(captured)
+	if captured != null:
+		assert_eq(captured.magnitude, 37.5)
+		assert_eq(captured.event_tag, REACTS_TO)
+	mutator.cancel(GameplayAbilityTask.CancelReason.MANUAL)

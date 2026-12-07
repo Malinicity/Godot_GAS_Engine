@@ -52,7 +52,7 @@ func blocked_by_active_ability(spec: GameplayAbilitySpec) -> bool:
 	for active: ActiveGameplayEffect in effects.snapshot():
 		if active.inhibited:
 			continue
-		var block_query: GameplayTagQuery = active.get_effect_def().get_block_ability_tags_query()
+		var block_query: GameplayTagQuery = active.lifetime_definition().block_query()
 		if block_query != null and not block_query.is_empty() and block_query.matches_tags(candidate_tags):
 			return true
 	return false

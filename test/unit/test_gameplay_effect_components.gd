@@ -351,3 +351,29 @@ func test_two_targets_share_one_definition_component_with_no_shared_runtime_stat
 	assert_false(target.asc.has_tag(&"Status.Buffed"), "removing A's grant does not touch B")
 	assert_true(target_b.asc.has_tag(&"Status.Buffed"), "B's own grant is untouched")
 #endregion
+
+
+func test_component_receipts_survive_authoring_membership_changes() -> void:
+	var entries: Array[String] = []
+	var original: RecordingComponent = _recording("original", entries)
+	var replacement: RecordingComponent = _recording("replacement", entries)
+	var effect: GameplayEffect = Factory.infinite([])
+	effect.components = [original]
+	var active: ActiveGameplayEffect = Factory.apply(target.asc, effect, source.owner)
+	effect.components = [replacement]
+	target.asc.remove_active_effect(active)
+	assert_true(entries.has("original:removed"), "the component that acquired state releases it")
+	assert_false(entries.has("replacement:removed"), "a later author did not acquire that state")
+
+
+func test_changed_component_layout_does_not_merge_old_stack_receipts() -> void:
+	var entries: Array[String] = []
+	var effect: GameplayEffect = Factory.stacked(Factory.infinite([]), GameplayEffect.StackingType.AGGREGATE_BY_TARGET)
+	effect.components = [_recording("original", entries)]
+	var first: ActiveGameplayEffect = Factory.apply(target.asc, effect)
+	effect.components = [_recording("replacement", entries)]
+	var second: ActiveGameplayEffect = Factory.apply(target.asc, effect)
+	assert_not_same(first, second)
+	assert_eq(first.stack_count, 1)
+	assert_eq(second.stack_count, 1)
+	assert_eq(target.asc.get_active_effects().size(), 2)
