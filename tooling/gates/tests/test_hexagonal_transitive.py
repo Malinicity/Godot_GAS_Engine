@@ -166,7 +166,13 @@ class HexagonalTransitiveTests(unittest.TestCase):
         bridge = (ADDON / "adapters/godot/effects/gameplay_effect_chain_runtime.gd").read_text(encoding="utf-8")
         self.assertIn("GameplayEffectChainUseCase.run(session)", bridge)
         self.assertIn("var session: ChainSession = ChainSession.new()", bridge)
-        self.assertIn("bridge.delivery.submit(bridge._build_child(child, parent))", bridge)
+        submit = bridge.split("\tfunc submit(index: int) -> void:", 1)[1].split("\n\n", 1)[0]
+        self.assertRegex(
+            submit,
+            r"var materialized: GameplayEffectSpec = bridge\._build_child\(child, parent\)\n"
+            r"\t\t\tif is_available\(\):\n\t\t\t\tbridge\.delivery\.submit\(materialized\)",
+        )
+        self.assertIn("bridge.delivery.accepts_generation(epoch)", bridge)
         resolver = (ADDON / "abilities/costs/gameplay_ability_cost_resolver.gd").read_text(encoding="utf-8")
         self.assertIn("GameplayCostMath.price(", resolver)
         self.assertIn("pricing.can_afford(resolved.absolute_effect)", resolver)
