@@ -57,6 +57,7 @@ var _attribute_mutations: Array[AttributeMutationResult] = []
 ## True once commit() or rollback() has run, or immediately for a transaction
 ## that had nothing to purge. Guards both against running twice.
 var _resolved: bool = false
+var _staged: bool = false
 
 
 #region Begin
@@ -68,43 +69,68 @@ static func begin(
 	membership: GameplayEffectActiveRegistry, handles: GameplayEffectHandleRegistry,
 	tags: GameplayTagRuntime, attributes: GameplayAttributeRuntime, query: GameplayEffectQuery
 ) -> GameplayEffectPurgeTransaction:
+	var transaction: GameplayEffectPurgeTransaction = open(membership, handles, tags, attributes)
+	transaction.stage(query)
+	return transaction
+
+
+## Allocate separately so the runtime owns the transaction before callbacks.
+static func open(
+	membership: GameplayEffectActiveRegistry, handles: GameplayEffectHandleRegistry,
+	tags: GameplayTagRuntime, attributes: GameplayAttributeRuntime
+) -> GameplayEffectPurgeTransaction:
 	var transaction: GameplayEffectPurgeTransaction = GameplayEffectPurgeTransaction.new()
 	transaction._membership = membership
 	transaction._handles = handles
 	transaction._tags = tags
 	transaction._attributes = attributes
-	if query == null or query.is_empty():
-		transaction._resolved = true
-		transaction._release()
-		return transaction
-
-	var live: Array[ActiveGameplayEffect] = membership.live_view()
-	for index: int in range(live.size() - 1, -1, -1):
-		var active: ActiveGameplayEffect = live[index]
-		if not query.matches_with_tags(active, tags):
-			continue
-		transaction._removed.append(active)
-		transaction._removed_at.append(index)
-		var was_attached: bool = active.state_attached
-		transaction._was_attached.append(was_attached)
-		if was_attached:
-			for tag: StringName in active.granted_tags:
-				transaction._tag_removals.append(_remove_one_tag(tags, tag))
-			attributes.remove_contributions_of(active.application_order)
-		membership.extract(active)
-		handles.forget(active)
-
-	if transaction._removed.is_empty():
-		transaction._resolved = true
-		transaction._release()
-		return transaction
-
-	# Recomposed now, not merely staged: an evaluation that reads current_value
-	# right after this - the whole reason the purge runs before the incoming is
-	# evaluated - has to see the post-purge numbers, whether or not this
-	# transaction is ultimately kept.
-	transaction._attribute_mutations = attributes.recompose_all()
 	return transaction
+
+
+func stage(query: GameplayEffectQuery) -> void:
+	if _resolved or _staged:
+		return
+	_staged = true
+	var empty: bool = query == null or query.is_empty()
+	if _resolved:
+		return
+	if empty:
+		_resolved = true
+		_release()
+		return
+
+	var live: Array[ActiveGameplayEffect] = _membership.snapshot()
+	live.reverse()
+	for active: ActiveGameplayEffect in live:
+		if _resolved:
+			return
+		if not _membership.contains(active) or not query.matches_with_tags(active, _tags):
+			continue
+		if _resolved:
+			return
+		if not _membership.contains(active):
+			continue
+		var at_index: int = _membership.extract(active)
+		_removed.append(active)
+		_removed_at.append(at_index)
+		_was_attached.append(active.state_attached)
+		if active.state_attached:
+			for tag: StringName in active.granted_tags:
+				_tag_removals.append(_remove_one_tag(_tags, tag))
+			_attributes.remove_contributions_of(active.application_order)
+		_handles.forget(active)
+
+	if _resolved:
+		return
+	if _removed.is_empty():
+		_resolved = true
+		_release()
+		return
+
+	# A clamp hook may reset the entity during recomposition.
+	var mutations: Array[AttributeMutationResult] = _attributes.recompose_all()
+	if not _resolved:
+		_attribute_mutations = mutations
 
 
 static func _remove_one_tag(tags: GameplayTagRuntime, tag: StringName) -> TagRemoval:
@@ -144,6 +170,15 @@ func commit(publication: GameplayPurgePublicationPort) -> void:
 ## never actually cleared of, at the same position - then recompose silently.
 ## Nothing this transaction did is observable.
 func rollback() -> void:
+	_restore(true)
+
+
+## Reset owns recomposition and removal publication after restoring the rows.
+func rollback_for_reset() -> void:
+	_restore(false)
+
+
+func _restore(recompose: bool) -> void:
 	if _resolved:
 		return
 	_resolved = true
@@ -156,7 +191,7 @@ func rollback() -> void:
 			_attributes.add_contributions(active.contributed_modifiers)
 		_membership.restore(active, _removed_at[i])
 		_handles.register(active)
-	if not _removed.is_empty():
+	if recompose and not _removed.is_empty():
 		_attributes.recompose_all()
 	_release()
 #endregion

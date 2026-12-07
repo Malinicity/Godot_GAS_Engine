@@ -49,6 +49,9 @@ var index: GameplayEffectActiveIndex:
 
 var operations: GameplayEffectOperationsPort = GameplayEffectOperationsPort.new()
 var _next_application_order: int = 0
+var _generation: int = 0
+var _cleaning: bool = false
+var _pending_purges: Array[GameplayEffectPurgeTransaction] = []
 
 
 #region Queries
@@ -121,7 +124,8 @@ func tag_turns_remaining(tag: StringName) -> int:
 ## until this application's own outcome is known - and the evaluator run. A
 ## refusal at any stage is total.
 func apply(spec: GameplayEffectSpec) -> GameplayEffectApplicationResult:
-	if not operations.can_admit() or spec == null or not spec.is_applicable():
+	var epoch: int = _generation
+	if not accepts_generation(epoch) or spec == null or not spec.is_applicable():
 		return _refuse(GameplayEffectApplicationResult.Status.INVALID_SPEC, spec)
 
 	if spec.chain_depth > MAX_EFFECT_CHAIN_DEPTH:
@@ -130,65 +134,79 @@ func apply(spec: GameplayEffectSpec) -> GameplayEffectApplicationResult:
 	var definition: GameplayEffectLifetimeDefinition = spec.lifetime_definition()
 	if _is_immune_to(spec):
 		return _refuse(GameplayEffectApplicationResult.Status.IMMUNE, spec)
-
+	if not accepts_generation(epoch):
+		return _refuse(GameplayEffectApplicationResult.Status.INVALID_SPEC, spec)
 	var effect: GameplayEffect = spec.effect_def
 	if not components.validate_slots(effect, definition.component_slots()).is_ok():
 		return _refuse(GameplayEffectApplicationResult.Status.INVALID_DEFINITION, spec)
+	if not accepts_generation(epoch):
+		return _refuse(GameplayEffectApplicationResult.Status.INVALID_SPEC, spec)
 
-	# Detected before the rest of preflight: which path this application
-	# takes - fresh active effect or a join onto an existing stack - decides
-	# nothing about whether it is a legal application, only what happens once
-	# it is one.
+	# Preflight must know whether it prepares a new row or a stack join.
 	var stack_candidate: ActiveGameplayEffect = stacking.find_candidate(spec)
 	var purge_query: GameplayEffectQuery = definition.purge_query()
 	# An application cleansing its own old stack is a fresh application.
 	# Never prepare a join against state that this transaction will extract.
 	if stack_candidate != null and purge_query != null and not purge_query.is_empty() and purge_query.matches_with_tags(stack_candidate, tags):
 		stack_candidate = null
-
+	if not accepts_generation(epoch):
+		return _refuse(GameplayEffectApplicationResult.Status.INVALID_SPEC, spec)
 	var request: GameplayEffectComponentApplyRequest = operations.build_request(spec)
 	if request == null:
 		return _refuse(GameplayEffectApplicationResult.Status.INVALID_SPEC, spec)
 	request.existing_active_effect = stack_candidate
 	if not components.can_apply_all(request).is_allowed():
 		return _refuse(GameplayEffectApplicationResult.Status.COMPONENT_REJECTED, spec)
+	if not accepts_generation(epoch):
+		return _refuse(GameplayEffectApplicationResult.Status.INVALID_SPEC, spec)
 
 	var prepared_states: Array[GameplayEffectComponentState] = []
 	if not components.prepare_all(request, prepared_states):
 		return _refuse(GameplayEffectApplicationResult.Status.COMPONENT_REJECTED, spec)
 	spec.set_prepared_component_states(prepared_states)
-	if not operations.can_admit():
+	if not accepts_generation(epoch):
 		components.discard_for(spec)
 		return _refuse(GameplayEffectApplicationResult.Status.INVALID_SPEC, spec)
 
 	# Runs before evaluation so the new math sees the state it will land in,
 	# reversible until the incoming effect's own outcome is known.
-	var purge: GameplayEffectPurgeTransaction = GameplayEffectPurgeTransaction.begin(
-		membership, handles, tags, attributes, purge_query
-	)
+	var purge: GameplayEffectPurgeTransaction = GameplayEffectPurgeTransaction.open(membership, handles, tags, attributes)
+	_pending_purges.append(purge)
+	purge.stage(purge_query)
 
 	# TARGET+SNAPSHOT reads this post-purge state, never what stood before.
-	if not operations.capture_target(spec) or (stack_candidate != null and not membership.contains(stack_candidate)):
-		purge.rollback()
+	if not accepts_generation(epoch) or not operations.capture_target(spec) or (stack_candidate != null and not membership.contains(stack_candidate)):
+		_rollback_purge(purge)
 		components.discard_for(spec)
 		return _refuse(GameplayEffectApplicationResult.Status.EVALUATION_FAILED, spec)
 
+	if not accepts_generation(epoch):
+		_rollback_purge(purge)
+		components.discard_for(spec)
+		return _refuse(GameplayEffectApplicationResult.Status.INVALID_SPEC, spec)
+
 	if stack_candidate != null:
-		# GameplayEffectStackingRuntime logs its own refusals - report_refusal()
-		# for an evaluation failure, refusal_log.record() directly for
-		# STACK_OVERFLOW_DENIED - so this never has to know which one it got.
+		# Stacking logs its own refusals.
 		var stack_result: GameplayEffectApplicationResult = stacking.apply_to_existing(stack_candidate, spec)
 		if stack_result.is_ok():
-			purge.commit(operations)
+			if accepts_generation(epoch):
+				purge.commit(operations)
+			_pending_purges.erase(purge)
 		else:
-			purge.rollback()
+			_rollback_purge(purge)
 			components.discard_for(spec)
 		return stack_result
 
+	# Reserve before invoking user math; nested applications need distinct orders.
 	var order: int = _next_application_order
+	_next_application_order += 1
 	var evaluation: GameplayEffectEvaluationResult = evaluate_spec(spec, order)
+	if not accepts_generation(epoch):
+		_rollback_purge(purge)
+		components.discard_for(spec)
+		return _refuse(GameplayEffectApplicationResult.Status.INVALID_SPEC, spec)
 	if not evaluation.is_ok():
-		purge.rollback()
+		_rollback_purge(purge)
 		components.discard_for(spec)
 		report_refusal(evaluation)
 		return GameplayEffectApplicationResult.failure(
@@ -196,14 +214,26 @@ func apply(spec: GameplayEffectSpec) -> GameplayEffectApplicationResult:
 			spec, evaluation.status, evaluation.error_attribute_name
 		)
 
-	if not operations.can_admit():
-		purge.rollback()
+	purge.commit(operations)
+	_pending_purges.erase(purge)
+	if not accepts_generation(epoch):
 		components.discard_for(spec)
 		return _refuse(GameplayEffectApplicationResult.Status.INVALID_SPEC, spec)
-	purge.commit(operations)
-	_next_application_order += 1
 	var active: ActiveGameplayEffect = _commit(spec, evaluation, order)
 	return GameplayEffectApplicationResult.ok(spec, active)
+
+
+func generation() -> int:
+	return _generation
+
+
+func accepts_generation(epoch: int) -> bool:
+	return not _cleaning and epoch == _generation and operations.can_admit()
+
+
+func _rollback_purge(purge: GameplayEffectPurgeTransaction) -> void:
+	_pending_purges.erase(purge)
+	purge.rollback()
 
 
 ## True if any uninhibited active effect's GameplayEffectImmunityComponent
@@ -414,7 +444,18 @@ func remove_effects_from_source(source_node: Node) -> void:
 ## then recomposes once. Idempotent - a second call emits nothing. Never
 ## fires an Additional Effects chain - ASC_CLEANUP is not a gameplay removal.
 func cleanup() -> void:
+	if _cleaning:
+		return
+	_cleaning = true
+	_generation += 1
+	# Restore provisional membership silently before reset takes ownership.
+	var pending: Array[GameplayEffectPurgeTransaction] = _pending_purges.duplicate()
+	_pending_purges.clear()
+	pending.reverse()
+	for purge: GameplayEffectPurgeTransaction in pending:
+		purge.rollback_for_reset()
 	if membership.size() == 0:
+		_cleaning = false
 		return
 
 	var removed: Array[ActiveGameplayEffect] = membership.snapshot()
@@ -429,6 +470,7 @@ func cleanup() -> void:
 	# torn down without one still has to leave its effects empty-handed.
 	for active: ActiveGameplayEffect in removed:
 		discard_receipts(active)
+	_cleaning = false
 #endregion
 
 

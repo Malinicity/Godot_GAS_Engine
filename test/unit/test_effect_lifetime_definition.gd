@@ -358,3 +358,53 @@ func test_reset_during_multiple_turns_stops_the_old_generation() -> void:
 		assert_eq(created[0].spec.remaining_turns, 5)
 		asc.advance_turn()
 		assert_eq(created[0].spec.remaining_turns, 4)
+
+
+## Adversarial extension: math must be pure, but retired ownership must
+## remain retired even if a custom calculation violates that contract.
+class ReentrantExecution extends GameplayExecutionCalculation:
+	var callback: Callable
+
+	func execute(_spec: GameplayEffectSpec, _target: AbilitySystemComponent) -> Dictionary[StringName, float]:
+		if callback.is_valid():
+			callback.call()
+		return {}
+
+
+func test_reset_during_provisional_purge_cannot_restore_old_effects() -> void:
+	var asc: AbilitySystemComponent = fixture.asc
+	var old: GameplayEffect = Factory.granting(Factory.infinite([Factory.add(&"attack", 9.0)]), [GRANTED])
+	assert_not_null(Factory.apply(asc, old))
+	var base: float = fixture.base_of(&"attack")
+	var execution: ReentrantExecution = ReentrantExecution.new()
+	execution.callback = asc.cleanup
+	var incoming: GameplayEffect = Factory.removing_effects_with_tags(Factory.instant([]), [GRANTED])
+	incoming.executions = [execution]
+	var result: GameplayEffectApplicationResult = Factory.apply_result(asc, incoming)
+	assert_false(result.is_ok())
+	assert_eq(asc.effects.active_count(), 0)
+	assert_false(asc.has_tag(GRANTED))
+	assert_eq(fixture.current_of(&"attack"), base)
+	assert_eq(asc.attributes.contribution_count(), 0)
+	assert_not_null(Factory.apply(asc, Factory.infinite([])))
+
+
+func test_nested_application_reserves_a_distinct_contribution_order() -> void:
+	var asc: AbilitySystemComponent = fixture.asc
+	var nested: Array[ActiveGameplayEffect] = []
+	var execution: ReentrantExecution = ReentrantExecution.new()
+	execution.callback = func() -> void:
+		nested.append(Factory.apply(asc, Factory.infinite([Factory.add(&"attack", 2.0)])))
+	var outer: GameplayEffect = Factory.infinite([Factory.add(&"attack", 3.0)])
+	outer.executions = [execution]
+	var active: ActiveGameplayEffect = Factory.apply(asc, outer)
+	assert_not_null(active)
+	assert_eq(nested.size(), 1)
+	if active == null or nested.size() != 1 or nested[0] == null:
+		return
+	assert_ne(active.application_order, nested[0].application_order)
+	var base: float = fixture.base_of(&"attack")
+	asc.remove_active_effect(active)
+	assert_eq(fixture.current_of(&"attack"), base + 2.0)
+	asc.remove_active_effect(nested[0])
+	assert_eq(fixture.current_of(&"attack"), base)

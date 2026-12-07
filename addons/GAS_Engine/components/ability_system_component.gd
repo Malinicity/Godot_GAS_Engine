@@ -669,11 +669,14 @@ func initialize_attribute_overrides(overrides: Dictionary[StringName, float]) ->
 ## `self` is always the target, so an unresolved SOURCE gets one last chance
 ## - `context.instigator` - before a required capture refuses.
 func apply_effect_spec_result(spec: GameplayEffectSpec) -> GameplayEffectApplicationResult:
+	var epoch: int = effects.generation()
 	var result: GameplayEffectApplicationResult
 	if spec == null or not can_accept_gameplay():
 		result = GameplayEffectApplicationResult.failure(GameplayEffectApplicationResult.Status.INVALID_SPEC, spec)
 	elif not spec.prepare_captures(find_source_asc(spec)):
 		result = GameplayEffectApplicationResult.failure(GameplayEffectApplicationResult.Status.EVALUATION_FAILED, spec)
+	elif not effects.accepts_generation(epoch):
+		result = GameplayEffectApplicationResult.failure(GameplayEffectApplicationResult.Status.INVALID_SPEC, spec)
 	else:
 		result = effects.apply(spec)
 	if spec != null:
@@ -696,13 +699,18 @@ func apply_effect_spec_to_target_result(
 ) -> GameplayEffectApplicationResult:
 	if target_asc == null or spec == null or not can_accept_gameplay() or not target_asc.can_accept_gameplay():
 		return GameplayEffectApplicationResult.failure(GameplayEffectApplicationResult.Status.INVALID_SPEC, spec)
+	var source_epoch: int = effects.generation()
+	var target_epoch: int = target_asc.effects.generation()
 	if not spec.prepare_captures(self):
 		return GameplayEffectApplicationResult.failure(GameplayEffectApplicationResult.Status.EVALUATION_FAILED, spec)
+	if not effects.accepts_generation(source_epoch) or not is_instance_valid(target_asc) or not target_asc.effects.accepts_generation(target_epoch):
+		return GameplayEffectApplicationResult.failure(GameplayEffectApplicationResult.Status.INVALID_SPEC, spec)
 	# `aimed_at` is this victim's share of the aim, and null for an effect that
 	# was not aimed at anything - which is most of them.
-	var result: GameplayEffectApplicationResult = target_asc.apply_effect_spec_result(
-		spec.create_application_copy_for(aimed_at)
-	)
+	var copy: GameplayEffectSpec = spec.create_application_copy_for(aimed_at)
+	if not effects.accepts_generation(source_epoch) or not is_instance_valid(target_asc) or not target_asc.effects.accepts_generation(target_epoch):
+		return GameplayEffectApplicationResult.failure(GameplayEffectApplicationResult.Status.INVALID_SPEC, spec)
+	var result: GameplayEffectApplicationResult = target_asc.apply_effect_spec_result(copy)
 	if result.is_ok():
 		effect_applied_to_target.emit(target_asc, spec)
 	return result
