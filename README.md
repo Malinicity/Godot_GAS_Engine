@@ -6,7 +6,7 @@ GAS_Engine is a standalone Godot addon designed around explicit gameplay contrac
 
 **Godot:** 4.7.2 · **Addon version:** 4.0.0 · **Language:** GDScript · **License:** Source-available, free use in personal and commercial games under the Community Use License.
 
-[Installation](#installation) · [Quick start](#quick-start) · [Features](#core-systems) · [Architecture](#runtime-architecture) · [Networking](#networking-and-replication) · [Documentation](#documentation) · [License](#license)
+[Installation](#installation) · [Quick start](#quick-start) · [AI integration master skill](llms.md) · [Features](#core-systems) · [Architecture](#runtime-architecture) · [Networking](#networking-and-replication) · [Documentation](#documentation) · [License](#license)
 
 > [!IMPORTANT]
 > The main branch is under active runtime hardening. The features below describe implemented capabilities, not a blanket production certification. Consult the [runtime verification backlog](documentation/docs/guides/runtime-forensic-backlog-2026-12-07.md) for remaining acceptance work. Historical test receipts do not certify the current checkout.
@@ -138,6 +138,8 @@ func _ready() -> void:
 	var result: GameplayAbilityActivationResult = asc.try_activate_ability_handle(handle)
 	print(result.status)
 ```
+
+For AI coding agents, [llms.md](llms.md) is the source-checked master integration skill: public contracts, examples, ownership rules, vendor read-only boundaries and anti-hallucination guidance.
 
 The grant is identified by a typed handle rather than the lifetime of an ability node. A successful activation receipt means activation started; it does not guarantee that every later asynchronous operation succeeded. The example illustrates the API without claiming a newly executed test result.
 
