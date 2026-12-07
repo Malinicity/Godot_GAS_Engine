@@ -6,6 +6,9 @@ description: How repeated applications of one effect combine into a stack, and w
 
 # Stacking
 
+> **Integration contract:** Stack identity uses the original effect Resource and, for source aggregation, the source identity. Lifetime and compatible captured predicates constrain joins. Configure limits, clock, modifiers and requirements before constructing specs. Do not use a display name or edit active stack counts. Query receipts after any callback that may remove or replace a row. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+
+
 By default every application of an effect is its own independent active effect. Ten poison darts create ten poisons. **Stacking** makes repeated applications join one active effect with a stack count instead.
 
 ## Turning stacking on

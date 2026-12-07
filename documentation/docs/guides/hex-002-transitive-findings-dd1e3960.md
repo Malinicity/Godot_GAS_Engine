@@ -1,5 +1,8 @@
 # HEX-002 — forensic transitive boundary review
 
+> **Status / evidence:** Historical inventory at dd1e3960; the listed outward routes are not the current graph. HEX-002 was subsequently closed within its measured scope. Use the master backlog for residual architecture, definition and transaction acceptance. See [Master LLM skill / public API](../../../llms.md).
+
+
 Validated source: dd1e39609ea46432edac1b31377dac2ca937a3b8. User supplied full local verifier PASS and 384 scripts / 1718 lexical edges / 23 of 46 roots with routes to native boundaries. This inventory accounts for every reported root. It is not a second measured graph of the new revision.
 
 | Root | First problematic seam | Disposition in this change |

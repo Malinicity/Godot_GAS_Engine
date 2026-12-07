@@ -6,6 +6,9 @@ description: Declaring attribute sets, base and current values, clamping hooks, 
 
 # Attributes
 
+> **Integration contract:** Use typed `AttributeMutationResult` receipts for writes and observe actual base/current values. Avoid writing adopted AttributeData or contribution arrays directly. Attribute captures and modifiers are authored before spec creation; captured built-in math is detached, but custom Resources and callback behavior are not universally frozen. Attribute hooks must not initiate gameplay mutations during evaluation. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+
+
 An **attribute** is a number an entity has: health, mana, attack, move speed. Attributes are declared in an `AttributeSet`, owned by an `AbilitySystemComponent`, and changed by [gameplay effects](gameplay-effects/index.md).
 
 ## Declaring an attribute set

@@ -6,6 +6,9 @@ description: The built-in effect components - tags, requirements, chance, immuni
 
 # Components
 
+> **Integration contract:** Build components before creating the spec. Built-in captured component parameters are detached in selected runtime paths; custom Resource identities and behavior remain compatibility boundaries. Preflight and preparation must be side-effect-free except for ephemeral owned preparation. Post-commit hooks cannot assume general atomic rollback across arbitrary callbacks. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+
+
 Everything an effect does beyond changing numbers is a **component**: a small `Resource` in the effect's `components` array. A stun is an effect with a target-tags component; an antidote is an effect with a remove-other-effects component; a cursed ring is an infinite effect with a grant-abilities component.
 
 Components are authoring data only. They never store per-application state, so one component resource can safely appear in many effects.
@@ -172,7 +175,7 @@ Subclass `GameplayEffectComponent` and override only the hooks you need:
 | `on_effect_executed(context)` | After each periodic tick committed. | Yes |
 | `on_effect_removed(context)` | When the active effect is removed. | Yes |
 
-Two rules keep effects atomic:
+Two rules keep extension preparation within the intended failure boundary:
 
 1. **No side effects before commit.** `can_apply()` and `prepare_application()` run while the application can still be refused. They must not add tags, apply or remove effects, write attributes, send events, play cues or grant abilities.
 2. **No state on the component.** Per-application state is returned from `prepare_application()` as a `GameplayEffectComponentState` subclass (through `GameplayEffectComponentPreparationResult.ok(state)`) and handed back to the later hooks as `context.component_state`.

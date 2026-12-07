@@ -6,6 +6,9 @@ description: Sounds, particles and screen feedback triggered by tag - binding cu
 
 # Gameplay Cues
 
+> **Integration contract:** Cues never decide gameplay success. Keep cue handlers and bindings in game-owned code; an effect can succeed when no local cue plays. Persistent cues belong to their owning effect or activation, and their returned handle must be released through the supported lifecycle API. Replication intent is not the same as local playback. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+
+
 A **gameplay cue** is the feedback for something that happened: the spark of a hit, the flames on a burning character, a camera shake, a line in a combat log. Gameplay code asks for a cue **by tag** and never knows what plays it.
 
 Cues are cosmetic by contract. A cue with nothing bound to it plays nothing and changes nothing, and a component with `suppress_cues` on - a dedicated server - plays none at all.

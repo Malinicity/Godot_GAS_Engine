@@ -6,6 +6,9 @@ description: Awaitable, cancellable steps inside an ability - delays, input, eve
 
 # Ability Tasks
 
+> **Integration contract:** `completed()` is a bool, not just a wait: it can be false even if the task's stored state says SUCCEEDED because the activation has expired. Branch on the return value before reading task payloads. Task groups compose already-started tasks from the same activation; create with `GameplayAbilityTaskGroup.create` and register once. Do not manually call internal start/finish helpers. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+
+
 A **task** is one awaitable step inside an ability: wait half a second, wait for the button to be released, wait for health to drop below 30%, play an animation.
 
 A bare `await` on a timer or a signal is owned by nothing: if the ability is cancelled, the wait keeps running and the ability resumes later into a fight that has moved on. A task is owned by its ability's component and is cancelled with the ability, however the ability ends.
@@ -18,8 +21,7 @@ func _activate_ability() -> bool:
 		return false
 
 	var windup: AbilityTaskWaitDelay = wait_delay(0.4)
-	await windup.completed()
-	if windup.state != GameplayAbilityTask.State.SUCCEEDED:
+	if not await windup.completed():
 		return false
 
 	# … land the hit
@@ -29,7 +31,7 @@ func _activate_ability() -> bool:
 Three rules cover almost every use:
 
 1. **Await `completed()`, not `finished`.** Some tasks end while they start - a threshold already crossed, an animation that does not exist. Awaiting `finished` then waits for a signal that has already fired, and the ability never resumes. `completed()` returns at once for a task that already ended.
-2. **Check `state` after the await.** A task ends as `SUCCEEDED` or `CANCELLED`, and a cancelled wait means the ability is ending.
+2. **Check the returned bool.** `completed()` checks both successful settlement and the current activation; a false result means do not continue gameplay.
 3. **Read the task's result fields** after it succeeds - `target_data`, `matched_event`, `outcome`.
 
 | Member | Meaning |
@@ -145,7 +147,8 @@ Named states let something outside the task end it: an animation method track ca
 var swing: AbilityTaskPlayAnimationAndWait = AbilityTaskFactory.play_animation_and_wait(
 	self, animation_player, &"attack_heavy", true
 )
-await swing.completed()
+if not await swing.completed():
+	return false
 if swing.outcome != AbilityTaskPlayAnimationAndWait.Outcome.COMPLETED:
 	return false
 ```
@@ -226,7 +229,8 @@ func debug_description() -> String:
 var landed: AbilityTaskWaitLanded = owner_asc.register_ability_task(
 	AbilityTaskWaitLanded.create(self, body)
 ) as AbilityTaskWaitLanded
-await landed.completed()
+if not await landed.completed():
+	return false
 ```
 
 | Hook | Called |

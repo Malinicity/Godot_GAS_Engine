@@ -6,6 +6,9 @@ description: Timed, infinite, periodic and turn-based effects, inhibition, and r
 
 # Duration and Periodic Effects
 
+> **Integration contract:** Time and turn scheduling belong to the ASC; invoke `advance_turn` once per participating entity per intended logical turn. Instant effects change base state, ongoing non-periodic modifiers are contributions, and periodic effects write durable values. Remove through the owning ASC, not by adjusting timers or stack fields directly. Captured clock rules remain tied to admitted lifetime. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+
+
 Every effect that is not `INSTANT` becomes an `ActiveGameplayEffect` that lives on the target until it expires or is removed. While it lives, its modifiers contribute to current values and its tags stay granted. This page covers how long that is, how periodic effects tick, and how turn-based games age effects.
 
 ## Duration effects

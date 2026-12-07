@@ -6,6 +6,9 @@ description: Sending tagged events to a component, what they carry, who receives
 
 # Gameplay Events
 
+> **Integration contract:** Use `try_send_gameplay_event(event)` when admission matters; its bool is not a count of listeners or successful activations. Source and target tag readings are captured before delivery, and runtime task/activation consumers receive isolated readings. Public broadcast observers may share their emitted copy; do not mutate it. Keep native actor/optional-object identity opaque. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+
+
 A **gameplay event** is a tagged message sent to one component: "this character parried", "this character was hit by a critical", "the quest objective was reached". Events wake abilities that are listening for them and tasks that are waiting on them, without the sender knowing who listens.
 
 ## Sending an event

@@ -6,6 +6,9 @@ description: The network runtime, transports, the wire format, entities and defi
 
 # Networking
 
+> **Integration contract:** Network integration is explicit: configure transport, attach identities and match definitions/grants on both peers. A script grant can be registered by its named GDScript resource path; scene definitions remain valid. Admission, authority answers, execution and reconciliation are separate. Supported prediction is not rollback of arbitrary game state; S4 acceptance is outstanding. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+
+
 GAS_Engine's networking is one object per process: a `GameplayNetworkRuntime`. It decides what may be sent and what may be acted on, turns ability system state into messages, and applies what arrives. It does not choose how bytes travel.
 
 - The **authority** is the one machine that simulates. It grants abilities, answers requests and sends state.
@@ -75,13 +78,17 @@ Both machines must agree on **which character** and **which ability** a message 
 ```gdscript
 const HERO: int = 1
 
-network.attach(hero.asc, GameplayNetEntityId.of(HERO), owner_peer)
+if not network.attach(hero.asc, GameplayNetEntityId.of(HERO), owner_peer):
+	return
 for spec: GameplayAbilitySpec in hero.asc.get_ability_specs():
-	network.registry.register_definition(spec.definition.ability_scene)
+	var definition: Resource = spec.definition.ability_scene
+	if definition == null:
+		definition = spec.definition.ability_script
+	network.registry.register_definition(definition)
 ```
 
 - `attach(asc, id, owner_peer)` puts a component on the network under an id, owned by a peer. Both processes attach the same character under the same id and owner.
-- `registry.register_definition(scene)` names an ability scene. Definitions are identified by the scene's resource path, so a scene built in code needs a path (`take_over_path()`), and both processes must register the same ones.
+- `registry.register_definition(definition)` names a scene or a named ability script Resource. Definitions use a stable resource path; both processes must register matching definitions. A scene built in code needs a path (`take_over_path()`).
 - `detach(asc)` takes an entity off; `dispose()` releases everything.
 
 A message about an entity or a definition the receiver does not know is refused.
@@ -124,13 +131,19 @@ Only the authority grants. When a client connects, the authority attaches its en
 ```gdscript
 func _on_peer_connected(peer_id: int) -> void:
 	var entity: GameplayNetEntityId = GameplayNetEntityId.of(HERO)
-	network.attach(hero.asc, entity, peer_id)
+	if not network.attach(hero.asc, entity, peer_id):
+		return
 	for spec: GameplayAbilitySpec in hero.asc.get_ability_specs():
-		network.grant(entity, spec.definition.ability_scene)
+		var definition: Resource = spec.definition.ability_scene
+		if definition == null:
+			definition = spec.definition.ability_script
+		if not network.grant(entity, definition):
+			push_warning("Network grant announcement refused")
+			return
 	network.snapshot_for(entity, peer_id)
 ```
 
-The client hears `ability_granted_by_authority(entity, definition)`; `revoke()` and `ability_revoked_by_authority` take a grant back. `GameplayAbilitySet.grant()` on a networked client is refused with a warning.
+The client hears `ability_granted_by_authority(entity, definition)` and must orchestrate the corresponding local grant; an announcement is not itself a local grant receipt.  `revoke()` and `ability_revoked_by_authority` take a grant back. `GameplayAbilitySet.grant()` on a networked client is refused with a warning.
 
 ## Starting an ability
 

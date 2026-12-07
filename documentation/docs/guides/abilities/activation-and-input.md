@@ -6,6 +6,9 @@ description: Every way an ability starts - calls, activation policies, event and
 
 # Activation and Input
 
+> **Integration contract:** Script grants support the same options as scene grants. The immediate activation result describes admission; observe the immutable receipt and lifecycle signals to distinguish activation, commit and termination. Use context factories and do not retain an instance after its activation has ended. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+
+
 ## Ways to start an ability
 
 | From | How |
@@ -140,8 +143,7 @@ extends GameplayAbility
 
 func _activate_ability() -> bool:
 	var release: AbilityTaskWaitInput = wait_input_released()
-	await release.completed()
-	if release.state != GameplayAbilityTask.State.SUCCEEDED:
+	if not await release.completed():
 		return false
 	if not commit_ability().is_ok():
 		return false

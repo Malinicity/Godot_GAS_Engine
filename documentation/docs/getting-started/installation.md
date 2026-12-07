@@ -6,6 +6,9 @@ description: Requirements, installing and enabling the plugin, verifying it work
 
 # Install GAS_Engine
 
+> **Integration contract:** Use the whole addon directory, including script UID sidecars and the reorganized ASC/effect runtime packages. Import the project before resolving global classes. Version 4.0.0 targets Godot 4.7.2; other versions require their own compatibility testing. Keep `res://gas_engine/` registries when upgrading. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+
+
 ## Requirements
 
 | | |

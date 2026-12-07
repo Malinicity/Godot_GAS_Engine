@@ -6,6 +6,9 @@ description: What a GameplayEffect is, how to author one, and how to apply, quer
 
 # Gameplay Effects
 
+> **Integration contract:** Use typed application results, distinguish compatibility instant receipts from persistent handles, and use ASC mutation APIs. Built-in lifetime capture protects selected authoring fields; do not edit definitions or admitted specs. Evaluation, staging, rollback and publication are distinct; full cross-callback transactional guarantees remain an open acceptance item. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+
+
 A `GameplayEffect` is the only way gameplay changes attributes and grants tags. Damage, healing, a mana cost, a poison, a haste buff, a stun, a cooldown, the stats a sword gives while it is worn - every one of them is an effect.
 
 An effect is a `Resource` that describes what should happen. Applying it creates a `GameplayEffectSpec` for one target, and effects that last become an `ActiveGameplayEffect` addressed by a `GameplayEffectHandle`.
@@ -152,7 +155,7 @@ Every `apply_*_result()` call returns a `GameplayEffectApplicationResult` and em
 
 | Status | Meaning |
 |---|---|
-| `SUCCESS` | Applied. `active_effect` and `active_handle` are set for effects that persist, and `null` for `INSTANT`. |
+| `SUCCESS` | Applied. Persistent effects can expose a valid `active_handle`; an instant application can return an `active_effect` compatibility receipt without a live handle. Check membership before later mutation. |
 | `INVALID_SPEC` | No spec, or a spec that cannot be applied (for example a non-finite duration). |
 | `INVALID_DEFINITION` | No effect was given. |
 | `COMPONENT_REJECTED` | A component refused: a tag requirement, a failed chance roll, a custom requirement. |
@@ -161,7 +164,7 @@ Every `apply_*_result()` call returns a `GameplayEffectApplicationResult` and em
 | `STACK_OVERFLOW_DENIED` | The stack was full and the effect denies overflow applications. |
 | `CHAIN_DEPTH_EXCEEDED` | Effects applying effects recursed past the limit of 32. |
 
-A refused application leaves nothing behind: no modifier, tag, cue, event or registration.
+Preflight refusal should not publish a committed application. Provisional work has rollback paths; complete native-write and arbitrary-callback compensation remains under audit.
 
 ## Querying running effects
 
@@ -221,11 +224,11 @@ These methods change an active effect in place and return a `GameplayEffectMutat
 | `ASC_CLEANUP` | The component was reset or torn down. |
 | `GRANT_FINALIZATION_FAILED` | An ability it granted could not be committed. |
 
-## Guarantees
+## Implemented behavior and acceptance limits
 
-- **Atomic.** An application either commits everything - base writes, contributions, tags, registration, cues, events - or nothing.
-- **One spec per target.** Area effects never let one target's evaluation change what another received.
-- **Recomposition, not deltas.** Removing an effect drops its contributions and recomposes the attribute from scratch, so the removal order of effects never matters.
+- **Staged application.** The runtime prepares, evaluates and commits effects with rollback paths for provisional work. Full atomicity across native writes and arbitrary callback publication is not yet certified.
+- **One application copy per target.** Area effects share captured definition data and isolate per-target context and runtime readings; custom behavior must honor its purity and ownership contracts.
+- **Recomposition, not deltas.** Removing an effect drops its contributions and recomposes the attribute from scratch, rather than reversing arithmetic deltas; actual aggregation order and custom callbacks still matter.
 - **Bounded chains.** Effects that apply effects stop at a depth of 32.
 
 ## In this section

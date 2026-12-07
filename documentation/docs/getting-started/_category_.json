@@ -3,6 +3,6 @@
   "position": 2,
   "link": {
     "type": "generated-index",
-    "description": "Install GAS_Engine, learn its model, and find your way around the project and the editor."
+    "description": "Install the addon, learn code-first integration and locate the supported editor and runtime boundaries."
   }
 }

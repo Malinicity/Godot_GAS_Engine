@@ -1,5 +1,8 @@
 # Code authoring and queued ability commands
 
+> **Integration contract:** Use this queue only for supported activate/remove/self-event commands. Immediate and queued paths share gameplay semantics but a queue receipt is not a multi-command transaction. The normal frame drains work; manually driven games must not advance the same queue twice. Inspect status and activation receipt; cancellation or closure is terminal. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+
+
 A local ability can be a GDScript extending GameplayAbility. Declare its exported configuration in code (including in a zero-argument constructor). Grant it directly:
 
 ```gdscript

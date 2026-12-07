@@ -6,10 +6,14 @@ description: Granting abilities, handles and specs, what is frozen at grant, gra
 
 # Granting and Loadouts
 
+> **Integration contract:** Use the direct script grant for code-first abilities; scene grants and scene-based loadout/effect descriptors remain supported where their actual contracts require them. A script grant uses a zero-argument constructor. Treat the definition snapshot as read-only; do not assume every custom Resource is deeply immutable. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+
+
 ## Granting an ability
 
 ```gdscript
-var slash: GameplayAbilityHandle = asc.give_ability(preload("res://game/abilities/slash.tscn"))
+var slash: GameplayAbilityHandle = asc.give_ability_script(preload("res://game/abilities/slash.gd"))
+# Scene alternative: asc.give_ability(preload("res://game/abilities/slash.tscn"))
 ```
 
 | Parameter | Meaning |
@@ -19,13 +23,13 @@ var slash: GameplayAbilityHandle = asc.give_ability(preload("res://game/abilitie
 | `input_id` | The input slot it answers, or `-1`. |
 | `source` | What caused the grant. See [Sources](#sources). |
 
-For an input action, use `give_ability_with_options()`:
+For an input action, use `give_ability_script(script, options)` or the scene alternative `give_ability_with_options(scene, options)`:
 
 ```gdscript
 var options: GameplayAbilityGrantOptions = GameplayAbilityGrantOptions.new()
 options.level = 2.0
 options.input_action = &"dash"
-var dash: GameplayAbilityHandle = asc.give_ability_with_options(dash_scene, options)
+var dash: GameplayAbilityHandle = asc.give_ability_script(preload("res://game/abilities/dash.gd"), options)
 ```
 
 When the options name no action, the grant uses the ability's own `input_action` export.
@@ -63,9 +67,9 @@ A `GameplayAbilityHandle` is the identity of a grant. It outlives every activati
 
 ## The frozen definition
 
-The grant reads the ability scene once into a `GameplayAbilityDefinitionSnapshot`: its name, policies, tags and tag queries, triggers, costs, cost effect, custom costs, cooldowns and input action. Arrays are copied. Editing the scene or the instance afterwards changes nothing about the grant.
+The grant reads the ability source once into a `GameplayAbilityDefinitionSnapshot`: its name, policies, tags and tag queries, triggers, costs, cost effect, custom costs, cooldowns and input action. Arrays are copied. Do not edit authored definitions or the running instance to change a grant; custom Resource identity remains a compatibility boundary.
 
-The snapshot is taken right after `instantiate()`, before `_ready()`. The engine reports, once, an ability whose fields no longer match its snapshot when it first commits - the sign that something was configured too late.
+The snapshot is taken after the source is constructed, before `_ready()`. The engine reports, once, an ability whose fields no longer match its snapshot when it first commits - the sign that something was configured too late.
 
 ## Sources
 

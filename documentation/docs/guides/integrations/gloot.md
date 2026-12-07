@@ -6,11 +6,14 @@ description: Granting abilities, passive effects and tags from equipped GLoot it
 
 # GLoot
 
+> **Integration contract:** This optional bridge's equipment catalog currently takes PackedScene abilities; direct script grants are supported by the ASC but do not change this particular catalog contract. Keep the catalog and item-specific behavior game-owned. Verify compensation and exact receipt ownership when replacing or removing equipment. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+
+
 `GlootGasBridge` keeps an ability system in step with one GLoot item slot. Equipping an item grants what the catalog says that item gives; unequipping takes back exactly what was granted.
 
 | | |
 |---|---|
-| Certified GLoot version | `v3.0.2` |
+| Historical integration target (GLoot) | `v3.0.2` |
 | Uses | An `ItemSlot`'s `item_equipped` and `cleared` signals, `get_item()`, and the item's prototype id |
 
 ## The equipment catalog
@@ -44,7 +47,7 @@ static func weapons() -> GlootGasEquipmentCatalog:
 
 A catalog with two entries for the same prototype id is refused when binding.
 
-Passive effects must be `INFINITE` because they last exactly as long as the item is worn, and silent because equipping is all-or-nothing: a failed equip rolls back, and a cue that already played or an event already sent cannot be taken back.
+Passive effects must be `INFINITE` because they last exactly as long as the item is worn, and silent because the bridge attempts compensation on failed equip; a cue already played or an event already sent cannot be taken back. Verify the result and receipt ownership; arbitrary callback rollback is not certified.
 
 ## Binding a slot
 
@@ -79,6 +82,6 @@ Bind one bridge per slot.
 |---|---|
 | `equipment_applied(prototype_id)` | Everything was granted. |
 | `equipment_removed(prototype_id)` | The item came off and its grant was taken back. |
-| `equipment_rejected(prototype_id)` | The item is not in the catalog, its grant is invalid, or a step failed and was rolled back. |
+| `equipment_rejected(prototype_id)` | The item is not in the catalog, its grant is invalid, or a step failed and compensation was attempted. |
 
 Unequipping removes exactly what the equip recorded - the same handles and the same number of tag references - so a tag that a buff also grants stays held after the item comes off.

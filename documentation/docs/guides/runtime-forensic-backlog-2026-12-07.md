@@ -1,5 +1,8 @@
 # Master forensic backlog — 2026-12-07
 
+> **Status / evidence:** Current checkpoint: source-level API audit and documentation synchronization only. The S1 coordinator split remains unverified by a fresh local run; no GAP closure or progression to S2 is implied. For game integration use the root master skill and specialized guides. See [Master LLM skill / public API](../../../llms.md).
+
+
 Source: Continuity Anchor and Master Forensic Audit, 2026-12-07 (20 pages), superseding the earlier 37-finding status while retaining every ID and acceptance criterion. Parent: `15c12396d5c46f9144c65bd9f3766cab547853de`; last complete PASS `827eed8931e389833ea4c314535d4dd373286901`. The previous [forensic audit](runtime-forensic-audit-17490a24.md), [gap audit](runtime-gap-audit.md) and [hexagonal audit](hexagonal-architecture-audit.md) remain historical evidence.
 
 **Not certified.** S0 exact-SHA `e4adcf70fb23d5b75cf15204862c559a90417329`: user supplied GAS_ENGINE_LOCAL_VERIFY_PASS; import and GUT evidence current (Override 2), 241 self-tests, 15 receipts, all static gates and git diff check PASS, graph 415 scripts/1799 edges/0 of 63. 373 nonblocking duplication findings (25987 behavioral pairs omitted). S0 is verified in its scope; S1 is unlocked. This changeset implements an S1 captured-math/lifecycle batch, pending exact-SHA full PASS and graph remeasurement. No Godot run, gate run or graph run claimed for the new SHA. No test removal, gate weakening or Graph/UI work.
@@ -77,7 +80,7 @@ V = narrowly verified at recorded historical milestone; I = implemented, integra
 | GAS-009 | Revision/preimage/cost journal; indirect and legacy changes, shared transaction. |
 | GAS-010 | Commit guards; full state machine, failure/callback publication. |
 | GAS-011 | Deny-by-default exact remote policy; contextual policy and rate limits. |
-| GAS-012 | Composer removed; inspect remaining writers; never recreate Composer. |
+| GAS-012 | Maintain the supported code-first authoring surface; inspect remaining writers and preserve the Graph/UI restriction. |
 
 HEX-001 composition partial construction/ownership; HEX-002 closed at 3dca28b4 (documented 17490a24), parent 0/63, remeasure without reopening absent evidence; HEX-003 twelve direct cycles removed, transitives pending; HEX-004 tag state separated, redirects/I/O/ports; HEX-005 command port, all producers; HEX-006 composition lifecycle; HEX-007 activation receipt value-only, other contracts pending; HEX-008 dispose networking, sessions/rebind; HEX-009 33 relocated, UID/path compatibility; HEX-010 synchronous publication adapters, postcommit transaction pending.
 
@@ -137,3 +140,7 @@ User receipt at `2c2eea9a8bed8088b10e3557a0f8f3dfbd724c57`: policy seal, 241 sel
 ## Consumer API contract audit
 
 At `5a45564ca6bae4c89b2e1842bef9a25abd74e855`, the public integration surface was statically audited for the root [master LLM skill](../../../llms.md). See [API forensic audit](public-api-forensic-audit-2026-12-07.md). Quickstart updated to script grants and typed outcomes. Documentation-only; S1 status and outstanding runtime verification unchanged.
+
+## Documentation synchronization
+
+Complete recursive documentation inventory aligned with the root master skill: 45 Markdown documents and six category configuration files. Current consumer contracts, code-first examples, typed outcomes, historical evidence boundaries and verification limits are documented. See [public API audit](public-api-forensic-audit-2026-12-07.md#full-documentation-alignment--follow-up). This is documentation-only; no S1 acceptance state, runtime source, gate, test or branch change.

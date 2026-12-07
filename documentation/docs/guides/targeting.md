@@ -6,6 +6,9 @@ description: Target data and hits, physics queries and filters, targeting preset
 
 # Targeting
 
+> **Integration contract:** Use typed target data and the canonical ASC locator. A point is not an implicit area query; the game chooses a provider, radius and filters. `apply_effect_to_targets` deduplicates by ASC and enforces ability target predicates. Check the task completion bool and per-target results; an accepted aim does not prove a successful hit. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+
+
 An ability applies effects to **target data**: the nodes and places it is aimed at. GAS_Engine offers four ways to produce target data, from the simplest to the most interactive:
 
 | Way | When |
@@ -160,7 +163,8 @@ func _activate_ability() -> bool:
 	aim_with(provider)
 
 	var aim: AbilityTaskWaitTargetData = wait_target_data()
-	await aim.completed()
+	if not await aim.completed():
+		return false
 	if aim.target_data == null or not aim.target_data.has_locations():
 		return false
 

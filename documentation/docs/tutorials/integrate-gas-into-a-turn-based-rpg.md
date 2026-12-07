@@ -6,6 +6,9 @@ description: How a complete turn-based RPG's combat was rebuilt on GAS_Engine - 
 
 # Integrate GAS_Engine into a Turn-Based RPG
 
+> **Integration contract:** Turn orchestration, choreography, AI and UI are game-owned. This tutorial retains optional scene-based loadouts and adds a direct script-grant route. A turn is advanced explicitly on each relevant ASC; do not advance it again from an ability. External tween continuations must verify the same activation identity before any gameplay mutation. A failed payment or target application needs its own outcome handling. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+
+
 GAS_Engine's integration sandbox is a complete, playable turn-based RPG - the open-source *godot-open-rpg* - whose combat was **rebuilt** on GAS_Engine. This tutorial walks through that rebuild, so you can do the same in your own game.
 
 ## The approach: the game adapts to the engine
@@ -18,7 +21,7 @@ One rule decided every design question: **a number is never written, it is contr
 |---|---|
 | Stats | `BattlerAttributes`, an `AttributeSet` - one source of truth per battler. |
 | A battler | A node with an `AbilitySystemComponent`, and no stats of its own. |
-| An action | A `GameplayAbility` scene, granted to the component. |
+| An action | A `GameplayAbility` script or optional scene, granted to the component. |
 | Energy cost | A `GameplayAbilityCost`, paid on commit, refused when unaffordable. |
 | Damage and healing | `INSTANT` gameplay effects. |
 | Buffs | Effects that register contributions. |
@@ -123,10 +126,11 @@ const DOWNED: StringName = &"State.Downed"
 const ACTING: StringName = &"State.Acting"
 
 @export var attributes: BattlerAttributes = null
+@export var ability_scripts: Array[GDScript] = []
 @export var ability_scenes: Array[PackedScene] = []
 
 var asc: AbilitySystemComponent = null
-## The grants, in the order of `ability_scenes`, for the action menu.
+## The grants, in script then scene order, for the action menu.
 var granted: Array[GameplayAbilityHandle] = []
 
 
@@ -136,6 +140,10 @@ func _ready() -> void:
 	asc.attribute_sets = [attributes] as Array[AttributeSet]
 	add_child(asc)
 	asc.attribute_changed.connect(_on_attribute_changed)
+	for script: GDScript in ability_scripts:
+		var handle: GameplayAbilityHandle = asc.give_ability_script(script)
+		if handle.is_valid():
+			granted.append(handle)
 	for scene: PackedScene in ability_scenes:
 		var handle: GameplayAbilityHandle = asc.give_ability(scene)
 		if handle.is_valid():
@@ -242,11 +250,12 @@ Both cooldown setters rebuild the effect because a scene assigns properties in f
 func _activate_ability() -> bool:
 	if targets.is_empty():
 		return false
-	# Paid first, before anything moves: a refusal costs nothing to undo.
+	# Pay before choreography; inspect a failed commit for failed compensation.
 	if not commit_ability().is_ok():
 		return false
+	var started: int = activation_id
 	await _perform()
-	return true
+	return is_activation_current(started)
 
 
 ## The choreography. Calls `_land()` at the moment the hit reads as landing.
@@ -276,11 +285,10 @@ func _pause(seconds: float) -> bool:
 	var beat: AbilityTaskWaitDelay = wait_delay(seconds)
 	if beat == null:
 		return false
-	await beat.completed()
-	return beat.state == GameplayAbilityTask.State.SUCCEEDED
+	return await beat.completed()
 ```
 
-The choreography moves the battler with tweens and pauses with `_pause()`. After every `await` it checks `is_active`: a tween finishes on its own clock, and an ability cancelled mid-swing must not land its payload afterwards.
+The choreography moves the battler with tweens and pauses with `_pause()`. Capture `activation_id` before each asynchronous sequence and check `is_activation_current(started)` after every external await: a tween finishes on its own clock, and an ability cancelled mid-swing must not land its payload afterwards.
 
 ### Payloads
 
@@ -394,13 +402,13 @@ func act(handle: GameplayAbilityHandle, at: Array[Battler]) -> void:
 	ability.targets = at
 	asc.add_tag(ACTING)
 	var result: GameplayAbilityActivationResult = asc.try_activate_ability_handle(handle)
-	if result.is_ok():
+	if result.is_ok() and is_instance_valid(ability):
 		await ability.completed()
 	asc.remove_tag(ACTING)
 	turn_finished.emit()
 ```
 
-`completed()` returns at once when the activation was refused, so a battler that cannot afford its action ends its turn instead of hanging.
+The activation receipt reports admission. Wait only for a live instance; do not treat completion alone as a successful hit or successful payment. This example's per-actor `BattlerAbility` target field is game-owned choreography input, not a general way to configure an admitted grant. Prefer captured activation target data for new abilities.
 
 ## Step 6: The AI and the menu ask the engine
 

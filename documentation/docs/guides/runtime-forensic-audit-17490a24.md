@@ -1,5 +1,8 @@
 # Auditoría forense del runtime — backlog posterior a HEX-002
 
+> **Status / evidence:** Registro histórico de la revisión 17490a24. Las rutas, métricas y estados de esta auditoría corresponden a ese SHA; no son instrucciones actuales de integración. El backlog maestro del 7 de diciembre conserva los IDs y criterios posteriores. HEX-002 sigue cerrado en su alcance, sin implicar certificación integral. See [Master LLM skill / public API](../../../llms.md).
+
+
 Fecha local: 2026-12-04, Costa Rica. Revisión de código: `17490a24236ff017c46d175685d03b2b5c26d34b` (commit documental sobre el código validado `3dca28b45b8d5c77000652ab1bc8379e235b3a41`). No se altera código en esta auditoría.
 
 ## 1. Alcance y evidencia
@@ -118,7 +121,7 @@ Clasificación: **C** = condición o defecto demostrable por inspección estáti
 
 **FA-QUAL-04 — P2/E. Benchmarks existen, falta comparación vigente.** `test/unit/test_performance_and_determinism.gd:63-118` mide workloads y churn; `test/unit/test_indexed_search_performance_certification.gd:71-154` comprueba trabajo del índice y registra tiempos, no falla por tiempo. Reutilizar harness; medir p50/p95/p99, allocations/retención, tamaño de estado/paquete y trabajo por frame en escalas acordadas. Incluir atributos/aggregators, effects/stacking/inhibition, tags/queries, targeting, passives, tasks, scheduler, cola, codec, debugger. Reportar hardware, build, seed y carga; separar umbral funcional de presupuesto de rendimiento. Sin regresión aceptada sin justificación y aprobación cuando cambie contrato.
 
-**FA-QUAL-05 — P2/E. Documentación y distribución de conocimiento.** Revisar guías, README, receipts históricos, ejemplos, licencias, activos huérfanos, referencias a rutas movidas y contratos obsoletos. No restaurar Composer ni iniciar Graph Core. Conservar evidencia histórica, marcar fecha/SHA y estado superseded.
+**FA-QUAL-05 — P2/E. Documentación y distribución de conocimiento.** Revisar guías, README, receipts históricos, ejemplos, licencias, activos huérfanos, referencias a rutas movidas y contratos obsoletos. No iniciar Graph Core ni nueva UI. Conservar evidencia histórica, marcar fecha/SHA y estado superseded.
 
 ## 4. Orden de implementación y dependencias
 

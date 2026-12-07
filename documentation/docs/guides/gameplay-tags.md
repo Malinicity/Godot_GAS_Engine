@@ -6,6 +6,9 @@ description: Declaring hierarchical tags, holding them on a component, listening
 
 # Gameplay Tags
 
+> **Integration contract:** Register tags in the game-owned registry; queries are recursive typed Resources and should be validated before use. Empty read queries match everything, while configured blocking/removal routes have distinct empty-query semantics. Cyclic expressions fail closed. A hold is reference counted; release your own count rather than clearing other owners' holds. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+
+
 A **gameplay tag** is a hierarchical name: `State.Debuff.Stunned`, `Ability.Attack.Melee`, `Cue.Hit.Fire`. Tags are how GAS_Engine says what something **is** and what state it is **in**. Abilities, effects, cooldowns, events, cues and targeting all speak in tags.
 
 ## Declaring tags

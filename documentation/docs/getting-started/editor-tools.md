@@ -6,6 +6,9 @@ description: Everything the GAS_Engine plugin adds to the Godot editor, and wher
 
 # Editor Tools
 
+> **Integration contract:** The editor tools are optional authoring and diagnostics surfaces. Code-first projects do not need to create effect assets or ability scenes. Use the actual tag/attribute/query pickers and effect panel; do not modify editor scripts to implement game rules. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+
+
 Enabling the GAS_Engine plugin adds a small, focused set of tools to the Godot editor. None of them is required at runtime, and nothing under `addons/GAS_Engine/editor/` can be reached by a running game.
 
 ## Create Gameplay Effect

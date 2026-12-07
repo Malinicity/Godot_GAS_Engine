@@ -6,6 +6,9 @@ description: What lives in addons/GAS_Engine, what lives in res://gas_engine, an
 
 # Project Layout
 
+> **Integration contract:** The public ASC class now resides in `components/ability_system_component/ability_system_component.gd`; inherited API facets share one entity composition. The effect runtime resides in `effects/gameplay_effect_runtime/`. Do not preload removed flat script paths. Use class names and keep game scripts and tests outside the vendor directory. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+
+
 A project using GAS_Engine has three kinds of files: the engine, the project registries the engine maintains, and your game.
 
 ```text

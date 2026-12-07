@@ -6,6 +6,9 @@ description: Pricing an ability with attribute costs, cost effects and custom co
 
 # Costs and Cooldowns
 
+> **Integration contract:** Commit uses staged payment and compensation, but ROLLBACK_FAILED is a distinct consistency failure. A later target rejection or cancellation does not automatically refund an already committed cost. Custom cost preparation must not write gameplay state; its prepared receipt must restore exactly its own committed mutation. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+
+
 An ability pays and starts its cooldowns in one call:
 
 ```gdscript
@@ -34,7 +37,7 @@ The definition is frozen when the ability is granted, before `_ready()` runs. A 
 
 ## The commit
 
-`commit_ability()` is a transaction. It either takes the whole price or none of it:
+`commit_ability()` coordinates payment and compensating rollback. Its intended success contract is the whole price:
 
 1. Resolve the `costs`, check `cost_effect`, and ask every custom cost whether it can be paid.
 2. Check that every cooldown is legal and none is already running.
@@ -42,7 +45,7 @@ The definition is frozen when the ability is granted, before `_ready()` runs. A 
 4. Check the cost again - starting a cooldown raises signals, and a listener may have spent the resources.
 5. Prepare every custom cost, charge the resolved cost, apply `cost_effect`, commit the custom costs.
 
-Any failure undoes what was already done, in reverse. One activation commits at most once.
+A failure attempts to undo what was already done, in reverse. Failed compensation reports ROLLBACK_FAILED. One activation commits at most once.
 
 | `AbilityCommitResult.status` | Meaning |
 |---|---|
@@ -53,10 +56,12 @@ Any failure undoes what was already done, in reverse. One activation commits at 
 | `INVALID_COOLDOWN_DEFINITION` | A cooldown breaks the cooldown contract. |
 | `INSUFFICIENT_RESOURCES` | Something cannot be paid. |
 | `ON_COOLDOWN` | A cooldown tag is present. |
-| `COOLDOWN_APPLICATION_FAILED` / `COST_APPLICATION_FAILED` | Applying failed; everything was rolled back. |
-| `RESOURCES_CHANGED_DURING_COMMIT` | The resources moved while cooldowns were starting; everything was rolled back. |
+| `COOLDOWN_APPLICATION_FAILED` / `COST_APPLICATION_FAILED` | Applying failed; compensation succeeded. |
+| `RESOURCES_CHANGED_DURING_COMMIT` | The resources moved while cooldowns were starting; compensation succeeded. |
+| `ACTIVATION_CHANGED_DURING_COMMIT` | The original activation no longer owns the operation. |
+| `ROLLBACK_FAILED` | Compensation could not restore all recorded changes; reconcile rather than blindly retry. |
 
-The result also carries `resolved_cost` (what the costs resolved to, even on refusal), `applied_cost` and `applied_cooldowns`. Every commit attempt emits `ability_committed(handle, result)` on the component - a refused one too, with its status - except one with no owner to emit it on.
+The result also carries `resolved_cost` (what the costs resolved to, even on refusal), `applied_cost` and `applied_cooldowns`. Ordinary owned commit attempts emit `ability_committed(handle, result)` on the component - a refused one too, with its status - except one with no owner to emit it on.
 
 ## Attribute costs
 

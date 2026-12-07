@@ -1,5 +1,8 @@
 # HEX-002 — semantic runtime state
 
+> **Status / evidence:** Historical evidence at efaa95a1, superseded for current status by the master forensic backlog. HEX-002 was subsequently closed at 3dca28b4 within the lexical boundary scope; no current graph measurement is implied. Current ASC and effect runtime package paths follow the later structural refactor. See [Master LLM skill / public API](../../../llms.md).
+
+
 Baseline efaa95a12712de029a13a6035b102ac30f227b0e: user supplied GAS_ENGINE_LOCAL_VERIFY_PASS; 387 scripts, 1721 lexical edges, 17/49 roots reaching native boundaries. No revised measured graph is claimed.
 
 Grant membership now stores GameplayAbilityGrantState. The existing native GameplayAbilitySpec inherits that state, so handle, level, input bindings, dynamic tags and lifecycle counters are not duplicated or synchronized. Native callers explicitly project specs or resolve a semantic row as a native spec. The registry's ordering, exact-row removal and monotonic identity sequence remain unchanged. Native definition and instance fields still live on the subclass.

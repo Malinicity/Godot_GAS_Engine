@@ -6,6 +6,9 @@ description: The in-game debug overlay, console commands, debug switches, attrib
 
 # Debugging
 
+> **Integration contract:** Debug data and signals are observations, not mutable runtime ownership. Diagnose using typed activation, commit and effect receipts; a historical PASS or a quiet overlay is not a new verification result. The local verifier is repository tooling, not required in a consumer game. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+
+
 Most of GAS_Engine's debugging tools run **inside your game**, so they work in the editor, in a build on another machine, and while the game is paused. While the game runs from the editor, the same pages also appear in the editor's **Debugger** dock.
 
 ## The debug overlay

@@ -6,6 +6,9 @@ description: Build a damage pipeline with an execution calculation, a meta attri
 
 # A Custom Damage Execution
 
+> **Integration contract:** Custom executions are read-only evaluation extensions: return typed deltas or outputs; never apply effects or write attributes directly inside the calculation. Build authored definitions before specs and declare captures. Use an explicit target result and distinguish a completed activation from an actual hit. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+
+
 Modifiers cover "add 20". Real damage is a formula: the attacker's attack, the defender's armor, a shield that absorbs first, a critical against an exposed target, and a death event when health runs out. This tutorial builds that pipeline with an [execution calculation](../guides/gameplay-effects/executions-and-context.md) and a [meta attribute](../guides/attributes.md#meta-attributes).
 
 ```text
@@ -190,13 +193,13 @@ extends GameplayAbility
 
 
 func _activate_ability() -> bool:
-	if not commit_ability().is_ok():
-		return false
 	var aim: GameplayAbilityTargetData = get_activation_target_data()
 	if aim == null or not aim.has_targets():
 		return false
-	apply_effect_to_targets(CombatEffects.strike(power, armor_pierce), aim)
-	return true
+	if not commit_ability().is_ok():
+		return false
+	var hit: GameplayTargetApplicationResult = apply_effect_to_targets(CombatEffects.strike(power, armor_pierce), aim)
+	return hit.applied_count() > 0
 ```
 
 ## Step 6: Check the numbers

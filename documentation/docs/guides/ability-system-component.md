@@ -6,6 +6,9 @@ description: Adding, finding and configuring the component every gameplay entity
 
 # The AbilitySystemComponent
 
+> **Integration contract:** Use the public `AbilitySystemComponent` class, not the abstract API facets or internal runtime classes. The split implementation is in `components/ability_system_component/`; it owns one composition. `cleanup()` is reusable, `dispose()` terminal; base attributes are not reset by cleanup. `can_accept_gameplay()` is an observation, not a reservation. Do not admit new work from teardown callbacks. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+
+
 The `AbilitySystemComponent` (ASC) is the node that owns everything gameplay knows about one entity: its attributes, active effects, tags, granted abilities and running tasks. Characters, turrets, destructible props and even a level's weather controller can each have one.
 
 ## Adding a component
@@ -136,7 +139,8 @@ See [Gameplay tags](gameplay-tags.md).
 
 | Method | Purpose |
 |---|---|
-| `give_ability(scene, level, input_id, source)` / `give_ability_with_options(scene, options)` | Grant an ability. |
+| `give_ability_script(script, options)` | Grant a zero-argument GameplayAbility GDScript without a scene. |
+| `give_ability(scene, level, input_id, source)` / `give_ability_with_options(scene, options)` | Grant an ability from a scene. |
 | `try_activate_ability_handle(handle, context)` | Activate a grant; returns a `GameplayAbilityActivationResult`. |
 | `can_activate_ability_handle(handle)` | Whether it could activate now. |
 | `remove_ability_handle(handle, policy)` / `clear_all_abilities()` | Take grants back. |
@@ -154,7 +158,7 @@ See [Abilities](abilities/index.md) and [Activation and input](abilities/activat
 
 | Method | Purpose |
 |---|---|
-| `send_gameplay_event(event)` | Deliver an event to tasks and triggered abilities. See [Gameplay events](gameplay-events.md). |
+| `try_send_gameplay_event(event)` / `send_gameplay_event(event)` | Submit an event; the former returns admission as a bool. See [Gameplay events](gameplay-events.md). |
 | `execute_cue(params)` / `activate_persistent_cue(params)` / `remove_all_gameplay_cues()` | Play cues on this entity. See [Gameplay cues](gameplay-cues.md). |
 
 ## Signals
@@ -168,7 +172,7 @@ See [Abilities](abilities/index.md) and [Activation and input](abilities/activat
 | Input, events, cues | `generic_confirmed`, `generic_cancelled`, `gameplay_event_received`, `cue_executed` |
 | Safety | `live_magnitude_cycle_aborted`, `effect_requirement_cycle_aborted` |
 
-Every signal fires only for a real change: `attribute_changed` never fires for a write that resolved to the same value, and `active_effect_stack_changed` never fires for an application that did not change the count.
+Change signals describe actual changes; outcome and lifecycle signals describe attempts or transitions: `attribute_changed` never fires for a write that resolved to the same value, and `active_effect_stack_changed` never fires for an application that did not change the count.
 
 ## Resetting and tearing down
 

@@ -6,6 +6,9 @@ description: Custom damage formulas with execution calculations, attribute captu
 
 # Executions and Context
 
+> **Integration contract:** Calculations are pure gameplay math: read captured values and return typed deltas/outputs. Do not apply other effects, change attributes, emit events or grant tags from evaluation. Declare required captures and output attributes; custom extension Resources retain their own behavior contract and do not acquire universal deep immutability. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+
+
 Modifiers cover most arithmetic: add this, multiply that. When an effect needs a formula - damage equal to the attacker's attack minus the defender's armor, a heal that scales with missing health - it uses an **execution calculation**.
 
 ## Modifier or execution?

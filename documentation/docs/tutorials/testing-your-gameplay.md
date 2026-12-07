@@ -6,6 +6,9 @@ description: Test gameplay rules with GUT unit tests, and hold your real game to
 
 # Testing Your Gameplay
 
+> **Integration contract:** Game tests live outside the vendor addon. Prefer a zero-argument script grant in fixtures. Assert typed outcomes, state, cancellation and ownership; a successful admission is not proof of a completed ability. Use real process frames for tasks and test independent entities and teardown. The addon repository's local verifier is separate from a consumer project's tests. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+
+
 GAS_Engine's rules are deterministic, which makes gameplay testable. Two kinds of test cover a game well:
 
 | Kind | Proves | Runs |
@@ -77,7 +80,7 @@ func test_a_buff_is_withdrawn_to_exactly_base() -> void:
 
 ### Testing an ability
 
-Grant abilities from scenes. A test can pack an ability built in code into a scene:
+Grant ability scripts directly in a test; scene fixtures are optional when testing scene-specific authoring:
 
 **`res://test/fixtures/expensive_probe.gd`**
 
@@ -97,22 +100,13 @@ func _init() -> void:
 func _activate_ability() -> bool:
 	if not commit_ability().is_ok():
 		return false
-	await wait_delay(0.5).completed()
-	return true
-
-
-static func scene() -> PackedScene:
-	var ability: ExpensiveProbe = ExpensiveProbe.new()
-	var packed: PackedScene = PackedScene.new()
-	packed.pack(ability)
-	ability.free()
-	return packed
+	return await wait_delay(0.5).completed()
 ```
 
 ```gdscript
 func test_an_unaffordable_ability_is_refused_and_charges_nothing() -> void:
 	asc.set_attribute_base(MANA, 50.0)
-	var handle: GameplayAbilityHandle = asc.give_ability(ExpensiveProbe.scene())
+	var handle: GameplayAbilityHandle = asc.give_ability_script(preload("res://test/fixtures/expensive_probe.gd"))
 
 	var result: GameplayAbilityActivationResult = asc.try_activate_ability_handle(handle)
 
@@ -123,12 +117,15 @@ func test_an_unaffordable_ability_is_refused_and_charges_nothing() -> void:
 func test_an_affordable_ability_pays_and_ends_after_its_wait() -> void:
 	asc.set_attribute_base(CharacterAttributes.MAX_MANA, 100.0)
 	asc.set_attribute_base(MANA, 100.0)
-	var handle: GameplayAbilityHandle = asc.give_ability(ExpensiveProbe.scene())
+	var handle: GameplayAbilityHandle = asc.give_ability_script(preload("res://test/fixtures/expensive_probe.gd"))
 
 	var result: GameplayAbilityActivationResult = asc.try_activate_ability_handle(handle)
 
 	assert_true(result.is_ok())
 	assert_eq(asc.get_attribute_base(MANA), 20.0)
+	assert_not_null(result.instance)
+	if not is_instance_valid(result.instance):
+		return
 	assert_true(result.instance.is_active)
 	await wait_seconds(0.75)
 	assert_false(result.instance.is_active)
@@ -142,7 +139,7 @@ Tasks advance on the component's `_process`, so real frames must pass for a wait
 - Every cost and cooldown: refused, paid, and lifted on the right turn after `advance_turn()`.
 - Every custom execution and magnitude calculation, with numbers worked out by hand.
 - Stacking and expiry: buffs removed in any order land back on base.
-- Refusals: assert the status, and that nothing changed.
+- Refusals: assert the status and expected unchanged state; explicitly test failed compensation and reconciliation where applicable.
 
 ## Probes in the real game
 

@@ -6,6 +6,9 @@ description: The mistakes that most often make an ability free, an effect silent
 
 # Common Pitfalls
 
+> **Integration contract:** Before debugging a game integration, check the real installed signatures, the grant handle's liveness, the result status, and the correct owner/target. Do not edit vendor code to make an invented API work. A task's completion bool, not its stored success state alone, determines whether a continuation can proceed. A failed compensation is a consistency error, not a reason to retry blindly. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+
+
 Each entry is a symptom, why it happens, and what to do instead.
 
 ## Abilities
@@ -46,13 +49,13 @@ Each entry is a symptom, why it happens, and what to do instead.
 
 **Cause:** `await task.finished` on a task that ended while it started - a threshold already crossed, an animation that does not exist.
 
-**Fix:** `await task.completed()`. See [Ability tasks](abilities/ability-tasks.md#using-a-task).
+**Fix:** check `if not await task.completed(): return false` inside a bool-returning ability. See [Ability tasks](abilities/ability-tasks.md#using-a-task).
 
 ### A wait does not wait
 
 **Cause:** `await wait_delay(1.0)` awaits the task object, not its completion.
 
-**Fix:** `await wait_delay(1.0).completed()`.
+**Fix:** `if not await wait_delay(1.0).completed(): return false` inside a bool-returning ability.
 
 ### Waiting for an ability to end hangs
 

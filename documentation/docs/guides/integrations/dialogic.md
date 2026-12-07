@@ -6,11 +6,14 @@ description: Sending gameplay events and adding or removing tags from Dialogic t
 
 # Dialogic
 
+> **Integration contract:** This is an optional bridge, not a runtime dependency. The version below is a historical integration target, not a fresh test result for this checkout. Bind from game-owned code and check the bind result. A forwarded event does not prove that an ability started or completed. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+
+
 `DialogicGasBridge` lets a Dialogic timeline talk to an ability system: send a gameplay event, add a tag, remove a tag. A dialogue cannot activate an ability directly - an event wakes whatever ability is triggered on it, through the ordinary gates.
 
 | | |
 |---|---|
-| Certified Dialogic version | `2.0-alpha-20` |
+| Historical integration target (Dialogic) | `2.0-alpha-20` |
 | Uses | Dialogic's `signal_event` signal, and nothing else |
 
 ## Binding the bridge
@@ -92,6 +95,8 @@ func _init() -> void:
 
 func _activate_ability() -> bool:
 	var accepted: GameplayEventData = get_activation_event()
+	if accepted == null:
+		return false
 	# accepted.magnitude is the number the timeline sent
 	return true
 ```

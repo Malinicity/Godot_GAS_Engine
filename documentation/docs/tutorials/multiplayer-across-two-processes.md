@@ -6,6 +6,9 @@ description: Run the action sample as an authority and a client over ENet, follo
 
 # Multiplayer Across Two Processes
 
+> **Integration contract:** Run the two peers on the same protocol and definitions with actual transports and stable entity identities. This tutorial documents the included sample harness; an example transcript is not a new execution. Verify current peer convergence, refusals and reconciliation before claiming networking acceptance. Arbitrary game-side state is not automatically rolled back. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+
+
 The action sample runs as two operating-system processes - an authority and a client - connected over ENet. The scenario covers a predicted strike that is accepted, an aimed slam checked by the authority, and a predicted channel that is refused and rolled back. Both processes then compare what they believe the character looks like.
 
 Read [Networking](../guides/networking.md) first for the concepts, and the [Action sample walkthrough](action-sample-walkthrough.md) for the abilities.

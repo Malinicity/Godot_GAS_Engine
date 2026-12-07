@@ -6,6 +6,9 @@ description: The mental model behind GAS_Engine - components, attributes, effect
 
 # Core Concepts
 
+> **Integration contract:** Grant scripts with `asc.give_ability_script(script, options)` or scenes with `asc.give_ability(scene, level, input_id, source)`. Use `try_activate_ability_handle` to start a grant; an accepted activation is not proof of payment, target success or completion. The entity composition owns runtime state; use ASC methods rather than its internal collaborators. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+
+
 GAS_Engine is built from a small number of ideas that every subsystem shares. Learn these once and the rest of the documentation reads as detail.
 
 ## The pieces at a glance
@@ -17,7 +20,7 @@ GAS_Engine is built from a small number of ideas that every subsystem shares. Le
                  │                                                                              │
   GameplayEffect ►  active effects (contributions, tags, cues, periodic ticks)                  │
                  │                                                                              │
-  ability scene ─►  granted abilities (specs, addressed by GameplayAbilityHandle)               │
+  ability script/scene ─►  granted abilities (specs, addressed by GameplayAbilityHandle)               │
                  │                                                                              │
                  │  tags (reference-counted)   ·   events   ·   tasks   ·   cooldowns            │
                  └──────────────────────────────────────────────────────────────────────────────┘
@@ -77,19 +80,19 @@ An effect exists at three levels:
 
 `INSTANT` effects change base values and leave nothing behind. The other three policies register contributions, grant tags, play persistent cues and can be inhibited, stacked, queried and removed. See [Gameplay effects](../guides/gameplay-effects/index.md).
 
-## Abilities: scene, grant, activation
+## Abilities: script or scene, grant, activation
 
-An ability is authored as a **script** (behaviour) plus a **scene** (the numbers, set in the Inspector). Granting it gives the ASC a **spec** addressed by a `GameplayAbilityHandle`:
+An ability is authored as a **script** (behaviour and code-first configuration), optionally attached to a **scene** for Inspector configuration. Granting it gives the ASC a **spec** addressed by a `GameplayAbilityHandle`:
 
 ```text
-give_ability(scene) ──► GameplayAbilitySpec (frozen definition, level, input) ──► handle
-try_activate(handle) ─► _activate_ability() ─► commit_ability() ─► effects ─► end_ability()
+give_ability_script(script) / give_ability(scene) ──► GameplayAbilitySpec (frozen definition, level, input) ──► handle
+try_activate_ability_handle(handle) ─► _activate_ability() ─► commit_ability() ─► effects ─► end_ability()
 ```
 
 Three rules shape every ability:
 
 1. **The definition is frozen at grant time.** Costs, cooldowns, tag rules and policies are read from a snapshot taken immediately after the scene is instantiated. Configure them in the scene, in `_init()` or in a property setter - never in `_ready()`.
-2. **An ability never deducts its own cost.** It calls `commit_ability()`, which pays every cost and starts every cooldown as one transaction, or refuses and changes nothing.
+2. **An ability never deducts its own cost.** It calls `commit_ability()`, which checks and applies costs and cooldowns with compensation on failure; inspect the result, including ROLLBACK_FAILED.
 3. **Activation answers with a result, not a boolean.** `GameplayAbilityActivationResult` says exactly why an activation did not start.
 
 See [Abilities](../guides/abilities/index.md).
@@ -106,17 +109,17 @@ Tags on an ASC are **reference-counted**. Two effects that both grant `State.Slo
 - **Cues** are how gameplay talks to presentation. An ability or effect names a cue tag; the `GameplayCueManager` autoload plays whatever the project bound to that tag. A missing cue never breaks gameplay. See [Gameplay cues](../guides/gameplay-cues.md).
 - **Tasks** let an ability wait without blocking or leaking: wait for a delay, a target, an input, an event, an attribute threshold, an animation. Tasks are owned by the ASC and cancelled with their ability. See [Ability tasks](../guides/abilities/ability-tasks.md).
 
-## Handles, results and atomic failure
+## Handles, results and failure boundaries
 
 GAS_Engine is designed so that a mistake is refused loudly rather than half-applied:
 
 - **Handles, not objects.** Grants are addressed by `GameplayAbilityHandle`, running effects by `GameplayEffectHandle`. A handle whose target is gone resolves to nothing instead of to whatever reused its slot.
 - **Results, not booleans.** Applications return `GameplayEffectApplicationResult`, commits return `AbilityCommitResult`, activations return `GameplayAbilityActivationResult`, target applications return `GameplayTargetApplicationResult`.
-- **Atomic failure.** An application that cannot be evaluated - division by zero, a non-finite value, an unknown attribute, a refused requirement - leaves no modifier, tag, cue or event behind.
+- **Failure boundary.** Preflight and evaluation refuse invalid inputs before normal commitment; provisional changes have rollback paths. Full atomicity across arbitrary callbacks and native writes is still under audit.
 
 ## Ability authoring
 
-Abilities are authored in typed GDScript by extending `GameplayAbility`. The script defines behavior and the ability scene is granted to the runtime.
+Abilities are authored in typed GDScript by extending `GameplayAbility`. The script defines behavior and can be granted directly, or through an optional ability scene.
 
 ## Where to go next
 

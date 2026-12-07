@@ -6,6 +6,9 @@ description: A tour of the engine repository's 3D action sample - a loadout, an 
 
 # Action Sample Walkthrough
 
+> **Integration contract:** The sample is a reference consumer, not a requirement to use scene-based authoring. Its scene grants can coexist with direct script grants; keep your own game implementation outside the addon. The snippets below illustrate the sample's mechanics with explicit cancellation checks, not a fresh executed sample run. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+
+
 The engine repository ships `examples/action_sample/`: a 3D hero with three abilities, three dummies to hit, and the debug overlay. It is small enough to read in one sitting, and every ability in it adds one idea to the last.
 
 ## Running it
@@ -152,7 +155,10 @@ func _activate_ability() -> bool:
 		avatar.add_child(_reticle)
 	aim_with(SampleTargeting.slam_provider())
 	var waiting: AbilityTaskWaitTargetData = wait_target_data()
-	await waiting.completed()
+	if not await waiting.completed():
+		return false
+	if waiting.target_data == null:
+		return false
 	_land(waiting.target_data)
 	return true
 ```

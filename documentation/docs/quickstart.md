@@ -6,6 +6,9 @@ description: Create a code-first Godot ability, grant its script, target an acto
 
 # GAS_Engine in 10 minutes
 
+> **Integration contract:** This is the preferred code-first walkthrough for the audited checkout. Check both the activation receipt and the actual effect outcome. For paid abilities, plan validation, commitment and failure handling separately. Run the example in the installed Godot version before treating the illustrative output as evidence. See [Master LLM skill / public API](../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+
+
 This example targets Godot 4.7.2 and GAS_Engine 4.0.0. It creates a local two-actor combat demonstration with no ability scene or serialized effect assets. The arena is the only scene you need to create. All code belongs to your game, outside the addon.
 
 Read the [master LLM integration contract](../../llms.md) when using a coding agent. The example was reviewed against the source declarations and relevant regression cases; the current checkout still requires a fresh Godot run.

@@ -1,5 +1,8 @@
 # GAP-01 + GAP-02: dependency and entity composition review
 
+> **Status / evidence:** Chronological architecture evidence, not the current consumer API. The two formerly flat coordinator scripts are now packages under their same-stem directories, and the public global classes and UIDs were retained. Historical paths and counts below describe the cited SHAs; use the latest backlog for remaining acceptance. See [Master LLM skill / public API](../../../llms.md).
+
+
 Baseline: `81c6cba654e80cf7bdf3f9eb4dc5d398b3c312c6`, verified locally (148 scripts, 1,695 tests, 38,338 assertions, zero orphans and unhandled diagnostics; 203 gate self-tests). Scope: full addon inventory (699 files, 327 GDScript files) and targeted source review of entity wiring, attributes, tags, ability/effect lifecycle, events, scheduling, command ingress and network registry. This is not a complete transitive dependency audit.
 
 | Finding | Evidence at baseline | Disposition |

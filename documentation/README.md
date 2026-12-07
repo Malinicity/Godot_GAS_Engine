@@ -1,12 +1,15 @@
 # GAS_Engine Documentation
 
-The user documentation for **GAS_Engine**, a production-oriented Gameplay Ability System for **Godot 4.7.2**. It covers the runtime API and how to build a game on top of it.
+> **Integration contract:** Start with the [master integration skill](../llms.md) for exact public signatures and vendor boundaries, then the code-first [Quickstart](docs/quickstart.md). The [public API audit](docs/guides/public-api-forensic-audit-2026-12-07.md) and [master runtime backlog](docs/guides/runtime-forensic-backlog-2026-12-07.md) distinguish historical verification from current acceptance. All consumer examples belong outside the vendor addon. See [Master LLM skill / public API](../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+
+
+The user documentation for **GAS_Engine**, a native, code-first Gameplay Ability System for **Godot 4.7.2**. It covers the runtime API and how to build a game on top of it.
 
 | Section | What it is for |
 |---|---|
 | [Quickstart](docs/quickstart.md) | A damaging ability, cast on a character and visible in the runtime overlay, in about ten minutes. |
 | [Getting Started](docs/getting-started/) | Installation, the core concepts, the project layout and the editor tools. |
-| [Guides](docs/guides/) | One page per subsystem: what it guarantees, how to use it, and what to avoid. |
+| [Guides](docs/guides/) | One page per subsystem: implemented contracts, how to use them, and what to avoid. |
 | [Tutorials](docs/tutorials/) | End-to-end walkthroughs, including GAS_Engine wired into a complete turn-based RPG. |
 
 ## Reading paths

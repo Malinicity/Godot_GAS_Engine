@@ -6,6 +6,9 @@ description: Modifier operations under both aggregation profiles, evaluation cha
 
 # Modifiers and Magnitudes
 
+> **Integration contract:** Use a typed GameplayMagnitude Resource rather than a raw number. Set caller values through `set_set_by_caller` before admission and check the bool; update a live effect through the owning ASC. Source and target captures and aggregation profiles determine how math is evaluated. Keep custom calculators side-effect-free. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+
+
 A `GameplayEffectModifier` says **which** attribute changes, **how** (the operation) and **by how much** (the magnitude).
 
 ```gdscript

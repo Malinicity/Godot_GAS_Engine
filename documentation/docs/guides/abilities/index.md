@@ -6,7 +6,10 @@ description: How a GameplayAbility is authored, granted, activated, committed an
 
 # Abilities
 
-A `GameplayAbility` is anything an entity can **do**: an attack, a spell, a dodge, a passive regeneration, an interaction. It is a `Node` script saved as a scene, granted to an `AbilitySystemComponent`, and activated through the component.
+> **Integration contract:** Use the public ASC facade to grant, activate, remove and inspect abilities. Script and scene grants share the registry; the instance is shorter-lived than the grant. Custom behaviors and async tasks must respect activation identity. Successful admission does not establish that a subsequent commit or hit succeeded. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+
+
+A `GameplayAbility` is anything an entity can **do**: an attack, a spell, a dodge, a passive regeneration, an interaction. It is a `Node` script granted directly or through an optional scene to an `AbilitySystemComponent`, and activated through the component.
 
 ## Anatomy of an ability
 
@@ -21,27 +24,28 @@ func _activate_ability() -> bool:
 		return false
 
 	var pick: AbilityTaskWaitTargetData = wait_target_data()
-	await pick.completed()
+	if not await pick.completed():
+		return false
 	if pick.target_data == null:
 		return false
 
-	apply_effect_to_targets(damage, pick.target_data)
-	return true
+	var hit: GameplayTargetApplicationResult = apply_effect_to_targets(damage, pick.target_data)
+	return hit.applied_count() > 0
 ```
 
 | Part | Role |
 |---|---|
 | The **script** | The behaviour, in `_activate_ability()`. |
-| The **scene** | A `Node` root with the script attached; the Inspector holds the numbers and the rules. |
+| The optional **scene** | A `Node` root with the script attached; code-first scripts need no scene. |
 | `_activate_ability()` | Runs when the activation is accepted. Return `true` for success. It may `await`. |
-| `commit_ability()` | Pays every cost and starts every cooldown as one transaction. |
+| `commit_ability()` | Applies costs and cooldowns with a typed result and compensation path. |
 | The return value | With `auto_end_on_activate_return` (the default), returning ends the ability. |
 
 
 ## The lifecycle
 
 ```text
-give_ability(scene) ─► spec + handle ─► try_activate ─► gates ─► _activate_ability()
+grant script/scene ─► spec + handle ─► try_activate_ability_handle ─► gates ─► _activate_ability()
                                                                      │
                                             commit_ability() ◄───────┤
                                             tasks, effects, cues ◄───┤
@@ -51,10 +55,10 @@ give_ability(scene) ─► spec + handle ─► try_activate ─► gates ─►
 
 ### 1. Granting
 
-`give_ability(scene)` instantiates the scene once, validates it, freezes its definition into a `GameplayAbilityDefinitionSnapshot`, and returns a `GameplayAbilityHandle`. See [Granting and loadouts](granting-and-loadouts.md).
+`give_ability_script(script, options)` or `give_ability(scene)` constructs the source, validates it, captures its definition into a `GameplayAbilityDefinitionSnapshot`, and returns a `GameplayAbilityHandle`. See [Granting and loadouts](granting-and-loadouts.md).
 
 :::danger Configure rules before `_ready()`
-The snapshot is taken **immediately after the scene is instantiated**, before `_ready()` runs. Costs, cooldowns, tag queries, policies and triggers set in `_ready()` never reach the engine: a cost set there makes the ability silently free. Set them in the scene, in `_init()`, or in a property setter. The engine reports an ability whose fields drift from its snapshot at its first commit.
+The snapshot is taken **immediately after the source is constructed**, before `_ready()` runs. Costs, cooldowns, tag queries, policies and triggers set in `_ready()` never reach the engine: a cost set there makes the ability silently free. Set them in the scene, in `_init()`, or in a property setter. The engine reports an ability whose fields drift from its snapshot at its first commit.
 :::
 
 ### 2. Activating
@@ -90,7 +94,7 @@ if not paid.is_ok():
 	return false
 ```
 
-Commit before anything visible happens, or after a confirmation when the player may still back out. A commit that fails changes nothing. See [Costs and cooldowns](costs-and-cooldowns.md).
+Commit before anything visible happens, or after a confirmation when the player may still back out. A failed commit attempts compensation; inspect ROLLBACK_FAILED rather than assuming complete restoration. See [Costs and cooldowns](costs-and-cooldowns.md).
 
 ### 4. Ending
 
@@ -111,7 +115,7 @@ Set `auto_end_on_activate_return` to `false` for an ability that must outlive it
 
 ```gdscript
 var result: GameplayAbilityActivationResult = asc.try_activate_ability_handle(handle)
-if result.is_ok():
+if result.is_ok() and is_instance_valid(result.instance):
 	await result.instance.completed()
 ```
 

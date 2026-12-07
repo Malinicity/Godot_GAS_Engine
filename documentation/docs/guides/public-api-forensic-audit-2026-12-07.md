@@ -1,5 +1,8 @@
 # Public API forensic audit — 2026-12-07
 
+> **Status / evidence:** This record describes the prior source-level API audit, not new runtime execution. The subsequent documentation sweep aligns specialized guides with the master skill. Historical findings remain valid as evidence of the contradictions that motivated the updates. See [Master LLM skill / public API](../../../llms.md).
+
+
 Audited source revision: `5a45564ca6bae4c89b2e1842bef9a25abd74e855`. Scope: consumer-facing API and extension boundaries, not a fresh whole-framework runtime certification. Method: read the five relocated ASC scripts, ability implementation, effect/spec/result and capture contracts, tasks, target/context/event types, costs, cues, network runtime/registry and project-owned registries; compare against reference scripts, guides and regression case inventory. Generate a selected exact signature catalogue from the audited declarations. No Godot/GUT execution in this audit.
 
 ## Findings and dispositions
@@ -27,3 +30,19 @@ Audited source revision: `5a45564ca6bae4c89b2e1842bef9a25abd74e855`. Scope: cons
 ## Change scope
 
 Root llms.md, updated Quickstart, README discovery link, this audit and a documentation-only backlog entry. No addon source, tests, UID files, scenes, other branches, policy or verification changes. Older specialized docs may still contain stale wording; the source-first precedence is intentional. The examples are declaration-checked and must be executed locally before claiming runtime validation.
+
+## Full documentation alignment — follow-up
+
+Documentation baseline: `b024c40e68cc89fc79edfd627d72047473966f9d`; addon source unchanged since the audited structural refactor. The complete recursive documentation inventory (45 Markdown files and six category JSON files) was inspected and updated. Each consumer page now identifies its relevant integration boundary and links to the master skill. Historical audits identify their baseline and superseding status without promoting old receipts to current evidence.
+
+| Area | Alignment |
+|---|---|
+| Getting started | Direct script grants, optional scenes/editor tooling, complete addon installation and new coordinator package paths. |
+| Ability guides | Script grants and options, activation versus completion, cancellation-aware task completion, live instance checks, compensation failure statuses. |
+| Effect and attribute guides | Persistent handle versus instant receipt, captured definitions, staged application limits, pure extension callbacks, contribution ownership. |
+| Tags, events, targeting, cues | Reference-counted holds, admitted payloads, target deduplication, task cancellation, cosmetic-only presentation. |
+| Networking and integrations | Script/scene resource definitions, explicit attachment and grant routing, bounded prediction/compensation, historical third-party version targets and unchanged scene-specific bridge contracts. |
+| Tutorials | Code-first test fixtures, typed target results, cancellation-aware waits, turn ownership, actual multiplayer verification requirements. |
+| Audit records | Historical SHA and acceptance context retained; no new runtime certification or closure claimed. |
+
+Static review checked relative link destinations, Markdown fence balance, category JSON parsing, canonical product identity, and documentation-only scope. Selected changed API calls were rechecked directly in the source, including target append/count, task completion, activation receipt, effect handle, network attach/grant, QuestSystem binding and GLoot catalog types. This is not exhaustive compile-time validation of every snippet. Godot/GUT, the documentation site renderer and external integration execution were not run. The current full verification remains outstanding.

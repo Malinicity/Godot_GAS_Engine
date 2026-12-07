@@ -6,6 +6,9 @@ description: GAS_Engine's project settings, failure tag overrides, the cue manag
 
 # Configuration and Export
 
+> **Integration contract:** Installation and export are consumer operations; preserve project-owned registries and do not copy repository-only tooling into a game. Include the complete runtime addon and resources referenced through its registries. Export-template availability and an actual exported run are needed for distribution acceptance. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+
+
 GAS_Engine needs no configuration to run. Everything on this page is optional.
 
 ## Project settings

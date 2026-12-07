@@ -6,6 +6,9 @@ description: Turning quest announcements into gameplay events, and gameplay even
 
 # QuestSystem
 
+> **Integration contract:** This optional bridge requires the actual QuestSystem API listed below. Check binding success, use valid announced quest IDs, keep objective events game-owned and do not infer success of a quest or ability from event forwarding alone. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+
+
 `QuestSystemGasBridge` connects QuestSystem and an ability system in both directions:
 
 - **Outward** - a quest becoming available, accepted or completed sends a gameplay event.
@@ -13,7 +16,7 @@ description: Turning quest announcements into gameplay events, and gameplay even
 
 | | |
 |---|---|
-| Certified QuestSystem version | `2.0.2.4_4` |
+| Historical integration target (QuestSystem) | `2.0.2.4_4` |
 | Uses | QuestSystem's `new_available_quest`, `quest_accepted` and `quest_completed` signals, and its `update_quest` / `complete_quest` methods |
 
 ## Bindings
@@ -45,7 +48,8 @@ func _ready() -> void:
 	bridge.bindings = [wolves] as Array[QuestGasBinding]
 	add_child(bridge)
 	bridge.binding_rejected.connect(func(quest_id: int) -> void: push_warning("Quest binding %d refused" % quest_id))
-	bridge.bind_installed(get_tree(), player_asc)
+	if not bridge.bind_installed(get_tree(), player_asc):
+		push_warning("QuestSystem binding refused")
 ```
 
 | Method | Purpose |
