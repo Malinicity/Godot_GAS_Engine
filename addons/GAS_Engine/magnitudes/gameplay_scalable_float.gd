@@ -8,7 +8,12 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayScalableFloat extends Resource
 
-@export var value: float = 0.0
+var _frozen: bool = false
+
+@export var value: float = 0.0:
+	set(next):
+		if not _frozen:
+			value = next
 
 ## The X axis is level; the Y axis multiplies `value`. Null means no scaling:
 ## the result is `value` at every level.
@@ -17,12 +22,30 @@ class_name GameplayScalableFloat extends Resource
 ## bound is silently pulled back to it. A curve meant to be sampled past
 ## level 1, or to multiply past 1.0, needs its `max_domain`/`max_value`
 ## widened first - Godot's default, not a rule of this class.
-@export var scaling_curve: Curve = null
+var _curve: Curve = null
+
+@export var scaling_curve: Curve:
+	get:
+		if _frozen and _curve != null:
+			return _curve.duplicate(true) as Curve
+		return _curve
+	set(next):
+		if not _frozen:
+			_curve = next
 
 
 ## `value` at `level`, or `value` unscaled when there is no curve. Never
 ## mutates `scaling_curve`.
 func evaluate(level: float) -> float:
-	if scaling_curve != null:
-		return scaling_curve.sample(level) * value
+	if _curve != null:
+		return _curve.sample(level) * value
 	return value
+
+
+## Seal a detached definition copy; ordinary authoring stays editable.
+func freeze_definition() -> void:
+	if _frozen:
+		return
+	if _curve != null:
+		_curve = _curve.duplicate(true) as Curve
+	_frozen = true

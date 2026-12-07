@@ -192,6 +192,21 @@ func reverse(asc: AbilitySystemComponent) -> bool:
 	return reverse_with(GodotPredictionReversal.new(asc))
 
 
+## Classify only provable no-op cases. Missing native handles may instead
+## indicate a conflict; the detailed journal reports those conservatively.
+func needs_no_compensation() -> bool:
+	if accepted or kind == Kind.NONE:
+		return true
+	if kind == Kind.CUE and cue_handle == null:
+		return true
+	if kind == Kind.TAG:
+		return old_count == new_count
+	return (
+		(kind == Kind.COST or kind == Kind.ATTRIBUTE_DELTA)
+		and _attribute_receipt == null and is_zero_approx(applied_delta)
+	)
+
+
 func reverse_with(target: GameplayPredictionReversalPort) -> bool:
 	if accepted or target == null or not target.is_available():
 		return false
@@ -241,18 +256,21 @@ func _take_off_the_effect(target: GameplayPredictionReversalPort) -> bool:
 ## is a reference count and everything watching it - a passive ability's
 ## requirement, an immunity - is listening to the signals those raise.
 func _put_the_tag_back(target: GameplayPredictionReversalPort) -> bool:
-	if changed_tag == &"" or old_count == new_count:
+	if changed_tag == &"" or old_count == new_count or old_count < 0 or new_count < 0:
 		return false
 	var held: int = target.tag_count(changed_tag)
 	if held != new_count:
 		return false
-	while held < old_count:
-		target.add_tag(changed_tag)
-		held += 1
-	while held > old_count:
-		target.remove_tag(changed_tag)
-		held -= 1
-	return true
+	while held != old_count:
+		if not target.is_available() or target.tag_count(changed_tag) != held:
+			return false
+		if held < old_count:
+			target.add_tag(changed_tag)
+			held += 1
+		else:
+			target.remove_tag(changed_tag)
+			held -= 1
+	return target.is_available() and target.tag_count(changed_tag) == old_count
 
 
 ## Stop a playback, while this activation is still the one that owns it.

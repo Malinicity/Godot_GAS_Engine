@@ -83,6 +83,9 @@ signal activation_requested(
 ## - is in the reading and deliberately not written into the component.
 signal state_applied(entity: GameplayNetEntityId, state: GameplayNetState)
 
+## Local compensation was incomplete; a fresh authoritative reading is needed.
+signal prediction_reconciliation_required(entity: GameplayNetEntityId, outcome: GameplayPredictionRejection)
+
 const REASON_WRONG_DIRECTION: StringName = &"wrong_direction"
 ## The codec already has a word for a message missing what its kind
 ## requires, and one refusal deserves one word: a caller matching on the
@@ -604,7 +607,9 @@ func _act_on(
 			return true
 		GameplayNetMessage.Kind.ACTIVATION_REJECT:
 			if apply:
-				journal.reject(message.prediction_key, registry.asc_for(message.entity))
+				var outcome: GameplayPredictionRejection = journal.reject_detailed(message.prediction_key, registry.asc_for(message.entity))
+				if outcome.requires_reconciliation():
+					prediction_reconciliation_required.emit(message.entity, outcome)
 				activation_answered.emit(message.prediction_key, message.activation, false)
 			return true
 		GameplayNetMessage.Kind.BATCH:

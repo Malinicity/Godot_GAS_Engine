@@ -244,3 +244,16 @@ class HexagonalTransitiveTests(unittest.TestCase):
         body = state.split("func _commit(", 1)[1].split("static func _merge(", 1)[0]
         self.assertLess(body.index("if not applied:"), body.index("_applied_sequence["))
         self.assertLess(body.index("_applied_sequence["), body.index("Kind.STATE_ACK"))
+
+    def test_frozen_definition_and_prediction_reconciliation_contracts(self) -> None:
+        from hexagonal_dependency_report import graph_of, native_path
+        graph = graph_of(ADDON)
+        self.assertEqual(native_path(graph, "domain/networking/gameplay_prediction_rejection.gd"), [])
+        snapshot = (ADDON / "abilities/gameplay_ability_definition_snapshot.gd").read_text(encoding="utf-8")
+        self.assertIn("value.duplicate_deep(Resource.DEEP_DUPLICATE_ALL)", snapshot)
+        for field in ("query", "cost", "trigger"):
+            self.assertIn(field + ".freeze_definition()", snapshot)
+        journal = (ADDON / "networking/gameplay_prediction_journal.gd").read_text(encoding="utf-8")
+        rejection = journal.split("func reject_detailed_with(", 1)[1].split("func _forget(", 1)[0]
+        self.assertLess(rejection.index("_forget(owed, key)"), rejection.index("operation.reverse_with(target)"))
+        self.assertIn("GameplayPredictionRejection.new(reversed_count, no_change, unresolved)", rejection)

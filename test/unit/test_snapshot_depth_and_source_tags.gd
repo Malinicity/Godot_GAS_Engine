@@ -312,3 +312,47 @@ func test_an_application_copy_carries_the_capture_that_was_already_taken() -> vo
 		"and did not capture again: %s" % [copy.source_tags_snapshot]
 	)
 #endregion
+
+func test_captured_cost_reference_curve_and_query_are_frozen_without_freezing_author() -> void:
+	var authored: GameplayAbilityCost = _cost(10.0)
+	authored.target = GameplayAttributeRef.new()
+	authored.target.attribute_name = MANA
+	authored.amount.scaling_curve = Curve.new()
+	authored.amount.scaling_curve.add_point(Vector2(0.0, 0.5))
+	authored.amount.scaling_curve.add_point(Vector2(1.0, 1.0))
+	var gate: GameplayTagQuery = _tag_query(BLESSED)
+	var child: GameplayTagQueryExpression = GameplayTagQueryExpression.new()
+	child.tags = [BLESSED]
+	gate.root.expressions = [child]
+	var spec: GameplayAbilitySpec = _granted(
+		func _configure(probe: ProbeAbility) -> void:
+			probe.costs = [authored]
+			probe.activation_required_query = gate
+			probe.gameplay_event_triggers = [GameplayAbilityEventTrigger.for_tag(BLESSED)]
+	)
+	var cost: GameplayAbilityCost = spec.definition.costs[0]
+	cost.amount.value = 500.0
+	cost.target.attribute_name = ATTACK
+	cost.amount = GameplayScalableFloat.new()
+	cost.amount.scaling_curve.clear_points()
+	assert_almost_eq(cost.amount.evaluate(1.0), 10.0, 0.0001)
+	assert_eq(cost.target.attribute_name, MANA)
+	var query: GameplayTagQuery = spec.definition.activation_required_query
+	query.root.tags = [CURSED]
+	query.root.expressions[0].tags = [CURSED]
+	assert_true(query.root.tags.is_read_only())
+	assert_true(query.root.expressions.is_read_only())
+	assert_true(query.matches_tags([BLESSED]))
+	assert_false(query.matches_tags([CURSED]))
+	var trigger: GameplayAbilityEventTrigger = spec.definition.gameplay_event_triggers[0]
+	trigger.source = GameplayAbilityEventTrigger.Source.OWNED_TAG_PRESENT
+	trigger.event_query.root.tags = [CURSED]
+	assert_eq(trigger.source, GameplayAbilityEventTrigger.Source.GAMEPLAY_EVENT)
+	assert_true(trigger.event_query.matches_tags([BLESSED]))
+	authored.amount.value = 25.0
+	gate.root.tags = [CURSED]
+	child.tags = [CURSED]
+	assert_almost_eq(authored.amount.value, 25.0, 0.0001)
+	assert_true(gate.matches_tags([CURSED]))
+	assert_almost_eq(cost.amount.value, 10.0, 0.0001)
+	assert_true(query.matches_tags([BLESSED]))

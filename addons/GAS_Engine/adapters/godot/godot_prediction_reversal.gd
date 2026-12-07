@@ -11,7 +11,7 @@ func _init(owner: AbilitySystemComponent) -> void:
 
 
 func is_available() -> bool:
-	return is_instance_valid(_owner)
+	return is_instance_valid(_owner) and not _owner._disposed
 
 
 func restore_attribute(
@@ -30,8 +30,8 @@ func restore_attribute(
 func reverse_delta(name: StringName, delta: float) -> bool:
 	if not is_available():
 		return false
-	_owner.set_attribute_base(name, _owner.get_attribute_base(name) - delta)
-	return true
+	var mutation: AttributeMutationResult = _owner.set_attribute_base(name, _owner.get_attribute_base(name) - delta)
+	return mutation != null and mutation.is_ok() and is_available()
 
 
 func remove_effect(handle: GameplayEffectHandle) -> bool:

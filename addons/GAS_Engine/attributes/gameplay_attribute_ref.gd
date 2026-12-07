@@ -14,8 +14,16 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayAttributeRef extends Resource
 
-@export var set_name: StringName = &""
-@export var attribute_name: StringName = &""
+var _frozen: bool = false
+
+@export var set_name: StringName = &"":
+	set(next):
+		if not _frozen:
+			set_name = next
+@export var attribute_name: StringName = &"":
+	set(next):
+		if not _frozen:
+			attribute_name = next
 
 func is_valid() -> bool:
 	return attribute_name != &""
@@ -53,3 +61,8 @@ func equals(other: GameplayAttributeRef) -> bool:
 		and set_name == other.set_name
 		and attribute_name == other.attribute_name
 	)
+
+
+## Seal a detached definition copy; ordinary authoring stays editable.
+func freeze_definition() -> void:
+	_frozen = true

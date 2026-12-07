@@ -12,7 +12,12 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayTagQuery extends Resource
 
-@export var root: GameplayTagQueryExpression = null
+var _frozen: bool = false
+
+@export var root: GameplayTagQueryExpression = null:
+	set(next):
+		if not _frozen:
+			root = next
 
 
 ## An empty query has no restriction: everything matches it.
@@ -138,3 +143,12 @@ static func _validate(
 
 	visiting.pop_back()
 #endregion
+
+
+## Seal a detached definition copy; ordinary authoring stays editable.
+func freeze_definition() -> void:
+	if _frozen:
+		return
+	_frozen = true
+	if root != null:
+		root.freeze_definition()

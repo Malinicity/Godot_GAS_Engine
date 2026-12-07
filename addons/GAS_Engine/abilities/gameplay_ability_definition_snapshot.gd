@@ -13,8 +13,9 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayAbilityDefinitionSnapshot extends RefCounted
 
-## Scalar values and array membership are sealed after capture. Native
-## Resource objects remain identity-bearing and are copied from the probe.
+## Scalar values and membership are sealed. Built-in costs, query trees and
+## event triggers are also frozen on their detached copies. Effects and custom
+## costs retain native authoring identity and their existing copy contract.
 var _sealed: bool = false
 
 var ability_scene: PackedScene = null:
@@ -156,6 +157,20 @@ func source_resource() -> Resource:
 
 
 func _seal() -> void:
+	var queries: Array[GameplayTagQuery] = [
+		activation_required_query, activation_blocked_query, cancel_abilities_query,
+		block_abilities_query, source_required_query, source_blocked_query,
+		target_required_query, target_blocked_query
+	]
+	for query: GameplayTagQuery in queries:
+		if query != null:
+			query.freeze_definition()
+	for cost: GameplayAbilityCost in costs:
+		if cost != null:
+			cost.freeze_definition()
+	for trigger: GameplayAbilityEventTrigger in gameplay_event_triggers:
+		if trigger != null:
+			trigger.freeze_definition()
 	ability_tags.make_read_only()
 	activation_owned_tags.make_read_only()
 	gameplay_event_triggers.make_read_only()
@@ -169,7 +184,11 @@ func _seal() -> void:
 ## Read a snapshot from a validated probe instance. The probe is only read,
 ## never mutated or freed by this.
 static func _duplicate_resource(value: Resource) -> Resource:
-	return value.duplicate(true) if value != null else null
+	if value == null:
+		return null
+	if value is GameplayAbilityCost or value is GameplayTagQuery or value is GameplayAbilityEventTrigger:
+		return value.duplicate_deep(Resource.DEEP_DUPLICATE_ALL)
+	return value.duplicate(true)
 
 
 ## Whether a remote machine ending this activation is honoured.

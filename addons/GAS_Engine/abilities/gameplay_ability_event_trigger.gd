@@ -11,6 +11,8 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayAbilityEventTrigger extends Resource
 
+var _frozen: bool = false
+
 ## What wakes this trigger.
 ##
 ## Three, matching the reference. The two tag sources are not the same
@@ -29,8 +31,14 @@ enum Source {
 	OWNED_TAG_PRESENT,
 }
 
-@export var source: GameplayAbilityEventTrigger.Source = Source.GAMEPLAY_EVENT
-@export var event_query: GameplayTagQuery = null
+@export var source: GameplayAbilityEventTrigger.Source = Source.GAMEPLAY_EVENT:
+	set(next):
+		if not _frozen:
+			source = next
+@export var event_query: GameplayTagQuery = null:
+	set(next):
+		if not _frozen:
+			event_query = next
 
 
 ## Convenience: an ANY-query for a single tag, behaving exactly like F2's
@@ -44,3 +52,12 @@ static func for_tag(tag: StringName) -> GameplayAbilityEventTrigger:
 	trigger.event_query = GameplayTagQuery.new()
 	trigger.event_query.root = expression
 	return trigger
+
+
+## Seal a detached definition copy; ordinary authoring stays editable.
+func freeze_definition() -> void:
+	if _frozen:
+		return
+	_frozen = true
+	if event_query != null:
+		event_query.freeze_definition()

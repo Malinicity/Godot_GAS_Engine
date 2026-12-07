@@ -20,6 +20,7 @@ class_name GameplayPredictionJournal extends RefCounted
 
 ## What was done, in the order it happened.
 var _written: Array[GameplayPredictionOperation] = []
+var _settling: bool = false
 
 ## This machine's own count of guesses, so two of them are never one.
 var _counted: int = 0
@@ -168,6 +169,8 @@ func under(key: GameplayPredictionKey) -> Array[GameplayPredictionOperation]:
 ## them first means a rejection arriving afterwards - a duplicate, a reorder -
 ## cannot reverse what has already been agreed.
 func accept(key: GameplayPredictionKey) -> int:
+	if _settling:
+		return 0
 	var bound: Array[GameplayPredictionOperation] = under(key)
 	for operation: GameplayPredictionOperation in bound:
 		operation.accepted = true
@@ -185,13 +188,35 @@ func reject(key: GameplayPredictionKey, asc: AbilitySystemComponent) -> int:
 
 
 func reject_with(key: GameplayPredictionKey, target: GameplayPredictionReversalPort) -> int:
+	return reject_detailed_with(key, target).reversed_count
+
+
+func reject_detailed(key: GameplayPredictionKey, asc: AbilitySystemComponent) -> GameplayPredictionRejection:
+	return reject_detailed_with(key, GodotPredictionReversal.new(asc))
+
+
+func reject_detailed_with(
+	key: GameplayPredictionKey, target: GameplayPredictionReversalPort
+) -> GameplayPredictionRejection:
+	if _settling:
+		return GameplayPredictionRejection.new(0, 0, 1)
 	var owed: Array[GameplayPredictionOperation] = under(key)
+	# Retire the settled windows and detach their operations before callbacks.
+	# A recursive response must not reverse the same operation a second time.
+	_settling = true
+	_forget(owed, key)
 	var reversed_count: int = 0
+	var no_change: int = 0
+	var unresolved: int = 0
 	for operation: GameplayPredictionOperation in owed:
 		if operation.reverse_with(target):
 			reversed_count += 1
-	_forget(owed, key)
-	return reversed_count
+		elif operation.needs_no_compensation():
+			no_change += 1
+		else:
+			unresolved += 1
+	_settling = false
+	return GameplayPredictionRejection.new(reversed_count, no_change, unresolved)
 
 
 ## Drop what has been answered for, and close the window it was open under.
@@ -204,7 +229,12 @@ func _forget(
 ) -> void:
 	for operation: GameplayPredictionOperation in operations:
 		_written.erase(operation)
-	close_window(key)
+	if key != null:
+		for index: int in range(_window_stack.size() - 1, -1, -1):
+			var window: GameplayPredictionKey = _window_stack[index]
+			if window.same_as(key) or window.depends_on(key):
+				_window_stack.remove_at(index)
+				_entity_by_key.erase(_encode(window))
 
 
 ## Forget one entity's debt: its pending operations, its open windows, and
