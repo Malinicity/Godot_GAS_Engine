@@ -9,6 +9,7 @@ enum Mode { ALL, ANY }
 var mode: GameplayAbilityTaskGroup.Mode = Mode.ALL
 var winner: int = -1
 var _members: Array[GameplayAbilityTask] = []
+var _claimed: Array[GameplayAbilityTask] = []
 
 
 static func create(
@@ -21,7 +22,7 @@ static func create(
 	for member: GameplayAbilityTask in members:
 		if member == null or member.owner_ability != ability or unique.has(member):
 			return null
-		if member.state == GameplayAbilityTask.State.CREATED:
+		if member.state == GameplayAbilityTask.State.CREATED or member._has_group_owner():
 			return null
 		if member._scoped != ability.is_active:
 			return null
@@ -36,7 +37,17 @@ static func create(
 
 
 func _on_start() -> void:
+	# Revalidate at start: another prepared group may have started first.
 	for member: GameplayAbilityTask in _members:
+		if member.owner_ability != owner_ability or member._scoped != _scoped or member._activation != _activation or not member._claim_group(self):
+			for claimed: GameplayAbilityTask in _claimed:
+				claimed._release_group(self)
+			_claimed.clear()
+			_members.clear()
+			cancel(CancelReason.MANUAL)
+			return
+		_claimed.append(member)
+	for member: GameplayAbilityTask in _claimed:
 		if not member.is_finished():
 			member.finished.connect(_member_finished)
 	_evaluate()
@@ -75,10 +86,12 @@ func _evaluate() -> void:
 
 
 func _on_finish() -> void:
-	for member: GameplayAbilityTask in _members:
+	for member: GameplayAbilityTask in _claimed:
 		if member.finished.is_connected(_member_finished):
 			member.finished.disconnect(_member_finished)
-	for member: GameplayAbilityTask in _members:
+	for member: GameplayAbilityTask in _claimed:
 		if not member.is_finished():
 			member.cancel(cancel_reason if state == State.CANCELLED else CancelReason.MANUAL)
+		member._release_group(self)
+	_claimed.clear()
 	_members.clear()

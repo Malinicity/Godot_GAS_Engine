@@ -15,6 +15,12 @@ static func capture(owner: AbilitySystemComponent, name: StringName) -> Gameplay
 	var found: AttributeData = owner.attributes.find(name)
 	if found == null:
 		return null
+	return capture_storage(name, found)
+
+
+static func capture_storage(name: StringName, found: AttributeData) -> GameplayAttributeRollback:
+	if found == null:
+		return null
 	var receipt: GameplayAttributeRollback = GameplayAttributeRollback.new()
 	receipt.attribute_name = name
 	receipt.identity = found

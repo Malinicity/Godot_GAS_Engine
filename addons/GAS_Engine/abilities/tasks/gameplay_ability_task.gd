@@ -60,6 +60,24 @@ var state: GameplayAbilityTask.State = State.CREATED
 var cancel_reason: GameplayAbilityTask.CancelReason = CancelReason.NONE
 var _activation: int = 0
 var _scoped: bool = false
+var _group_owner: WeakRef = null
+
+
+## A running task may have only one group with cancellation authority.
+func _has_group_owner() -> bool:
+	return _group_owner != null and _group_owner.get_ref() != null
+
+
+func _claim_group(group: GameplayAbilityTask) -> bool:
+	if group == null or group == self or _has_group_owner():
+		return false
+	_group_owner = weakref(group)
+	return true
+
+
+func _release_group(group: GameplayAbilityTask) -> void:
+	if _group_owner != null and _group_owner.get_ref() == group:
+		_group_owner = null
 
 
 ## What this task is actually waiting for - a tag, an attribute, a handle -

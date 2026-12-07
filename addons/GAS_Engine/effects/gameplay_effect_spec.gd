@@ -19,6 +19,9 @@ class_name GameplayEffectSpec extends RefCounted
 ## asset and nothing may write to it at runtime.
 var effect_def: GameplayEffect = null
 
+## Explicitly scoped to a reversible ability debit; never copied to child specs.
+var cost_write_journal: GameplayAttributeWriteJournal = null
+
 ## The runtime context. Never shared between applications - it is mutable.
 var context: GameplayEffectContext = null
 

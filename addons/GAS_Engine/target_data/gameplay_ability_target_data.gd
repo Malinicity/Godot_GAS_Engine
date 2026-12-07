@@ -196,10 +196,11 @@ func copied(only: Node = null) -> Self:
 	for node: Node in _target_nodes:
 		if only != null and node != only:
 			continue
-		theirs._target_nodes.append(node)
+		if is_instance_valid(node):
+			theirs._target_nodes.append(node)
 	for hit: TargetHit in _hits:
 		if only == null or hit.collider == only:
-			theirs._hits.append(hit)
+			theirs._hits.append(hit.copied())
 	return theirs
 
 

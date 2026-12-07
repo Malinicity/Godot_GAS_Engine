@@ -47,3 +47,27 @@ var target_tags: Array[StringName] = []
 
 ## What the event was aimed at, when it came from something aimed.
 var target_data: GameplayAbilityTargetData = null
+
+
+## Snapshot at dispatch/activation, keeping explicitly opaque objects by
+## identity. An uncopyable custom context refuses the snapshot.
+func copied() -> GameplayEventData:
+	var result: GameplayEventData = GameplayEventData.new()
+	result.event_tag = event_tag
+	result.instigator = instigator if is_instance_valid(instigator) else null
+	result.target = target if is_instance_valid(target) else null
+	result.magnitude = magnitude
+	result.optional_object = optional_object if is_instance_valid(optional_object) else null
+	result.optional_object2 = optional_object2 if is_instance_valid(optional_object2) else null
+	result.instigator_tags = instigator_tags.duplicate()
+	result.target_tags = target_tags.duplicate()
+	if context != null:
+		result.context = context.copied_for_activation()
+		if result.context == null:
+			return null
+	if target_data != null:
+		if context != null and target_data == context.target_data:
+			result.target_data = result.context.target_data
+		else:
+			result.target_data = target_data.copied()
+	return result

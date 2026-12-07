@@ -14,6 +14,8 @@ class_name AbilityTaskRuntime extends RefCounted
 var ownership: GameplayAbilityInstancingPort = null
 
 var _tasks: Array[GameplayAbilityTask] = []
+var _cancelling_all: bool = false
+var _cancelling_abilities: Array[GameplayAbility] = []
 
 
 #region Registry
@@ -33,7 +35,7 @@ func register(task: GameplayAbilityTask) -> GameplayAbilityTask:
 		push_error("GAS_Engine: an ability task cannot run on an ASC that does not own its ability.")
 		return null
 
-	if task.owner_ability.is_ending_activation():
+	if _cancelling_all or _cancelling_abilities.has(task.owner_ability) or task.owner_ability.is_ending_activation():
 		return null
 	_tasks.append(task)
 	task.finished.connect(_on_task_finished)
@@ -81,11 +83,19 @@ func _dispatch(deliver: Callable, only_for: GameplayAbility = null) -> void:
 func cancel_for_ability(
 	ability: GameplayAbility, reason: GameplayAbilityTask.CancelReason
 ) -> void:
+	if ability == null or _cancelling_abilities.has(ability):
+		return
+	_cancelling_abilities.append(ability)
 	_dispatch(func(task: GameplayAbilityTask) -> void: task.cancel(reason), ability)
+	_cancelling_abilities.erase(ability)
 
 
 func cancel_all(reason: GameplayAbilityTask.CancelReason) -> void:
+	if _cancelling_all:
+		return
+	_cancelling_all = true
 	_dispatch(func(task: GameplayAbilityTask) -> void: task.cancel(reason))
+	_cancelling_all = false
 
 
 func advance_time(delta: float) -> void:

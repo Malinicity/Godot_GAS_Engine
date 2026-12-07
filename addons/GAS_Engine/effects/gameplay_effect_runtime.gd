@@ -248,7 +248,10 @@ func _commit(
 	var commits_base: bool = spec.period <= 0.0
 	if commits_base:
 		for staged: AttributeBaseMutation in evaluation.base_mutations:
-			attributes.commit_base_write(staged)
+			if spec.cost_write_journal != null:
+				spec.cost_write_journal.commit_write(attributes, staged)
+			else:
+				attributes.commit_base_write(staged)
 
 	var active: ActiveGameplayEffect = ActiveGameplayEffect.new(spec, order)
 	active.contributed_modifiers = evaluation.contributions

@@ -66,3 +66,47 @@ func test_all_propagates_cancellation_and_rejects_duplicate_members() -> void:
 	assert_eq(group.cancel_reason, GameplayAbilityTask.CancelReason.ABILITY_ABORTED)
 	assert_eq(second.cancel_reason, GameplayAbilityTask.CancelReason.ABILITY_ABORTED)
 	assert_eq(fixture.asc.ability_runtime.tasks.active_count(), 0)
+
+
+func test_overlapping_prepared_groups_cannot_cancel_each_others_members() -> void:
+	var first: AbilityTaskWaitDelay = _delay(1.0)
+	var second: AbilityTaskWaitDelay = _delay(2.0)
+	var third: AbilityTaskWaitDelay = _delay(3.0)
+	var winner: GameplayAbilityTaskGroup = GameplayAbilityTaskGroup.create(ability, [first, second])
+	var rejected: GameplayAbilityTaskGroup = GameplayAbilityTaskGroup.create(ability, [second, third])
+	fixture.asc.register_ability_task(winner)
+	assert_null(GameplayAbilityTaskGroup.create(ability, [second, third]))
+	fixture.asc.register_ability_task(rejected)
+	assert_true(rejected.is_finished())
+	assert_false(second.is_finished())
+	assert_false(third.is_finished())
+	fixture.asc.ability_runtime.advance_time(2.0)
+	assert_true(winner.succeeded_for_activation())
+	assert_false(third.is_finished())
+
+
+func test_nested_groups_have_one_cancellation_parent() -> void:
+	var first: AbilityTaskWaitDelay = _delay(1.0)
+	var second: AbilityTaskWaitDelay = _delay(2.0)
+	var inner: GameplayAbilityTaskGroup = GameplayAbilityTaskGroup.create(ability, [first, second])
+	fixture.asc.register_ability_task(inner)
+	var third: AbilityTaskWaitDelay = _delay(3.0)
+	var outer: GameplayAbilityTaskGroup = GameplayAbilityTaskGroup.create(ability, [inner, third])
+	fixture.asc.register_ability_task(outer)
+	outer.cancel(GameplayAbilityTask.CancelReason.ABILITY_ABORTED)
+	assert_eq(inner.cancel_reason, GameplayAbilityTask.CancelReason.ABILITY_ABORTED)
+	assert_eq(first.cancel_reason, GameplayAbilityTask.CancelReason.ABILITY_ABORTED)
+	assert_eq(second.cancel_reason, GameplayAbilityTask.CancelReason.ABILITY_ABORTED)
+	assert_eq(third.cancel_reason, GameplayAbilityTask.CancelReason.ABILITY_ABORTED)
+	assert_eq(fixture.asc.ability_runtime.tasks.active_count(), 0)
+
+
+func test_cancel_all_rejects_new_registration_from_finished_callback() -> void:
+	var first: AbilityTaskWaitDelay = _delay(1.0)
+	var attempted: AbilityTaskWaitDelay = AbilityTaskWaitDelay.create(ability, 3.0)
+	first.finished.connect(func(_task: GameplayAbilityTask, _ok: bool, _reason: GameplayAbilityTask.CancelReason) -> void:
+		assert_null(fixture.asc.register_ability_task(attempted))
+	)
+	fixture.asc.ability_runtime.tasks.cancel_all(GameplayAbilityTask.CancelReason.ASC_CLEANUP)
+	assert_eq(fixture.asc.ability_runtime.tasks.active_count(), 0)
+	assert_eq(attempted.state, GameplayAbilityTask.State.CREATED)

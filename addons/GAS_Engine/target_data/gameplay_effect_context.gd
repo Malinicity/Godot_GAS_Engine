@@ -182,3 +182,18 @@ func find_payload(payload_script: Script) -> Payload:
 func has_payload_script(payload_script: Script) -> bool:
 	return find_payload(payload_script) != null
 #endregion
+
+
+## Activation owns all of its aim, unlike an individual effect application.
+## Preserve opaque actors, but copy the mutable ability handle and payloads.
+func copied_for_activation() -> Context:
+	var result: Context = create_application_copy()
+	if result == null:
+		return null
+	result.target_data = target_data.copied() if target_data != null else null
+	if ability_handle != null:
+		var handle: AbilityHandle = AbilityHandle.new()
+		handle.owner_instance_id = ability_handle.owner_instance_id
+		handle.id = ability_handle.id
+		result.ability_handle = handle
+	return result

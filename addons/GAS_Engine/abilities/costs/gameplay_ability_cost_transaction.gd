@@ -13,7 +13,7 @@ var _owner: AbilitySystemComponent = null
 var _grant: GameplayAbilitySpec = null
 var _activation: int = 0
 var _was_active: bool = false
-var _before: Dictionary[StringName, GameplayAttributeRollback] = {}
+var _writes: GameplayAttributeWriteJournal = GameplayAttributeWriteJournal.new()
 var _undoing: bool = false
 var _finished: bool = false
 var _rolled_back: bool = false
@@ -35,16 +35,18 @@ func is_current(ability: GameplayAbility) -> bool:
 	)
 
 
-## Capture after cooldown observers and prepare hooks, before the first charge.
-## Include dependent attributes: execute hooks may change more than the cost's
-## own named attributes.
-func capture_attributes() -> void:
-	if not is_instance_valid(_owner):
-		return
-	for name: StringName in _owner.attributes.all_attribute_names():
-		var receipt: GameplayAttributeRollback = GameplayAttributeRollback.capture(_owner, name)
-		if receipt != null:
-			_before[name] = receipt
+## Journal the exact writes of this silent instant effect. Nothing outside
+## this spec is silently adopted as a cost, including custom cost callbacks.
+func apply_charge(effect: GameplayEffect, level: float) -> ActiveGameplayEffect:
+	if _finished or _undoing or not is_instance_valid(_owner) or _owner._disposed:
+		return null
+	var context: GameplayEffectContext = GameplayEffectContext.new(_owner.get_effect_target())
+	var spec: GameplayEffectSpec = GameplayEffectSpec.new(effect, context, level)
+	spec.source_asc = _owner
+	spec.cost_write_journal = _writes
+	var result: GameplayEffectApplicationResult = _owner.apply_effect_spec_result(spec)
+	spec.cost_write_journal = null
+	return result.active_effect if result.is_ok() and _writes.is_valid() else null
 
 
 func prepared(cost: GameplayAbilityPreparedCustomCost) -> void:
@@ -97,24 +99,7 @@ func undo() -> bool:
 
 
 func _restore_attributes() -> bool:
-	if _before.is_empty():
-		return true
-	if not is_instance_valid(_owner):
-		return false
-	var restored: bool = true
-	var changed: bool = false
-	for receipt: GameplayAttributeRollback in _before.values():
-		var mutation: AttributeMutationResult = receipt.restore_base(_owner)
-		if mutation == null or not mutation.is_ok():
-			restored = false
-			continue
-		changed = changed or mutation.base_changed
-	if changed:
-		_owner.effects.recompose_and_emit(null)
-	for receipt: GameplayAttributeRollback in _before.values():
-		if not receipt.restored(_owner):
-			restored = false
-	return restored
+	return _writes.compensate(_owner)
 
 
 ## The result does not retain the owner, grant, or rollback journal.
@@ -125,6 +110,6 @@ func finish() -> void:
 	prepared_custom_costs.clear()
 	committed_custom_costs.clear()
 	applied_cooldowns.clear()
-	_before.clear()
+	_writes.release()
 	_grant = null
 	_owner = null

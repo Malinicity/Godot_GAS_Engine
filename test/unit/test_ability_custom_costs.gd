@@ -205,3 +205,39 @@ func test_failed_custom_cost_restores_the_actual_clamped_charge() -> void:
 	assert_eq(result.status, AbilityCommitResult.Status.COST_APPLICATION_FAILED)
 	assert_eq(fixture.base_of(HEALTH), 5.0)
 	assert_eq(fixture.current_of(HEALTH), 5.0)
+
+
+func test_failed_cost_does_not_rewind_an_unrelated_listener_write() -> void:
+	var failing: RecordingCustomCost = _cost(&"unpaid")
+	failing.commits = false
+	var ability: ProbeAbility = _granted(func(probe: ProbeAbility) -> void:
+		probe.cost_effect = _reversible_charge(10.0)
+		probe.custom_costs = [failing] as Array[GameplayAbilityCustomCost]
+	)
+	var health_before: float = fixture.base_of(HEALTH)
+	var mana_before: float = fixture.base_of(&"mana")
+	asc.gameplay_effect_application_finished.connect(
+		func(result: GameplayEffectApplicationResult) -> void:
+			if result.is_ok() and result.spec != null and result.spec.effect_def.policy == GameplayEffect.DurationPolicy.INSTANT:
+				fixture.set_base(&"mana", mana_before - 1.0),
+		CONNECT_ONE_SHOT
+	)
+	assert_eq(_commit(ability).status, AbilityCommitResult.Status.COST_APPLICATION_FAILED)
+	assert_eq(fixture.base_of(HEALTH), health_before)
+	assert_eq(fixture.base_of(&"mana"), mana_before - 1.0)
+
+
+func test_failed_cost_reports_conflict_instead_of_overwriting_a_new_health_write() -> void:
+	var failing: RecordingCustomCost = _cost(&"unpaid")
+	failing.commits = false
+	var ability: ProbeAbility = _granted(func(probe: ProbeAbility) -> void:
+		probe.cost_effect = _reversible_charge(10.0)
+		probe.custom_costs = [failing] as Array[GameplayAbilityCustomCost]
+	)
+	asc.gameplay_effect_application_finished.connect(
+		func(_result: GameplayEffectApplicationResult) -> void:
+			fixture.set_base(HEALTH, 23.0),
+		CONNECT_ONE_SHOT
+	)
+	assert_eq(_commit(ability).status, AbilityCommitResult.Status.ROLLBACK_FAILED)
+	assert_eq(fixture.base_of(HEALTH), 23.0)

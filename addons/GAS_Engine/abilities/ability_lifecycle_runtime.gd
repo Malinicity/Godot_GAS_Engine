@@ -99,9 +99,6 @@ func try_activate_from_event(
 func try_activate_with(
 	handle: GameplayAbilityHandle, activation: GameplayAbilityActivationContext
 ) -> GameplayAbilityActivationResult:
-	var context: GameplayEffectContext = (
-		activation.effect_context if activation != null else null
-	)
 	var result: GameplayAbilityActivationResult = GameplayAbilityActivationResult.new()
 	result.handle = handle
 	var spec: GameplayAbilitySpec = registry.resolve(handle) as GameplayAbilitySpec if registry != null else null
@@ -110,12 +107,18 @@ func try_activate_with(
 		result.capture_receipt()
 		return result
 
+	var captured: GameplayAbilityActivationContext = activation.copied() if activation != null else null
+	if activation != null and captured == null:
+		result.status = GameplayAbilityActivationResult.Status.ACTIVATION_FAILED
+		spec.last_activation_result = result.receipt()
+		return result
+	var context: GameplayEffectContext = captured.effect_context if captured != null else null
 	var error: GameplayAbilityActivationVerdict.Code = gate.activation_error(spec)
-	if error == GameplayAbilityActivationVerdict.Code.NONE and activation != null:
+	if error == GameplayAbilityActivationVerdict.Code.NONE and captured != null:
 		# Only an activation carrying an event can answer the source gates, and
 		# only after the ordinary gates have had their say - a spec that is on
 		# cooldown is on cooldown whoever asked.
-		error = gate.source_gate_error(spec, activation.gameplay_event)
+		error = gate.source_gate_error(spec, captured.gameplay_event)
 	if error != GameplayAbilityActivationVerdict.Code.NONE:
 		result.status = _translate(error)
 		spec.last_activation_result = result.receipt()
@@ -151,7 +154,7 @@ func try_activate_with(
 		return result
 
 	result.instance = instance
-	instance._prepare_runtime_activation(context, activation)
+	instance._prepare_runtime_activation(context, captured)
 	var started: int = instance.activation_id
 	result.activation_id = started
 

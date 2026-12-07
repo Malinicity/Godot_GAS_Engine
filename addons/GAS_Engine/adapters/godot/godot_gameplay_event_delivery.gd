@@ -69,6 +69,7 @@ class DispatchSession extends GameplayEventDispatchPort:
 	var event: GameplayEventData = null
 	var specs: Array[GameplayAbilitySpec] = []
 	var _selected: Dictionary[GameplayAbilityHandle, GameplayAbilitySpec] = {}
+	var _reading: GameplayEventData = null
 
 	func is_available() -> bool:
 		return delivery != null and delivery.is_available()
@@ -78,11 +79,14 @@ class DispatchSession extends GameplayEventDispatchPort:
 
 	func capture_missing_tags() -> void:
 		delivery.capture_missing_tags(event)
+		_reading = event.copied()
 
 	func listeners() -> Array[GameplayAbilityHandle]:
 		var found: Array[GameplayAbilityHandle] = []
 		_selected.clear()
-		for spec: GameplayAbilitySpec in GodotGameplayEventDelivery.eligible_listeners(event.event_tag, specs):
+		if _reading == null:
+			return found
+		for spec: GameplayAbilitySpec in GodotGameplayEventDelivery.eligible_listeners(_reading.event_tag, specs):
 			if spec.handle == null:
 				continue
 			var handle: GameplayAbilityHandle = GameplayAbilityHandle.new()
@@ -97,10 +101,11 @@ class DispatchSession extends GameplayEventDispatchPort:
 
 	func accepts(handle: GameplayAbilityHandle) -> bool:
 		var spec: GameplayAbilitySpec = _selected.get(handle)
-		return spec != null and delivery.accepts(spec, event)
+		var candidate: GameplayEventData = _reading.copied() if _reading != null else null
+		return spec != null and candidate != null and delivery.accepts(spec, candidate)
 
 	func activate(handle: GameplayAbilityHandle) -> void:
-		delivery.activate(handle, event)
+		delivery.activate(handle, _reading)
 
 
 func open_dispatch(event: GameplayEventData, specs: Array[GameplayAbilitySpec]) -> GameplayEventDispatchPort:

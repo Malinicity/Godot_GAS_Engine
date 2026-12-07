@@ -174,3 +174,34 @@ func test_a_context_from_a_call_carries_no_event() -> void:
 	assert_eq(activation.effect_context, context, "the context it was given")
 	assert_null(activation.gameplay_event, "and nothing it was not")
 #endregion
+
+
+func test_activation_owns_the_event_and_each_target_hit() -> void:
+	var spec: GameplayAbilitySpec = _called()
+	var event: GameplayEventData = _blow(12.0)
+	event.context = GameplayEffectContext.new(fixture.owner)
+	event.context.target_data.append_location(Vector2(3.0, 5.0))
+	event.target_data = event.context.target_data
+	asc.ability_runtime.try_activate_from_event(spec.handle, event)
+	var captured: GameplayEventData = spec.per_actor_instance.get_activation_event()
+	event.magnitude = 99.0
+	event.context.target_data.get_all_hits()[0].position_2d = Vector2.ZERO
+	event.context.target_data.clear()
+	assert_eq(captured.magnitude, 12.0)
+	assert_eq(captured.context.target_data.get_all_hits()[0].position_2d, Vector2(3.0, 5.0))
+	assert_eq(captured.target_data.get_all_hits().size(), 1)
+
+
+func test_dispatch_observer_cannot_rewrite_a_later_activation_payload() -> void:
+	var spec: GameplayAbilitySpec = _listening()
+	asc.gameplay_event_received.connect(func(event: GameplayEventData) -> void:
+		event.magnitude = 999.0
+		event.event_tag = &"Event.SomethingElse",
+		CONNECT_ONE_SHOT
+	)
+	asc.send_gameplay_event(_blow(37.5))
+	var captured: GameplayEventData = spec.per_actor_instance.get_activation_event()
+	assert_not_null(captured)
+	if captured != null:
+		assert_eq(captured.magnitude, 37.5)
+		assert_eq(captured.event_tag, REACTS_TO)
