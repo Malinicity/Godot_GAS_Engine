@@ -142,8 +142,8 @@ static func _resolve_authored_magnitudes(
 	var spec: GameplayEffectSpec = request.spec
 	var context: GameplayMagnitudeContext = request.environment.magnitudes(spec)
 
-	for index: int in spec.effect_def.modifiers.size():
-		var modifier: GameplayEffectModifier = spec.effect_def.modifiers[index]
+	for index: int in spec.modifier_count():
+		var modifier: GameplayEffectModifier = spec.lifetime_definition().modifier_at(index)
 		if modifier == null or modifier.magnitude == null:
 			continue
 		if _is_direct_live_self_cycle(modifier):
@@ -298,7 +298,7 @@ static func stack_scaled_for(
 	operation: GameplayEffectModifier.Operation,
 	channel_folded: bool = false
 ) -> float:
-	if spec == null or spec.effect_def == null or not spec.effect_def.factor_in_stack_count:
+	if spec == null or spec.effect_def == null or not spec.lifetime_definition().scales_stacks():
 		return magnitude
 	return AttributeAggregateMath.stack_scaled(
 		magnitude, float(spec.stack_count), operation, channel_folded
@@ -308,7 +308,7 @@ static func stack_scaled_for(
 static func _stack_scaled_magnitude(
 	spec: GameplayEffectSpec, index: int, channel_folded: bool
 ) -> float:
-	var modifier: GameplayEffectModifier = spec.effect_def.modifiers[index]
+	var modifier: GameplayEffectModifier = spec.lifetime_definition().modifier_at(index)
 	return stack_scaled_for(spec, spec.get_magnitude(index), modifier.operation, channel_folded)
 
 
@@ -323,7 +323,8 @@ static func _channel_folded_profile(request: Request) -> bool:
 ## Every attribute a standard modifier writes to, without duplicates.
 static func _modifier_attribute_names(spec: GameplayEffectSpec) -> Array[StringName]:
 	var names: Array[StringName] = []
-	for modifier: GameplayEffectModifier in spec.effect_def.modifiers:
+	for index: int in spec.modifier_count():
+		var modifier: GameplayEffectModifier = spec.lifetime_definition().modifier_at(index)
 		var target: StringName = modifier.resolved_attribute_name() if modifier != null else &""
 		if not target.is_empty() and not names.has(target):
 			names.append(target)
@@ -372,8 +373,8 @@ static func _build_contributions(
 			result.contributions.clear()
 			return
 
-	for index: int in spec.effect_def.modifiers.size():
-		var modifier: GameplayEffectModifier = spec.effect_def.modifiers[index]
+	for index: int in spec.modifier_count():
+		var modifier: GameplayEffectModifier = spec.lifetime_definition().modifier_at(index)
 		if modifier == null or modifier.resolved_attribute_name().is_empty():
 			continue
 		if not _qualifies(request, modifier):
@@ -475,8 +476,8 @@ static func _compose_for_attribute(
 	var winning_index: int = -1
 	var winning_magnitude: float = 0.0
 
-	for index: int in spec.effect_def.modifiers.size():
-		var modifier: GameplayEffectModifier = spec.effect_def.modifiers[index]
+	for index: int in spec.modifier_count():
+		var modifier: GameplayEffectModifier = spec.lifetime_definition().modifier_at(index)
 		if modifier == null or modifier.resolved_attribute_name() != attribute_name:
 			continue
 

@@ -2,7 +2,7 @@
 
 Source: Continuity Anchor and Master Forensic Audit, 2026-12-07 (20 pages), superseding the earlier 37-finding status while retaining every ID and acceptance criterion. Parent: `15c12396d5c46f9144c65bd9f3766cab547853de`; last complete PASS `827eed8931e389833ea4c314535d4dd373286901`. The previous [forensic audit](runtime-forensic-audit-17490a24.md), [gap audit](runtime-gap-audit.md) and [hexagonal audit](hexagonal-architecture-audit.md) remain historical evidence.
 
-**Not certified.** Parent import PASS, GUT FAIL: 1786/1787 cases, 41521 passing assertions, 1 failed, 0 orphans/unhandled; 241 gate self-tests, 15 receipts, graph 415/1797/0 of 63. The intermediate static PASS was not full verification. This changeset implements the S0 source repair and adds regression coverage; no Godot, GUT, full gate or graph run is claimed for it. Identify this changeset by the SHA of the commit containing this file. Do not start S1 until full local PASS and a freshly measured 0/N lexical dependency graph. No test removal, gate weakening or Graph/UI work.
+**Not certified.** S0 exact-SHA `e4adcf70fb23d5b75cf15204862c559a90417329`: user supplied GAS_ENGINE_LOCAL_VERIFY_PASS; import and GUT evidence current (Override 2), 241 self-tests, 15 receipts, all static gates and git diff check PASS, graph 415 scripts/1799 edges/0 of 63. 373 nonblocking duplication findings (25987 behavioral pairs omitted). S0 is verified in its scope; S1 is unlocked. This changeset implements an S1 captured-math/lifecycle batch, pending exact-SHA full PASS and graph remeasurement. No Godot run, gate run or graph run claimed for the new SHA. No test removal, gate weakening or Graph/UI work.
 
 V = narrowly verified at recorded historical milestone; I = implemented, integral verification outstanding; A = open; B = blocked. C = static condition; D = documented dynamic failure; R = risk to reproduce; E = missing acceptance evidence. Mixed states retain outstanding criteria, not blanket closures.
 
@@ -18,22 +18,22 @@ V = narrowly verified at recorded historical milestone; I = implemented, integra
 
 | ID | Priority/evidence and actual state | Outstanding acceptance / evidence |
 |---|---|---|
-| FA-REG-01 | P0 D+C; I | S0 admission repair above; exact-SHA GUT/full PASS required. |
-| FA-REG-02 | P1 R; I | S0 external isolation and teardown; exact-SHA GUT/full PASS required. |
+| FA-REG-01 | P0 D+C; V e4adcf70 | S0 exact-SHA full PASS; preserve regression coverage. |
+| FA-REG-02 | P1 R; V e4adcf70 | S0 exact-SHA full PASS; preserve isolation and teardown. |
 | FA-ARCH-01 | V ff6d17a3 | Membership getter/snapshot/dedup; index/model residual. |
 | FA-ARCH-02 | A | Native coordinators, actual use cases and ownership, not LOC cosmetics. |
-| FA-ARCH-03 | A | Composition reset/advance/dispose/rebind, partial wiring, reentrant callbacks. |
+| FA-ARCH-03 | I/A | S1 frame epoch and recursive advance guards; remaining partial wiring/reset ingress/rebind acceptance. |
 | FA-ARCH-04 | A | Dynamic dependencies, editor closure, ports/cycles, residual HEX acceptance. |
 | FA-DEF-01 | V 7b4c1258, A deep | Costs/ref/query/trigger/Curve built-in freeze; custom and mutable effect children. |
-| FA-DEF-02 | V clock 827eed89, I lifetime 15c12396 | Modifiers, executions, live, cues, chain, stack version compatibility. |
-| FA-DEF-03 | A | Aliases, identity/version/cycles, custom copy, native identity vs authored value. |
+| FA-DEF-02 | V clock 827eed89; V baseline e4adcf70; I S1 | Captured builtin math/layout, timing magnitudes, execution membership, LIVE/query readers; cue/events/chain, custom internals and version compatibility remain. |
+| FA-DEF-03 | I/A | Captured spec/AoE reading and frozen built-in capture descriptors; custom and recursive Resource graphs/version acceptance open. |
 | FA-TXN-01 | P0 R; I | Cost journal and revisions; indirect writes, ABA, storage/clamp, custom costs. |
 | FA-TXN-02 | A; self-purge repair I | Typed purge rollback, failed restore, shared stage/commit/compensate/publish. |
 | FA-TXN-03 | V outcome/revision, A | Legacy delta/tag ABA, shared transaction, reconciliation and resync. |
 | FA-TXN-04 | I/A | Guards/one-shot virtual debit; callback visibility, terminal publication, shared transaction. |
-| FA-LIFE-01 | C/R A | Stack initial lifetime vs incoming spec; complete semantic compatibility/versioned join. |
-| FA-LIFE-02 | C/R A | Expiry membership recheck and every mutation result; no resurrection. |
-| FA-LIFE-03 | R A | Lazy lifetime capture/AoE, mutable stack identity, resource cycles. |
+| FA-LIFE-01 | C/R I/A | Contribution/tick mode and asset/grant compatibility guarded; full semantic version compatibility and latest-math/initial-lifecycle contract open. |
+| FA-LIFE-02 | C/R I/A | Expiry checks membership and spec identity after evaluation; base write results/shared transactional rollback remain. |
+| FA-LIFE-03 | R I/A | Eager capture for constructed specs, AoE sharing and captured stack type; resource cycle/custom handling remains. |
 | FA-LIFE-04 | R A | Ambient owned-charge matching, reentrant overrides, explicit admission ownership. |
 | FA-ACT-01 | A | Execution scope owns context/aim/cues/tasks; cancel/retrigger/old completion. |
 | FA-ACT-02 | I/A | S0 event admission repair, broader context/custom-copy/execution ownership pending. |
@@ -85,9 +85,9 @@ HEX-001 composition partial construction/ownership; HEX-002 closed at 3dca28b4 (
 
 | Stage | GAP | Status and next criterion |
 |---|---|---|
-| S0 | GAP-03/05/09 | Source repair I; full validation required. |
-| S1 | GAP-01/02 | A; residual composition/ownership/ports/cycles/facade. |
-| S1 | GAP-04 | A; deep immutable semantic authored readings and identity/version. |
+| S0 | GAP-03/05/09 | V e4adcf70; exact-SHA full PASS and 0/63. |
+| S1 | GAP-01/02 | I/A; composition frame guards; residual ownership/ports/cycles/facade. |
+| S1 | GAP-04 | I/A; captured built-in math/timing magnitudes/execution layout and AoE; clock/cue/events/chain, custom/component/recursive definitions/version acceptance remains. |
 | S2 | GAP-08 | A; shared transactional stages, conflict and postcommit publication. |
 | S3 | GAP-03/05 | A; execution-owned contexts/cues/tasks, structured cancel and results. |
 | S3 | GAP-09 | A; common typed ingress and deterministic receipts/epochs/backpressure. |
@@ -100,3 +100,11 @@ HEX-001 composition partial construction/ownership; HEX-002 closed at 3dca28b4 (
 | S8 | GAP-12 | B; Graph Core/Compiler/Editor/new UI prohibited until S7 and explicit user authorization. |
 
 S7 requires clean checkout strict import; full GUT, no unexpected diagnostics, leaks/orphans; independent models/fuzz with seeds; real 3-peer transport; reproducible performance and memory; standalone addon consumer, actual exports and launch, plugin disable/re-enable OP025, licence/dependency/docs/tree audit; every nonblocked finding accepted or evidentially justified. Historical receipts do not certify a new SHA. Keep GDScript, code-first, typed semantic interfaces, inward dependency direction, explicit ownership, no CI, no branch, no sealed-policy alteration. Continue in cohesive main commits with two pre-commit review perspectives.
+
+## S1 captured-math and entity lifecycle batch
+
+- Parent verified: `e4adcf70` as above. Detach exact built-in modifier, scalable/caller/attribute/custom magnitude wrappers, typed attribute reference and capture descriptors; retain captured math layout and timing magnitudes across AoE copies. Evaluator, LIVE registry, execution slots and modified-attribute query consume the captured layout. Native effect identity remains the original resource for query/wire compatibility. Custom calculation identity is preserved, including external signals.
+- Registered capture identity still keys each slot; a detached reading fixes its actor, policy and attribute. Alias mapping allows a built-in magnitude and a custom execution referring to the same authored capture to share the canonical slot.
+- Composition rejects recursive frame advancement and stops old-generation stages after reset/disposal. Stack candidate checks prevent switching contribution to tick mode or vice versa and preserve existing stack policy tests; expiry rechecks membership/spec identity. No universal transaction or semantic version compatibility claimed.
+- Eight new GUT cases in `test_effect_lifetime_definition.gd`: periodic edits, frozen runtime reading, incompatible stack write mode, captured query layout, capture descriptor, AoE sharing and composition reentry/reset epoch. Existing tests retained unchanged.
+- Static review scope: native caller migration, capture identity, ownership, custom extension compatibility, test inventory, LOC and sealed-policy write set. No dynamic result claimed. Custom callbacks and custom subclasses remain opaque; their internals are not sealed by this batch. Native clock policy reads, remaining cue/event/chain semantics, recursive Resource graph handling and full residual architecture/ports are still S1 obligations. Require exact-SHA full local PASS and new graph measurement before the next batch. S8 stays blocked.

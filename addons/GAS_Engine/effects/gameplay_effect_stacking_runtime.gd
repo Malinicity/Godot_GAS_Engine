@@ -24,7 +24,8 @@ var commands: GameplayEffectLifecyclePort = null
 ## no source never aggregates by source, since there is no identity to match.
 func find_candidate(spec: GameplayEffectSpec) -> ActiveGameplayEffect:
 	var effect: GameplayEffect = spec.effect_def
-	if effect.stacking_type == GameplayEffect.StackingType.NONE:
+	var definition: GameplayEffectLifetimeDefinition = spec.lifetime_definition()
+	if definition.stack_type() == GameplayEffect.StackingType.NONE:
 		return null
 	# The bucket rather than the whole list: everything in it already shares the
 	# definition and, where the rule says so, the source. The checks below stay
@@ -33,9 +34,9 @@ func find_candidate(spec: GameplayEffectSpec) -> ActiveGameplayEffect:
 	for active: ActiveGameplayEffect in membership.index.stack_candidates(spec):
 		if active.get_effect_def() != effect:
 			continue
-		if int(active.duration_policy()) != int(effect.policy) or not active.lifetime_definition().can_share_stack(spec.lifetime_definition()):
+		if int(active.duration_policy()) != int(effect.policy) or active.is_periodic() != (spec.period > 0.0) or not active.lifetime_definition().can_share_stack(definition):
 			continue
-		if effect.stacking_type == GameplayEffect.StackingType.AGGREGATE_BY_SOURCE:
+		if definition.stack_type() == GameplayEffect.StackingType.AGGREGATE_BY_SOURCE:
 			if spec.source_asc == null or active.spec.source_asc != spec.source_asc:
 				continue
 		return active
@@ -230,7 +231,11 @@ func expire(active: ActiveGameplayEffect) -> void:
 ## stack survived" means.
 func _settle_expiring(active: ActiveGameplayEffect, new_count: int) -> void:
 	var old_count: int = active.stack_count
-	var evaluation: GameplayEffectEvaluationResult = _evaluate_at(active.spec, active, new_count)
+	var original: GameplayEffectSpec = active.spec
+	var evaluation: GameplayEffectEvaluationResult = _evaluate_at(original, active, new_count)
+	if not membership.contains(active) or active.spec != original:
+		original.stack_count = old_count
+		return
 	if not evaluation.is_ok():
 		# The stack survives exactly as it was found - `_evaluate_at` put the
 		# count back - and its clock is restarted anyway.

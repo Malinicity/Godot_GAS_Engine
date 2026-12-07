@@ -30,7 +30,7 @@ static func run(
 
 static func run_with(spec: GameplayEffectSpec, reading: GameplayMagnitudeContext) -> GameplayExecutionOutput:
 	var merged: GameplayExecutionOutput = GameplayExecutionOutput.new()
-	for execution: GameplayExecutionCalculation in spec.effect_def.executions:
+	for execution: GameplayExecutionCalculation in spec.lifetime_definition().execution_slots():
 		if execution == null:
 			continue
 		# One context per calculation, dropped when it returns. Shared between

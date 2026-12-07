@@ -74,3 +74,126 @@ func test_immunity_preserves_original_filter_identity() -> void:
 	immunity.incoming_effect_query.effect_definition = Factory.instant([])
 	assert_null(Factory.apply(fixture.asc, incoming))
 	assert_eq(fixture.base_of(&"health"), 100.0)
+
+func test_periodic_ticks_keep_the_admitted_modifier_layout_and_values() -> void:
+	var effect: GameplayEffect = Factory.infinite_periodic([Factory.add(&"health", -3.0)], 1.0)
+	var active: ActiveGameplayEffect = Factory.apply(fixture.asc, effect)
+	assert_not_null(active)
+	if active == null:
+		return
+	var authored: GameplayScalableMagnitude = effect.modifiers[0].magnitude as GameplayScalableMagnitude
+	authored.value.value = -50.0
+	effect.modifiers.clear()
+	fixture.asc.scheduler.advance_time(1.0)
+	assert_eq(fixture.base_of(&"health"), 97.0)
+	assert_eq(active.spec.modifier_count(), 1)
+
+
+func test_captured_builtin_modifier_cannot_be_changed_through_a_runtime_read() -> void:
+	var effect: GameplayEffect = Factory.infinite([Factory.add(&"attack", 4.0)])
+	var spec: GameplayEffectSpec = GameplayEffectSpec.new(effect)
+	var captured: GameplayEffectModifier = spec.lifetime_definition().modifier_at(0)
+	var magnitude: GameplayScalableMagnitude = captured.magnitude as GameplayScalableMagnitude
+	captured.attribute_name = &"health"
+	magnitude.value.value = 999.0
+	assert_eq(captured.resolved_attribute_name(), &"attack")
+	assert_eq(spec.get_magnitude(0), 4.0)
+	var authored: GameplayScalableMagnitude = effect.modifiers[0].magnitude as GameplayScalableMagnitude
+	authored.value.value = 8.0
+	var next_spec: GameplayEffectSpec = GameplayEffectSpec.new(effect)
+	assert_eq(next_spec.get_magnitude(0), 8.0)
+
+
+func test_stack_join_cannot_change_from_contributions_to_ticks() -> void:
+	var effect: GameplayEffect = Factory.stacked(
+		Factory.infinite([Factory.add(&"attack", 3.0)]), GameplayEffect.StackingType.AGGREGATE_BY_TARGET
+	)
+	var first: ActiveGameplayEffect = Factory.apply(fixture.asc, effect)
+	effect.period = 1.0
+	var second: ActiveGameplayEffect = Factory.apply(fixture.asc, effect)
+	assert_not_null(first)
+	assert_not_null(second)
+	if first == null or second == null:
+		return
+	assert_not_same(first, second)
+	assert_false(first.is_periodic())
+	assert_true(second.is_periodic())
+	assert_eq(fixture.asc.get_active_effects().size(), 2)
+
+
+func test_modified_attribute_query_uses_captured_layout() -> void:
+	var effect: GameplayEffect = Factory.infinite([Factory.add(&"attack", 4.0)])
+	var active: ActiveGameplayEffect = Factory.apply(fixture.asc, effect)
+	assert_not_null(active)
+	effect.modifiers.clear()
+	var query: GameplayEffectQuery = GameplayEffectQuery.new()
+	query.modified_attribute = &"attack"
+	assert_true(query.matches(active, fixture.asc))
+
+
+func test_registered_capture_keeps_its_actor_and_attribute_when_authoring_changes() -> void:
+	var definition: GameplayAttributeCaptureDefinition = GameplayAttributeCaptureDefinition.new()
+	definition.attribute_name = &"health"
+	definition.actor = GameplayAttributeCaptureDefinition.Actor.SOURCE
+	var spec: GameplayEffectSpec = GameplayEffectSpec.new()
+	assert_true(spec.register_capture(definition))
+	assert_true(spec.capture_source_attributes(fixture.asc))
+	definition.attribute_name = &"attack"
+	definition.actor = GameplayAttributeCaptureDefinition.Actor.TARGET
+	definition.policy = GameplayAttributeCaptureDefinition.Policy.LIVE
+	fixture.set_base(&"health", 70.0)
+	var read: AttributeCaptureResult = spec.resolve_capture(definition, fixture.asc, null)
+	assert_true(read.is_ok())
+	assert_eq(read.value, 100.0)
+
+
+func test_aoe_copies_share_the_admitted_math_not_later_authoring() -> void:
+	var other: ASCFixture = Fixture.create("SecondTarget")
+	add_child_autofree(other.owner)
+	other.asc.set_process(false)
+	var effect: GameplayEffect = Factory.infinite([Factory.add(&"attack", 10.0)])
+	var spec: GameplayEffectSpec = GameplayEffectSpec.new(effect, GameplayEffectContext.new(fixture.owner))
+	fixture.set_base(&"attack", 10.0)
+	other.set_base(&"attack", 10.0)
+	var first: ActiveGameplayEffect = fixture.asc.apply_effect_spec_to_target(spec, fixture.asc)
+	var authored: GameplayScalableMagnitude = effect.modifiers[0].magnitude as GameplayScalableMagnitude
+	authored.value.value = 80.0
+	effect.modifiers.append(Factory.add(&"attack", 100.0))
+	var second: ActiveGameplayEffect = fixture.asc.apply_effect_spec_to_target(spec, other.asc)
+	assert_not_null(first)
+	assert_not_null(second)
+	if first == null or second == null:
+		return
+	assert_same(first.spec.lifetime_definition(), second.spec.lifetime_definition())
+	assert_eq(first.spec.modifier_count(), 1)
+	assert_eq(second.spec.modifier_count(), 1)
+	assert_eq(fixture.current_of(&"attack"), 20.0)
+	assert_eq(other.current_of(&"attack"), 20.0)
+
+
+func test_reentrant_frame_advance_does_not_tick_the_same_effect_twice() -> void:
+	var asc: AbilitySystemComponent = fixture.asc
+	var active: ActiveGameplayEffect = Factory.apply(asc, Factory.duration([], 5.0))
+	assert_not_null(active)
+	asc.gameplay_event_received.connect(func(_event: GameplayEventData) -> void:
+		asc._process(1.0)
+	)
+	asc.command_queue.enqueue_self_event(&"Event.NestedAdvance")
+	asc._process(1.0)
+	assert_eq(active.time_remaining, 4.0)
+
+
+func test_reset_during_command_prevents_old_frame_advancing_new_effects() -> void:
+	var asc: AbilitySystemComponent = fixture.asc
+	var created: Array[ActiveGameplayEffect] = []
+	asc.gameplay_event_received.connect(func(_event: GameplayEventData) -> void:
+		asc.cleanup()
+		created.append(Factory.apply(asc, Factory.duration([], 5.0)))
+	)
+	asc.command_queue.enqueue_self_event(&"Event.ResetEpoch")
+	asc._process(1.0)
+	assert_eq(created.size(), 1)
+	if created.size() == 1 and created[0] != null:
+		assert_eq(created[0].time_remaining, 5.0)
+		asc._process(1.0)
+		assert_eq(created[0].time_remaining, 4.0)

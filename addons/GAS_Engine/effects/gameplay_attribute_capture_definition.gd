@@ -9,6 +9,9 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayAttributeCaptureDefinition extends Resource
 
+const CaptureScript = preload("res://addons/GAS_Engine/effects/gameplay_attribute_capture_definition.gd")
+var _definition_frozen: bool = false
+
 ## Whose attribute this reads: the instigator of the effect, or whoever it is
 ## being applied to.
 enum Actor {
@@ -30,14 +33,29 @@ enum Policy {
 	LIVE,
 }
 
-@export var actor: GameplayAttributeCaptureDefinition.Actor = Actor.SOURCE
+@export var actor: GameplayAttributeCaptureDefinition.Actor = Actor.SOURCE:
+	set(next):
+		if not _definition_frozen:
+			actor = next
 ## Which attribute is captured, said so it cannot mean two of them.
-@export var attribute: GameplayAttributeRef = null
+@export var attribute: GameplayAttributeRef = null:
+	set(next):
+		if not _definition_frozen:
+			attribute = next
 
 ## The bare name, read only when `attribute` names nothing.
-@export var attribute_name: StringName = &""
-@export var value: GameplayAttributeCaptureDefinition.Value = Value.CURRENT
-@export var policy: GameplayAttributeCaptureDefinition.Policy = Policy.SNAPSHOT
+@export var attribute_name: StringName = &"":
+	set(next):
+		if not _definition_frozen:
+			attribute_name = next
+@export var value: GameplayAttributeCaptureDefinition.Value = Value.CURRENT:
+	set(next):
+		if not _definition_frozen:
+			value = next
+@export var policy: GameplayAttributeCaptureDefinition.Policy = Policy.SNAPSHOT:
+	set(next):
+		if not _definition_frozen:
+			policy = next
 
 
 ## The attribute this reads, whichever way it was authored.
@@ -49,3 +67,19 @@ func resolved_attribute_name() -> StringName:
 ## names its set reads that set's attribute and not the first one declaring it.
 func attribute_ref() -> GameplayAttributeRef:
 	return GameplayAttributeRef.resolved(attribute, attribute_name)
+
+## Native extension subclasses preserve their identity and behaviour.
+## Built-in readings detach scalar fields and their attribute reference.
+func detached_reading() -> GameplayAttributeCaptureDefinition:
+	if _definition_frozen or get_script() != CaptureScript:
+		return self
+	var reading: GameplayAttributeCaptureDefinition = CaptureScript.new()
+	reading.actor = actor
+	reading.attribute_name = attribute_name
+	reading.value = value
+	reading.policy = policy
+	if attribute != null:
+		reading.attribute = attribute.duplicate(false) as GameplayAttributeRef
+		reading.attribute.freeze_definition()
+	reading._definition_frozen = true
+	return reading

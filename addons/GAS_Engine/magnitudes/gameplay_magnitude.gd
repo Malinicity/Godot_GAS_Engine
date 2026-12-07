@@ -11,6 +11,8 @@
 @abstract
 class_name GameplayMagnitude extends Resource
 
+var _definition_frozen: bool = false
+
 
 ## Every attribute capture this magnitude needs resolved before resolve()
 ## runs. The default, empty, costs a subclass nothing that reads no capture.
@@ -42,3 +44,8 @@ func resolve(_context: GameplayMagnitudeContext) -> GameplayMagnitudeResult:
 		+ "Override it in the subclass that authors this magnitude kind."
 	)
 	return GameplayMagnitudeResult.failure(GameplayMagnitudeResult.Status.INVALID_DEFINITION)
+
+## Built-in detached magnitude wrappers honour this guard. Custom calculations
+## remain opaque extension identities, not implicitly frozen game objects.
+func freeze_definition() -> void:
+	_definition_frozen = true

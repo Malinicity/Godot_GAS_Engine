@@ -24,17 +24,37 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayCustomMagnitude extends GameplayMagnitude
 
-@export var calculation: GameplayMagnitudeCalculation = null
+@export var calculation: GameplayMagnitudeCalculation = null:
+	set(next):
+		if not _definition_frozen:
+			calculation = next
 
 ## Evaluated at the spec's own level, like every other scalable float here.
-@export var coefficient: GameplayScalableFloat = null
-@export var pre_add: GameplayScalableFloat = null
-@export var post_add: GameplayScalableFloat = null
+@export var coefficient: GameplayScalableFloat = null:
+	set(next):
+		if not _definition_frozen:
+			coefficient = next
+@export var pre_add: GameplayScalableFloat = null:
+	set(next):
+		if not _definition_frozen:
+			pre_add = next
+@export var post_add: GameplayScalableFloat = null:
+	set(next):
+		if not _definition_frozen:
+			post_add = next
 
 ## Applied after the multiplication and before `post_add`. Null leaves the
 ## number alone, which is what every custom magnitude authored before these
 ## dials existed does.
-@export var final_curve: Curve = null
+var _final_curve: Curve = null
+@export var final_curve: Curve:
+	get:
+		if _definition_frozen and _final_curve != null:
+			return _final_curve.duplicate(true) as Curve
+		return _final_curve
+	set(next):
+		if not _definition_frozen:
+			_final_curve = next
 
 
 func required_captures() -> Array[GameplayAttributeCaptureDefinition]:
@@ -74,7 +94,7 @@ func _shaped(raw: float, level: float) -> float:
 	var value: float = raw
 	value += pre_add.evaluate(level) if pre_add != null else 0.0
 	value *= coefficient.evaluate(level) if coefficient != null else 1.0
-	if final_curve != null:
-		value = final_curve.sample(value)
+	if _final_curve != null:
+		value = _final_curve.sample(value)
 	value += post_add.evaluate(level) if post_add != null else 0.0
 	return value

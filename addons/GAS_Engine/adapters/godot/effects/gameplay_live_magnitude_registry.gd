@@ -40,8 +40,8 @@ func create_bindings_for(active: ActiveGameplayEffect) -> void:
 	if spec == null or spec.effect_def == null:
 		return
 
-	for index: int in spec.effect_def.modifiers.size():
-		var modifier: GameplayEffectModifier = spec.effect_def.modifiers[index]
+	for index: int in spec.modifier_count():
+		var modifier: GameplayEffectModifier = spec.lifetime_definition().modifier_at(index)
 		if modifier == null or modifier.magnitude == null:
 			continue
 		_connect_external(active, index, modifier)

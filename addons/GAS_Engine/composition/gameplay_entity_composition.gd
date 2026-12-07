@@ -26,6 +26,8 @@ var _wired: bool = false
 var _disposed: bool = false
 var _resetting: bool = false
 var _retire_requested: bool = false
+var _advancing: bool = false
+var _epoch: int = 0
 
 
 func start(owner: AbilitySystemComponent) -> void:
@@ -119,15 +121,22 @@ func _wire(owner: AbilitySystemComponent) -> void:
 
 
 func advance_time(delta: float) -> void:
-	if not _wired or _disposed or _retire_requested:
+	if not _can_advance(_epoch) or _advancing:
 		return
+	_advancing = true
+	var epoch: int = _epoch
 	command_queue.advance_time(delta)
 	command_queue.flush_to(_command_target)
-	if _disposed:
-		return
-	scheduler.advance_time(delta)
-	if not _disposed:
+	if _can_advance(epoch):
+		scheduler.advance_time(delta)
+	if _can_advance(epoch):
 		ability_runtime.advance_time(delta)
+	_advancing = false
+
+
+## An earlier frame cannot continue into a newly reset entity generation.
+func _can_advance(epoch: int) -> bool:
+	return _wired and not _disposed and not _retire_requested and not _resetting and epoch == _epoch
 
 
 func is_disposed() -> bool:
@@ -140,6 +149,7 @@ func cleanup(owner: AbilitySystemComponent) -> void:
 	if _disposed or _resetting:
 		return
 	_resetting = true
+	_epoch += 1
 	_reset()
 	_resetting = false
 	if _retire_requested:
@@ -166,6 +176,7 @@ func dispose(owner: AbilitySystemComponent) -> void:
 		command_queue.close()
 		return
 	_disposed = true
+	_epoch += 1
 	_retire_requested = false
 	command_queue.close()
 	_reset()

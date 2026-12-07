@@ -28,20 +28,38 @@ enum Calculation {
 	MAGNITUDE_UP_TO_CHANNEL,
 }
 
-@export var capture: GameplayAttributeCaptureDefinition = null
+@export var capture: GameplayAttributeCaptureDefinition = null:
+	set(next):
+		if not _definition_frozen:
+			capture = next
 
 ## Which of the four readings is taken. Not a second capture field: SOURCE or
 ## TARGET and SNAPSHOT or LIVE are still the capture's to say.
-@export var calculation: GameplayAttributeBasedMagnitude.Calculation = Calculation.MAGNITUDE
+@export var calculation: GameplayAttributeBasedMagnitude.Calculation = Calculation.MAGNITUDE:
+	set(next):
+		if not _definition_frozen:
+			calculation = next
 
 ## For MAGNITUDE_UP_TO_CHANNEL, the last channel that counts. Ignored by every
 ## other calculation, and meaningless under the native aggregation profile,
 ## which is one pass with no channels in it.
-@export_range(0, 9, 1) var final_channel: int = 0
+@export_range(0, 9, 1) var final_channel: int = 0:
+	set(next):
+		if not _definition_frozen:
+			final_channel = next
 
-@export var coefficient: GameplayScalableFloat = null
-@export var pre_add: GameplayScalableFloat = null
-@export var post_add: GameplayScalableFloat = null
+@export var coefficient: GameplayScalableFloat = null:
+	set(next):
+		if not _definition_frozen:
+			coefficient = next
+@export var pre_add: GameplayScalableFloat = null:
+	set(next):
+		if not _definition_frozen:
+			pre_add = next
+@export var post_add: GameplayScalableFloat = null:
+	set(next):
+		if not _definition_frozen:
+			post_add = next
 
 ## Applied last, to the finished number.
 ##
@@ -49,7 +67,15 @@ enum Calculation {
 ## "and then bend it" - a diminishing return on the total, a threshold. A curve
 ## applied to the reading would be a different statement, and the capture is
 ## the place for that one.
-@export var attribute_curve: Curve = null
+var _attribute_curve: Curve = null
+@export var attribute_curve: Curve:
+	get:
+		if _definition_frozen and _attribute_curve != null:
+			return _attribute_curve.duplicate(true) as Curve
+		return _attribute_curve
+	set(next):
+		if not _definition_frozen:
+			_attribute_curve = next
 
 ## This magnitude counts for nothing unless both sides match.
 ##
@@ -57,8 +83,14 @@ enum Calculation {
 ## targets" is one modifier that is worth zero the rest of the time, and an
 ## effect that failed to apply instead would be an effect that does not land on
 ## anybody who is not on fire.
-@export var source_requirements: GameplayTagQuery = null
-@export var target_requirements: GameplayTagQuery = null
+@export var source_requirements: GameplayTagQuery = null:
+	set(next):
+		if not _definition_frozen:
+			source_requirements = next
+@export var target_requirements: GameplayTagQuery = null:
+	set(next):
+		if not _definition_frozen:
+			target_requirements = next
 
 ## The same capture, read the other way, built once and kept.
 ##
@@ -102,8 +134,8 @@ func resolve(context: GameplayMagnitudeContext) -> GameplayMagnitudeResult:
 	var pre: float = pre_add.evaluate(context.level) if pre_add != null else 0.0
 	var post: float = post_add.evaluate(context.level) if post_add != null else 0.0
 	var resolved: float = ((reading.value + pre) * coeff) + post
-	if attribute_curve != null:
-		resolved = attribute_curve.sample(resolved)
+	if _attribute_curve != null:
+		resolved = _attribute_curve.sample(resolved)
 
 	if not is_finite(resolved):
 		return GameplayMagnitudeResult.failure(GameplayMagnitudeResult.Status.NON_FINITE_VALUE)

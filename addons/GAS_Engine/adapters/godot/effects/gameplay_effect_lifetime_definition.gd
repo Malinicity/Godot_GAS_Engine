@@ -7,8 +7,20 @@ class_name GameplayEffectLifetimeDefinition extends RefCounted
 
 const TagQueryScript = preload("res://addons/GAS_Engine/gameplay_tag/gameplay_tag_query.gd")
 const EffectQueryScript = preload("res://addons/GAS_Engine/effects/gameplay_effect_query.gd")
+const ModifierScript = preload("res://addons/GAS_Engine/effects/gameplay_effect_modifier.gd")
+const ScalableScript = preload("res://addons/GAS_Engine/magnitudes/gameplay_scalable_magnitude.gd")
+const CallerScript = preload("res://addons/GAS_Engine/magnitudes/gameplay_set_by_caller_magnitude.gd")
+const AttributeScript = preload("res://addons/GAS_Engine/magnitudes/gameplay_attribute_based_magnitude.gd")
+const CustomScript = preload("res://addons/GAS_Engine/magnitudes/gameplay_custom_magnitude.gd")
+const ScalableFloatScript = preload("res://addons/GAS_Engine/magnitudes/gameplay_scalable_float.gd")
 
 var _components: Array[GameplayEffectComponent] = []
+var _modifiers: Array[GameplayEffectModifier] = []
+var _executions: Array[GameplayExecutionCalculation] = []
+var _capture_aliases: Dictionary[GameplayAttributeCaptureDefinition, GameplayAttributeCaptureDefinition] = {}
+var _duration_magnitude: GameplayMagnitude = null
+var _period_magnitude: GameplayMagnitude = null
+var _scale_stacks: bool
 var _asset_tags: Array[StringName] = []
 var _granted_tags: Array[StringName] = []
 var _ongoing: GameplayTagQuery = null
@@ -29,6 +41,12 @@ var _expiration: GameplayEffect.StackExpirationPolicy
 
 func _init(effect: GameplayEffect) -> void:
 	_components = effect.components.duplicate()
+	_executions = effect.executions.duplicate()
+	for modifier: GameplayEffectModifier in effect.modifiers:
+		_modifiers.append(_copy_modifier(modifier))
+	_duration_magnitude = _copy_magnitude(effect.duration_magnitude)
+	_period_magnitude = _copy_magnitude(effect.period_magnitude)
+	_scale_stacks = effect.factor_in_stack_count
 	_asset_tags = effect.get_asset_tags()
 	_granted_tags = effect.get_granted_tags()
 	_ongoing = _copy_tag_query(effect.get_ongoing_query())
@@ -80,6 +98,115 @@ static func _copy_cues(bindings: Array[GameplayCueBinding]) -> Array[GameplayCue
 	return result
 
 
+## Keep the original key for a capture also referenced by custom executions.
+func capture_for(authored: GameplayAttributeCaptureDefinition) -> GameplayAttributeCaptureDefinition:
+	if authored == null:
+		return null
+	return _capture_aliases.get(authored, authored)
+
+
+func _copy_capture(authored: GameplayAttributeCaptureDefinition) -> GameplayAttributeCaptureDefinition:
+	if authored == null:
+		return null
+	if not _capture_aliases.has(authored):
+		_capture_aliases[authored] = authored.detached_reading()
+	return _capture_aliases[authored]
+
+
+static func _copy_scalable(value: GameplayScalableFloat) -> GameplayScalableFloat:
+	if value == null or value.get_script() != ScalableFloatScript:
+		return value
+	var reading: GameplayScalableFloat = value.duplicate(false) as GameplayScalableFloat
+	reading.freeze_definition()
+	return reading
+
+
+func _copy_modifier(authored: GameplayEffectModifier) -> GameplayEffectModifier:
+	if authored == null or authored.get_script() != ModifierScript:
+		return authored
+	var reading: GameplayEffectModifier = authored.duplicate(false) as GameplayEffectModifier
+	if authored.attribute != null:
+		reading.attribute = authored.attribute.duplicate(false) as GameplayAttributeRef
+		reading.attribute.freeze_definition()
+	reading.source_requirements = _copy_tag_query(authored.source_requirements)
+	reading.target_requirements = _copy_tag_query(authored.target_requirements)
+	reading.magnitude = _copy_magnitude(authored.magnitude)
+	reading.freeze_definition()
+	return reading
+
+
+## Exact built-in wrappers detach their authored values. Custom calculation
+## identities (including external signal dependencies) are intentionally retained.
+func _copy_magnitude(authored: GameplayMagnitude) -> GameplayMagnitude:
+	if authored == null:
+		return null
+	var kind: Script = authored.get_script() as Script
+	if kind == ScalableScript:
+		var scalable: GameplayScalableMagnitude = authored.duplicate(false) as GameplayScalableMagnitude
+		scalable.value = _copy_scalable(scalable.value)
+		scalable.freeze_definition()
+		return scalable
+	if kind == CallerScript:
+		var caller: GameplaySetByCallerMagnitude = authored.duplicate(false) as GameplaySetByCallerMagnitude
+		caller.freeze_definition()
+		return caller
+	if kind == AttributeScript:
+		return _copy_attribute_magnitude(authored as GameplayAttributeBasedMagnitude)
+	if kind == CustomScript:
+		return _copy_custom_magnitude(authored as GameplayCustomMagnitude)
+	return authored
+
+
+func _copy_attribute_magnitude(authored: GameplayAttributeBasedMagnitude) -> GameplayAttributeBasedMagnitude:
+	var reading: GameplayAttributeBasedMagnitude = authored.duplicate(false) as GameplayAttributeBasedMagnitude
+	reading.capture = _copy_capture(authored.capture)
+	reading.coefficient = _copy_scalable(authored.coefficient)
+	reading.pre_add = _copy_scalable(authored.pre_add)
+	reading.post_add = _copy_scalable(authored.post_add)
+	if authored.attribute_curve != null:
+		reading.attribute_curve = authored.attribute_curve.duplicate(true) as Curve
+	reading.source_requirements = _copy_tag_query(authored.source_requirements)
+	reading.target_requirements = _copy_tag_query(authored.target_requirements)
+	reading.freeze_definition()
+	return reading
+
+
+static func _copy_custom_magnitude(authored: GameplayCustomMagnitude) -> GameplayCustomMagnitude:
+	var reading: GameplayCustomMagnitude = authored.duplicate(false) as GameplayCustomMagnitude
+	reading.calculation = authored.calculation
+	reading.coefficient = _copy_scalable(authored.coefficient)
+	reading.pre_add = _copy_scalable(authored.pre_add)
+	reading.post_add = _copy_scalable(authored.post_add)
+	if authored.final_curve != null:
+		reading.final_curve = authored.final_curve.duplicate(true) as Curve
+	reading.freeze_definition()
+	return reading
+
+
+func modifier_count() -> int:
+	return _modifiers.size()
+
+
+func modifier_at(index: int) -> GameplayEffectModifier:
+	return _modifiers[index]
+
+
+func execution_slots() -> Array[GameplayExecutionCalculation]:
+	return _executions.duplicate()
+
+
+func duration_magnitude() -> GameplayMagnitude:
+	return _duration_magnitude
+
+
+func period_magnitude() -> GameplayMagnitude:
+	return _period_magnitude
+
+
+func scales_stacks() -> bool:
+	return _scale_stacks
+
+
 func component_slots() -> Array[GameplayEffectComponent]:
 	return _components.duplicate()
 
@@ -95,7 +222,11 @@ func granted_tags() -> Array[StringName]:
 ## Do not merge a different component layout or grant receipt into an old
 ## stack: the state slots and attached tag counts belong to the old layout.
 func can_share_stack(other: GameplayEffectLifetimeDefinition) -> bool:
-	return other != null and _components == other._components and _granted_tags == other._granted_tags
+	return (
+		other != null and _components == other._components
+		and _granted_tags == other._granted_tags and _asset_tags == other._asset_tags
+		and _stack_type == other._stack_type
+	)
 
 
 func ongoing_query() -> GameplayTagQuery:

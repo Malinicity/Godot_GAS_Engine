@@ -4,7 +4,7 @@
 ## Fixes an upstream defect: runtime magnitudes were keyed by attribute name,
 ## so `Attack ADD +10` and `Attack MULTIPLY 2` shared one slot and the second
 ## overwrote the first - the key is now the modifier's index inside
-## `effect_def.modifiers`, stable for the spec's life. `create_application_copy()`
+## the captured modifier layout, stable for the spec's life. `create_application_copy()`
 ## gives each AoE target its own spec, sharing only the immutable definition -
 ## see that method for what a copy shares and what it does not.
 ##
@@ -15,9 +15,12 @@
 @icon("res://addons/GAS_Engine/icons/gas_engine_asc.svg")
 class_name GameplayEffectSpec extends RefCounted
 
-## The immutable definition. Shared between copies on purpose: it is a designer
-## asset and nothing may write to it at runtime.
-var effect_def: GameplayEffect = null
+## Stable authored identity for queries, wire names and compatibility.
+## Runtime math uses the captured definition, not subsequent edits.
+var effect_def: GameplayEffect = null:
+	set(next):
+		if _lifetime_definition == null:
+			effect_def = next
 
 ## Explicitly scoped to a reversible ability debit; never copied to child specs.
 var cost_write_journal: GameplayAttributeWriteJournal = null
@@ -132,12 +135,13 @@ func _init(
 	duration = in_effect.duration
 	period = in_effect.period
 	remaining_turns = in_effect.duration_turns
+	_lifetime_definition = GameplayEffectLifetimeDefinition.new(in_effect)
 #endregion
 
 
 #region Runtime magnitudes
 func modifier_count() -> int:
-	return effect_def.modifiers.size() if effect_def != null else 0
+	return lifetime_definition().modifier_count() if effect_def != null else 0
 
 
 func _is_valid_index(modifier_index: int) -> bool:
@@ -169,7 +173,7 @@ func get_magnitude(modifier_index: int) -> float:
 	if _evaluation_active and _evaluation_magnitude_cache.has(modifier_index):
 		return _evaluation_magnitude_cache[modifier_index]
 
-	var modifier: GameplayEffectModifier = effect_def.modifiers[modifier_index]
+	var modifier: GameplayEffectModifier = lifetime_definition().modifier_at(modifier_index)
 	if modifier != null:
 		var scalable: GameplayScalableMagnitude = modifier.magnitude as GameplayScalableMagnitude
 		if scalable != null:
@@ -314,6 +318,7 @@ func create_application_copy() -> GameplayEffectSpec:
 
 	var copy: GameplayEffectSpec = GameplayEffectSpec.new()
 	copy.effect_def = effect_def
+	copy._lifetime_definition = lifetime_definition()
 	copy.level = level
 	copy.application_time = application_time
 	copy.duration = duration
@@ -398,7 +403,7 @@ func get_granted_tags() -> Array[StringName]:
 
 #region Component states
 ## Prepared component state for the application currently in flight, indexed
-## the same as effect_def.components. Temporary: GameplayEffectRuntime clears
+## the same as captured component slots. Temporary: GameplayEffectRuntime clears
 ## it once the application commits (states moved to the ActiveGameplayEffect)
 ## or is refused (each component already told to discard_prepared()).
 var _prepared_component_states: Array[GameplayEffectComponentState] = []
@@ -417,7 +422,8 @@ func prepared_component_states() -> Array[GameplayEffectComponentState]:
 ## calculation on an effect can register its own captures without needing to
 ## know what the others already asked for.
 func register_capture(definition: GameplayAttributeCaptureDefinition) -> bool:
-	return _capture_ledger.register(definition)
+	var reading: GameplayEffectLifetimeDefinition = lifetime_definition()
+	return _capture_ledger.register(reading.capture_for(definition) if reading != null else definition)
 
 
 ## Register every capture this spec's execution calculations AND modifier
@@ -446,12 +452,13 @@ func prepare_captures_from(reader: GameplayEvaluationReadPort) -> bool:
 		source_tags_snapshot = captured_tags
 		_source_tags_captured = true
 	if effect_def != null:
-		for execution: GameplayExecutionCalculation in effect_def.executions:
+		for execution: GameplayExecutionCalculation in lifetime_definition().execution_slots():
 			if execution == null:
 				continue
 			for definition: GameplayAttributeCaptureDefinition in execution.required_captures():
 				register_capture(definition)
-		for modifier: GameplayEffectModifier in effect_def.modifiers:
+		for index: int in modifier_count():
+			var modifier: GameplayEffectModifier = lifetime_definition().modifier_at(index)
 			if modifier == null or modifier.magnitude == null:
 				continue
 			for definition: GameplayAttributeCaptureDefinition in modifier.magnitude.required_captures():
@@ -505,10 +512,13 @@ func resolve_capture_from(
 	definition: GameplayAttributeCaptureDefinition,
 	source: GameplayEvaluationReadPort, target: GameplayEvaluationReadPort
 ) -> AttributeCaptureResult:
+	var captured: GameplayEffectLifetimeDefinition = lifetime_definition()
+	var key: GameplayAttributeCaptureDefinition = captured.capture_for(definition) if captured != null else definition
+	var reading: GameplayAttributeCaptureDefinition = _capture_ledger.reading_for(key)
 	var reader: GameplayEvaluationReadPort = source
-	if definition != null and definition.actor == GameplayAttributeCaptureDefinition.Actor.TARGET:
+	if reading != null and reading.actor == GameplayAttributeCaptureDefinition.Actor.TARGET:
 		reader = target
-	return _capture_ledger.resolve(definition, reader)
+	return _capture_ledger.resolve(key, reader)
 #endregion
 
 
@@ -536,8 +546,8 @@ func _resolve_timing_from(reader: GameplayEvaluationReadPort) -> void:
 	var context: GameplayMagnitudeContext = GameplayMagnitudeContext.of(self, source_asc, null)
 	context.source_reader = reader
 
-	duration = _resolved_or(effect_def.duration_magnitude, context, duration)
-	period = _resolved_or(effect_def.period_magnitude, context, period)
+	duration = _resolved_or(lifetime_definition().duration_magnitude(), context, duration)
+	period = _resolved_or(lifetime_definition().period_magnitude(), context, period)
 
 
 static func _resolved_or(
@@ -574,7 +584,7 @@ func stack_identity() -> String:
 	if effect_def == null:
 		return ""
 	return GameplayEffectIndexedRow.stack_key(
-		effect_def.get_instance_id(), int(effect_def.stacking_type),
-		effect_def.stacking_type == GameplayEffect.StackingType.AGGREGATE_BY_SOURCE,
+		effect_def.get_instance_id(), int(lifetime_definition().stack_type()),
+		lifetime_definition().stack_type() == GameplayEffect.StackingType.AGGREGATE_BY_SOURCE,
 		source_identity()
 	)

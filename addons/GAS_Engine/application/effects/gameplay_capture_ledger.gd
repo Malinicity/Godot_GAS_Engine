@@ -7,12 +7,16 @@ var _entries: Dictionary[GameplayAttributeCaptureDefinition, GameplayCapturedAtt
 
 
 func register(definition: GameplayAttributeCaptureDefinition) -> bool:
-	if definition == null or definition.resolved_attribute_name() == &"":
+	if definition == null:
 		return false
-	if not _entries.has(definition):
-		var captured: GameplayCapturedAttribute = GameplayCapturedAttribute.new()
-		captured.definition = definition
-		_entries[definition] = captured
+	if _entries.has(definition):
+		return true
+	var reading: GameplayAttributeCaptureDefinition = definition.detached_reading()
+	if reading.resolved_attribute_name() == &"":
+		return false
+	var captured: GameplayCapturedAttribute = GameplayCapturedAttribute.new()
+	captured.definition = reading
+	_entries[definition] = captured
 	return true
 
 
@@ -21,7 +25,7 @@ func copied() -> GameplayCaptureLedger:
 	for definition: GameplayAttributeCaptureDefinition in _entries:
 		var original: GameplayCapturedAttribute = _entries[definition]
 		var captured: GameplayCapturedAttribute = GameplayCapturedAttribute.new()
-		captured.definition = definition
+		captured.definition = original.definition
 		captured.has_snapshot = original.has_snapshot
 		captured.snapshot_value = original.snapshot_value
 		copy._entries[definition] = captured
@@ -33,12 +37,13 @@ func snapshot(
 ) -> bool:
 	var ok: bool = true
 	for definition: GameplayAttributeCaptureDefinition in _entries:
-		if definition.actor != actor or definition.policy != GameplayAttributeCaptureDefinition.Policy.SNAPSHOT:
-			continue
 		var captured: GameplayCapturedAttribute = _entries[definition]
+		var reading: GameplayAttributeCaptureDefinition = captured.definition
+		if reading.actor != actor or reading.policy != GameplayAttributeCaptureDefinition.Policy.SNAPSHOT:
+			continue
 		if captured.has_snapshot:
 			continue
-		var result: AttributeCaptureResult = _read(definition, reader)
+		var result: AttributeCaptureResult = _read(reading, reader)
 		if not result.is_ok():
 			ok = false
 			continue
@@ -52,13 +57,21 @@ func resolve(
 ) -> AttributeCaptureResult:
 	if definition == null:
 		return _read(definition, reader)
-	if definition.policy == GameplayAttributeCaptureDefinition.Policy.SNAPSHOT:
-		var captured: GameplayCapturedAttribute = _entries.get(definition)
-		if captured != null and captured.has_snapshot:
-			var result: AttributeCaptureResult = AttributeCaptureResult.new()
-			result.value = captured.snapshot_value
-			return result
-	return _read(definition, reader)
+	var reading: GameplayAttributeCaptureDefinition = reading_for(definition)
+	var captured: GameplayCapturedAttribute = _entries.get(definition)
+	if reading.policy == GameplayAttributeCaptureDefinition.Policy.SNAPSHOT and captured != null and captured.has_snapshot:
+		var result: AttributeCaptureResult = AttributeCaptureResult.new()
+		result.value = captured.snapshot_value
+		return result
+	return _read(reading, reader)
+
+
+## Identity still keys each slot; its captured semantics choose the actor and read.
+func reading_for(definition: GameplayAttributeCaptureDefinition) -> GameplayAttributeCaptureDefinition:
+	if definition == null:
+		return null
+	var captured: GameplayCapturedAttribute = _entries.get(definition)
+	return captured.definition if captured != null else definition
 
 
 static func _read(
