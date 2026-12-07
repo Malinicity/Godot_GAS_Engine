@@ -123,3 +123,23 @@ static func _modifies_attribute(definition: GameplayEffectLifetimeDefinition, at
 		if execution != null and execution.declared_output_attributes().has(attribute_name):
 			return true
 	return false
+
+
+## Effect and source references remain identity filters. Only built-in query
+## data has a value comparison; arbitrary custom predicates are opaque.
+static func same_definition(left: GameplayEffectQuery, right: GameplayEffectQuery) -> bool:
+	if left == right:
+		return true
+	if left == null or right == null:
+		return false
+	var script: Script = left.get_script() as Script
+	if script == null or script.get_global_name() != &"GameplayEffectQuery" or right.get_script() != script:
+		return false
+	return (
+		left.effect_definition == right.effect_definition and left.source == right.source
+		and left.modified_attribute == right.modified_attribute and left.inhibition == right.inhibition
+		and GameplayTagQuery.same_definition(left.asset_tags, right.asset_tags)
+		and GameplayTagQuery.same_definition(left.granted_tags, right.granted_tags)
+		and GameplayTagQuery.same_definition(left.source_tags, right.source_tags)
+		and GameplayTagQuery.same_definition(left.target_tags, right.target_tags)
+	)

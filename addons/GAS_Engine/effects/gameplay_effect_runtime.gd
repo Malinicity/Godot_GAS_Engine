@@ -157,6 +157,9 @@ func apply(spec: GameplayEffectSpec) -> GameplayEffectApplicationResult:
 	if not components.prepare_all(request, prepared_states):
 		return _refuse(GameplayEffectApplicationResult.Status.COMPONENT_REJECTED, spec)
 	spec.set_prepared_component_states(prepared_states)
+	if not operations.is_available():
+		components.discard_for(spec)
+		return _refuse(GameplayEffectApplicationResult.Status.INVALID_SPEC, spec)
 
 	# Runs before evaluation so the new math sees the state it will land in,
 	# reversible until the incoming effect's own outcome is known.
@@ -193,6 +196,10 @@ func apply(spec: GameplayEffectSpec) -> GameplayEffectApplicationResult:
 			spec, evaluation.status, evaluation.error_attribute_name
 		)
 
+	if not operations.is_available():
+		purge.rollback()
+		components.discard_for(spec)
+		return _refuse(GameplayEffectApplicationResult.Status.INVALID_SPEC, spec)
 	purge.commit(operations)
 	_next_application_order += 1
 	var active: ActiveGameplayEffect = _commit(spec, evaluation, order)

@@ -136,13 +136,19 @@ static func set_duration(
 static func _restacked(
 	runtime: GameplayEffectRuntime, active: ActiveGameplayEffect, count: int
 ) -> GameplayEffectMutationResult:
-	var previous_count: int = active.spec.stack_count
-	active.spec.stack_count = count
+	var original: GameplayEffectSpec = active.spec
+	var previous_count: int = active.stack_count
+	original.stack_count = count
 	var evaluation: GameplayEffectEvaluationResult = runtime.evaluate_spec(
-		active.spec, active.application_order, active.handle
+		original, active.application_order, active.handle
 	)
+	if not runtime.contains_active(active) or active.spec != original or active.stack_count != previous_count:
+		original.stack_count = active.stack_count if active.spec == original else previous_count
+		return GameplayEffectMutationResult.refused(
+			GameplayEffectMutationResult.Status.INVALID_OPERATION
+		)
 	if not evaluation.is_ok():
-		active.spec.stack_count = previous_count
+		original.stack_count = previous_count
 		return GameplayEffectMutationResult.refused(
 			GameplayEffectMutationResult.Status.EVALUATION_FAILED
 		)

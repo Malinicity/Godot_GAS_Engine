@@ -241,3 +241,65 @@ func test_removal_chain_keeps_the_admitted_child_identity() -> void:
 	component.on_any_removal.clear()
 	fixture.asc.remove_active_effect(active)
 	assert_eq(fixture.base_of(&"health"), 93.0)
+
+
+func test_chance_and_target_requirements_are_captured_before_application() -> void:
+	var effect: GameplayEffect = Factory.infinite([])
+	var chance: GameplayEffectChanceToApplyComponent = GameplayEffectChanceToApplyComponent.new()
+	var requirements: GameplayEffectTargetTagRequirementsComponent = GameplayEffectTargetTagRequirementsComponent.new()
+	var query: GameplayTagQuery = GameplayTagQuery.new()
+	query.root = GameplayTagQueryExpression.new()
+	query.root.tags = [REQUIRED]
+	requirements.application_query = query
+	effect.components = [chance, requirements]
+	var spec: GameplayEffectSpec = GameplayEffectSpec.new(effect)
+	chance.chance = 0.0
+	query.root = null
+	assert_null(fixture.asc.apply_effect_spec(spec), "original requirement still denies")
+	fixture.asc.add_tag(REQUIRED)
+	assert_not_null(fixture.asc.apply_effect_spec(spec), "original chance still allows")
+	assert_null(Factory.apply(fixture.asc, effect), "new spec observes authored chance")
+
+
+func test_component_slot_read_cannot_change_captured_chance() -> void:
+	var effect: GameplayEffect = Factory.infinite([])
+	var chance: GameplayEffectChanceToApplyComponent = GameplayEffectChanceToApplyComponent.new()
+	effect.components = [chance]
+	var spec: GameplayEffectSpec = GameplayEffectSpec.new(effect)
+	var exposed: GameplayEffectChanceToApplyComponent = spec.lifetime_definition().component_slots()[0] as GameplayEffectChanceToApplyComponent
+	exposed.chance = 0.0
+	assert_not_null(fixture.asc.apply_effect_spec(spec))
+	assert_eq(chance.chance, 1.0)
+
+
+func test_stack_with_a_changed_ongoing_predicate_has_independent_receipts() -> void:
+	var effect: GameplayEffect = Factory.stacked(
+		Factory.with_ongoing_requirement(Factory.infinite([]), [REQUIRED]),
+		GameplayEffect.StackingType.AGGREGATE_BY_TARGET
+	)
+	fixture.asc.add_tag(REQUIRED)
+	var first: ActiveGameplayEffect = Factory.apply(fixture.asc, effect)
+	var same: ActiveGameplayEffect = Factory.apply(fixture.asc, effect)
+	assert_same(first, same)
+	effect.get_ongoing_query().root = null
+	var second: ActiveGameplayEffect = Factory.apply(fixture.asc, effect)
+	assert_not_null(second)
+	assert_not_same(first, second)
+	fixture.asc.remove_tag(REQUIRED)
+	assert_true(first.inhibited)
+	assert_false(second.inhibited)
+
+
+func test_cyclic_query_snapshot_fails_closed_without_retaining_a_cycle() -> void:
+	var query: GameplayTagQuery = GameplayTagQuery.new()
+	var root: GameplayTagQueryExpression = GameplayTagQueryExpression.new()
+	root.operator = GameplayTagQueryExpression.Operator.NONE
+	root.expressions.append(root)
+	query.root = root
+	var captured: GameplayTagQuery = query.detached_definition()
+	root.expressions.clear()
+	assert_false(captured.is_empty())
+	assert_false(captured.matches_tags([]))
+	assert_eq(captured.validate().status, GameplayTagQueryValidationResult.Status.CYCLIC_EXPRESSION)
+	assert_true(captured.root.expressions.is_empty())
+	assert_true(query.matches_tags([]))

@@ -16,6 +16,7 @@ const AdditionalScript = preload("res://addons/GAS_Engine/effects/components/gam
 const ConditionalScript = preload("res://addons/GAS_Engine/effects/gameplay_effect_conditional_effect.gd")
 
 var _components: Array[GameplayEffectComponent] = []
+var _component_readings: Array[GameplayEffectComponent] = []
 var _modifiers: Array[GameplayEffectModifier] = []
 var _executions: Array[GameplayExecutionCalculation] = []
 var _capture_aliases: Dictionary[GameplayAttributeCaptureDefinition, GameplayAttributeCaptureDefinition] = {}
@@ -50,6 +51,8 @@ var _expiration: GameplayEffect.StackExpirationPolicy
 
 func _init(effect: GameplayEffect) -> void:
 	_components = effect.components.duplicate()
+	for component: GameplayEffectComponent in _components:
+		_component_readings.append(_copy_component(component))
 	_executions = effect.executions.duplicate()
 	for modifier: GameplayEffectModifier in effect.modifiers:
 		_modifiers.append(_copy_modifier(modifier))
@@ -89,9 +92,7 @@ func _init(effect: GameplayEffect) -> void:
 static func _copy_tag_query(query: GameplayTagQuery) -> GameplayTagQuery:
 	if query == null or query.get_script() != TagQueryScript:
 		return query
-	var result: GameplayTagQuery = query.duplicate_deep(Resource.DEEP_DUPLICATE_ALL) as GameplayTagQuery
-	result.freeze_definition()
-	return result
+	return query.detached_definition()
 
 
 ## Unlike generic deep duplication, preserve the effect filter's identity.
@@ -268,8 +269,55 @@ func scales_stacks() -> bool:
 	return _scale_stacks
 
 
+## Each consumer gets detached built-in callback parameters. Custom callback
+## resources keep identity because their behaviour and state are opaque.
 func component_slots() -> Array[GameplayEffectComponent]:
-	return _components.duplicate()
+	var result: Array[GameplayEffectComponent] = []
+	for reading: GameplayEffectComponent in _component_readings:
+		result.append(_copy_component(reading))
+	return result
+
+
+static func _copy_component(component: GameplayEffectComponent) -> GameplayEffectComponent:
+	if component == null:
+		return null
+	var script: Script = component.get_script() as Script
+	if script == null:
+		return component
+	match script.get_global_name():
+		&"GameplayEffectChanceToApplyComponent", &"GameplayEffectCustomCanApplyComponent":
+			return component.duplicate(false) as GameplayEffectComponent
+		&"GameplayEffectTargetTagRequirementsComponent":
+			var requirements: GameplayEffectTargetTagRequirementsComponent = component.duplicate(false) as GameplayEffectTargetTagRequirementsComponent
+			requirements.application_query = _copy_tag_query(requirements.application_query)
+			requirements.ongoing_query = _copy_tag_query(requirements.ongoing_query)
+			requirements.removal_query = _copy_tag_query(requirements.removal_query)
+			return requirements
+		&"GameplayEffectCancelAbilityTagsComponent":
+			var cancellation: GameplayEffectCancelAbilityTagsComponent = component.duplicate(false) as GameplayEffectCancelAbilityTagsComponent
+			cancellation.query = _copy_tag_query(cancellation.query)
+			return cancellation
+		&"GameplayEffectGrantAbilitiesComponent":
+			var grants: GameplayEffectGrantAbilitiesComponent = component.duplicate(false) as GameplayEffectGrantAbilitiesComponent
+			grants.grants = _copy_grants(grants.grants)
+			return grants
+	return component
+
+
+static func _copy_grants(authored: Array[GameplayEffectAbilityGrant]) -> Array[GameplayEffectAbilityGrant]:
+	var result: Array[GameplayEffectAbilityGrant] = []
+	for grant: GameplayEffectAbilityGrant in authored:
+		if grant == null:
+			result.append(null)
+			continue
+		var script: Script = grant.get_script() as Script
+		if script == null or script.get_global_name() != &"GameplayEffectAbilityGrant":
+			result.append(grant)
+			continue
+		var reading: GameplayEffectAbilityGrant = grant.duplicate(false) as GameplayEffectAbilityGrant
+		reading.level = GameplayShapedMagnitude.detached_scalar(grant.level)
+		result.append(reading)
+	return result
 
 
 func asset_tags() -> Array[StringName]:
@@ -291,6 +339,11 @@ func can_share_stack(other: GameplayEffectLifetimeDefinition) -> bool:
 		and _clock.ticks_on_turn_start() == other._clock.ticks_on_turn_start()
 		and _clock.initial_turns() == other._clock.initial_turns()
 		and _clock.inhibition_policy() == other._clock.inhibition_policy()
+		and GameplayTagQuery.same_definition(_ongoing, other._ongoing)
+		and GameplayTagQuery.same_definition(_removal, other._removal)
+		and GameplayTagQuery.same_definition(_block, other._block)
+		and GameplayEffectQuery.same_definition(_immunity, other._immunity)
+		and GameplayEffectQuery.same_definition(_purge, other._purge)
 	)
 
 

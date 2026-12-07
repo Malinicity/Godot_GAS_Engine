@@ -13,6 +13,7 @@
 class_name GameplayTagQuery extends Resource
 
 var _frozen: bool = false
+var _captured_cycle: bool = false
 
 @export var root: GameplayTagQueryExpression = null:
 	set(next):
@@ -49,6 +50,8 @@ func matches_node(node: Node) -> bool:
 ## True against an arbitrary tag set - a runtime's own, or a hypothetical one
 ## a tool wants to preview.
 func matches_tags(tags: Array[StringName]) -> bool:
+	if _captured_cycle:
+		return false
 	if is_empty():
 		return true
 	var visiting: Array[GameplayTagQueryExpression] = []
@@ -68,6 +71,9 @@ func matches_tags(tags: Array[StringName]) -> bool:
 ## expression that is, directly or through its children, its own ancestor.
 func validate() -> GameplayTagQueryValidationResult:
 	var result: GameplayTagQueryValidationResult = GameplayTagQueryValidationResult.new()
+	if _captured_cycle:
+		result.status = GameplayTagQueryValidationResult.Status.CYCLIC_EXPRESSION
+		return result
 	if is_empty():
 		return result
 	var visiting: Array[GameplayTagQueryExpression] = []
@@ -152,3 +158,68 @@ func freeze_definition() -> void:
 	_frozen = true
 	if root != null:
 		root.freeze_definition()
+
+
+## Detach the expression tree without creating a RefCounted cycle. A corrupt
+## graph keeps the fail-closed matching and validation verdict, not its loop.
+func detached_definition() -> GameplayTagQuery:
+	if _frozen:
+		return self
+	var result: GameplayTagQuery = GameplayTagQuery.new()
+	var visiting: Array[GameplayTagQueryExpression] = []
+	var cycled: Array[bool] = [false]
+	result.root = _detached_expression(root, visiting, cycled)
+	if cycled[0]:
+		result.root = GameplayTagQueryExpression.new()
+		result.root.operator = GameplayTagQueryExpression.Operator.ANY
+		result._captured_cycle = true
+	result.freeze_definition()
+	return result
+
+
+static func _detached_expression(
+	expression: GameplayTagQueryExpression,
+	visiting: Array[GameplayTagQueryExpression], cycled: Array[bool]
+) -> GameplayTagQueryExpression:
+	if expression == null or cycled[0]:
+		return null
+	if visiting.has(expression):
+		cycled[0] = true
+		return null
+	visiting.append(expression)
+	var reading: GameplayTagQueryExpression = GameplayTagQueryExpression.new()
+	reading.operator = expression.operator
+	reading.tags = expression.tags.duplicate()
+	for child: GameplayTagQueryExpression in expression.expressions:
+		reading.expressions.append(_detached_expression(child, visiting, cycled))
+	visiting.pop_back()
+	return reading
+
+
+## Structural equality of valid built-in readings, intentionally conservative:
+## differently ordered but logically equivalent trees need not share a stack.
+## Custom queries can only be compared by identity.
+static func same_definition(left: GameplayTagQuery, right: GameplayTagQuery) -> bool:
+	if left == right:
+		return true
+	if left == null or right == null:
+		return false
+	var script: Script = left.get_script() as Script
+	if script == null or script.get_global_name() != &"GameplayTagQuery" or right.get_script() != script:
+		return false
+	if not left.validate().is_ok() or not right.validate().is_ok():
+		return false
+	return _same_expression(left.root, right.root)
+
+
+static func _same_expression(left: GameplayTagQueryExpression, right: GameplayTagQueryExpression) -> bool:
+	if left == right:
+		return true
+	if left == null or right == null:
+		return false
+	if left.operator != right.operator or left.tags != right.tags or left.expressions.size() != right.expressions.size():
+		return false
+	for i: int in left.expressions.size():
+		if not _same_expression(left.expressions[i], right.expressions[i]):
+			return false
+	return true

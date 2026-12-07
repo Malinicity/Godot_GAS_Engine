@@ -130,10 +130,11 @@ func apply_to_existing(existing: ActiveGameplayEffect, spec: GameplayEffectSpec)
 func _grow(existing: ActiveGameplayEffect, spec: GameplayEffectSpec) -> GameplayEffectApplicationResult:
 	var old_count: int = existing.stack_count
 	var new_count: int = old_count + 1
+	var original: GameplayEffectSpec = existing.spec
 	var evaluation: GameplayEffectEvaluationResult = _evaluate_at(spec, existing, new_count)
 	if not evaluation.is_ok():
 		return _evaluation_failure(spec, evaluation)
-	if not membership.contains(existing):
+	if not _still_current(existing, original) or existing.stack_count != old_count:
 		return GameplayEffectApplicationResult.failure(GameplayEffectApplicationResult.Status.INVALID_SPEC, spec)
 
 	replace_stack_state(existing, spec, evaluation, new_count)
@@ -170,10 +171,11 @@ func _handle_overflow(existing: ActiveGameplayEffect, spec: GameplayEffectSpec) 
 ## pair with an unchanged count.
 func _refresh_without_growing(existing: ActiveGameplayEffect, spec: GameplayEffectSpec) -> GameplayEffectApplicationResult:
 	var count: int = existing.stack_count
+	var original: GameplayEffectSpec = existing.spec
 	var evaluation: GameplayEffectEvaluationResult = _evaluate_at(spec, existing, count)
 	if not evaluation.is_ok():
 		return _evaluation_failure(spec, evaluation)
-	if not membership.contains(existing):
+	if not _still_current(existing, original) or existing.stack_count != count:
 		return GameplayEffectApplicationResult.failure(GameplayEffectApplicationResult.Status.INVALID_SPEC, spec)
 
 	replace_stack_state(existing, spec, evaluation, count)
@@ -233,8 +235,8 @@ func _settle_expiring(active: ActiveGameplayEffect, new_count: int) -> void:
 	var old_count: int = active.stack_count
 	var original: GameplayEffectSpec = active.spec
 	var evaluation: GameplayEffectEvaluationResult = _evaluate_at(original, active, new_count)
-	if not membership.contains(active) or active.spec != original:
-		original.stack_count = old_count
+	if not _still_current(active, original) or active.stack_count != old_count:
+		original.stack_count = active.stack_count if active.spec == original else old_count
 		return
 	if not evaluation.is_ok():
 		# The stack survives exactly as it was found - `_evaluate_at` put the
@@ -292,6 +294,10 @@ func _restart_clocks(active: ActiveGameplayEffect) -> void:
 ##
 ## Undone here rather than at that one call site, because the trap is the
 ## helper: the next caller to pass a living spec would walk into it again.
+func _still_current(active: ActiveGameplayEffect, original: GameplayEffectSpec) -> bool:
+	return operations != null and operations.is_available() and membership.contains(active) and active.spec == original
+
+
 func _evaluate_at(spec: GameplayEffectSpec, existing: ActiveGameplayEffect, count: int) -> GameplayEffectEvaluationResult:
 	var found: int = spec.stack_count
 	spec.stack_count = count
