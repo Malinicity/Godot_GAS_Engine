@@ -128,21 +128,7 @@ func apply_to_existing(existing: ActiveGameplayEffect, spec: GameplayEffectSpec)
 
 
 func _grow(existing: ActiveGameplayEffect, spec: GameplayEffectSpec) -> GameplayEffectApplicationResult:
-	var old_count: int = existing.stack_count
-	var new_count: int = old_count + 1
-	var original: GameplayEffectSpec = existing.spec
-	var evaluation: GameplayEffectEvaluationResult = _evaluate_at(spec, existing, new_count)
-	if not _still_current(existing, original) or existing.stack_count != old_count:
-		return GameplayEffectApplicationResult.failure(GameplayEffectApplicationResult.Status.INVALID_SPEC, spec)
-	if not evaluation.is_ok():
-		return _evaluation_failure(spec, evaluation)
-
-	replace_stack_state(existing, spec, evaluation, new_count)
-	refresh_clocks_on_reapplication(existing)
-	_finish_reapplication(existing, spec, evaluation)
-	if _still_current(existing, spec):
-		operations.publish_stack_changed(existing.handle, old_count, new_count)
-	return GameplayEffectApplicationResult.ok(spec, existing)
+	return _apply_stack_reapplication(existing, spec, true)
 
 
 ## `existing` is already at its stack_limit_count. Overflow always signals
@@ -174,19 +160,29 @@ func _handle_overflow(existing: ActiveGameplayEffect, spec: GameplayEffectSpec) 
 ## count does not. Emits `active_effect_refreshed`, never a stack-changed
 ## pair with an unchanged count.
 func _refresh_without_growing(existing: ActiveGameplayEffect, spec: GameplayEffectSpec) -> GameplayEffectApplicationResult:
-	var count: int = existing.stack_count
+	return _apply_stack_reapplication(existing, spec, false)
+
+
+func _apply_stack_reapplication(
+	existing: ActiveGameplayEffect, spec: GameplayEffectSpec, grow: bool
+) -> GameplayEffectApplicationResult:
+	var old_count: int = existing.stack_count
+	var new_count: int = old_count + 1 if grow else old_count
 	var original: GameplayEffectSpec = existing.spec
-	var evaluation: GameplayEffectEvaluationResult = _evaluate_at(spec, existing, count)
-	if not _still_current(existing, original) or existing.stack_count != count:
+	var evaluation: GameplayEffectEvaluationResult = _evaluate_at(spec, existing, new_count)
+	if not _still_current(existing, original) or existing.stack_count != old_count:
 		return GameplayEffectApplicationResult.failure(GameplayEffectApplicationResult.Status.INVALID_SPEC, spec)
 	if not evaluation.is_ok():
 		return _evaluation_failure(spec, evaluation)
 
-	replace_stack_state(existing, spec, evaluation, count)
+	replace_stack_state(existing, spec, evaluation, new_count)
 	refresh_clocks_on_reapplication(existing)
 	_finish_reapplication(existing, spec, evaluation)
 	if _still_current(existing, spec):
-		operations.publish_refreshed(existing)
+		if grow:
+			operations.publish_stack_changed(existing.handle, old_count, new_count)
+		else:
+			operations.publish_refreshed(existing)
 	return GameplayEffectApplicationResult.ok(spec, existing)
 
 

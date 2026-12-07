@@ -206,9 +206,17 @@ def extra_rows(result: ScanResult, config: Config, elapsed: float) -> tuple[str,
     )
 
 
-def kind_sections(result: ScanResult) -> tuple[gate_report.ReportSection, ...]:
-    """One section per match kind, in declaration order."""
+def kind_sections(result: ScanResult, blocked: tuple[Finding, ...] = ()) -> tuple[gate_report.ReportSection, ...]:
+    """One section per match kind, in declaration order, with blocking pairs first."""
     sections = []
+    if blocked:
+        sections.append(gate_report.ReportSection(
+            "Blocking",
+            tuple(
+                f"- {round(item.score, 3)} [{item.kind.value}/{item.category.value}]: `{item.left}` <-> `{item.right}`"
+                for item in blocked[:50]
+            ),
+        ))
     for kind in Kind:
         bullets = tuple(
             f"- {item.score:.3f} [{item.category.value}]: `{item.left}` <-> `{item.right}`"
@@ -219,17 +227,19 @@ def kind_sections(result: ScanResult) -> tuple[gate_report.ReportSection, ...]:
     return tuple(sections)
 
 
-def render(result: ScanResult, config: Config, elapsed: float) -> str:
+def render(result: ScanResult, config: Config, elapsed: float,
+           blocked: tuple[Finding, ...] | None = None) -> str:
     """Full Markdown report, deterministic for a given scan."""
+    actual_blocked = blocking(result, config) if blocked is None else blocked
     return gate_report.render_report(
         gate_report.Report(
             title="Duplication Gate",
-            blocking=blocking(result, config),
+            blocking=actual_blocked,
             scan_issues=result.issues,
             files_scanned=result.files_scanned,
             allow_scan_errors=config.allow_scan_errors,
             extra_rows=extra_rows(result, config, elapsed),
-            sections=kind_sections(result),
+            sections=kind_sections(result, actual_blocked),
         )
     )
 
@@ -419,12 +429,12 @@ def main(argv: list[str] | None = None) -> int:
         started = time.perf_counter()
         result = scan(config)
         elapsed = time.perf_counter() - started
-        report = render(result, config, elapsed)
+        blocked = blocking(result, config)
+        report = render(result, config, elapsed, blocked)
         gate_io.write_report(config.output, report)
         gate_io.write_json_report(config.json_output, json_payload(result, config, elapsed))
         if not args.quiet:
             print(report, end="")
-        blocked = blocking(result, config)
         return gate_io.exit_code(result.issues, len(blocked), config.allow_scan_errors)
     except (gate_io.GateError, OSError) as exc:
         print(f"duplication-gate: ERROR: {exc}", file=sys.stderr)

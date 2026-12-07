@@ -342,7 +342,7 @@ func test_the_double_hands_over_a_message_shaped_the_way_a_timeline_sends_it() -
 ## bridge applies - and between them they cover the whole vocabulary.
 func test_every_timeline_line_the_readme_prints_is_one_the_bridge_applies() -> void:
 	var lines: Array[String] = []
-	for line: String in FileAccess.get_file_as_string("res://README.md").split("\n"):
+	for line: String in FileAccess.get_file_as_string("res://documentation/docs/guides/integrations/dialogic.md").split("\n"):
 		if line.strip_edges().begins_with(TIMELINE_LINE):
 			lines.append(line.strip_edges())
 	assert_false(lines.is_empty(), "the README shows a writer what to type")

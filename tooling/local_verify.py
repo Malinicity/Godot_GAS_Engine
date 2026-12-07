@@ -153,21 +153,26 @@ def log_faults(log: str, suite: bool) -> list[str]:
     return failures
 
 
-def _summarize_faults(log: str, limit: int = 30) -> list[str]:
-    """Extract the most actionable failure lines for immediate console output."""
+def _summarize_faults(log: str, limit: int = 80) -> list[str]:
+    """Extract failing test names, assertions, and engine errors for console output."""
     markers = (
-        "[Failed]:",
-        "failing tests ----",
-        "SCRIPT ERROR:",
-        "Parse Error:",
-        "ERROR: BUG:",
-        "ObjectDB instances",
-        "resources still in use",
-        "unfreed children",
-        "GAS_ENGINE_GUT_RESULT:",
+        "[Failed]:", "failing tests ----", "SCRIPT ERROR:", "Parse Error:",
+        "ERROR: BUG:", "ObjectDB instances", "resources still in use",
+        "unfreed children", "GAS_ENGINE_GUT_RESULT:",
     )
-    lines = [line.strip() for line in log.splitlines() if any(m in line for m in markers)]
-    return lines[-limit:] if len(lines) > limit else lines
+    out: list[str] = []
+    last_test = ""
+    for line in log.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("* test_"):
+            last_test = stripped
+            continue
+        if any(m in line for m in markers):
+            if last_test and "[Failed]:" in line:
+                out.append(last_test)
+                last_test = ""
+            out.append(line.rstrip())
+    return out[-limit:] if len(out) > limit else out
 
 
 _VERBOSE_ENGINE: bool = False
@@ -275,15 +280,16 @@ def _run_gut_shard(godot: str, shard_idx: int, total: int,
 
 
 def _run_gut_parallel(godot: str, config: bytes, timeout: int) -> bool:
-    """Execute GUT across up to 12 parallel Godot processes."""
+    """Execute GUT across up to 12 parallel Godot workers with dynamic batch stealing."""
     stage, jobs, started = engine_evidence.GUT_SUITE, max(1, _JOBS), time.perf_counter()
-    print(f"{stage}: starting {jobs} parallel shards; timeout {timeout}s", flush=True)
+    batches = max(jobs, jobs * 3) if jobs > 1 else 1
+    print(f"{stage}: starting {batches} batches across {jobs} parallel workers; timeout {timeout}s", flush=True)
     before = engine_evidence.fingerprint()
     all_faults: list[str] = []
     failed_logs: list[str] = []
     tot_p = tot_f = tot_pend = tot_orph = 0
     with ThreadPoolExecutor(max_workers=jobs) as pool:
-        futures = [pool.submit(_run_gut_shard, godot, idx, jobs, timeout) for idx in range(jobs)]
+        futures = [pool.submit(_run_gut_shard, godot, idx, batches, timeout) for idx in range(batches)]
         for fut in as_completed(futures):
             code, log, faults, (p, f, pend, orph) = fut.result()
             tot_p, tot_f, tot_pend, tot_orph = tot_p + p, tot_f + f, tot_pend + pend, tot_orph + orph
@@ -303,7 +309,7 @@ def _run_gut_parallel(godot: str, config: bytes, timeout: int) -> bool:
     engine_evidence.record(RECEIPTS, stage, "PASS" if passed else "FAIL", detail)
     print(f"{stage}: {'PASS' if passed else 'FAIL'} ({round(time.perf_counter() - started, 2)}s) - {verdict_line}", flush=True)
     if not passed:
-        for log in failed_logs[:3]:
+        for log in failed_logs:
             for summary_line in _summarize_faults(log):
                 print("  | " + summary_line, flush=True)
     return passed
@@ -391,19 +397,13 @@ def main() -> int:
     parser.add_argument("--godot")
     parser.add_argument("--remove-local-project")
     parser.add_argument("--timeout", type=int, default=300)
-    parser.add_argument("--jobs", type=int, default=_DEFAULT_JOBS,
-                        help="Parallel Godot GUT shards (up to 12).")
+    parser.add_argument("--jobs", type=int, default=_DEFAULT_JOBS, help="Parallel GUT workers (up to 12).")
     parser.add_argument("--repair-only", action=gate_io.STORE_TRUE)
-    parser.add_argument("--fast", action=gate_io.STORE_TRUE,
-                        help="Skip the full GUT suite for rapid static+import verification.")
-    parser.add_argument("--verbose", action=gate_io.STORE_TRUE,
-                        help="Pass --verbose to Godot engine runs.")
-    parser.add_argument("--clean", action=gate_io.STORE_TRUE,
-                        help="Remove generated logs after running (enabled by default).")
-    parser.add_argument("--keep-logs", action=gate_io.STORE_TRUE,
-                        help="Keep generated logs in artifacts/gates/full after running.")
-    parser.add_argument("--clean-only", action=gate_io.STORE_TRUE,
-                        help="Delete all generated verification logs and exit.")
+    parser.add_argument("--fast", action=gate_io.STORE_TRUE, help="Skip GUT for rapid verification.")
+    parser.add_argument("--verbose", action=gate_io.STORE_TRUE, help="Pass --verbose to Godot.")
+    parser.add_argument("--clean", action=gate_io.STORE_TRUE, help="Clean logs after run (default).")
+    parser.add_argument("--keep-logs", action=gate_io.STORE_TRUE, help="Keep logs in artifacts/gates/full.")
+    parser.add_argument("--clean-only", action=gate_io.STORE_TRUE, help="Delete logs and exit.")
     args = parser.parse_args()
     os.chdir(ROOT)
     if args.timeout <= 0:

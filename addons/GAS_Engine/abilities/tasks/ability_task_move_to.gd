@@ -44,11 +44,17 @@ static func _towards(
 	ability: GameplayAbility, node: Node, destination_point: Vector3, seconds: float
 ) -> AbilityTaskMoveTo:
 	var task: AbilityTaskMoveTo = AbilityTaskMoveTo.new()
-	task.owner_ability = ability
-	task.moved = node
-	task.destination = destination_point
-	task.duration = seconds
+	task.configure_move(ability, node, destination_point, seconds)
 	return task
+
+
+func configure_move(
+	ability: GameplayAbility, node: Node, destination_point: Vector3, seconds: float
+) -> void:
+	owner_ability = ability
+	moved = node
+	destination = destination_point
+	duration = seconds
 
 
 static func _lifted(point: Vector2) -> Vector3:

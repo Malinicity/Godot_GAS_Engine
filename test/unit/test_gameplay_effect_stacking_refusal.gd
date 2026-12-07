@@ -59,7 +59,7 @@ func _stack_that_stops_evaluating() -> ActiveGameplayEffect:
 	Factory.apply(target.asc, effect)
 	assert_eq(active.stack_count, 3, "three stacks, all applied cleanly")
 
-	effect.modifiers[0].operation = OUTSIDE_THE_ENUM
+	target.asc.attributes.set_attribute_sets([])
 	return active
 
 
