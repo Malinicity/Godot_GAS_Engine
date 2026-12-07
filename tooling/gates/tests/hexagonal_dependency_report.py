@@ -58,9 +58,10 @@ def native_path(graph: dict[str, set[str]], start: str) -> list[str]:
         path = pending.popleft()
         current = path[-1]
         if current != start and (
-            current.startswith(("adapters/", "editor/", "composition/"))
-            or current in {"components/ability_system_component.gd",
-                           "networking/gameplay_network_runtime.gd"}
+            current.startswith(("adapters/", "editor/", "composition/",
+                                "components/ability_system_component/",
+                                "effects/gameplay_effect_runtime/"))
+            or current == "networking/gameplay_network_runtime.gd"
         ):
             return path
         for following in sorted(graph[current] - visited):

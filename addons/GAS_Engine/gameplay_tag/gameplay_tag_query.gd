@@ -12,6 +12,9 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayTagQuery extends Resource
 
+## Shared native script identity for query comparisons and Inspector discovery.
+const QUERY_CLASS: String = "GameplayTagQuery"
+
 var _frozen: bool = false
 var _captured_cycle: bool = false
 
@@ -205,7 +208,7 @@ static func same_definition(left: GameplayTagQuery, right: GameplayTagQuery) -> 
 	if left == null or right == null:
 		return false
 	var script: Script = left.get_script() as Script
-	if script == null or script.get_global_name() != &"GameplayTagQuery" or right.get_script() != script:
+	if script == null or script.get_global_name() != StringName(QUERY_CLASS) or right.get_script() != script:
 		return false
 	if not left.validate().is_ok() or not right.validate().is_ok():
 		return false

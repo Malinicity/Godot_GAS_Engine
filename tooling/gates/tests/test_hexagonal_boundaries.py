@@ -28,6 +28,17 @@ APPLICATION_FORBIDDEN = ENGINE_DEPENDENCIES | frozenset({
 })
 
 
+EFFECT_RUNTIME_PACKAGE = "effects/gameplay_effect_runtime"
+ASC_PACKAGE = "components/ability_system_component"
+
+
+def effect_runtime_modules() -> tuple[str, ...]:
+    files = sorted((ADDON / EFFECT_RUNTIME_PACKAGE).glob("*.gd"))
+    if not files:
+        raise AssertionError("effect runtime package missing")
+    return tuple(path.relative_to(ADDON).as_posix() for path in files)
+
+
 def identifiers(source: str) -> set[str]:
     return set(IDENTIFIER.findall(mask_source(source)))
 
@@ -94,6 +105,8 @@ class HexagonalBoundaryTests(unittest.TestCase):
         # A relocation includes the UID. Do not leave a second class or a
         # dead script at the old path after reorganizing an implementation.
         relocations = {
+            "components/ability_system_component.gd": ASC_PACKAGE + "/ability_system_component.gd",
+            "effects/gameplay_effect_runtime.gd": EFFECT_RUNTIME_PACKAGE + "/gameplay_effect_runtime.gd",
             "attributes/attribute_evaluation_result.gd": "domain/attributes/attribute_evaluation_result.gd",
             "attributes/attribute_aggregate_validation_result.gd": "domain/attributes/attribute_aggregate_validation_result.gd",
             "attributes/attribute_mutation_result.gd": "domain/attributes/attribute_mutation_result.gd",
@@ -135,9 +148,18 @@ class HexagonalBoundaryTests(unittest.TestCase):
                 self.assertTrue((ADDON / current).is_file())
                 self.assertTrue((ADDON / (current + ".uid")).is_file())
 
+    def test_split_coordinators_have_bounded_files_and_uid_pairs(self) -> None:
+        for package in (ASC_PACKAGE, EFFECT_RUNTIME_PACKAGE):
+            files = sorted((ADDON / package).glob("*.gd"))
+            self.assertGreaterEqual(len(files), 3, package)
+            for path in files:
+                with self.subTest(script=path.relative_to(ADDON)):
+                    self.assertLess(len(path.read_text(encoding="utf-8").splitlines()), 450)
+                    self.assertTrue(path.with_suffix(".gd.uid").is_file())
+
     def test_application_does_not_import_relocated_adapters_or_editor_classes(self) -> None:
         outward: set[str] = set()
-        for layer in ("adapters", "editor", "composition"):
+        for layer in ("adapters", "editor", "composition", ASC_PACKAGE, EFFECT_RUNTIME_PACKAGE):
             for path in (ADDON / layer).rglob("*.gd"):
                 outward.update(CLASS_DECLARATION.findall(mask_source(path.read_text(encoding="utf-8"))))
         for path in (ADDON / "application").rglob("*.gd"):
@@ -164,7 +186,7 @@ class HexagonalBoundaryTests(unittest.TestCase):
             "abilities/ability_lifecycle_runtime.gd",
             "abilities/gameplay_ability.gd",
             "components/ability_runtime.gd",
-            "effects/gameplay_effect_runtime.gd",
+            *effect_runtime_modules(),
             "effects/gameplay_effect_stacking_runtime.gd",
             "effects/gameplay_effect_purge_transaction.gd",
             "adapters/godot/effects/gameplay_effect_inhibition_runtime.gd",
@@ -219,7 +241,7 @@ class HexagonalBoundaryTests(unittest.TestCase):
         for filename in (
             "components/ability_runtime.gd",
             "abilities/ability_lifecycle_runtime.gd",
-            "effects/gameplay_effect_runtime.gd",
+            *effect_runtime_modules(),
             "effects/gameplay_effect_stacking_runtime.gd",
             "adapters/godot/effects/gameplay_effect_inhibition_runtime.gd",
             "attributes/gameplay_attribute_runtime.gd",

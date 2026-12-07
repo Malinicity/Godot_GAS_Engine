@@ -22,7 +22,7 @@ const QueryProperty = preload(
 )
 
 ## The class a property must be for the editor to stand in for it.
-const QUERY_CLASS: String = "GameplayTagQuery"
+const QUERY_CLASS: String = GameplayTagQuery.QUERY_CLASS
 
 
 func edited_class() -> String:

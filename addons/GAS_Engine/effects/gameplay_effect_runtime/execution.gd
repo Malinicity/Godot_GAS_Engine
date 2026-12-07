@@ -1,0 +1,112 @@
+## Effect commit, base writes, attachment and periodic execution through typed state and publication ports.
+## @meta_addon: GAS_Engine
+## @meta_author: MaliciaInc
+## @meta_license: GAS_Engine Community Use License 1.0
+class_name GameplayEffectRuntimeExecution extends RefCounted
+
+## Write everything the evaluation staged, in the one order that keeps the
+## observable sequence honest: values first, then state, then notifications.
+static func commit(
+	state: GameplayEffectRuntimeState, spec: GameplayEffectSpec, evaluation: GameplayEffectEvaluationResult, order: int
+) -> ActiveGameplayEffect:
+	# Periodic writes nothing here - its modifiers are tick mutations, and
+	# committing now would double-deal a DoT's first tick.
+	var commits_base: bool = spec.period <= 0.0
+	var owned_writes: GameplayAttributeWriteJournal = spec.cost_write_journal
+	spec.cost_write_journal = null
+	if commits_base:
+		for staged: AttributeBaseMutation in evaluation.base_mutations:
+			if owned_writes != null:
+				owned_writes.commit_write(state.attributes, staged)
+			else:
+				state.attributes.commit_base_write(staged)
+
+	var active: ActiveGameplayEffect = ActiveGameplayEffect.new(spec, order)
+	active.contributed_modifiers = evaluation.contributions
+	active.stack_count = spec.stack_count
+
+	var is_instant: bool = spec.lifetime_definition().clock_rules().policy() == GameplayEffectTimingState.Policy.INSTANT
+	if is_instant:
+		# Grants no tags and never persists: nothing to attach.
+		state.attributes.add_contributions(evaluation.contributions)
+	else:
+		active.granted_tags = spec.get_granted_tags().duplicate()
+		active.handle = state.handles.new_handle()
+		state.handles.register(active)
+		active.component_states = spec.prepared_component_states()
+		state.membership.append(active)
+		# Decides the starting inhibited/attached state - an ongoing_query
+		# already unsatisfied registers inhibited from the start.
+		state.inhibition.initialize(active)
+
+	state.recompose_and_emit(spec)
+	if commits_base:
+		state.notify_execute_hooks(evaluation.base_mutations)
+
+	if not is_instant:
+		state.operations.publish_added(active)
+
+	state.operations.component_applied(spec, active)
+	if evaluation.plays_cues_for_spec(spec):
+		state.play_cues(spec.lifetime_definition().application_cues(), spec, active.handle)
+	state.dispatch_events(spec)
+	state.notify_received(spec)
+	state.chain.fire_on_application(spec)
+	# An execution's own children follow its numbers, so a periodic effect fires
+	# none here - nothing of its was committed - and fires them per tick instead.
+	if commits_base:
+		state.chain.fire_from_execution(evaluation, spec)
+
+	# A periodic effect that says so ticks the moment it lands, rather than one
+	# period later. Last, so that first tick sees an application that has
+	# entirely happened - its tags granted, its cues played, its listeners told.
+	if (
+		not is_instant
+		and active.is_periodic()
+		and spec.lifetime_definition().ticks_on_application()
+	):
+		tick(state, active)
+
+	return active
+
+
+## Play the cues and fire the events of one periodic tick. Called by the
+## scheduler, which owns when a tick is due.
+static func tick(state: GameplayEffectRuntimeState, active: ActiveGameplayEffect) -> void:
+	if active == null or not state.contains_active(active) or active.inhibited:
+		return
+
+	var spec: GameplayEffectSpec = active.spec
+	var evaluation: GameplayEffectEvaluationResult = state.evaluate_spec(
+		spec, active.application_order, active.handle
+	)
+	if not evaluation.is_ok():
+		state.report_refusal(evaluation)
+		return
+	if not state.contains_active(active) or active.spec != spec or active.inhibited:
+		return
+
+	for staged: AttributeBaseMutation in evaluation.base_mutations:
+		state.attributes.commit_base_write(staged)
+
+	state.recompose_and_emit(spec)
+	state.notify_execute_hooks(evaluation.base_mutations)
+
+	if not state.contains_active(active) or active.inhibited:
+		return
+
+	state.operations.component_executed(spec, active)
+	if not state.contains_active(active) or active.inhibited:
+		return
+
+	state.operations.publish_executed(spec, active)
+	if not state.contains_active(active) or active.inhibited:
+		return
+
+	if evaluation.plays_cues_for_spec(spec):
+		state.play_cues(spec.lifetime_definition().periodic_cues(), spec, active.handle)
+	if not state.contains_active(active) or active.inhibited:
+		return
+
+	state.dispatch_events(spec)
+	state.chain.fire_from_execution(evaluation, spec)
