@@ -92,5 +92,57 @@ class ImportBoundaryTests(unittest.TestCase):
                                         ["res://test/gut_headless_runner.tscn"], b"", 1)
 
 
+class FullVerificationTests(unittest.TestCase):
+    def test_all_outcomes_run_canonical_gates_once_and_fail_closed(self):
+        for imported, suite, gates in (
+            (True, True, True),
+            (True, False, True),
+            (False, False, True),
+            (True, True, False),
+        ):
+            with (
+                self.subTest(imported=imported, suite=suite, gates=gates),
+                patch.object(driver, "preflight", return_value=True),
+                patch.object(driver, "run_engine", return_value=imported) as run,
+                patch.object(driver, "run_suite_after_import", return_value=suite) as gut,
+                patch.object(driver, "verify_gates", return_value=gates) as verify,
+            ):
+                self.assertEqual(
+                    driver.run_full_verification("engine", b"", 5),
+                    imported and suite and gates,
+                )
+                run.assert_called_once()
+                gut.assert_called_once_with("engine", b"", 5, imported)
+                verify.assert_called_once_with()
+
+    def test_bad_preflight_refuses_engine_but_keeps_gate_diagnostics(self):
+        with (
+            patch.object(driver, "preflight", return_value=False),
+            patch.object(driver, "run_engine") as run,
+            patch.object(driver, "run_suite_after_import") as gut,
+            patch.object(driver, "verify_gates", return_value=True) as verify,
+        ):
+            self.assertFalse(driver.run_full_verification("engine", b"", 5))
+            run.assert_not_called()
+            gut.assert_not_called()
+            verify.assert_called_once_with()
+
+    def test_policy_drift_stops_preflight_before_project_checks(self):
+        with (
+            patch.object(driver.seal_policy, "check", return_value=False),
+            patch.object(driver.project_invariants, "problems") as problems,
+        ):
+            self.assertFalse(driver.preflight())
+            problems.assert_not_called()
+
+    def test_preflight_checks_project_invariants_after_seal(self):
+        with (
+            patch.object(driver.seal_policy, "check", return_value=True),
+            patch.object(driver.project_invariants, "problems", return_value=["invalid"]) as problems,
+        ):
+            self.assertFalse(driver.preflight())
+            problems.assert_called_once_with(driver.ROOT)
+
+
 if __name__ == "__main__":
     unittest.main()

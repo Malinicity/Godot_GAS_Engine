@@ -14,10 +14,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 import engine_cli
 import engine_evidence
 import project_invariants
+import seal_policy
 from _gatelib import VERIFY_SCRIPT, gate_io
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -156,6 +158,8 @@ def run_engine(godot: str, stage: str, args: list[str], config: bytes,
     console = RECEIPTS / (stage + "-console.log")
     engine_log = RECEIPTS / (stage + ".log")
     engine_log.unlink(missing_ok=True)
+    started = time.perf_counter()
+    print(f"{stage}: starting; timeout {timeout}s; output: {console}", flush=True)
     before = engine_evidence.fingerprint()
     code = -1
     interrupted = False
@@ -191,7 +195,8 @@ def run_engine(godot: str, stage: str, args: list[str], config: bytes,
     passed = not faults
     detail = "Clean process exit; see local verbose logs." if passed else "; ".join(faults)
     engine_evidence.record(RECEIPTS, stage, "PASS" if passed else "FAIL", detail)
-    print(stage + ": " + ("PASS" if passed else "FAIL") + " - " + detail, flush=True)
+    elapsed = time.perf_counter() - started
+    print(stage + ": " + ("PASS" if passed else "FAIL") + f" ({elapsed:.3f}s) - " + detail, flush=True)
     if interrupted:
         raise KeyboardInterrupt
     return passed
@@ -204,18 +209,52 @@ def run_suite_after_import(godot: str, config: bytes, timeout: int, imported: bo
         return run_engine(godot, stage, ["res://test/gut_headless_runner.tscn"],
                           config, timeout)
     detail = "Not executed: Godot import failed."
-    for suffix in (".log", "-console.log", "-project-rewrite.txt"):
-        (RECEIPTS / (stage + suffix)).unlink(missing_ok=True)
+    clear_engine_logs(stage)
     engine_evidence.record(RECEIPTS, stage, "FAIL", detail)
     print(stage + ": SKIPPED - " + detail, flush=True)
     return False
 
 
-def verify_gates(skip_engine: bool) -> bool:
+def clear_engine_logs(stage: str) -> None:
+    for suffix in (".log", "-console.log", "-project-rewrite.txt"):
+        (RECEIPTS / (stage + suffix)).unlink(missing_ok=True)
+
+
+def verify_gates() -> bool:
+    """One complete canonical gate run, including fresh engine evidence."""
     command = ["pwsh", "-NoProfile", "-File", VERIFY_SCRIPT]
-    if skip_engine:
-        command.append("-SkipEngineStages")
     return subprocess.run(command, cwd=ROOT).returncode == 0
+
+
+def preflight() -> bool:
+    """Reject invalid policy/configuration before launching the engine."""
+    reasons: list[str] = []
+    sealed = seal_policy.check(ROOT, reasons)
+    if sealed:
+        reasons = project_invariants.problems(ROOT)
+    for reason in reasons:
+        print("Local preflight refused: " + reason, flush=True)
+    return sealed and not reasons
+
+
+def run_full_verification(godot: str, config: bytes, timeout: int) -> bool:
+    """Engine first after cheap safety checks; scan the final tree only once.
+
+    Godot can rewrite project state. The canonical runner must inspect the
+    restored, final checkout, including every static gate and both receipts.
+    A failed engine verdict does not short-circuit the static diagnostics.
+    """
+    imported = suite = False
+    if preflight():
+        imported = run_engine(
+            godot, engine_evidence.GODOT_IMPORT,
+            [engine_cli.EDITOR_FLAG, engine_cli.IMPORT_FLAG], config, timeout,
+        )
+        suite = run_suite_after_import(godot, config, timeout, imported)
+    else:
+        print("Engine stages not started: preflight refused.", flush=True)
+    verified = verify_gates()
+    return imported and suite and verified
 
 
 def main() -> int:
@@ -228,6 +267,7 @@ def main() -> int:
     os.chdir(ROOT)
     if args.timeout <= 0:
         parser.error("timeout must be positive")
+    started = time.perf_counter()
     try:
         if args.remove_local_project:
             remove_local_project(args.remove_local_project)
@@ -238,15 +278,11 @@ def main() -> int:
         if not shutil.which("pwsh"):
             raise ValueError("PowerShell 7 (pwsh) is required")
         RECEIPTS.mkdir(parents=True, exist_ok=True)
-        for name in engine_evidence.STAGES.values():
+        for stage, name in engine_evidence.STAGES.items():
             (RECEIPTS / name).unlink(missing_ok=True)
-        static = verify_gates(True)
-        imported = run_engine(godot, engine_evidence.GODOT_IMPORT, [engine_cli.EDITOR_FLAG, engine_cli.IMPORT_FLAG],
-                              config, args.timeout)
-        suite = run_suite_after_import(godot, config, args.timeout, imported)
-        # Never advertise a Full pass if the engine stages or the initial
-        # policy checks failed. Recheck the current fingerprints in the gate.
-        passed = static and imported and suite and verify_gates(False)
+            clear_engine_logs(stage)
+        passed = run_full_verification(godot, config, args.timeout)
+        print(f"Total local verification: {time.perf_counter() - started:.3f}s", flush=True)
         print("GAS_ENGINE_LOCAL_VERIFY_" + ("PASS" if passed else "FAIL"), flush=True)
         print("Local evidence:", RECEIPTS)
         return 0 if passed else 1

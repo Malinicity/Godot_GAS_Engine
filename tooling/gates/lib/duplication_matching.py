@@ -71,17 +71,18 @@ class Comparison:
 
 def jaccard(left: frozenset[str], right: frozenset[str]) -> float:
     """Overlap of two sets. Two empty sets are treated as identical."""
-    union = len(left | right)
-    return len(left & right) / union if union else 1.0
+    overlap = len(left & right)
+    union = len(left) + len(right) - overlap
+    return overlap / union if union else 1.0
 
 
 def weighted(left: dict[str, int], right: dict[str, int]) -> float:
     """Overlap of two multisets, weighted by how often each feature occurs."""
-    keys = set(left) | set(right)
-    denominator = sum(max(left.get(key, 0), right.get(key, 0)) for key in keys)
-    if not denominator:
-        return 1.0
-    return sum(min(left.get(key, 0), right.get(key, 0)) for key in keys) / denominator
+    # min(a, b) + max(a, b) == a + b, including zero/missing keys.
+    keys = left.keys() | right.keys()
+    overlap = sum(min(left.get(key, 0), right.get(key, 0)) for key in keys)
+    denominator = sum(left.values()) + sum(right.values()) - overlap
+    return overlap / denominator if denominator else 1.0
 
 
 def bucket_key(unit: Unit, policy: MatchPolicy) -> str:
@@ -109,7 +110,8 @@ def candidate_pairs(units: list[Unit], policy: MatchPolicy) -> set[tuple[int, in
     for indexes in owners.values():
         if len(indexes) > policy.max_feature_owners:
             continue
-        pairs.update((min(a, b), max(a, b)) for a, b in itertools.combinations(indexes, 2))
+        # Owners arrive once per shingle in enumerate order, already ascending.
+        pairs.update(itertools.combinations(indexes, 2))
     return pairs
 
 
@@ -149,11 +151,10 @@ def similarity_findings(
         left, right = units[left_index], units[right_index]
         if pair_key(left, right) in matched:
             continue
-        category = finding_category(left, right)
         masked_score = jaccard(left.shingles, right.shingles)
         if masked_score >= policy.masked_threshold:
             if masked_count < policy.max_pairs:
-                findings.append(Finding(Kind.MASKED, left.ref, right.ref, masked_score, category))
+                findings.append(Finding(Kind.MASKED, left.ref, right.ref, masked_score, finding_category(left, right)))
                 masked_count += 1
             else:
                 suppressed[Kind.MASKED.value] += 1
@@ -162,7 +163,7 @@ def similarity_findings(
         if behavior_score < policy.behavioral_threshold:
             continue
         if behavioral_count < policy.max_pairs:
-            findings.append(Finding(Kind.BEHAVIORAL, left.ref, right.ref, behavior_score, category))
+            findings.append(Finding(Kind.BEHAVIORAL, left.ref, right.ref, behavior_score, finding_category(left, right)))
             behavioral_count += 1
         else:
             suppressed[Kind.BEHAVIORAL.value] += 1
