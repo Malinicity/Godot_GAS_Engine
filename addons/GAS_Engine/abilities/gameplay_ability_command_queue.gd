@@ -15,12 +15,53 @@ enum Status { QUEUED, SUCCEEDED, REFUSED, CANCELLED, FULL, CLOSED }
 ## Receipt is observational: the request owns an independent handle copy.
 ## Sequence is local to this queue and never reused after cleanup.
 class Receipt extends RefCounted:
-	var sequence: int = 0
-	var kind: GameplayAbilityCommandQueue.Kind = Kind.ACTIVATE
-	var status: GameplayAbilityCommandQueue.Status = Status.QUEUED
-	var activation: GameplayAbilityActivationReceipt = null
-	var activation_id: int = 0
-	var parent_sequence: int = 0
+	var _sequence: int = 0
+	var _kind: GameplayAbilityCommandQueue.Kind = Kind.ACTIVATE
+	var _status: GameplayAbilityCommandQueue.Status = Status.QUEUED
+	var _activation: GameplayAbilityActivationReceipt = null
+	var _parent_sequence: int = 0
+
+	var sequence: int:
+		get:
+			return _sequence
+		set(_value):
+			pass
+	var kind: GameplayAbilityCommandQueue.Kind:
+		get:
+			return _kind
+		set(_value):
+			pass
+	var status: GameplayAbilityCommandQueue.Status:
+		get:
+			return _status
+		set(_value):
+			pass
+	var activation: GameplayAbilityActivationReceipt:
+		get:
+			return _activation
+		set(_value):
+			pass
+	var parent_sequence: int:
+		get:
+			return _parent_sequence
+		set(_value):
+			pass
+	var activation_id: int:
+		get:
+			return _activation.activation_id if _activation != null else 0
+		set(_value):
+			pass
+
+	func _init(number: int = 0, command: GameplayAbilityCommandQueue.Kind = Kind.ACTIVATE, parent: int = 0) -> void:
+		_sequence = number
+		_kind = command
+		_parent_sequence = parent
+
+	func _settle(outcome: GameplayAbilityCommandQueue.Status, result: GameplayAbilityActivationReceipt = null) -> void:
+		if _status != Status.QUEUED or outcome == Status.QUEUED:
+			return
+		_activation = result
+		_status = outcome
 
 
 class Request extends RefCounted:
@@ -93,17 +134,14 @@ func _enqueue(kind: GameplayAbilityCommandQueue.Kind, handle: GameplayAbilityHan
 
 
 func _admit(request: Request, valid: bool) -> Receipt:
-	var receipt: Receipt = Receipt.new()
 	_sequence += 1
-	receipt.sequence = _sequence
-	receipt.kind = request.kind
-	receipt.parent_sequence = _executing_sequence
+	var receipt: Receipt = Receipt.new(_sequence, request.kind, _executing_sequence)
 	if _closed:
-		receipt.status = Status.CLOSED
+		receipt._settle(Status.CLOSED)
 	elif not valid:
-		receipt.status = Status.REFUSED
+		receipt._settle(Status.REFUSED)
 	elif _waiting.size() >= CAPACITY:
-		receipt.status = Status.FULL
+		receipt._settle(Status.FULL)
 	else:
 		request.receipt = receipt
 		_waiting.append(request)
@@ -154,11 +192,9 @@ static func _execute(request: Request, target: GameplayCommandExecutionPort) -> 
 		Kind.ACTIVATE:
 			var result: GameplayAbilityActivationReceipt = target.activate(request.handle)
 			if result == null:
-				receipt.status = Status.REFUSED
+				receipt._settle(Status.REFUSED)
 				return
-			receipt.activation = result
-			receipt.status = Status.SUCCEEDED if result.is_ok() else Status.REFUSED
-			receipt.activation_id = result.activation_id
+			receipt._settle(Status.SUCCEEDED if result.is_ok() else Status.REFUSED, result)
 		Kind.REMOVE:
 			var policy: GameplayCommandExecutionPort.Retirement = (
 				GameplayCommandExecutionPort.Retirement.AFTER_ACTIVE_END
@@ -166,10 +202,10 @@ static func _execute(request: Request, target: GameplayCommandExecutionPort) -> 
 				else GameplayCommandExecutionPort.Retirement.IMMEDIATE
 			)
 			var removed: bool = target.retire(request.handle, policy)
-			receipt.status = Status.SUCCEEDED if removed else Status.REFUSED
+			receipt._settle(Status.SUCCEEDED if removed else Status.REFUSED)
 		Kind.SELF_EVENT:
 			var sent: bool = target.send_self_event(request.event_tag, request.magnitude)
-			receipt.status = Status.SUCCEEDED if sent else Status.REFUSED
+			receipt._settle(Status.SUCCEEDED if sent else Status.REFUSED)
 
 
 func pending_count() -> int:
@@ -179,7 +215,7 @@ func pending_count() -> int:
 func cancel_pending() -> void:
 	_epoch += 1
 	for request: Request in _waiting:
-		request.receipt.status = Status.CANCELLED
+		request.receipt._settle(Status.CANCELLED)
 		_record(request.receipt)
 	_waiting.clear()
 

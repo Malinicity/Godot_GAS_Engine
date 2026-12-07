@@ -3,21 +3,26 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayEffectMembership extends RefCounted
 
-var index: GameplayEffectMembershipIndex = null
+var _index: GameplayEffectMembershipIndex = null
+var index: GameplayEffectMembershipIndex:
+	get:
+		return _index
+	set(_value):
+		pass
 var _ordered: Array[GameplayEffectIndexedRow] = []
 
 
 func _init(indexer: GameplayEffectMembershipIndex = null) -> void:
-	index = indexer if indexer != null else GameplayEffectMembershipIndex.new()
+	_index = indexer if indexer != null else GameplayEffectMembershipIndex.new()
 
 
 func rows_snapshot() -> Array[GameplayEffectIndexedRow]:
 	return _ordered.duplicate()
 
 
-## Internal borrowed view, retained for the existing purge/query compatibility API.
+## Compatibility read view; callers cannot change ordered membership.
 func rows_view() -> Array[GameplayEffectIndexedRow]:
-	return _ordered
+	return rows_snapshot()
 
 
 func contains(active: GameplayEffectIndexedRow) -> bool:
@@ -29,28 +34,31 @@ func size() -> int:
 
 
 func append(active: GameplayEffectIndexedRow) -> void:
+	if active == null or contains(active):
+		return
 	_ordered.append(active)
-	index.add(active)
+	_index.add(active)
 
 
 func extract(active: GameplayEffectIndexedRow) -> int:
 	var at: int = _ordered.find(active)
 	if at >= 0:
 		_ordered.remove_at(at)
-		index.drop(active)
+		_index.drop(active)
 	return at
 
 
 func restore(active: GameplayEffectIndexedRow, at_index: int) -> void:
+	if active == null or contains(active):
+		return
 	_ordered.insert(clampi(at_index, 0, _ordered.size()), active)
-	index.add(active)
+	_index.add(active)
 
 
 func erase(active: GameplayEffectIndexedRow) -> void:
-	_ordered.erase(active)
-	index.drop(active)
+	extract(active)
 
 
 func clear() -> void:
 	_ordered.clear()
-	index.clear()
+	_index.clear()

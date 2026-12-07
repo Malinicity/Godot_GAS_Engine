@@ -613,12 +613,13 @@ func get_attribute_up_to_channel(
 ## For `GameplayNetReplication.apply()` only - the authoritative jump, emitted at most once - R7-02.
 func apply_replicated_attribute(
 	attribute_name: StringName, has_base: bool, new_base: float, has_current: bool, new_current: float
-) -> void:
+) -> AttributeMutationResult:
 	var mutation: AttributeMutationResult = attributes.apply_replicated_attribute(
 		attribute_name, has_base, new_base, has_current, new_current
 	)
-	if mutation != null and mutation.current_changed:
+	if mutation != null and mutation.is_ok() and mutation.current_changed:
 		emit_attribute_changed(mutation, null)
+	return mutation
 
 
 ## The one durable-mutation path for gameplay code. No gameplay code writes

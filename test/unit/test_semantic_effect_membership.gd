@@ -78,3 +78,59 @@ func test_stack_keys_distinguish_source_only_when_policy_requires_it() -> void:
 		GameplayEffectIndexedRow.stack_key(9, 1, true, 2)
 	)
 	assert_eq(GameplayEffectIndexedRow.stack_key(0, 1, true, 1), "")
+
+
+
+func test_membership_rejects_duplicate_rows_and_protects_ordered_storage() -> void:
+	var membership: GameplayEffectMembership = GameplayEffectMembership.new()
+	var row: Row = Row.new()
+	row.key = "one"
+	var original: GameplayEffectMembershipIndex = membership.index
+	membership.append(null)
+	membership.append(row)
+	membership.append(row)
+	membership.restore(row, 0)
+	var exposed: Array[GameplayEffectIndexedRow] = membership.rows_view()
+	exposed.clear()
+	membership.index = GameplayEffectMembershipIndex.new()
+	assert_same(membership.index, original)
+	assert_eq(membership.size(), 1)
+	assert_eq(original.filed_count(), 1)
+	membership.erase(Row.new())
+	assert_eq(original.filed_count(), 1)
+	membership.erase(row)
+	assert_eq(membership.size(), 0)
+	assert_eq(original.filed_count(), 0)
+
+
+func test_membership_model_preserves_index_after_duplicate_and_restore_attempts() -> void:
+	var membership: GameplayEffectMembership = GameplayEffectMembership.new()
+	var expected: Array[GameplayEffectIndexedRow] = []
+	var pool: Array[GameplayEffectIndexedRow] = []
+	for index: int in 8:
+		var row: Row = Row.new()
+		row.key = "model"
+		row.application_order = index
+		pool.append(row)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 120407
+	for step: int in 128:
+		var row: GameplayEffectIndexedRow = pool[rng.randi_range(0, pool.size() - 1)]
+		match rng.randi_range(0, 2):
+			0:
+				membership.append(row)
+				if not expected.has(row):
+					expected.append(row)
+			1:
+				membership.erase(row)
+				expected.erase(row)
+			2:
+				var at: int = membership.extract(row)
+				assert_eq(at, expected.find(row), "extract at step %d" % step)
+				if at >= 0:
+					expected.remove_at(at)
+					membership.restore(row, at)
+					expected.insert(at, row)
+		assert_eq(membership.rows_snapshot(), expected, "order at step %d" % step)
+		assert_eq(membership.index.filed_count(), expected.size())
+		assert_eq(membership.index.stack_rows("model").size(), expected.size())

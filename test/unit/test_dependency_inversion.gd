@@ -165,14 +165,18 @@ class MemoryReplication extends GameplayReplicationEntityPort:
 		else:
 			held[tag] = remaining
 
+	func accepts_attribute(_name: StringName) -> bool:
+		return true
+
 	func write_attribute(
 		_name: StringName, has_base: bool, next_base: float, has_current: bool, next_current: float
-	) -> void:
+	) -> bool:
 		writes += 1
 		if has_base:
 			base = next_base
 		if has_current:
 			current = next_current
+		return true
 
 
 func test_replication_writes_combined_attribute_and_replaces_snapshot_tags_without_scene() -> void:

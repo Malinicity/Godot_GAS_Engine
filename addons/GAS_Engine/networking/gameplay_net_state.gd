@@ -25,6 +25,22 @@ class_name GameplayNetState extends RefCounted
 ## it, and a delta that happens to be empty is nothing having happened.
 enum Kind { SNAPSHOT, DELTA }
 
+## Reference count replication limits; local gameplay tag storage is unaffected.
+const MAX_TAG_COUNT: int = 1023
+const MAX_TAG_MUTATIONS: int = 8192
+
+
+static func valid_tag_counts(counts: Dictionary[StringName, int]) -> bool:
+	var total: int = 0
+	for tag: StringName in counts:
+		var count: int = counts[tag]
+		if tag == &"" or count < 0 or count > MAX_TAG_COUNT:
+			return false
+		total += count
+		if total > MAX_TAG_MUTATIONS:
+			return false
+	return true
+
 var kind: GameplayNetState.Kind = Kind.SNAPSHOT
 
 ## Attribute base values.

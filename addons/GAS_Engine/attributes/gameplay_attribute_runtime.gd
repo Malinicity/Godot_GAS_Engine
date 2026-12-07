@@ -175,29 +175,30 @@ func apply_replicated_attribute(
 ) -> AttributeMutationResult:
 	var mutation: AttributeMutationResult = AttributeMutationResult.new()
 	mutation.attribute_name = attribute_name
-
 	var attribute: AttributeData = find(attribute_name)
 	if attribute == null:
 		mutation.status = AttributeEvaluationResult.Status.ATTRIBUTE_NOT_FOUND
 		return mutation
-
+	if (has_base and not is_finite(new_base)) or (has_current and not is_finite(new_current)):
+		mutation.status = AttributeEvaluationResult.Status.NON_FINITE_VALUE
+		return mutation
 	var old_current: float = attribute.current_value
-
 	if has_base:
 		var staged: AttributeBaseMutation = stage_base_write(attribute_name, new_base)
-		if staged != null:
-			var based: AttributeMutationResult = commit_base_write(staged)
-			mutation.was_clamped = based.was_clamped
-
+		if staged == null or find(attribute_name) != attribute:
+			mutation.status = AttributeEvaluationResult.Status.ATTRIBUTE_NOT_FOUND
+			return mutation
+		mutation = commit_base_write(staged)
+		if not mutation.is_ok():
+			return mutation
 	if has_current:
 		attribute.write_current_from_replication(new_current)
 	elif has_base:
-		# Base moved with no authoritative current alongside it - MIXED's own
-		# shape for nothing but this machine's aggregator to answer.
 		var evaluation: AttributeEvaluationResult = evaluate(attribute_name)
-		if evaluation.is_ok():
-			attribute.current_value = evaluation.final_value
-
+		if not evaluation.is_ok():
+			mutation.status = evaluation.status
+			return mutation
+		attribute.current_value = evaluation.final_value
 	mutation.old_current_value = old_current
 	mutation.new_current_value = attribute.current_value
 	mutation.current_changed = not is_equal_approx(old_current, attribute.current_value)

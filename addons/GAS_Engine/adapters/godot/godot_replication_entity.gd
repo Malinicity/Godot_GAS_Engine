@@ -13,7 +13,7 @@ func _init(owner: AbilitySystemComponent, registry: GameplayNetRegistry = null) 
 
 
 func is_available() -> bool:
-	return is_instance_valid(_owner)
+	return is_instance_valid(_owner) and not _owner._disposed
 
 
 func attribute_names() -> Array[StringName]:
@@ -89,11 +89,17 @@ func cue_tags() -> Array[StringName]:
 	return found
 
 
+func accepts_attribute(name: StringName) -> bool:
+	return is_available() and _owner.attributes.find(name) != null
+
+
 func write_attribute(
 	name: StringName, has_base: bool, base: float, has_current: bool, current: float
-) -> void:
-	if is_available():
-		_owner.apply_replicated_attribute(name, has_base, base, has_current, current)
+) -> bool:
+	if not accepts_attribute(name):
+		return false
+	var result: AttributeMutationResult = _owner.apply_replicated_attribute(name, has_base, base, has_current, current)
+	return result != null and result.is_ok() and is_available()
 
 
 func add_tag(tag: StringName) -> void:

@@ -231,3 +231,16 @@ class HexagonalTransitiveTests(unittest.TestCase):
         self.assertIn("begin_retirement(spec)", instancing)
         self.assertIn("notify_if_retired(spec)", instancing)
         self.assertIn("GameplayGrantPolicy.accepts_source(", instancing)
+
+
+    def test_integrity_boundaries_keep_observational_storage_and_checked_ack(self) -> None:
+        membership = (ADDON / "application/effects/gameplay_effect_membership.gd").read_text(encoding="utf-8")
+        self.assertIn("return rows_snapshot()", membership)
+        self.assertEqual(membership.count("if active == null or contains(active):"), 2)
+        queue = (ADDON / "abilities/gameplay_ability_command_queue.gd").read_text(encoding="utf-8")
+        self.assertIn("Receipt.new(_sequence, request.kind, _executing_sequence)", queue)
+        self.assertNotRegex(queue, r"receipt\.(?:sequence|kind|status|parent_sequence|activation_id)\s*=")
+        state = (ADDON / "networking/gameplay_net_state_runtime.gd").read_text(encoding="utf-8")
+        body = state.split("func _commit(", 1)[1].split("static func _merge(", 1)[0]
+        self.assertLess(body.index("if not applied:"), body.index("_applied_sequence["))
+        self.assertLess(body.index("_applied_sequence["), body.index("Kind.STATE_ACK"))

@@ -45,10 +45,15 @@ func cue_tags() -> Array[StringName]:
 	return empty
 
 
+## False means the write failed and must not be acknowledged.
+func accepts_attribute(_name: StringName) -> bool:
+	return false
+
+
 func write_attribute(
 	_name: StringName, _has_base: bool, _base: float, _has_current: bool, _current: float
-) -> void:
-	pass
+) -> bool:
+	return false
 
 
 func add_tag(_tag: StringName) -> void:

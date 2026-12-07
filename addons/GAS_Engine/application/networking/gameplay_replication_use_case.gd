@@ -109,22 +109,42 @@ static func _diff_effects(
 static func apply_to(state: GameplayNetState, entity: GameplayReplicationEntityPort) -> bool:
 	if state == null or entity == null or not entity.is_available():
 		return false
-
-	for name: StringName in _attribute_names_in(state):
-		var has_base: bool = state.attributes.has(name)
-		var has_current: bool = state.current_attributes.has(name)
-		entity.write_attribute(
-			name,
-			has_base, state.attributes[name] if has_base else 0.0,
-			has_current, state.current_attributes[name] if has_current else 0.0
-		)
-	for tag: StringName in state.tags:
-		_hold_exactly(entity, tag, state.tags[tag])
-	for tag: StringName in state.removed_tags:
-		_hold_exactly(entity, tag, 0)
+	if not GameplayNetState.valid_tag_counts(state.tags):
+		return false
+	var desired: Dictionary[StringName, int] = _desired_tags(state, entity)
+	if not _tag_work_fits(desired, entity):
+		return false
+	var names: Array[StringName] = _attribute_names_in(state)
+	for name: StringName in names:
+		if not entity.accepts_attribute(name):
+			return false
+		if not is_finite(state.attributes.get(name, 0.0)) or not is_finite(state.current_attributes.get(name, 0.0)):
+			return false
+	for name: StringName in names:
+		if not entity.is_available() or not entity.write_attribute(
+			name, state.attributes.has(name), state.attributes.get(name, 0.0),
+			state.current_attributes.has(name), state.current_attributes.get(name, 0.0)
+		):
+			return false
+	var remaining: int = GameplayNetState.MAX_TAG_MUTATIONS
+	for tag: StringName in desired:
+		if not entity.is_available():
+			return false
+		var held: int = entity.tag_count(tag)
+		if held < 0 or held > GameplayNetState.MAX_TAG_MUTATIONS:
+			return false
+		var work: int = absi(desired[tag] - held)
+		if work > remaining or not _hold_exactly(entity, tag, desired[tag], held):
+			return false
+		remaining -= work
+	for tag: StringName in desired:
+		if not entity.is_available() or entity.tag_count(tag) != desired[tag]:
+			return false
 	if not state.is_delta():
-		_drop_tags_not_in(state, entity)
-	return true
+		for tag: StringName in entity.tag_names():
+			if not desired.has(tag):
+				return false
+	return entity.is_available()
 
 
 ## Every attribute this reading says anything about, base or current, each
@@ -141,24 +161,42 @@ static func _attribute_names_in(state: GameplayNetState) -> Array[StringName]:
 	return names
 
 
-## Bring a tag's count to what the authority says it is.
-##
-## By adding and removing rather than by writing the number, because the count
-## is a reference count and everything else that reads it - a passive ability's
-## requirement, an immunity - is watching the signals those emit.
-static func _hold_exactly(entity: GameplayReplicationEntityPort, tag: StringName, wanted: int) -> void:
-	var held: int = entity.tag_count(tag)
-	while held < wanted:
-		entity.add_tag(tag)
-		held += 1
-	while held > wanted:
-		entity.remove_tag(tag)
-		held -= 1
+## Removals take precedence. An absent snapshot tag must be removed.
+static func _desired_tags(state: GameplayNetState, entity: GameplayReplicationEntityPort) -> Dictionary[StringName, int]:
+	var desired: Dictionary[StringName, int] = state.tags.duplicate()
+	for tag: StringName in state.removed_tags:
+		desired[tag] = 0
+	if not state.is_delta():
+		for tag: StringName in entity.tag_names():
+			if not desired.has(tag):
+				desired[tag] = 0
+	return desired
 
 
-## A snapshot is the whole truth, so a tag it does not mention is a tag that is
-## not there - which a delta could never say, and is why the two are told apart.
-static func _drop_tags_not_in(state: GameplayNetState, entity: GameplayReplicationEntityPort) -> void:
-	for tag: StringName in entity.tag_names():
-		if not state.tags.has(tag):
-			_hold_exactly(entity, tag, 0)
+static func _tag_work_fits(desired: Dictionary[StringName, int], entity: GameplayReplicationEntityPort) -> bool:
+	var remaining: int = GameplayNetState.MAX_TAG_MUTATIONS
+	for tag: StringName in desired:
+		if tag == &"" or not entity.is_available():
+			return false
+		var held: int = entity.tag_count(tag)
+		if held < 0 or held > GameplayNetState.MAX_TAG_MUTATIONS:
+			return false
+		var work: int = absi(desired[tag] - held)
+		if work > remaining:
+			return false
+		remaining -= work
+	return true
+
+
+## Keep per-reference notifications, but refuse unexpected count drift.
+static func _hold_exactly(entity: GameplayReplicationEntityPort, tag: StringName, wanted: int, held: int) -> bool:
+	while held != wanted:
+		if not entity.is_available() or entity.tag_count(tag) != held:
+			return false
+		if held < wanted:
+			entity.add_tag(tag)
+			held += 1
+		else:
+			entity.remove_tag(tag)
+			held -= 1
+	return entity.is_available() and entity.tag_count(tag) == wanted

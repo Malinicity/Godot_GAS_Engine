@@ -148,10 +148,10 @@ func _valid_next(message: GameplayNetMessage, previous: int) -> bool:
 func apply(message: GameplayNetMessage, commit: bool = true) -> bool:
 	var entity: GameplayReplicationEntityPort = exchange.resolve_entity(message.entity)
 	var previous: int = _applied_sequence.get(message.entity.value, 0)
-	if entity == null or _applying or not _valid_next(message, previous):
+	if entity == null or not entity.is_available() or _applying or not _valid_next(message, previous):
 		if commit:
 			var reason: GameplayNetExchangePort.StateRefusal = GameplayNetExchangePort.StateRefusal.UNKNOWN_ENTITY
-			if entity != null:
+			if entity != null and entity.is_available():
 				reason = GameplayNetExchangePort.StateRefusal.OUT_OF_ORDER if message.sequence <= previous else GameplayNetExchangePort.StateRefusal.NOTHING_TO_UPDATE
 			exchange.refuse_state(message, reason)
 		return false
@@ -172,7 +172,7 @@ func apply_atomic(messages: Array[GameplayNetMessage]) -> bool:
 	var first: GameplayNetMessage = messages[0]
 	var id: int = first.entity.value
 	var entity: GameplayReplicationEntityPort = exchange.resolve_entity(first.entity)
-	if entity == null:
+	if entity == null or not entity.is_available():
 		return false
 	var previous: int = _applied_sequence.get(id, 0)
 	var before: GameplayNetState = _received.get(id)
@@ -197,9 +197,16 @@ func apply_atomic(messages: Array[GameplayNetMessage]) -> bool:
 
 func _commit(message: GameplayNetMessage, staged: GameplayNetState, entity: GameplayReplicationEntityPort) -> bool:
 	_applying = true
+	var applied: bool = GameplayReplicationUseCase.apply_to(message.state, entity)
+	if not applied:
+		# Native callbacks may have published earlier writes. Require a full
+		# reading, not a claimed atomic rollback.
+		_received.erase(message.entity.value)
+		_applying = false
+		exchange.refuse_state(message, GameplayNetExchangePort.StateRefusal.NOTHING_TO_UPDATE)
+		return false
 	_applied_sequence[message.entity.value] = message.sequence
 	_received[message.entity.value] = staged
-	GameplayReplicationUseCase.apply_to(message.state, entity)
 	for value: int in message.state.running_abilities:
 		exchange.notify_activation(message.entity, GameplayNetDefinitionId.from_wire(value), true)
 	for value: int in message.state.stopped_abilities:
