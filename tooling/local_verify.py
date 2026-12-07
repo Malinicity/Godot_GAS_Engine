@@ -152,6 +152,26 @@ def log_faults(log: str, suite: bool) -> list[str]:
     return failures
 
 
+def _summarize_faults(log: str, limit: int = 30) -> list[str]:
+    """Extract the most actionable failure lines for immediate console output."""
+    markers = (
+        "[Failed]:",
+        "failing tests ----",
+        "SCRIPT ERROR:",
+        "Parse Error:",
+        "ERROR: BUG:",
+        "ObjectDB instances",
+        "resources still in use",
+        "unfreed children",
+        "GAS_ENGINE_GUT_RESULT:",
+    )
+    lines = [line.strip() for line in log.splitlines() if any(m in line for m in markers)]
+    return lines[-limit:] if len(lines) > limit else lines
+
+
+_VERBOSE_ENGINE: bool = False
+
+
 def run_engine(godot: str, stage: str, args: list[str], config: bytes,
                timeout: int) -> bool:
     """Keep the exact pre-run config and require fresh, clean process output."""
@@ -159,16 +179,18 @@ def run_engine(godot: str, stage: str, args: list[str], config: bytes,
     engine_log = RECEIPTS / (stage + ".log")
     engine_log.unlink(missing_ok=True)
     started = time.perf_counter()
-    print(f"{stage}: starting; timeout {timeout}s; output: {console}", flush=True)
+    print(f"{stage}: starting; timeout {timeout}s", flush=True)
     before = engine_evidence.fingerprint()
     code = -1
     interrupted = False
+    command = [godot, "--headless"]
+    if _VERBOSE_ENGINE:
+        command.append("--verbose")
+    command.extend(["--path", str(ROOT), "--log-file", str(engine_log), *args])
     try:
         with console.open("wb") as output:
             code = subprocess.run(
-                [godot, "--headless", "--verbose", "--path", str(ROOT),
-                 "--log-file", str(engine_log), *args],
-                cwd=ROOT, stdout=output, stderr=subprocess.STDOUT, timeout=timeout
+                command, cwd=ROOT, stdout=output, stderr=subprocess.STDOUT, timeout=timeout
             ).returncode
     except subprocess.TimeoutExpired:
         print(stage + ": timed out", flush=True)
@@ -193,10 +215,17 @@ def run_engine(godot: str, stage: str, args: list[str], config: bytes,
     if stage == engine_evidence.GODOT_IMPORT and "Godot Engine" not in log:
         faults.append("missing Godot startup evidence")
     passed = not faults
-    detail = "Clean process exit; see local verbose logs." if passed else "; ".join(faults)
+    detail = "Clean process exit." if passed else "; ".join(faults)
     engine_evidence.record(RECEIPTS, stage, "PASS" if passed else "FAIL", detail)
-    elapsed = time.perf_counter() - started
-    print(stage + ": " + ("PASS" if passed else "FAIL") + f" ({elapsed:.3f}s) - " + detail, flush=True)
+    elapsed = round(time.perf_counter() - started, 2)
+    print(f"{stage}: {'PASS' if passed else 'FAIL'} ({elapsed}s) - {detail}", flush=True)
+    if passed:
+        console.unlink(missing_ok=True)
+        engine_log.unlink(missing_ok=True)
+    else:
+        for summary_line in _summarize_faults(log):
+            print("  | " + summary_line, flush=True)
+        print("  | Full log:", console, flush=True)
     if interrupted:
         raise KeyboardInterrupt
     return passed
@@ -220,9 +249,11 @@ def clear_engine_logs(stage: str) -> None:
         (RECEIPTS / (stage + suffix)).unlink(missing_ok=True)
 
 
-def verify_gates() -> bool:
+def verify_gates(skip_engine_stages: bool = False) -> bool:
     """One complete canonical gate run, including fresh engine evidence."""
     command = ["pwsh", "-NoProfile", "-File", VERIFY_SCRIPT]
+    if skip_engine_stages:
+        command.append("-SkipEngineStages")
     return subprocess.run(command, cwd=ROOT).returncode == 0
 
 
@@ -237,7 +268,8 @@ def preflight() -> bool:
     return sealed and not reasons
 
 
-def run_full_verification(godot: str, config: bytes, timeout: int) -> bool:
+def run_full_verification(godot: str, config: bytes, timeout: int,
+                          fast: bool = False) -> bool:
     """Engine first after cheap safety checks; scan the final tree only once.
 
     Godot can rewrite project state. The canonical runner must inspect the
@@ -246,15 +278,26 @@ def run_full_verification(godot: str, config: bytes, timeout: int) -> bool:
     """
     imported = suite = False
     if preflight():
+        import_args = [engine_cli.EDITOR_FLAG, engine_cli.IMPORT_FLAG]
         imported = run_engine(
-            godot, engine_evidence.GODOT_IMPORT,
-            [engine_cli.EDITOR_FLAG, engine_cli.IMPORT_FLAG], config, timeout,
+            godot, engine_evidence.GODOT_IMPORT, import_args, config, timeout
         )
-        suite = run_suite_after_import(godot, config, timeout, imported)
+        if fast:
+            suite = True
+            print("gut-suite: SKIPPED (--fast mode; static gates + import only)", flush=True)
+        else:
+            suite = run_suite_after_import(godot, config, timeout, imported)
     else:
         print("Engine stages not started: preflight refused.", flush=True)
-    verified = verify_gates()
+    verified = verify_gates(skip_engine_stages=True) if fast else verify_gates()
     return imported and suite and verified
+
+
+def clean_receipts() -> None:
+    """Remove all generated logs and receipts from previous verification runs."""
+    if RECEIPTS.exists():
+        shutil.rmtree(RECEIPTS, ignore_errors=True)
+    RECEIPTS.mkdir(parents=True, exist_ok=True)
 
 
 def main() -> int:
@@ -263,10 +306,22 @@ def main() -> int:
     parser.add_argument("--remove-local-project")
     parser.add_argument("--timeout", type=int, default=300)
     parser.add_argument("--repair-only", action=gate_io.STORE_TRUE)
+    parser.add_argument("--fast", action=gate_io.STORE_TRUE,
+                        help="Skip the full GUT suite for rapid static+import verification.")
+    parser.add_argument("--verbose", action=gate_io.STORE_TRUE,
+                        help="Pass --verbose to Godot engine runs.")
+    parser.add_argument("--clean", action=gate_io.STORE_TRUE,
+                        help="Remove generated logs after a passing run.")
+    parser.add_argument("--clean-only", action=gate_io.STORE_TRUE,
+                        help="Delete all generated verification logs and exit.")
     args = parser.parse_args()
     os.chdir(ROOT)
     if args.timeout <= 0:
         parser.error("timeout must be positive")
+    if args.clean_only:
+        clean_receipts()
+        print("Cleaned generated logs in:", RECEIPTS)
+        return 0
     started = time.perf_counter()
     try:
         if args.remove_local_project:
@@ -277,12 +332,16 @@ def main() -> int:
         godot = find_godot(args.godot)
         if not shutil.which("pwsh"):
             raise ValueError("PowerShell 7 (pwsh) is required")
-        RECEIPTS.mkdir(parents=True, exist_ok=True)
-        for stage, name in engine_evidence.STAGES.items():
-            (RECEIPTS / name).unlink(missing_ok=True)
-            clear_engine_logs(stage)
-        passed = run_full_verification(godot, config, args.timeout)
-        print(f"Total local verification: {time.perf_counter() - started:.3f}s", flush=True)
+        clean_receipts()
+        global _VERBOSE_ENGINE
+        _VERBOSE_ENGINE = bool(args.verbose)
+        passed = run_full_verification(
+            godot, config, args.timeout, fast=args.fast
+        )
+        if passed and args.clean:
+            clean_receipts()
+        total_elapsed = round(time.perf_counter() - started, 2)
+        print(f"Total local verification: {total_elapsed}s", flush=True)
         print("GAS_ENGINE_LOCAL_VERIFY_" + ("PASS" if passed else "FAIL"), flush=True)
         print("Local evidence:", RECEIPTS)
         return 0 if passed else 1

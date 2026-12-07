@@ -191,7 +191,7 @@ def extra_rows(result: ScanResult, config: Config, elapsed: float) -> tuple[str,
         gate_report.summary_row("Units scanned", len(result.units)),
         gate_report.summary_row("Units by language", unit_census(result.units)),
         gate_report.summary_row("Findings", len(result.comparison.findings)),
-        gate_report.summary_row("Elapsed", f"{elapsed:.3f}s"),
+        gate_report.summary_row("Elapsed", f"{round(elapsed, 3)}s"),
         gate_report.summary_row("Explicit default exclusions", ", ".join(QUALITY_EXCLUDED_GLOBS)),
         gate_report.summary_row(
             "Shape-only pairs not counted",

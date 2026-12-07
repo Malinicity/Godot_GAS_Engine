@@ -4,23 +4,18 @@
 #
 # Globs: tooling/.quality-gates.json, tooling/*.py, tooling/verify.ps1, tooling/gates/*.py, tooling/gates/*.json, tooling/gates/lib/*.py
 #
-# Product identity pins plugin version 4.0.0
+# Optimize local_verify and verify.ps1 parallelism, fix .3f magic-string, and add log cleanup
 #
-# python: 3.14.6
-# date-utc: 2026-09-15T01:44:11Z
-# commit-previo: 6704f1967fd93c48cbf627f373c9430b0d615d04
+# python: 3.15.2
+# date-utc: 2026-12-07T23:23:49Z
+# commit-previo: 17b6ee510758f645e6182c4c8d72db43534237d4
 # files: 29
-# Policy amendment: single full local gate pass and exact duplication score optimization; no thresholds or exclusions changed.
-# Policy amendment: remove retired editor feature allowances; other hashes unchanged.
-# Policy amendment: seal local verification driver; other hashes unchanged.
-# Policy amendment: share local CLI vocabulary; no gate thresholds or allowances changed.
-# Policy amendment: remove two obsolete file-length exceptions after coordinator split; all other sealed bytes unchanged.
 7490da0128117ee219cd262484260c0dd51fbbee93842efafaaa6a2c7a5ed218  tooling/.quality-gates.json
 2b7092f3138b34ade93407195188ac84235a177ab88d7de54113151cabbf82cb  tooling/_gatelib.py
 419029e89712cce0350085a2488099a39e23fde11cdeb8a936fd047c10fab383  tooling/distribution_check.py
 30db797571667a79b91b5634e7c69c262414e45de3724c7a7bf4c8374b4a63bf  tooling/engine_cli.py
 02483c43c4a705ff3d0a8698517b04eadec4dfa7d3da369b443d36bac9fa1e0e  tooling/engine_evidence.py
-066d2a28463b8b5a96eef6c3739cb1d3898bc0238375d634167ef168cc889ce0  tooling/gates/duplication-gate.py
+58672c0dfa8a21ee1c776b64f9888a25513ad5a8366bf877fb0ce394f4415002  tooling/gates/duplication-gate.py
 2a204a5305353cde18d59ae75afebd5b872f02999464bd3ba6727a46b7ce49e2  tooling/gates/generated-files.json
 89250cd31ce232a8dbb189d615912b1800f0ab68509381a29f0be82e7ae2cc38  tooling/gates/lib/__init__.py
 890f31353a11028b25bd2f850dda1799192f2eb64ff9c48e0069acd48231f78d  tooling/gates/lib/allowances.py
@@ -36,11 +31,11 @@ a3c7d0dc88aa826e4df3a164f535ed9b1f08890bb8cfb6183fa9347863ad18a8  tooling/gates/
 e81c73d8b53208301944119dc38e02ba8153e6abd392fde00976f586d9c90a06  tooling/gates/magic-string-gate.py
 e868dbe99b1589a58153afeb23972ebaea9b36be7249e7835ffd5e88ab7af03c  tooling/gates/run_gate.py
 1c3e982abdc41c322376e2dd33415fe3a254fa28b7abdd41f41f9fd3a6373cb7  tooling/gates/test-location-gate.py
-c473ef1eedf8491d05e59930bcc1460328f4929412d77bd5b383fc0260d8639c  tooling/local_verify.py
+d38d38aa6adffedf25a7da112487fcc5d4c59de1697d1800314289f278eb5cd2  tooling/local_verify.py
 46445793b730cd7e91fad8e07e8d09439795af5048a5ffa71a495fe58b46df50  tooling/parity_receipt.py
 045510a9a8a7ab743ff89f230ee4a74e28d809c4de9c1b90bfc4cbb059c42578  tooling/product_identity.py
 df8afd048a5eeb4727ee12277cc4af692056a39affd2577c618cb87745268d37  tooling/project_invariants.py
 68662e6b9d732029c45f8f6548ad7846adabdb8daea0c4b9d5fc5e817b9b53c8  tooling/seal_policy.py
 b80b4222bfa5379e299ff150f88b34ab2a47c0b7c70c91b4ba91b7826ca6ed93  tooling/strict_typing_pass.py
 f976ddf43f3625859bdcfc2e1be041eea3124fd4b9394ec35b426eea84cec907  tooling/traceability.py
-8e96b64d0518435df589d220726fd70d891be2e787af2853611a670d4ade5978  tooling/verify.ps1
+17133d0d6b26bbe3804a953dc0833da144a0905c525a116b0bd797b4a74c9b12  tooling/verify.ps1

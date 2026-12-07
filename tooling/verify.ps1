@@ -214,6 +214,109 @@ function Get-GateStages {
 }
 
 
+function Start-StageProcess {
+    param(
+        [string]   $Stage,
+        [string]   $Executable,
+        [string[]] $Arguments
+    )
+    $repoPrefix = $RepoRoot + [IO.Path]::DirectorySeparatorChar
+    $commandLine = ($Executable + ' ' + ($Arguments -join ' ')).Replace($repoPrefix, '')
+    $info = [System.Diagnostics.ProcessStartInfo]::new()
+    $info.FileName = $Executable
+    foreach ($argument in $Arguments) { $null = $info.ArgumentList.Add($argument) }
+    $info.WorkingDirectory = $RepoRoot
+    $info.RedirectStandardOutput = $true
+    $info.RedirectStandardError = $true
+    $info.UseShellExecute = $false
+
+    $process = [System.Diagnostics.Process]::new()
+    $process.StartInfo = $info
+    $startedAt = Get-Date
+    $null = $process.Start()
+    return @{
+        Stage       = $Stage
+        CommandLine = $commandLine
+        Process     = $process
+        OutTask     = $process.StandardOutput.ReadToEndAsync()
+        ErrTask     = $process.StandardError.ReadToEndAsync()
+        StartedAt   = $startedAt
+    }
+}
+
+
+function Complete-StageProcess {
+    param(
+        [hashtable] $Handle,
+        [string]    $ReceiptDirectory,
+        [int]       $TimeoutSeconds
+    )
+    $process = $Handle.Process
+    $timedOut = $false
+    try {
+        if (-not $process.WaitForExit($TimeoutSeconds * 1000)) {
+            $timedOut = $true
+            Stop-ProcessTree -ProcessId $process.Id
+            $null = $process.WaitForExit(5000)
+        }
+        $standardOutput = $Handle.OutTask.GetAwaiter().GetResult()
+        $standardError = $Handle.ErrTask.GetAwaiter().GetResult()
+        $exitCode = if ($timedOut) { 124 } else { $process.ExitCode }
+    }
+    finally {
+        $process.Dispose()
+    }
+
+    $endedAt = Get-Date
+    $duration = ($endedAt - $Handle.StartedAt).TotalSeconds
+    $status = if ($timedOut) { 'TIMEOUT' } elseif ($exitCode -eq 0) { $PassWord } else { 'FAIL' }
+
+    Write-Banner ($Handle.Stage + '  ->  ' + $Handle.CommandLine)
+    if ($standardOutput) { Write-Host $standardOutput.TrimEnd() }
+    if ($standardError) { Write-Host $standardError.TrimEnd() }
+
+    $log = @(
+        ($ResultPrefix + ' ' + $status),
+        ('stage:      ' + $Handle.Stage),
+        ('command:    ' + $Handle.CommandLine),
+        ('started:    ' + $Handle.StartedAt.ToUniversalTime().ToString('o')),
+        ('ended:      ' + $endedAt.ToUniversalTime().ToString('o')),
+        ('duration_s: ' + $duration.ToString('F3')),
+        ('exit_code:  ' + $exitCode),
+        '',
+        '--- stdout ---',
+        $standardOutput,
+        '--- stderr ---',
+        $standardError
+    )
+    $logPath = Join-Path $ReceiptDirectory ($Handle.Stage + '.log')
+    Set-Content -LiteralPath $logPath -Value ($log -join [string][char]10) -Encoding utf8NoBOM
+    Write-Host ($Handle.Stage + ': ' + $status + ' (exit ' + $exitCode + ', ' + $duration.ToString('F3') + 's)')
+    return $exitCode
+}
+
+
+function Invoke-ParallelStages {
+    param(
+        [array]  $Stages,
+        [string] $ReceiptDirectory,
+        [int]    $TimeoutSeconds
+    )
+    $handles = @()
+    foreach ($stage in $Stages) {
+        $handles += Start-StageProcess -Stage $stage.Stage -Executable $PythonExe -Arguments $stage.Arguments
+    }
+    $firstFailure = 0
+    foreach ($handle in $handles) {
+        $code = Complete-StageProcess -Handle $handle -ReceiptDirectory $ReceiptDirectory -TimeoutSeconds $TimeoutSeconds
+        if ($code -ne 0 -and $firstFailure -eq 0) {
+            $firstFailure = $code
+        }
+    }
+    return $firstFailure
+}
+
+
 function Invoke-Verification {
     param([string] $ReceiptDirectory, [int] $TimeoutSeconds)
 
@@ -264,17 +367,8 @@ function Invoke-Verification {
            Arguments = @('tooling/parity_receipt.py', '--self-test') }
     ) + (Get-GateStages -ReceiptDirectory $ReceiptDirectory)
 
-    foreach ($stage in $stages) {
-        $call = @{
-            Stage = $stage.Stage
-            Executable = $PythonExe
-            Arguments = $stage.Arguments
-            ReceiptDirectory = $ReceiptDirectory
-            TimeoutSeconds = $TimeoutSeconds
-        }
-        $code = Invoke-CheckedProcess @call
-        if ($code -ne 0) { return $code }
-    }
+    $parallelResult = Invoke-ParallelStages -Stages $stages -ReceiptDirectory $ReceiptDirectory -TimeoutSeconds $TimeoutSeconds
+    if ($parallelResult -ne 0) { return $parallelResult }
 
     if (-not $SkipEngineStages) {
         Write-Banner 'engine stages (Godot MCP, Override 2)'
