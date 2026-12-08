@@ -41,15 +41,17 @@ func _prepare_one(
 	request: GameplayEffectComponentApplyRequest,
 	state: GameplayEffectGrantAbilitiesState
 ) -> bool:
-	if grant == null or grant.ability_scene == null:
+	if grant == null or (grant.ability_scene != null) == (grant.ability_script != null):
 		return false
 	var level: float = grant.level.evaluate(request.spec.level) if grant.level != null else request.spec.level
 	if not is_finite(level) or level <= 0.0:
 		return false
 
 	var source: GameplayAbilityEffectSource = GameplayAbilityEffectSource.new()
-	var prepared: PreparedAbilityGrant = request.target_access().prepare_grant(
-		grant.ability_scene, level, grant.input_id, source
+	var target: GameplayEffectComponentTargetPort = request.target_access()
+	var prepared: PreparedAbilityGrant = (
+		target.prepare_script_grant(grant.ability_script, level, grant.input_id, source)
+		if grant.ability_script != null else target.prepare_grant(grant.ability_scene, level, grant.input_id, source)
 	)
 	if not prepared.validation.is_ok():
 		request.target_access().discard_grant(prepared)

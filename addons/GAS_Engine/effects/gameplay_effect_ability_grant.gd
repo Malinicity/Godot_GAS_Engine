@@ -13,6 +13,7 @@ enum RemovalPolicy {
 }
 
 @export var ability_scene: PackedScene = null
+@export var ability_script: GDScript = null
 
 ## Resolved against the granting spec's level. Null defaults to that level
 ## unscaled.
@@ -30,7 +31,7 @@ static func same_definition(left: GameplayEffectAbilityGrant, right: GameplayEff
 	if left.get_script() != load("res://addons/GAS_Engine/effects/gameplay_effect_ability_grant.gd"):
 		return false
 	return (
-		left.ability_scene == right.ability_scene and left.input_id == right.input_id
+		left.ability_scene == right.ability_scene and left.ability_script == right.ability_script and left.input_id == right.input_id
 		and left.removal_policy == right.removal_policy
 		and GameplayScalableFloat.same_definition(left.level, right.level)
 	)

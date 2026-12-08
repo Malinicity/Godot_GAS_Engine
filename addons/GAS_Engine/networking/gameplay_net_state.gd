@@ -147,7 +147,7 @@ func effect(id: int) -> GameplayNetEffectState:
 ## comparison asking whether an object equals itself.
 ## Bound direct calls and merged readings as well as serialized lists.
 func fits_limits() -> bool:
-	if not valid_tag_counts(tags):
+	if not valid_tag_counts(tags) or not _finite_values(attributes) or not _finite_values(current_attributes):
 		return false
 	var lengths: Array[int] = _list_lengths()
 	var total: int = 0
@@ -162,6 +162,13 @@ func fits_limits() -> bool:
 		if reading == null or not reading.is_valid() or seen.has(reading.id) or not is_finite(reading.time_remaining):
 			return false
 		seen[reading.id] = true
+	return true
+
+
+static func _finite_values(values: Dictionary[StringName, float]) -> bool:
+	for name: StringName in values:
+		if name == &"" or not is_finite(values[name]) or absf(values[name]) > 3.4028234663852886e38:
+			return false
 	return true
 
 

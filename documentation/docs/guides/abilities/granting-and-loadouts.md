@@ -158,3 +158,19 @@ If any step fails, everything already published is taken back and the receipt is
 The `GameplayAbilitySetHandles` receipt lists `ability_handles`, `effect_handles` and `attribute_set_handles`. `take_back()` retires everything in the exact reverse order it was published, continues past anything the game already removed, and does nothing the second time. A receipt only acts on the component it was granted to, so one set resource can be granted to every character in a game.
 
 On a component attached to a network runtime, only the authority grants sets; a client call is refused with a warning.
+
+## Scene and code sources in loadouts and effect grants
+
+A `GameplayAbilitySetEntry` or `GameplayEffectAbilityGrant` now names exactly one source: `ability_scene` (a PackedScene) or `ability_script` (a zero-argument GameplayAbility GDScript). Both use the same grant validation and runtime instance pipeline; naming both or neither is invalid. A loadout preserves its level multiplier and input slot, and an effect-owned script grant uses the same preparation, rollback, source receipt and retirement policy as a scene grant.
+
+```gdscript
+var entry: GameplayAbilitySetEntry = GameplayAbilitySetEntry.new()
+entry.ability_script = preload("res://abilities/strike.gd")
+entry.level = 2.0
+entry.input_id = 1
+var kit: GameplayAbilitySet = GameplayAbilitySet.new()
+kit.abilities.append(entry)
+var receipt: GameplayAbilitySetHandles = kit.grant(asc)
+```
+
+The script must be a valid ability definition; the existing source adapter performs that check. The source must have a stable resource path and a corresponding effective grant to participate in strict network admission. Register the identical source on both peers; never instantiate an ungranted script merely to inspect a remote request.

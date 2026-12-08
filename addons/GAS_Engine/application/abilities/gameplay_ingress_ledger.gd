@@ -5,7 +5,7 @@ class_name GameplayIngressLedger extends RefCounted
 
 const CAPACITY: int = 256
 
-enum Kind { QUEUED, ACTIVATE, REMOVE, INPUT, REMOTE_INPUT, EVENT, TARGET, TASK, TICK, EXPIRE, END, COMMIT, TAG_TRIGGER, PASSIVE }
+enum Kind { QUEUED, ACTIVATE, REMOVE, INPUT, REMOTE_INPUT, EVENT, TARGET, TASK, TICK, EXPIRE, END, COMMIT, TAG_TRIGGER, PASSIVE, NETWORK_RECEIVE, NETWORK_PUBLISH, NETWORK_DECODE_REFUSED }
 
 class Span extends RefCounted:
 	var id: int = 0
@@ -15,6 +15,17 @@ class Span extends RefCounted:
 	var subject_id: int = 0
 	var activation_id: int = 0
 	var accepted: bool = false
+	var started_usec: int = 0
+	var finished_usec: int = 0
+	var network_entity: int = 0
+	var network_peer: int = 0
+	var network_recipient: int = 0
+	var network_epoch: int = 0
+	var packet_sequence: int = 0
+	var prediction_peer: int = 0
+	var prediction_value: int = 0
+	var network_definition: int = 0
+	var network_run: int = 0
 	var _previous: int = 0
 	var _entered: bool = false
 	var _settled: bool = false
@@ -28,6 +39,17 @@ class Span extends RefCounted:
 		copy.subject_id = subject_id
 		copy.activation_id = activation_id
 		copy.accepted = accepted
+		copy.started_usec = started_usec
+		copy.finished_usec = finished_usec
+		copy.network_entity = network_entity
+		copy.network_peer = network_peer
+		copy.network_recipient = network_recipient
+		copy.network_epoch = network_epoch
+		copy.packet_sequence = packet_sequence
+		copy.prediction_peer = prediction_peer
+		copy.prediction_value = prediction_value
+		copy.network_definition = network_definition
+		copy.network_run = network_run
 		return copy
 
 

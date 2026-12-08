@@ -79,3 +79,13 @@ The reason is Godot's exporter: it keeps files by following resource dependencie
 | `SUPPRESS_CUES`, `SUPPRESS_ABILITY_GRANTS` | Work | Work |
 | Snapshots and trace events for the editor's Debugger tab | Sent while running from the editor | Never attached |
 | Asset validator, inspector pickers and effect authoring | Editor only | Never loaded |
+
+## S5 strict standalone acceptance
+
+From the repository root on Windows, run:
+
+```powershell
+python test/integration/run_s5_acceptance.py
+```
+
+The independent runner tests the committed revision, not the developer's dirty working copy. It checks the original policy seal, builds an addon-only consumer with strict GDScript warnings enabled, loads the shipped scripts in an editor process, checks manual versus plugin-owned cue-manager lifecycle, runs a headless game, and exports then launches both Windows Desktop presets. The receipt records each required stage, code of exit and log. Both the executable and its PCK must exist and be nonempty. A missing export template, failed stage or missing runtime marker is a failure rather than a successful omission. Install the Windows export templates matching the exact Godot version before certification. The older distribution script remains an exploratory diagnostic; it is not sufficient evidence for S5/S7 acceptance.

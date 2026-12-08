@@ -163,6 +163,7 @@ var requests: GameplayNetRequestRuntime = GameplayNetRequestRuntime.new()
 var activation: GameplayNetActivationRuntime = GameplayNetActivationRuntime.new()
 
 var journal: GameplayPredictionJournal = GameplayPredictionJournal.new()
+var causal_trace: GodotNetCausalTrace = GodotNetCausalTrace.new()
 var pending_intents: GameplayNetPendingIntents = GameplayNetPendingIntents.new()
 var _prediction_settlement: GodotNetPredictionSettlement = null
 var _publication: GodotNetPublication = null
@@ -189,8 +190,6 @@ func enable_strict_authority() -> bool:
 	activation.require_effective_grants = true
 	journal.strict_reservations = true
 	return true
-
-
 func forget_peer(id: int) -> void:
 	transport_generation += 1
 	_highest.erase(id)
@@ -237,12 +236,8 @@ func set_transport(value: GameplayNetTransport) -> void:
 ## knows.
 func begin_batch(atomic: bool = true) -> void:
 	batching.begin(atomic)
-
-
 func end_batch() -> bool:
 	return batching.finish()
-
-
 func is_batching() -> bool:
 	return batching.is_gathering()
 
@@ -271,8 +266,7 @@ var names: GameplayNetNames = GameplayNetNames.from_project()
 ## Gather before announcing: signal-based transports must see the wrapper
 ## only, otherwise they would deliver every member twice.
 func publish(message: GameplayNetMessage) -> bool:
-	return _publication.publish(message)
-
+	return causal_trace.observe(GameplayIngressLedger.Kind.NETWORK_PUBLISH, message, peer, transport_generation, _publication.publish.bind(message))
 
 func can_publish(message: GameplayNetMessage) -> bool:
 	return _publication.can_publish(message)
@@ -302,9 +296,13 @@ func _on_packet_received(packet: PackedByteArray, from_peer: int) -> void:
 func receive_packet(packet: PackedByteArray, from_peer: int) -> bool:
 	var message: GameplayNetMessage = GameplayNetCodec.decode(packet, names)
 	if message == null:
-		message_refused.emit(null, GameplayNetCodec.last_refusal)
-		return false
+		return causal_trace.observe(GameplayIngressLedger.Kind.NETWORK_DECODE_REFUSED, null, from_peer, transport_generation, _decode_refused.bind(GameplayNetCodec.last_refusal))
 	return receive_from_peer(message, from_peer)
+
+
+func _decode_refused(reason: StringName) -> bool:
+	message_refused.emit(null, reason)
+	return false
 #endregion
 
 
@@ -515,6 +513,10 @@ func receive_from_peer(message: GameplayNetMessage, from_peer: int) -> bool:
 ## detail, because a caller carrying messages has nothing useful to do with the
 ## reason and a log does.
 func _receive(message: GameplayNetMessage, from_peer: int) -> bool:
+	return causal_trace.observe(GameplayIngressLedger.Kind.NETWORK_RECEIVE, message, from_peer, transport_generation, _receive_admitted.bind(message, from_peer))
+
+
+func _receive_admitted(message: GameplayNetMessage, from_peer: int) -> bool:
 	if message == null or not message.is_complete():
 		_refuse(message, REASON_INCOMPLETE)
 		return false

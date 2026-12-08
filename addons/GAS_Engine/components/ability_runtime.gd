@@ -67,9 +67,9 @@ func generation() -> int:
 #region Grant pipeline
 ## Scene authoring and code authoring share one preparation and grant path.
 func prepare_ability_grant(
-	scene: PackedScene, level: float, input_id: int, source: GameplayAbilitySource
+	source_definition: Resource, level: float, input_id: int, source: GameplayAbilitySource
 ) -> PreparedAbilityGrant:
-	return instancing.prepare_grant(scene, level, input_id, source)
+	return instancing.prepare_grant(source_definition, level, input_id, source)
 
 
 ## Registers a validated preparation. Refuses a null/consumed/invalid one, without freeing anything.

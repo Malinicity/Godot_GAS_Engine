@@ -125,13 +125,20 @@ func read_count(most: int) -> int:
 
 func read_float32() -> float:
 	_float_bits.encode_u32(0, read_bits(32))
-	return _float_bits.decode_float(0)
+	return _finite(_float_bits.decode_float(0))
 
 
 func read_float64() -> float:
 	_float_bits.encode_u32(0, read_bits(32))
 	_float_bits.encode_u32(4, read_bits(32))
-	return _float_bits.decode_double(0)
+	return _finite(_float_bits.decode_double(0))
+
+
+func _finite(value: float) -> float:
+	if not is_finite(value):
+		fail()
+		return 0.0
+	return value
 
 
 ## Text written by `write_text`, or nothing with the reader failed.

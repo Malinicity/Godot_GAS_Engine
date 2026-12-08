@@ -26,6 +26,14 @@ func prepare_grant(
 	return _owner.ability_runtime.prepare_ability_grant(scene, level, input_id, source)
 
 
+func prepare_script_grant(
+	script: GDScript, level: float, input_id: int, source: GameplayAbilitySource
+) -> PreparedAbilityGrant:
+	if not is_available() or not _owner.can_accept_gameplay():
+		return super.prepare_script_grant(script, level, input_id, source)
+	return _owner.ability_runtime.prepare_ability_grant(script, level, input_id, source)
+
+
 func discard_grant(prepared: PreparedAbilityGrant) -> void:
 	if is_available():
 		_owner.ability_runtime.discard_prepared_grant(prepared)

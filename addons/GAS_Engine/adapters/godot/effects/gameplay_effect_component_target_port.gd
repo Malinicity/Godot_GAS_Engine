@@ -17,6 +17,13 @@ func prepare_grant(
 	return result
 
 
+func prepare_script_grant(
+	_script: GDScript, _level: float, _input_id: int, _source: GameplayAbilitySource
+) -> PreparedAbilityGrant:
+	# Unsupported adapters refuse through their existing preparation contract.
+	return prepare_grant(null, _level, _input_id, _source)
+
+
 func discard_grant(_prepared: PreparedAbilityGrant) -> void:
 	pass
 

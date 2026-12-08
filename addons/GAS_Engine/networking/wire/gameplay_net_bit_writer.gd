@@ -141,12 +141,18 @@ func write_count(count: int, most: int) -> void:
 ## attribute, a duration and a magnitude at.
 func write_float32(value: float) -> void:
 	_float_bits.encode_float(0, value)
+	if not is_finite(_float_bits.decode_float(0)):
+		fail()
+		return
 	write_bits(_float_bits.decode_u32(0), 32)
 
 
 ## A 64-bit float, for numbers that belong to the game and are not this
 ## addon's to round.
 func write_float64(value: float) -> void:
+	if not is_finite(value):
+		fail()
+		return
 	_float_bits.encode_double(0, value)
 	write_bits(_float_bits.decode_u32(0), 32)
 	write_bits(_float_bits.decode_u32(4), 32)
