@@ -31,7 +31,7 @@ func configure_sessions(required: bool) -> bool:
 
 
 func session_ready(peer: int) -> bool:
-	return _sessions.ready(peer) if require_sessions else peers().has(peer)
+	return _can_exchange() and (_sessions.ready(peer) if require_sessions else peers().has(peer))
 
 
 ## Start using this SceneMultiplayer, and stop using whatever was there.
@@ -73,7 +73,7 @@ func send(
 	reliable: bool = true,
 	channel: int = 0
 ) -> bool:
-	if api == null or packet.is_empty():
+	if not _can_exchange() or packet.is_empty():
 		return false
 	# Ordered even when unreliable: a state reading that arrives after a newer
 	# one is worse than one that never arrives, and the message's own sequence
@@ -87,15 +87,19 @@ func send(
 	return not framed.is_empty() and api.send_bytes(framed, to_peer, mode, channel) == OK
 
 
+func _can_exchange() -> bool:
+	return api != null and api.multiplayer_peer != null and api.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
+
+
 func local_peer() -> int:
-	if api == null:
+	if api == null or api.multiplayer_peer == null or api.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED:
 		return GameplayNetRegistry.NO_PEER
 	return api.get_unique_id()
 
 
 func peers() -> Array[int]:
 	var found: Array[int] = []
-	if api == null:
+	if not _can_exchange():
 		return found
 	for id: int in api.get_peers():
 		found.append(id)
@@ -111,11 +115,11 @@ func peers() -> Array[int]:
 func is_connected_to_network() -> bool:
 	if api == null or api.multiplayer_peer == null:
 		return false
-	return not (api.multiplayer_peer is OfflineMultiplayerPeer)
+	return not (api.multiplayer_peer is OfflineMultiplayerPeer) and _can_exchange()
 
 
 func poll_sessions() -> void:
-	if not require_sessions or api == null or local_peer() == 1 or not peers().has(1):
+	if not require_sessions or not _can_exchange() or local_peer() == 1 or not peers().has(1):
 		return
 	_send_session_frame(1, _sessions.client_hello(1, Time.get_ticks_msec()))
 
@@ -125,7 +129,7 @@ func _on_peer_joined(_id: int) -> void:
 
 
 func _send_session_frame(id: int, packet: PackedByteArray) -> void:
-	if api != null and not packet.is_empty():
+	if _can_exchange() and not packet.is_empty():
 		api.send_bytes(packet, id, MultiplayerPeer.TRANSFER_MODE_RELIABLE, 0)
 
 
@@ -149,7 +153,9 @@ func _on_peer_departed(id: int) -> void:
 
 
 func _unbind() -> void:
-	var departed: Array[int] = _sessions.established_peers() if require_sessions else [] as Array[int]
+	var departed: Array[int] = []
+	if require_sessions:
+		departed.assign(_sessions.established_peers())
 	if api != null:
 		if api.peer_packet.is_connected(_on_peer_packet):
 			api.peer_packet.disconnect(_on_peer_packet)

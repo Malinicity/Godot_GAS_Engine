@@ -253,3 +253,62 @@ func test_session_data_budget_is_per_connection_and_recovers() -> void:
 		assert_false(server.read(2, true, packet, now).payload.is_empty())
 	assert_true(server.read(2, true, packet, now).payload.is_empty())
 	assert_false(server.read(2, true, packet, now + GameplayNetSessionEnvelope.DATA_WINDOW_MSEC).payload.is_empty())
+
+# A deterministic clock isolates the ACK/ownership interleaving from UDP timing.
+class ProjectionExchange extends GameplayNetExchangePort:
+	var visibility: int = 1
+	var clock: int = 0
+	var sent: Array[GameplayNetMessage] = []
+
+	func is_authority() -> bool:
+		return true
+
+	func requires_ack() -> bool:
+		return true
+
+	func monotonic_msec() -> int:
+		return clock
+
+	func visibility_for(_id: GameplayNetEntityId, _peer: int) -> int:
+		return visibility
+
+	func snapshot_for(_id: GameplayNetEntityId, _peer: int) -> GameplayNetState:
+		var reading: GameplayNetState = GameplayNetState.snapshot()
+		if visibility == 1:
+			reading.effects.append(GameplayNetEffectState.of(1, 7))
+		return reading
+
+	func publish(message: GameplayNetMessage) -> bool:
+		sent.append(message)
+		return true
+
+
+func test_old_visibility_ack_does_not_erase_projection_refresh() -> void:
+	var exchange: ProjectionExchange = ProjectionExchange.new()
+	var state: GameplayNetStateRuntime = GameplayNetStateRuntime.new()
+	state.exchange = exchange
+	var entity: GameplayNetEntityId = GameplayNetEntityId.of(71)
+	var request: GameplayNetMessage = GameplayNetMessage.of(GameplayNetMessage.Kind.STATE_RESYNC, entity)
+	request.resync_ticket = 7
+	assert_true(state.honour_resync(request, 2))
+	assert_eq(exchange.sent.size(), 1)
+	if exchange.sent.is_empty():
+		return
+	var original: GameplayNetMessage = exchange.sent[0]
+	assert_eq(original.state.effects.size(), 1)
+	var ack: GameplayNetMessage = GameplayNetMessage.of(GameplayNetMessage.Kind.STATE_ACK, entity)
+	ack.sequence = original.sequence
+	exchange.visibility = 0
+	assert_false(state.acknowledge(ack, 2), "old visibility cannot become a baseline")
+	state.poll_recovery()
+	assert_eq(exchange.sent.size(), 2, "late ACK cannot erase the recipient stream")
+	if exchange.sent.size() < 2:
+		return
+	var refreshed: GameplayNetMessage = exchange.sent[1]
+	assert_eq(refreshed.kind, GameplayNetMessage.Kind.STATE_SNAPSHOT)
+	assert_eq(refreshed.resync_ticket, 0, "already received recovery must not be reused")
+	assert_eq(refreshed.state.effects.size(), 0)
+	assert_gt(refreshed.sequence, original.sequence)
+	assert_false(state.acknowledge(ack, 2), "duplicate stale ACK cannot replace the new pending reading")
+	ack.sequence = refreshed.sequence
+	assert_true(state.acknowledge(ack, 2))

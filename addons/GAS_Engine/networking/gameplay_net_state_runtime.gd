@@ -46,7 +46,6 @@ class Recovery extends RefCounted:
 
 static func _key(entity: int, recipient: int) -> String:
 	return "%d|%d" % [entity, recipient]
-
 func reset_delivery() -> void:
 	_delivery_epoch += 1
 	_next_poll = 0
@@ -111,7 +110,9 @@ func _stream_for(id: GameplayNetEntityId, peer: int) -> DeliveryStream:
 	if stream == null or stream.visibility != visibility_scope:
 		if stream == null and _streams.size() >= MAX_DELIVERY_STREAMS:
 			return null
+		var replacing: bool = stream != null
 		stream = DeliveryStream.new()
+		stream.needs_snapshot = replacing
 		stream.entity = id.value
 		stream.recipient = peer
 		stream.visibility = visibility_scope
@@ -140,6 +141,9 @@ func _message(
 			ticket = stream.pending_ticket
 	var now: GameplayNetState = exchange.snapshot_for(id, to_peer)
 	if now == null or not now.fits_limits():
+		if stream.needs_snapshot:
+			stream.pending_ticket = ticket
+			stream.retry_at = exchange.monotonic_msec() + RETRY_MSEC
 		return null
 	var sending: GameplayNetState = now
 	var baseline: int = 0
@@ -191,8 +195,13 @@ func acknowledge(message: GameplayNetMessage, from_peer: int) -> bool:
 		return false
 	var remembered: String = _key(message.entity.value, from_peer)
 	var stream: DeliveryStream = _streams.get(remembered)
-	if stream == null or stream.visibility != exchange.visibility_for(message.entity, from_peer):
-		_streams.erase(remembered)
+	if stream == null:
+		return false
+	if stream.visibility != exchange.visibility_for(message.entity, from_peer):
+		# An ACK for an older projection cannot promote it. Keep the stream
+		# so the poll can publish a fresh view to this same recipient.
+		if stream.pending_sequence == message.sequence:
+			stream.pending_ticket = 0
 		return false
 	if stream.pending == null or stream.pending_sequence != message.sequence:
 		return false
@@ -215,7 +224,6 @@ func request_reconciliation(id: GameplayNetEntityId) -> bool:
 		return false
 	return _renew_recovery(id, not _applying)
 
-
 func _renew_recovery(id: GameplayNetEntityId, send_now: bool) -> bool:
 	if not _recoveries.has(id.value) and _recoveries.size() >= MAX_RECOVERIES:
 		return false
@@ -229,13 +237,11 @@ func _renew_recovery(id: GameplayNetEntityId, send_now: bool) -> bool:
 		_send_recovery(id, recovery)
 	return true
 
-
 func _send_recovery(id: GameplayNetEntityId, recovery: Recovery) -> void:
 	recovery.retry_at = exchange.monotonic_msec() + RETRY_MSEC
 	var request: GameplayNetMessage = GameplayNetMessage.of(GameplayNetMessage.Kind.STATE_RESYNC, id)
 	request.resync_ticket = recovery.ticket
 	exchange.publish(request)
-
 
 ## Only the authenticated sender receives a projection for its own visibility.
 func honour_resync(message: GameplayNetMessage, peer: int) -> bool:
@@ -260,7 +266,6 @@ func honour_resync(message: GameplayNetMessage, peer: int) -> bool:
 	stream.confirmed = null
 	stream.pending = null
 	return _message(GameplayNetMessage.Kind.STATE_SNAPSHOT, message.entity, peer, message.resync_ticket) != null
-
 
 ## A runtime can be shared by many ASCs. Pace polling once per clock interval.
 func poll_recovery() -> void:
@@ -287,8 +292,9 @@ func poll_recovery() -> void:
 		var id: GameplayNetEntityId = GameplayNetEntityId.of(stream.entity)
 		var visibility: int = exchange.visibility_for(id, stream.recipient)
 		if visibility != stream.visibility:
-			_streams.erase(remembered)
-			if visibility >= 0:
+			if visibility < 0:
+				_streams.erase(remembered)
+			else:
 				_message(GameplayNetMessage.Kind.STATE_SNAPSHOT, id, stream.recipient, stream.pending_ticket)
 			continue
 		if (stream.pending == null and not stream.needs_snapshot) or clock < stream.retry_at:
@@ -298,7 +304,6 @@ func poll_recovery() -> void:
 			_message(GameplayNetMessage.Kind.STATE_SNAPSHOT, id, stream.recipient, stream.pending_ticket)
 		else:
 			_retry(stream, id, stream.recipient)
-
 
 func _valid_next(message: GameplayNetMessage, previous: int) -> bool:
 	if not message.is_state() or message.state == null or not message.state.fits_limits() or message.sequence <= previous:
@@ -311,7 +316,6 @@ func _valid_next(message: GameplayNetMessage, previous: int) -> bool:
 	if message.kind == GameplayNetMessage.Kind.STATE_DELTA:
 		return message.state.is_delta() and previous > 0 and message.baseline_sequence == previous
 	return not message.state.is_delta() and message.baseline_sequence == 0
-
 
 func apply(message: GameplayNetMessage, commit: bool = true) -> bool:
 	if message == null or message.entity == null:
@@ -345,7 +349,6 @@ func apply(message: GameplayNetMessage, commit: bool = true) -> bool:
 			request_reconciliation(message.entity)
 		return false
 	return _commit(message, staged, entity)
-
 
 ## Atomic multi-message state batches have one target. Stage every member
 ## against the preceding staged sequence, and commit one consolidated reading.
@@ -385,7 +388,6 @@ func apply_atomic(messages: Array[GameplayNetMessage]) -> bool:
 	consolidated.sequence = previous
 	consolidated.state = staged if full else GameplayReplicationUseCase.delta_between(before, staged)
 	return _commit(consolidated, staged, entity)
-
 
 func _commit(message: GameplayNetMessage, staged: GameplayNetState, entity: GameplayReplicationEntityPort) -> bool:
 	_applying = true
@@ -437,12 +439,10 @@ func _commit(message: GameplayNetMessage, staged: GameplayNetState, entity: Game
 		_send_ack(message)
 	return true
 
-
 func _send_ack(message: GameplayNetMessage) -> void:
 	var ack: GameplayNetMessage = GameplayNetMessage.of(GameplayNetMessage.Kind.STATE_ACK, message.entity)
 	ack.sequence = message.sequence
 	exchange.publish(ack)
-
 
 ## Pure materialization; no callbacks while staging.
 static func _merge(before: GameplayNetState, change: GameplayNetState) -> GameplayNetState:
