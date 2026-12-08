@@ -409,10 +409,11 @@ func test_scoped_target_waiters_receive_independent_captured_payloads() -> void:
 	var second: AbilityTaskWaitTargetData = running.instance.wait_target_data()
 	var data: GameplayAbilityTargetData = GameplayAbilityTargetData.new()
 	data.append_node(fixture.owner)
-	first.finished.connect(func(_task: GameplayAbilityTask, _ok: bool, _reason: GameplayAbilityTask.CancelReason) -> void:
-		first.target_data.clear()
+	first.finished.connect(func(task: GameplayAbilityTask, _ok: bool, _reason: GameplayAbilityTask.CancelReason) -> void:
+		var waiter: AbilityTaskWaitTargetData = task as AbilityTaskWaitTargetData
+		waiter.target_data.clear()
 		data.clear()
-	)
+	, CONNECT_ONE_SHOT)
 	running.instance.submit_target_data(data)
 	assert_eq(first.state, GameplayAbilityTask.State.SUCCEEDED)
 	assert_eq(second.state, GameplayAbilityTask.State.SUCCEEDED)

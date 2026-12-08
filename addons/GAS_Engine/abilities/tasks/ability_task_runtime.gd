@@ -188,11 +188,11 @@ func target_data(ability: GameplayAbility, data: GameplayAbilityTargetData) -> v
 	if baseline == null:
 		return
 	_dispatch(func(task: GameplayAbilityTask) -> void:
-		if scoped and not ability.is_activation_current(identity):
+		if scoped and (not is_instance_valid(ability) or not ability.is_activation_current(identity)):
 			return
 		var captured: GameplayAbilityTargetData = baseline.copied() if scoped else baseline
 		if captured != null and not task.is_finished() and task.belongs_to_current_activation():
-			if not scoped or ability.is_activation_current(identity):
+			if not scoped or (is_instance_valid(ability) and ability.is_activation_current(identity)):
 				task.handle_target_data(captured)
 	, ability)
 #endregion
