@@ -116,7 +116,8 @@ computed for one peer was broadcast to every peer.** Under `MIXED` the owner is
 told the running effects and nobody else is, and under F6.6.5 only the owner is
 told which of its abilities are running — so the filtering was there and the
 sending ignored it. A message now carries who it is for:
-`addons/GAS_Engine/networking/gameplay_network_runtime.gd::_recipients`.
+`addons/GAS_Engine/adapters/godot/godot_net_publication.gd::_recipients`.
+The S4 publication adapter captures the recipient list before emitting observers.
 
 ## What the package added
 

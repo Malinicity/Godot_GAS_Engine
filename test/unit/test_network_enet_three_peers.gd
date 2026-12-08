@@ -101,7 +101,8 @@ func test_authority_owner_and_late_observer_over_enet() -> void:
 	assert_true(synced, "owner receives correlated initial state")
 	if not synced:
 		return
-	assert_gt(_owner_reads.back().effects.size(), 0)
+	var opening_owner: GameplayNetState = _owner_reads[_owner_reads.size() - 1]
+	assert_gt(opening_owner.effects.size(), 0)
 
 	var watcher_socket: ENetMultiplayerPeer = ENetMultiplayerPeer.new()
 	joined = watcher_socket.create_client("127.0.0.1", port)
@@ -119,6 +120,8 @@ func test_authority_owner_and_late_observer_over_enet() -> void:
 	assert_true(synced, "late observer receives correlated initial state")
 	if not synced:
 		return
-	assert_eq(_watcher_reads.back().effects.size(), 0)
-	assert_almost_eq(_watcher_reads.back().attributes.get(HEALTH, -1.0), 70.0, 0.01)
-	assert_almost_eq(_owner_reads.back().attributes.get(HEALTH, -1.0), 70.0, 0.01)
+	var final_watcher: GameplayNetState = _watcher_reads[_watcher_reads.size() - 1]
+	var final_owner: GameplayNetState = _owner_reads[_owner_reads.size() - 1]
+	assert_eq(final_watcher.effects.size(), 0)
+	assert_almost_eq(float(final_watcher.attributes.get(HEALTH, -1.0)), 70.0, 0.01)
+	assert_almost_eq(float(final_owner.attributes.get(HEALTH, -1.0)), 70.0, 0.01)
