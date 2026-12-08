@@ -124,7 +124,8 @@ func close_window(key: GameplayPredictionKey) -> bool:
 	for index: int in range(_window_stack.size()):
 		if _window_stack[index].same_as(key):
 			_window_stack.remove_at(index)
-			_entity_by_key.erase(_encode(key))
+			if under(key).is_empty():
+				_entity_by_key.erase(_encode(key))
 			return true
 	return false
 
@@ -142,7 +143,20 @@ func record(operation: GameplayPredictionOperation) -> void:
 		operation.key = current_window()
 	if operation.key == null or not operation.key.is_valid():
 		return
+	var entity: int = _entity_for(operation.key)
+	if entity > 0:
+		_entity_by_key[_encode(operation.key)] = entity
 	_written.append(operation)
+
+
+func _entity_for(key: GameplayPredictionKey) -> int:
+	var cursor: GameplayPredictionKey = key
+	while cursor != null:
+		var encoded: String = _encode(cursor)
+		if _entity_by_key.has(encoded):
+			return _entity_by_key[encoded]
+		cursor = cursor.parent
+	return 0
 
 
 ## Everything done under a key or because of it, newest first.
@@ -198,9 +212,24 @@ func reject_detailed(key: GameplayPredictionKey, asc: AbilitySystemComponent) ->
 func reject_detailed_with(
 	key: GameplayPredictionKey, target: GameplayPredictionReversalPort
 ) -> GameplayPredictionRejection:
+	return _settle(key, target, null, null)
+
+
+func reject_routed(key: GameplayPredictionKey, fallback: GameplayNetEntityId, exchange: GameplayNetExchangePort) -> GameplayPredictionRejection:
+	return _settle(key, null, fallback, exchange)
+
+
+func _settle(key: GameplayPredictionKey, target: GameplayPredictionReversalPort, fallback: GameplayNetEntityId, exchange: GameplayNetExchangePort) -> GameplayPredictionRejection:
+	var entities: Array[int] = []
 	if _settling:
-		return GameplayPredictionRejection.new(0, 0, 1)
+		if fallback != null:
+			entities.append(fallback.value)
+		return GameplayPredictionRejection.new(0, 0, 1, entities)
 	var owed: Array[GameplayPredictionOperation] = under(key)
+	var routes: Array[int] = []
+	for operation: GameplayPredictionOperation in owed:
+		var value: int = _entity_for(operation.key)
+		routes.append(value if value > 0 or fallback == null else fallback.value)
 	# Retire the settled windows and detach their operations before callbacks.
 	# A recursive response must not reverse the same operation a second time.
 	_settling = true
@@ -208,15 +237,24 @@ func reject_detailed_with(
 	var reversed_count: int = 0
 	var no_change: int = 0
 	var unresolved: int = 0
-	for operation: GameplayPredictionOperation in owed:
-		if operation.reverse_with(target):
+	for index: int in owed.size():
+		var operation: GameplayPredictionOperation = owed[index]
+		var destination: GameplayPredictionReversalPort = target
+		if exchange != null:
+			destination = exchange.resolve_prediction_target(GameplayNetEntityId.of(routes[index]))
+		if operation.reverse_with(destination):
 			reversed_count += 1
+			for earlier: int in range(index + 1, owed.size()):
+				if routes[earlier] == routes[index]:
+					owed[earlier].rebase_after(operation, destination)
 		elif operation.needs_no_compensation():
 			no_change += 1
 		else:
 			unresolved += 1
+			if routes[index] > 0 and not entities.has(routes[index]):
+				entities.append(routes[index])
 	_settling = false
-	return GameplayPredictionRejection.new(reversed_count, no_change, unresolved)
+	return GameplayPredictionRejection.new(reversed_count, no_change, unresolved, entities)
 
 
 ## Drop what has been answered for, and close the window it was open under.
@@ -229,7 +267,9 @@ func _forget(
 ) -> void:
 	for operation: GameplayPredictionOperation in operations:
 		_written.erase(operation)
+		_entity_by_key.erase(_encode(operation.key))
 	if key != null:
+		_entity_by_key.erase(_encode(key))
 		for index: int in range(_window_stack.size() - 1, -1, -1):
 			var window: GameplayPredictionKey = _window_stack[index]
 			if window.same_as(key) or window.depends_on(key):

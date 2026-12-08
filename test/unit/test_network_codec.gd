@@ -369,3 +369,25 @@ func test_a_message_costs_bytes_not_text() -> void:
 	assert_lte(GameplayNetCodec.encode(reading).size(), MOST_FOR_A_READING, "a whole reading")
 	assert_lte(GameplayNetCodec.encode(delta).size(), MOST_FOR_A_DELTA, "and one attribute moving")
 #endregion
+
+
+func test_resync_ticket_crosses_the_wire_and_cannot_be_attached_to_a_delta() -> void:
+	var request: GameplayNetMessage = GameplayNetMessage.of(GameplayNetMessage.Kind.STATE_RESYNC, GameplayNetEntityId.of(71))
+	request.resync_ticket = 37
+	var decoded: GameplayNetMessage = GameplayNetCodec.decode(GameplayNetCodec.encode(request))
+	assert_not_null(decoded)
+	if decoded != null:
+		assert_eq(decoded.kind, GameplayNetMessage.Kind.STATE_RESYNC)
+		assert_eq(decoded.resync_ticket, 37)
+	var response: GameplayNetMessage = GameplayNetMessage.of(GameplayNetMessage.Kind.STATE_SNAPSHOT, request.entity)
+	response.state = GameplayNetState.snapshot()
+	response.sequence = 9
+	response.resync_ticket = request.resync_ticket
+	var reading: GameplayNetMessage = GameplayNetCodec.decode(GameplayNetCodec.encode(response))
+	assert_not_null(reading)
+	if reading != null:
+		assert_eq(reading.resync_ticket, request.resync_ticket)
+	response.kind = GameplayNetMessage.Kind.STATE_DELTA
+	assert_true(GameplayNetCodec.encode(response).is_empty())
+	request.resync_ticket = 0
+	assert_true(GameplayNetCodec.encode(request).is_empty())

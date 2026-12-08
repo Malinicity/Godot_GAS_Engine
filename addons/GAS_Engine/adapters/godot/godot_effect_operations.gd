@@ -37,6 +37,15 @@ func recompose_and_emit(source_spec: GameplayEffectSpec) -> void:
 	GodotAttributePublication.recompose(attributes, owner_asc, source_spec)
 
 
+func publish_attribute_changes(mutations: Array[AttributeMutationResult], source_spec: GameplayEffectSpec) -> void:
+	GodotAttributePublication.publish_batch(owner_asc, mutations, source_spec)
+
+
+func publish_tag_receipt(receipt: GameplayTagState.ChangeReceipt) -> void:
+	if is_available():
+		owner_asc.emit_tag_change(receipt.tag, int(receipt.change) as GameplayTagRuntime.Change, receipt.count_after, receipt.ancestors)
+
+
 func notify_execute_hooks(mutations: Array[AttributeBaseMutation]) -> void:
 	for staged: AttributeBaseMutation in mutations:
 		if staged.execute_data != null:

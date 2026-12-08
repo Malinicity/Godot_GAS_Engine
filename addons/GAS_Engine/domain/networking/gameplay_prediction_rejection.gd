@@ -8,6 +8,7 @@ class_name GameplayPredictionRejection extends RefCounted
 var _reversed: int = 0
 var _no_change: int = 0
 var _unresolved: int = 0
+var _entities: Array[int] = []
 
 var reversed_count: int:
 	get:
@@ -26,10 +27,15 @@ var unresolved_count: int:
 		pass
 
 
-func _init(reversed: int = 0, no_change: int = 0, unresolved: int = 0) -> void:
+func _init(reversed: int = 0, no_change: int = 0, unresolved: int = 0, entities: Array[int] = []) -> void:
 	_reversed = reversed
 	_no_change = no_change
 	_unresolved = unresolved
+	_entities.assign(entities)
+
+
+func unresolved_entities() -> Array[int]:
+	return _entities.duplicate()
 
 
 func requires_reconciliation() -> bool:

@@ -101,8 +101,7 @@ func test_a_guess_is_put_back_when_it_is_refused_and_kept_when_it_is_not() -> vo
 
 		before_each()
 		var key: GameplayPredictionKey = journal.next_key(OWNING_PEER)
-		asc.set_attribute_base(MANA, 70.0)
-		journal.record(GameplayPredictionOperation.cost(key, MANA, 30.0))
+		journal.record(GameplayPredictionOperation.predict_cost(key, asc, MANA, 30.0))
 
 		if agreed:
 			assert_eq(journal.accept(key), 1, "%s: the authority answered" % described)
@@ -119,8 +118,7 @@ func test_a_guess_is_put_back_when_it_is_refused_and_kept_when_it_is_not() -> vo
 ## And so does the cooldown that went on because of it.
 func test_a_refused_guess_takes_back_everything_that_stood_on_it() -> void:
 	var paying: GameplayPredictionKey = journal.next_key(OWNING_PEER)
-	asc.set_attribute_base(MANA, 70.0)
-	journal.record(GameplayPredictionOperation.cost(paying, MANA, 30.0))
+	journal.record(GameplayPredictionOperation.predict_cost(paying, asc, MANA, 30.0))
 
 	var cooling: GameplayPredictionKey = journal.next_key(OWNING_PEER, paying)
 	var applied: ActiveGameplayEffect = EffectFactory.apply(
@@ -150,11 +148,9 @@ func test_what_was_done_last_is_offered_back_first() -> void:
 ## Somebody else's guess is not this one.
 func test_rejecting_one_guess_leaves_another_alone() -> void:
 	var mine: GameplayPredictionKey = journal.next_key(OWNING_PEER)
-	journal.record(GameplayPredictionOperation.cost(mine, MANA, 10.0))
+	journal.record(GameplayPredictionOperation.predict_cost(mine, asc, MANA, 10.0))
 	var separate: GameplayPredictionKey = journal.next_key(OWNING_PEER)
-	journal.record(GameplayPredictionOperation.cost(separate, HEALTH, 20.0))
-	asc.set_attribute_base(MANA, 90.0)
-	asc.set_attribute_base(HEALTH, 80.0)
+	journal.record(GameplayPredictionOperation.predict_cost(separate, asc, HEALTH, 20.0))
 
 	journal.reject(mine, asc)
 
@@ -173,8 +169,7 @@ func test_rejecting_one_guess_leaves_another_alone() -> void:
 ## running anything again.
 func test_accepting_binds_the_guess_rather_than_repeating_it() -> void:
 	var key: GameplayPredictionKey = journal.next_key(OWNING_PEER)
-	asc.set_attribute_base(MANA, 70.0)
-	var spent: GameplayPredictionOperation = GameplayPredictionOperation.cost(key, MANA, 30.0)
+	var spent: GameplayPredictionOperation = GameplayPredictionOperation.predict_cost(key, asc, MANA, 30.0)
 	journal.record(spent)
 
 	journal.accept(key)
@@ -238,10 +233,7 @@ func test_a_refused_request_unwinds_what_the_client_did_on_the_strength_of_it() 
 	assert_eq(sent.size(), 1, "the client asked")
 
 	var asked: GameplayNetMessage = sent[0]
-	mirror.set_attribute_base(MANA, 70.0)
-	client.journal.record(
-		GameplayPredictionOperation.cost(asked.prediction_key, MANA, 30.0)
-	)
+	client.journal.record(GameplayPredictionOperation.predict_cost(asked.prediction_key, mirror, MANA, 30.0))
 
 	server.receive(asked)
 	assert_eq(sent.size(), 2, "and was answered")
@@ -268,10 +260,10 @@ func test_a_refusal_arriving_twice_unwinds_once() -> void:
 	)
 	server.registry.register_definition(refused_ability)
 	var mirror: AbilitySystemComponent = client.registry.asc_for(GameplayNetEntityId.of(1))
-	mirror.set_attribute_base(MANA, 70.0)
+	mirror.set_attribute_base(MANA, 100.0)
 
 	var key: GameplayPredictionKey = client.journal.next_key(OWNING_PEER)
-	client.journal.record(GameplayPredictionOperation.cost(key, MANA, 30.0))
+	client.journal.record(GameplayPredictionOperation.predict_cost(key, mirror, MANA, 30.0))
 	var asking: GameplayNetMessage = GameplayNetMessage.of(
 		GameplayNetMessage.Kind.ACTIVATION_REQUEST, GameplayNetEntityId.of(1)
 	)

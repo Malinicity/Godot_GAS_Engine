@@ -518,6 +518,8 @@ func _receive(message: GameplayNetMessage, from_peer: int) -> bool:
 		return state.apply(message)
 	if message.kind == GameplayNetMessage.Kind.STATE_ACK:
 		return state.acknowledge(message, from_peer)
+	if message.kind == GameplayNetMessage.Kind.STATE_RESYNC:
+		return state.honour_resync(message, from_peer)
 	if from_peer == GameplayNetRegistry.NO_PEER:
 		message.ensure_sequence()
 	if not _reserve(message, from_peer):
@@ -573,7 +575,7 @@ func _identified(message: GameplayNetMessage, from_peer: int) -> bool:
 		return true
 	if not is_authority():
 		return from_peer == AUTHORITY_PEER
-	if message.kind == GameplayNetMessage.Kind.STATE_ACK:
+	if message.kind == GameplayNetMessage.Kind.STATE_ACK or message.kind == GameplayNetMessage.Kind.STATE_RESYNC:
 		return true
 	if message.kind == GameplayNetMessage.Kind.ACTIVATION_REQUEST:
 		return true
@@ -607,8 +609,10 @@ func _act_on(
 			return true
 		GameplayNetMessage.Kind.ACTIVATION_REJECT:
 			if apply:
-				var outcome: GameplayPredictionRejection = journal.reject_detailed(message.prediction_key, registry.asc_for(message.entity))
+				var outcome: GameplayPredictionRejection = journal.reject_routed(message.prediction_key, message.entity, state.exchange)
 				if outcome.requires_reconciliation():
+					for value: int in outcome.unresolved_entities():
+						state.request_reconciliation(GameplayNetEntityId.of(value))
 					prediction_reconciliation_required.emit(message.entity, outcome)
 				activation_answered.emit(message.prediction_key, message.activation, false)
 			return true
@@ -639,7 +643,7 @@ func _act_on(
 func would_apply(message: GameplayNetMessage, from_peer: int) -> bool:
 	if message.is_state():
 		return state.apply(message, false)
-	if message.kind == GameplayNetMessage.Kind.STATE_ACK:
+	if message.kind == GameplayNetMessage.Kind.STATE_ACK or message.kind == GameplayNetMessage.Kind.STATE_RESYNC:
 		return false
 	if from_peer == GameplayNetRegistry.NO_PEER:
 		message.ensure_sequence()

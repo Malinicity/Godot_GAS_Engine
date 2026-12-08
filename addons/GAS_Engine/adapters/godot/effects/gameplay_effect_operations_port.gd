@@ -38,6 +38,16 @@ func recompose_and_emit(_source_spec: GameplayEffectSpec) -> void:
 	pass
 
 
+func publish_attribute_changes(mutations: Array[AttributeMutationResult], _source_spec: GameplayEffectSpec) -> void:
+	for mutation: AttributeMutationResult in mutations:
+		if mutation.current_changed:
+			publish_attribute_mutation(mutation)
+
+
+func publish_tag_receipt(receipt: GameplayTagState.ChangeReceipt) -> void:
+	publish_tag_change(receipt.tag, int(receipt.change) as GameplayTagRuntime.Change, receipt.count_after)
+
+
 func notify_execute_hooks(_mutations: Array[AttributeBaseMutation]) -> void:
 	pass
 

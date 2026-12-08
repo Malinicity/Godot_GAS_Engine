@@ -5,9 +5,6 @@
 @abstract
 class_name AbilitySystemEffectApi extends AbilitySystemCueApi
 
-var _owned_charge: GameplayOwnedCharge = null
-
-
 #region Effects
 ## The one entry point every application reaches, self-application included.
 ## `self` is always the target, so an unresolved SOURCE gets one last chance
@@ -73,10 +70,6 @@ func apply_gameplay_effect_result(
 	var context: GameplayEffectContext = GameplayEffectContext.new(instigator)
 	var spec: GameplayEffectSpec = GameplayEffectSpec.new(effect, context, effect_level)
 	spec.source_asc = source_asc
-	if _owned_charge != null and source_asc == self and effect == _owned_charge.effect and effect_level == _owned_charge.level:
-		spec.cost_write_journal = _owned_charge.journal
-		_owned_charge.consumed = true
-		_owned_charge = null
 	return apply_effect_spec_result(spec)
 
 func apply_gameplay_effect(
@@ -85,20 +78,32 @@ func apply_gameplay_effect(
 	return apply_gameplay_effect_result(effect, source_asc, effect_level).active_effect
 
 
-## The existing virtual application door may refuse the charge. Only its
-## matching base implementation consumes the journal; it cannot escape into
-## subsequent notifications, nested ordinary effects or application copies.
+## Override this explicit policy hook to refuse an ability debit. Ordinary
+## applications, even of the identical effect during this callback, cannot
+## acquire the private journal of the caller.
+func admits_owned_charge(_effect: GameplayEffect, _level: float) -> bool:
+	return can_accept_gameplay()
+
+
 func apply_owned_charge(
 	effect: GameplayEffect, effect_level: float, journal: GameplayAttributeWriteJournal
 ) -> ActiveGameplayEffect:
-	if _owned_charge != null or _disposed or effect == null or journal == null:
+	if _disposed or effect == null or journal == null or not journal.is_valid():
+		return null
+	var epoch: int = effects.generation()
+	if not effects.accepts_generation(epoch) or not admits_owned_charge(effect, effect_level):
+		return null
+	if not effects.accepts_generation(epoch) or not journal.is_valid():
 		return null
 	var admission: GameplayOwnedCharge = GameplayOwnedCharge.new(effect, effect_level, journal)
-	_owned_charge = admission
-	var applied: ActiveGameplayEffect = apply_gameplay_effect(effect, self as AbilitySystemComponent, effect_level)
-	if _owned_charge == admission:
-		_owned_charge = null
-	return applied if admission.consumed and journal.is_valid() else null
+	var spec: GameplayEffectSpec = admission.consume(self as AbilitySystemComponent)
+	if spec == null:
+		return null
+	var result: GameplayEffectApplicationResult = apply_effect_spec_result(spec)
+	if result == null or not result.is_ok() or result.spec != spec or not journal.is_valid():
+		return null
+	var applied: ActiveGameplayEffect = result.active_effect
+	return applied if applied != null and applied.spec == spec else null
 
 
 func remove_active_effect(active_effect: ActiveGameplayEffect) -> void:

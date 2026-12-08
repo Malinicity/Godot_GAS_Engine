@@ -128,13 +128,6 @@ class AttributeReading extends RefCounted:
 		return runtime.find(name) == storage and storage.base_revision() == base_revision and storage.current_revision() == current_revision
 
 
-class TagReading extends RefCounted:
-	var tag: StringName = &""
-	var change: GameplayTagRuntime.Change = GameplayTagRuntime.Change.NONE
-	var count_after: int = 0
-	var ancestors: Dictionary[StringName, int] = {}
-
-
 func apply_atomic(
 	state: GameplayNetState, names: Array[StringName], desired: Dictionary[StringName, int]
 ) -> bool:
@@ -194,16 +187,16 @@ func apply_atomic(
 	# Even an equal authoritative reading retires prior prediction ownership.
 	if not delta or not canonical.is_empty():
 		_owner.tags.invalidate_receipts()
-	var notifications: Array[TagReading] = _commit_tags(canonical, old_tags)
+	var notifications: Array[GameplayTagState.ChangeReceipt] = _commit_tags(canonical)
 	# This is the commit point. User code runs only after every native write.
 	for mutation: AttributeMutationResult in mutations:
 		if not _current_epoch(epoch):
 			return true
 		_owner.emit_attribute_changed(mutation, null)
-	for receipt: TagReading in notifications:
+	for receipt: GameplayTagState.ChangeReceipt in notifications:
 		if not _current_epoch(epoch):
 			return true
-		_owner.emit_tag_change(receipt.tag, receipt.change, receipt.count_after, receipt.ancestors)
+		_owner.emit_tag_change(receipt.tag, int(receipt.change) as GameplayTagRuntime.Change, receipt.count_after, receipt.ancestors)
 	return true
 
 
@@ -243,23 +236,8 @@ func _stage_reading(row: AttributeReading) -> bool:
 	return is_finite(row.current) and row.matches(_owner.attributes)
 
 
-func _commit_tags(
-	desired: Dictionary[StringName, int], before: Dictionary[StringName, int]
-) -> Array[TagReading]:
-	var notifications: Array[TagReading] = []
+func _commit_tags(desired: Dictionary[StringName, int]) -> Array[GameplayTagState.ChangeReceipt]:
+	var notifications: Array[GameplayTagState.ChangeReceipt] = []
 	for tag: StringName in desired:
-		var held: int = before[tag]
-		while held != desired[tag]:
-			var receipt: TagReading = TagReading.new()
-			receipt.tag = tag
-			if held < desired[tag]:
-				receipt.change = _owner.tags.add(tag)
-				held += 1
-			else:
-				receipt.change = _owner.tags.remove(tag)
-				held -= 1
-			receipt.count_after = held
-			for ancestor: StringName in GameplayTagRuntime.ancestors_of(tag):
-				receipt.ancestors[ancestor] = _owner.tags.count(ancestor)
-			notifications.append(receipt)
+		notifications.append_array(_owner.tags.stage_exact_count(tag, desired[tag]))
 	return notifications

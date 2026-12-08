@@ -7,6 +7,7 @@ var attribute_name: StringName = &""
 var identity: AttributeData = null
 var base_before: float = 0.0
 var current_before: float = 0.0
+var base_revision_before: int = -1
 
 
 static func capture(owner: AbilitySystemComponent, name: StringName) -> GameplayAttributeRollback:
@@ -26,6 +27,7 @@ static func capture_storage(name: StringName, found: AttributeData) -> GameplayA
 	receipt.identity = found
 	receipt.base_before = found.base_value
 	receipt.current_before = found.current_value
+	receipt.base_revision_before = found.base_revision()
 	return receipt
 
 
@@ -57,9 +59,11 @@ func restore_if_unchanged(owner: AbilitySystemComponent, expected_base: float) -
 		return false
 	if not is_equal_approx(identity.base_value, expected_base):
 		return false
+	var revision: int = identity.base_revision()
 	var mutation: AttributeMutationResult = restore_base(owner)
 	if mutation == null or not mutation.is_ok():
 		return false
 	if mutation.base_changed:
+		revision += 1
 		owner.effects.recompose_and_emit(null)
-	return restored(owner)
+	return restored(owner) and identity.base_revision() == revision

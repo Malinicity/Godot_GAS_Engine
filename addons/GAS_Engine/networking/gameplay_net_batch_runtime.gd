@@ -12,7 +12,7 @@ var _depth: int = 0
 
 
 func gather(message: GameplayNetMessage) -> bool:
-	if _batch == null or message.kind == GameplayNetMessage.Kind.BATCH:
+	if _batch == null or message.kind == GameplayNetMessage.Kind.BATCH or message.kind == GameplayNetMessage.Kind.STATE_RESYNC or message.kind == GameplayNetMessage.Kind.STATE_ACK or message.resync_ticket > 0:
 		return false
 	_batch.messages.append(message)
 	return true

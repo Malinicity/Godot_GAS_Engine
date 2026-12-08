@@ -19,6 +19,10 @@ func requires_ack() -> bool:
 
 
 ## Local-only clock; test substitutes can advance without sleeping.
+func can_request_reconciliation() -> bool:
+	return false
+
+
 func monotonic_msec() -> int:
 	return 0
 
@@ -29,6 +33,10 @@ func visibility_for(_id: GameplayNetEntityId, _peer: int) -> int:
 
 
 func snapshot_for(_id: GameplayNetEntityId, _peer: int) -> GameplayNetState:
+	return null
+
+
+func resolve_prediction_target(_id: GameplayNetEntityId) -> GameplayPredictionReversalPort:
 	return null
 
 

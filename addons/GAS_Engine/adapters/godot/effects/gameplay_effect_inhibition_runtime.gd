@@ -189,7 +189,7 @@ func _apply_removal_if_due(active: ActiveGameplayEffect) -> bool:
 
 func _apply_ongoing_transition(active: ActiveGameplayEffect) -> bool:
 	var satisfied: bool = _ongoing_satisfied(active)
-	if active.inhibited == not satisfied:
+	if not membership.contains(active) or active.inhibited == not satisfied:
 		return false
 	set_inhibited(active, not satisfied)
 	return true
@@ -228,7 +228,8 @@ func set_inhibited(active: ActiveGameplayEffect, new_inhibited: bool) -> void:
 		return
 	active.inhibited = new_inhibited
 	set_attached(active, not new_inhibited)
-	operations.publish_inhibition(active.handle, new_inhibited)
+	if membership.contains(active) and active.inhibited == new_inhibited:
+		operations.publish_inhibition(active.handle, new_inhibited)
 #endregion
 
 
@@ -236,11 +237,25 @@ func set_inhibited(active: ActiveGameplayEffect, new_inhibited: bool) -> void:
 ## Called once, right after `active` is registered, to decide its starting
 ## inhibited/attached state from the target's current tags.
 func initialize(active: ActiveGameplayEffect) -> void:
+	begin_state_mutation()
+	var receipts: Array[GameplayTagState.ChangeReceipt] = stage_initial_attachment(active)
+	if membership.contains(active) and attributes != null:
+		var mutations: Array[AttributeMutationResult] = attributes.recompose_all()
+		publish_tag_changes(active, active.state_attached, receipts)
+		operations.publish_attribute_changes(mutations, active.spec)
+		finish_attachment(active, active.state_attached)
+	end_state_mutation()
+
+
+## Stage only native state. The caller owns the publication boundary.
+func stage_initial_attachment(active: ActiveGameplayEffect) -> Array[GameplayTagState.ChangeReceipt]:
 	active.state_attached = false
 	var satisfied: bool = _ongoing_satisfied(active)
 	active.inhibited = not satisfied
-	if satisfied:
-		set_attached(active, true)
+	if satisfied and membership.contains(active) and attributes != null:
+		return stage_attachment(active, true)
+	var none: Array[GameplayTagState.ChangeReceipt] = []
+	return none
 
 
 ## Finish runtime-only receipts of an effect already provisionally extracted by
@@ -249,9 +264,9 @@ func initialize(active: ActiveGameplayEffect) -> void:
 func finalize_purged(active: ActiveGameplayEffect) -> void:
 	if active == null:
 		return
+	active.state_attached = false
 	live_magnitudes.disconnect_bindings_for(active)
 	_deactivate_persistent_cues(active)
-	active.state_attached = false
 
 
 ## attached -> false drops the receipt from the aggregator/tag runtime
@@ -261,33 +276,55 @@ func set_attached(active: ActiveGameplayEffect, attached: bool) -> void:
 	if active.state_attached == attached:
 		return
 	begin_state_mutation()
-	if attached:
-		_attach(active)
-	else:
-		_detach(active)
-	active.state_attached = attached
-	operations.recompose_and_emit(active.spec)
+	var receipts: Array[GameplayTagState.ChangeReceipt] = stage_attachment(active, attached)
+	var mutations: Array[AttributeMutationResult] = attributes.recompose_all()
+	publish_tag_changes(active, attached, receipts)
+	operations.publish_attribute_changes(mutations, active.spec)
+	finish_attachment(active, attached)
 	end_state_mutation()
 
 
-func _attach(active: ActiveGameplayEffect) -> void:
+## All references, contributions and attachment identity are installed before
+## the first signal, live binding callback, tick or cue can observe them.
+func stage_attachment(active: ActiveGameplayEffect, attached: bool) -> Array[GameplayTagState.ChangeReceipt]:
+	var receipts: Array[GameplayTagState.ChangeReceipt] = []
+	if active.state_attached == attached:
+		return receipts
 	for tag: StringName in active.granted_tags:
-		var change: GameplayTagRuntime.Change = tags.add(tag)
-		operations.publish_tag_change(tag, change, tags.count_exact(tag))
-	attributes.add_contributions(active.contributed_modifiers)
+		receipts.append(tags.change_one(tag, attached))
+	if attached:
+		attributes.add_contributions(active.contributed_modifiers)
+	else:
+		live_magnitudes.disconnect_bindings_for(active)
+		attributes.remove_contributions_of(active.application_order)
+	active.state_attached = attached
+	return receipts
+
+
+func publish_tag_changes(
+	active: ActiveGameplayEffect, attached: bool, receipts: Array[GameplayTagState.ChangeReceipt]
+) -> void:
+	for receipt: GameplayTagState.ChangeReceipt in receipts:
+		if active.state_attached != attached or (attached and not membership.contains(active)):
+			return
+		operations.publish_tag_receipt(receipt)
+
+
+func finish_attachment(active: ActiveGameplayEffect, attached: bool) -> void:
+	if active.state_attached != attached:
+		return
+	if not attached:
+		_deactivate_persistent_cues(active)
+		return
+	if not membership.contains(active) or live_magnitudes == null:
+		return
 	if GameplayEffectOperationsPort.mode_for(active.spec) == GameplayEffectEvaluator.Mode.CONTRIBUTION:
 		live_magnitudes.create_bindings_for(active)
+	if not membership.contains(active) or not active.state_attached:
+		return
 	_resume_periodic_clock(active)
-	_activate_persistent_cues(active)
-
-
-func _detach(active: ActiveGameplayEffect) -> void:
-	for tag: StringName in active.granted_tags:
-		var change: GameplayTagRuntime.Change = tags.remove(tag)
-		operations.publish_tag_change(tag, change, tags.count_exact(tag))
-	live_magnitudes.disconnect_bindings_for(active)
-	attributes.remove_contributions_of(active.application_order)
-	_deactivate_persistent_cues(active)
+	if membership.contains(active) and active.state_attached:
+		_activate_persistent_cues(active)
 
 
 ## "Entra uninhibited" - a fresh lifecycle activation every time this runs,

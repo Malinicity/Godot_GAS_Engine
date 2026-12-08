@@ -22,8 +22,10 @@ func remove(
 ) -> void:
 	if active == null or not membership.contains(active):
 		return
-	_detach(active)
+	# Retire identity before detach publication can reenter removal.
 	membership.erase(active)
+	handles.forget(active)
+	_detach(active)
 	recompose_and_emit(null)
 	chain.fire_on_removal(active, reason)
 	operations.publish_removed(active, reason)
@@ -39,7 +41,6 @@ func _detach(active: ActiveGameplayEffect) -> void:
 	if active.state_attached:
 		inhibition.set_attached(active, false)
 	operations.component_removed(active)
-	handles.forget(active)
 
 
 ## Empty an effect's receipts, once every observer has been told it is gone.
@@ -116,11 +117,20 @@ func cleanup() -> void:
 		return
 
 	var removed: Array[ActiveGameplayEffect] = membership.snapshot()
+	var receipts: Array[GameplayTagState.ChangeReceipt] = []
+	inhibition.begin_state_mutation()
 	for active: ActiveGameplayEffect in removed:
-		_detach(active)
+		receipts.append_array(inhibition.stage_attachment(active, false))
+		handles.forget(active)
 	membership.clear()
-
-	recompose_and_emit(null)
+	var mutations: Array[AttributeMutationResult] = attributes.recompose_all()
+	for receipt: GameplayTagState.ChangeReceipt in receipts:
+		operations.publish_tag_receipt(receipt)
+	operations.publish_attribute_changes(mutations, null)
+	for active: ActiveGameplayEffect in removed:
+		inhibition.finish_attachment(active, false)
+		operations.component_removed(active)
+	inhibition.end_state_mutation()
 	for active: ActiveGameplayEffect in removed:
 		operations.publish_removed(active, ActiveGameplayEffect.RemovalReason.ASC_CLEANUP)
 	# Discarded whether or not there was an owner to announce it to: an ASC

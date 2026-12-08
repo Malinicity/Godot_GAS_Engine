@@ -56,6 +56,7 @@ enum Kind {
 	## Several of the above, applied together or not at all.
 	BATCH,
 	STATE_ACK,
+	STATE_RESYNC,
 }
 
 ## The slot an input names when the grant was bound to none.
@@ -102,6 +103,8 @@ var cue: GameplayCueWire = null
 ## envelope to retry it; a new operation gets a new number.
 var sequence: int = 0
 var baseline_sequence: int = 0
+## Correlates a recovery request with its authoritative full reading.
+var resync_ticket: int = 0
 
 static var _next_sequence: int = 0
 
@@ -170,7 +173,9 @@ func is_state() -> bool:
 ## be acted on with a null in the middle of it - and the reader that finds out
 ## is the one furthest from where it went wrong.
 func is_complete() -> bool:
-	if not is_addressed():
+	if not is_addressed() or resync_ticket < 0:
+		return false
+	if resync_ticket != 0 and kind != Kind.STATE_RESYNC and kind != Kind.STATE_SNAPSHOT:
 		return false
 	match kind:
 		Kind.GRANT, Kind.REVOKE:
@@ -220,6 +225,8 @@ func is_complete() -> bool:
 			return definition != null and definition.is_valid()
 		Kind.BATCH:
 			return batch != null
+		Kind.STATE_RESYNC:
+			return resync_ticket > 0 and state == null
 		Kind.STATE_ACK:
 			return sequence > 0
 		_:

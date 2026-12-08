@@ -273,3 +273,27 @@ func test_cleanse_listener_cannot_invalidate_already_committed_debit() -> void:
 	assert_eq(observed, [before + 1.0] as Array[float])
 	assert_eq(target.base_of(DEFENSE), before + 7.0)
 	assert_eq(target.asc.effects.active_count(), 0)
+
+
+func test_attachment_and_removal_publish_only_after_native_tag_and_attribute_commit() -> void:
+	var first: StringName = &"State.Atomic.First"
+	var second: StringName = &"State.Atomic.Second"
+	var before: float = target.base_of(DEFENSE)
+	var seen: Array[bool] = []
+	target.asc.tag_added.connect(func(tag: StringName) -> void:
+		if tag == first:
+			seen.append(target.asc.has_tag_exact(second) and target.current_of(DEFENSE) == before + 3.0)
+	)
+	target.asc.tag_removed.connect(func(tag: StringName) -> void:
+		if tag == first:
+			seen.append(not target.asc.has_tag_exact(second) and target.current_of(DEFENSE) == before)
+	)
+	var effect: GameplayEffect = Factory.granting(
+		Factory.infinite([Factory.add(DEFENSE, 3.0)] as Array[GameplayEffectModifier]),
+		[first, second] as Array[StringName]
+	)
+	var active: ActiveGameplayEffect = Factory.apply(target.asc, effect, source.owner)
+	assert_not_null(active)
+	if active != null:
+		target.asc.remove_active_effect(active)
+	assert_eq(seen, [true, true] as Array[bool])

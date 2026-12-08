@@ -25,14 +25,6 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayEffectPurgeTransaction extends RefCounted
 
-## What removing one grant of one tag, from one purged effect, found. Captured
-## at detach time because the tag registry may have moved again by the time
-## commit() or rollback() runs.
-class TagRemoval extends RefCounted:
-	var tag: StringName = &""
-	var change: GameplayTagRuntime.Change = GameplayTagRuntime.Change.NONE
-	var count_after: int = 0
-
 var _membership: GameplayEffectActiveRegistry = null
 var _handles: GameplayEffectHandleRegistry = null
 var _tags: GameplayTagRuntime = null
@@ -51,7 +43,7 @@ var _removed_at: Array[int] = []
 ## effect might still legitimately hold.
 var _was_attached: Array[bool] = []
 
-var _tag_removals: Array[TagRemoval] = []
+var _tag_removals: Array[GameplayTagState.ChangeReceipt] = []
 var _attribute_mutations: Array[AttributeMutationResult] = []
 
 ## True once commit() or rollback() has run, or immediately for a transaction
@@ -121,7 +113,7 @@ func stage(query: GameplayEffectQuery) -> void:
 		_was_attached.append(active.state_attached)
 		if active.state_attached:
 			for tag: StringName in active.granted_tags:
-				_tag_removals.append(_remove_one_tag(_tags, tag))
+				_tag_removals.append(_tags.change_one(tag, false))
 			_attributes.remove_contributions_of(active.application_order)
 		_handles.forget(active)
 
@@ -150,16 +142,29 @@ func settlement() -> GameplayEffectPurgeTransaction.Settlement:
 	return _settlement
 
 
-static func _remove_one_tag(tags: GameplayTagRuntime, tag: StringName) -> TagRemoval:
-	var removal: TagRemoval = TagRemoval.new()
-	removal.tag = tag
-	removal.change = tags.remove(tag)
-	removal.count_after = tags.count_exact(tag)
-	return removal
 #endregion
 
 
 #region Resolve
+## Merge the provisional current changes with the incoming committed state.
+## Only a net transition is published; no observer sees the temporary purge.
+func take_attribute_changes(final: Array[AttributeMutationResult]) -> Array[AttributeMutationResult]:
+	var combined: Dictionary[StringName, AttributeMutationResult] = {}
+	for mutation: AttributeMutationResult in _attribute_mutations:
+		if mutation.current_changed:
+			combined[mutation.attribute_name] = mutation
+	for mutation: AttributeMutationResult in final:
+		if not mutation.current_changed:
+			continue
+		var previous: AttributeMutationResult = combined.get(mutation.attribute_name)
+		if previous != null:
+			mutation.old_current_value = previous.old_current_value
+			mutation.current_changed = not is_equal_approx(mutation.old_current_value, mutation.new_current_value)
+		combined[mutation.attribute_name] = mutation
+	_attribute_mutations.clear()
+	return combined.values()
+
+
 ## The incoming effect succeeded, by refresh or by full application. Announce
 ## exactly what detaching already decided, once each, in the order it
 ## happened - the same notifications and signals an ordinary `remove()` of
@@ -171,8 +176,8 @@ func commit(publication: GameplayPurgePublicationPort) -> void:
 	_settlement = Settlement.COMMITTED
 
 	if publication != null:
-		for removal: TagRemoval in _tag_removals:
-			publication.publish_tag_removal(removal.tag, int(removal.change) as GameplayTagState.Change, removal.count_after)
+		for removal: GameplayTagState.ChangeReceipt in _tag_removals:
+			publication.publish_tag_receipt(removal)
 		for mutation: AttributeMutationResult in _attribute_mutations:
 			if mutation.current_changed:
 				publication.publish_attribute_mutation(mutation)
@@ -202,9 +207,9 @@ func _restore(recompose: bool) -> GameplayEffectPurgeTransaction.Settlement:
 	_resolved = true
 	var restored: bool = true
 
-	for removal: TagRemoval in _tag_removals:
+	for removal: GameplayTagState.ChangeReceipt in _tag_removals:
 		# An already absent reference was never ours to restore.
-		if removal.change != GameplayTagRuntime.Change.NONE:
+		if removal.change != GameplayTagState.Change.NONE:
 			_tags.add(removal.tag)
 	for i: int in range(_removed.size() - 1, -1, -1):
 		var active: ActiveGameplayEffect = _removed[i]

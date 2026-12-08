@@ -60,6 +60,9 @@ class RefusingASC extends AbilitySystemComponent:
 			return null
 		return super(effect, source_asc, effect_level)
 
+	func admits_owned_charge(effect: GameplayEffect, _level: float) -> bool:
+		return not refuses.call(effect)
+
 
 var fixture: ASCFixture = null
 var asc: AbilitySystemComponent = null

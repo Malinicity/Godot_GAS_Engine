@@ -7,13 +7,17 @@ class_name GameplayNetStateRuntime extends RefCounted
 
 var exchange: GameplayNetExchangePort = GameplayNetExchangePort.new()
 
-## A retry is driven by the caller's existing replication poll. It does not
-## replace the sequence an ACK is travelling back for.
+## Recovery retries do not replace the sequence an ACK is travelling back for.
 const RETRY_MSEC: int = 500
 
 
 class DeliveryStream extends RefCounted:
+	var entity: int = 0
+	var recipient: int = 0
 	var visibility: int = -1
+	var resync_ticket: int = 0
+	var resync_at: int = 0
+	var pending_ticket: int = 0
 	var confirmed: GameplayNetState = null
 	var confirmed_sequence: int = 0
 	var pending: GameplayNetState = null
@@ -26,6 +30,15 @@ var _counted: Dictionary[int, int] = {}
 var _applied_sequence: Dictionary[int, int] = {}
 var _received: Dictionary[int, GameplayNetState] = {}
 var _applying: bool = false
+var _delivery_epoch: int = 0
+var _next_ticket: int = 0
+var _next_poll: int = 0
+var _recoveries: Dictionary[int, Recovery] = {}
+
+
+class Recovery extends RefCounted:
+	var ticket: int = 0
+	var retry_at: int = 0
 
 
 static func _key(entity: int, recipient: int) -> String:
@@ -33,6 +46,9 @@ static func _key(entity: int, recipient: int) -> String:
 
 
 func reset_delivery() -> void:
+	_delivery_epoch += 1
+	_next_poll = 0
+	_recoveries.clear()
 	_streams.clear()
 	_applied_sequence.clear()
 	_received.clear()
@@ -43,6 +59,8 @@ func forget(id: GameplayNetEntityId = null) -> void:
 		reset_delivery()
 		_counted.clear()
 		return
+	_delivery_epoch += 1
+	_recoveries.erase(id.value)
 	_counted.erase(id.value)
 	_applied_sequence.erase(id.value)
 	_received.erase(id.value)
@@ -56,8 +74,7 @@ func forget_peer(peer: int) -> void:
 		if remembered.ends_with("|%d" % peer):
 			_streams.erase(remembered)
 	if not exchange.is_authority() and exchange.is_authority_peer(peer):
-		_applied_sequence.clear()
-		_received.clear()
+		reset_delivery()
 
 
 func invalidate(message: GameplayNetMessage) -> void:
@@ -83,6 +100,8 @@ func _stream_for(id: GameplayNetEntityId, peer: int) -> DeliveryStream:
 	var stream: DeliveryStream = _streams.get(remembered)
 	if stream == null or stream.visibility != visibility_scope:
 		stream = DeliveryStream.new()
+		stream.entity = id.value
+		stream.recipient = peer
 		stream.visibility = visibility_scope
 		_streams[remembered] = stream
 	return stream
@@ -97,7 +116,7 @@ func delta_for(id: GameplayNetEntityId, to_peer: int) -> GameplayNetMessage:
 
 
 func _message(
-	kind: GameplayNetMessage.Kind, id: GameplayNetEntityId, to_peer: int
+	kind: GameplayNetMessage.Kind, id: GameplayNetEntityId, to_peer: int, ticket: int = 0
 ) -> GameplayNetMessage:
 	if not exchange.is_authority() or id == null or to_peer <= 0:
 		return null
@@ -124,11 +143,13 @@ func _message(
 	message.state = sending
 	message.sequence = _counted[id.value]
 	message.baseline_sequence = baseline
+	message.resync_ticket = ticket
 	message.to_peer = to_peer
 	# Install pending before publication: transport may ACK synchronously.
 	if exchange.requires_ack():
 		stream.pending = now.copied()
 		stream.pending_sequence = message.sequence
+		stream.pending_ticket = ticket
 		stream.retry_at = exchange.monotonic_msec() + RETRY_MSEC
 	else:
 		stream.confirmed = now.copied()
@@ -145,6 +166,7 @@ func _retry(stream: DeliveryStream, id: GameplayNetEntityId, peer: int) -> Gamep
 		return null
 	var message: GameplayNetMessage = GameplayNetMessage.of(GameplayNetMessage.Kind.STATE_SNAPSHOT, id)
 	message.sequence = stream.pending_sequence
+	message.resync_ticket = stream.pending_ticket
 	message.to_peer = peer
 	message.state = stream.pending.copied()
 	stream.retry_at = clock + RETRY_MSEC
@@ -166,12 +188,83 @@ func acknowledge(message: GameplayNetMessage, from_peer: int) -> bool:
 	stream.confirmed_sequence = message.sequence
 	stream.pending = null
 	stream.pending_sequence = 0
+	stream.pending_ticket = 0
 	stream.retry_at = 0
 	return true
 
 
+## Request a full reading, not a guessed inverse. Only the matching ticket
+## can retire this debt; retries are paced and keep the same ticket.
+func request_reconciliation(id: GameplayNetEntityId) -> bool:
+	if id == null or not id.is_valid() or not exchange.can_request_reconciliation():
+		return false
+	if _recoveries.has(id.value):
+		return true
+	_next_ticket += 1
+	var recovery: Recovery = Recovery.new()
+	recovery.ticket = _next_ticket
+	_recoveries[id.value] = recovery
+	_received.erase(id.value)
+	_send_recovery(id, recovery)
+	return true
+
+
+func _send_recovery(id: GameplayNetEntityId, recovery: Recovery) -> void:
+	recovery.retry_at = exchange.monotonic_msec() + RETRY_MSEC
+	var request: GameplayNetMessage = GameplayNetMessage.of(GameplayNetMessage.Kind.STATE_RESYNC, id)
+	request.resync_ticket = recovery.ticket
+	exchange.publish(request)
+
+
+## Only the authenticated sender receives a projection for its own visibility.
+func honour_resync(message: GameplayNetMessage, peer: int) -> bool:
+	if not exchange.is_authority() or peer <= 0 or message == null or not message.is_complete() or message.kind != GameplayNetMessage.Kind.STATE_RESYNC:
+		return false
+	var stream: DeliveryStream = _stream_for(message.entity, peer)
+	if stream == null:
+		return false
+	var clock: int = exchange.monotonic_msec()
+	if message.resync_ticket <= stream.resync_ticket:
+		if message.resync_ticket == stream.resync_ticket and stream.pending != null and stream.pending_ticket == stream.resync_ticket:
+			_retry(stream, message.entity, peer)
+		return true
+	if clock < stream.resync_at:
+		return false
+	stream.resync_ticket = message.resync_ticket
+	stream.resync_at = clock + RETRY_MSEC
+	stream.confirmed = null
+	stream.pending = null
+	return _message(GameplayNetMessage.Kind.STATE_SNAPSHOT, message.entity, peer, message.resync_ticket) != null
+
+
+## A runtime can be shared by many ASCs. Pace polling once per clock interval.
+func poll_recovery() -> void:
+	var clock: int = exchange.monotonic_msec()
+	if clock < _next_poll:
+		return
+	_next_poll = clock + 100
+	for value: int in _recoveries.keys():
+		var recovery: Recovery = _recoveries.get(value)
+		if recovery != null and clock >= recovery.retry_at:
+			_send_recovery(GameplayNetEntityId.of(value), recovery)
+	for remembered: String in _streams.keys():
+		var stream: DeliveryStream = _streams.get(remembered)
+		if stream == null or stream.pending == null or clock < stream.retry_at:
+			continue
+		var id: GameplayNetEntityId = GameplayNetEntityId.of(stream.entity)
+		if exchange.visibility_for(id, stream.recipient) != stream.visibility:
+			_streams.erase(remembered)
+			continue
+		_retry(stream, id, stream.recipient)
+
+
 func _valid_next(message: GameplayNetMessage, previous: int) -> bool:
 	if not message.is_state() or message.state == null or message.sequence <= previous:
+		return false
+	var recovery: Recovery = _recoveries.get(message.entity.value)
+	if recovery != null:
+		return message.kind == GameplayNetMessage.Kind.STATE_SNAPSHOT and not message.state.is_delta() and message.baseline_sequence == 0 and message.resync_ticket == recovery.ticket
+	if message.resync_ticket != 0:
 		return false
 	if message.kind == GameplayNetMessage.Kind.STATE_DELTA:
 		return message.state.is_delta() and previous > 0 and message.baseline_sequence == previous
@@ -199,11 +292,15 @@ func apply(message: GameplayNetMessage, commit: bool = true) -> bool:
 			if entity != null and entity.is_available():
 				reason = GameplayNetExchangePort.StateRefusal.OUT_OF_ORDER if message.sequence <= previous else GameplayNetExchangePort.StateRefusal.NOTHING_TO_UPDATE
 			exchange.refuse_state(message, reason)
+			if not _applying and entity != null and entity.is_available() and exchange.requires_ack() and message.sequence > previous:
+				request_reconciliation(message.entity)
 		return false
 	if not commit:
 		return true
 	var staged: GameplayNetState = _merge(_received.get(message.entity.value), message.state)
 	if staged == null:
+		if exchange.requires_ack():
+			request_reconciliation(message.entity)
 		return false
 	return _commit(message, staged, entity)
 
@@ -218,6 +315,8 @@ func apply_atomic(messages: Array[GameplayNetMessage]) -> bool:
 	if first == null or first.entity == null:
 		return false
 	var id: int = first.entity.value
+	if _recoveries.has(id):
+		return false
 	var entity: GameplayReplicationEntityPort = exchange.resolve_entity(first.entity)
 	if entity == null or not entity.is_available():
 		return false
@@ -244,14 +343,21 @@ func apply_atomic(messages: Array[GameplayNetMessage]) -> bool:
 
 func _commit(message: GameplayNetMessage, staged: GameplayNetState, entity: GameplayReplicationEntityPort) -> bool:
 	_applying = true
+	var epoch: int = _delivery_epoch
 	var applied: bool = GameplayReplicationUseCase.apply_to(message.state, entity)
+	if epoch != _delivery_epoch:
+		_applying = false
+		return false
 	if not applied:
 		# Native callbacks may have published earlier writes. Require a full
 		# reading, not a claimed atomic rollback.
 		_received.erase(message.entity.value)
 		_applying = false
 		exchange.refuse_state(message, GameplayNetExchangePort.StateRefusal.NOTHING_TO_UPDATE)
+		if exchange.requires_ack():
+			request_reconciliation(message.entity)
 		return false
+	_recoveries.erase(message.entity.value)
 	_applied_sequence[message.entity.value] = message.sequence
 	_received[message.entity.value] = staged
 	for value: int in message.state.running_abilities:
@@ -260,7 +366,7 @@ func _commit(message: GameplayNetMessage, staged: GameplayNetState, entity: Game
 		exchange.notify_activation(message.entity, GameplayNetDefinitionId.from_wire(value), false)
 	exchange.notify_state(message.entity, message.state)
 	_applying = false
-	if exchange.requires_ack():
+	if exchange.requires_ack() and epoch == _delivery_epoch:
 		_send_ack(message)
 	return true
 

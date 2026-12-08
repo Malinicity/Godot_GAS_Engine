@@ -143,13 +143,11 @@ func test_a_key_that_was_never_opened_cannot_close_anything() -> void:
 ## outer being right, and the outer turning out wrong takes it with it.
 func test_rejecting_an_outer_guess_also_reverses_what_a_nested_one_did() -> void:
 	journal.open_window(key)
-	asc.set_attribute_base(MANA, 70.0)
-	journal.record(GameplayPredictionOperation.cost(null, MANA, 30.0))
+	journal.record(GameplayPredictionOperation.predict_cost(null, asc, MANA, 30.0))
 
 	var inner: GameplayPredictionKey = journal.next_key_in_window(OWNING_PEER)
 	journal.open_window(inner)
-	asc.set_attribute_base(MANA, 50.0)
-	journal.record(GameplayPredictionOperation.cost(null, MANA, 20.0))
+	journal.record(GameplayPredictionOperation.predict_cost(null, asc, MANA, 20.0))
 
 	assert_eq(journal.reject(key, asc), 2, "both the outer's own spend and the nested one's")
 	assert_almost_eq(asc.get_attribute_base(MANA), 100.0, 0.001, "both refunded")
@@ -199,8 +197,7 @@ func test_a_refusal_arriving_twice_unwinds_once() -> void:
 	journal.open_window(key)
 	# The guess spent it, which is what makes putting it back visible: a
 	# reversal against a bill nobody paid would read as a refund.
-	asc.set_attribute_base(MANA, 70.0)
-	journal.record(GameplayPredictionOperation.cost(null, MANA, 30.0))
+	journal.record(GameplayPredictionOperation.predict_cost(null, asc, MANA, 30.0))
 	journal.close_window(key)
 
 	assert_eq(journal.reject(key, asc), 1, "the first refusal put it back")
@@ -239,9 +236,10 @@ func test_a_tag_is_put_back_only_while_the_count_is_still_the_guess_s() -> void:
 		var left_at: int = row[5]
 
 		before_each()
-		for _index: int in held:
-			asc.add_tag(BURNING)
-		journal.record(GameplayPredictionOperation.tag(key, BURNING, was, now))
+		asc.set_tag_count(BURNING, was)
+		journal.record(GameplayPredictionOperation.predict_tag(key, asc, BURNING, now))
+		if held != now:
+			asc.set_tag_count(BURNING, held)
 
 		assert_eq(journal.reject(key, asc), reversals, described)
 		assert_eq(

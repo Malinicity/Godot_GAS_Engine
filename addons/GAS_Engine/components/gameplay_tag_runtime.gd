@@ -51,6 +51,31 @@ func invalidate_receipts() -> void:
 	_state.invalidate_receipts()
 
 
+## Native mutation only. Callers publish these receipts after the full batch.
+func change_one(tag: StringName, adding: bool) -> GameplayTagState.ChangeReceipt:
+	var receipt: GameplayTagState.ChangeReceipt = GameplayTagState.ChangeReceipt.new()
+	receipt.tag = tag
+	receipt.change = int(add(tag) if adding else remove(tag)) as GameplayTagState.Change
+	receipt.count_after = count_exact(tag)
+	for ancestor: StringName in ancestors_of(tag):
+		receipt.ancestors[ancestor] = count(ancestor)
+	return receipt
+
+
+func stage_exact_count(tag: StringName, wanted: int) -> Array[GameplayTagState.ChangeReceipt]:
+	var changes: Array[GameplayTagState.ChangeReceipt] = []
+	if tag == &"" or wanted < 0:
+		return changes
+	var held: int = count_exact(tag)
+	while held != wanted:
+		var receipt: GameplayTagState.ChangeReceipt = change_one(tag, held < wanted)
+		if receipt.change == GameplayTagState.Change.NONE:
+			break
+		changes.append(receipt)
+		held = receipt.count_after
+	return changes
+
+
 func count_exact(tag: StringName) -> int:
 	return _state.count_exact(_current(tag))
 

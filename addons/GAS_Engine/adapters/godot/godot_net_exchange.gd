@@ -28,6 +28,11 @@ func requires_ack() -> bool:
 	return runtime != null and runtime.transport != null
 
 
+func can_request_reconciliation() -> bool:
+	var runtime: GameplayNetworkRuntime = _target()
+	return runtime != null and not runtime.is_authority()
+
+
 func monotonic_msec() -> int:
 	return Time.get_ticks_msec()
 
@@ -51,6 +56,14 @@ func snapshot_for(id: GameplayNetEntityId, peer: int) -> GameplayNetState:
 	return GameplayReplicationUseCase.snapshot_from(
 		entity, int(mode) as GameplayReplicationUseCase.Mode, runtime.registry.is_owned_by(id, peer)
 	)
+
+
+func resolve_prediction_target(id: GameplayNetEntityId) -> GameplayPredictionReversalPort:
+	var runtime: GameplayNetworkRuntime = _target()
+	if runtime == null:
+		return null
+	var owner: AbilitySystemComponent = runtime.registry.asc_for(id)
+	return GodotPredictionReversal.new(owner) if is_instance_valid(owner) else null
 
 
 func resolve_entity(id: GameplayNetEntityId) -> GameplayReplicationEntityPort:

@@ -174,10 +174,15 @@ func _apply_stack_reapplication(
 		evaluation.status = AttributeEvaluationResult.Status.INVALID_OPERATION
 		return _evaluation_failure(spec, evaluation)
 	refresh_clocks_on_reapplication(existing)
-	# Membership, clocks and native writes are settled before any purge or
-	# custom external-dependency callback can observe this stack.
+	var mutations: Array[AttributeMutationResult] = attributes.recompose_all()
+	if not _still_current(existing, spec):
+		return GameplayEffectApplicationResult.ok(spec, existing)
 	if purge != null:
+		mutations = purge.take_attribute_changes(mutations)
 		purge.commit(operations)
+	if not _still_current(existing, spec):
+		return GameplayEffectApplicationResult.ok(spec, existing)
+	operations.publish_attribute_changes(mutations, spec)
 	if not _still_current(existing, spec):
 		return GameplayEffectApplicationResult.ok(spec, existing)
 	if existing.state_attached and GameplayEffectOperationsPort.mode_for(spec) == GameplayEffectEvaluator.Mode.CONTRIBUTION:
@@ -337,7 +342,6 @@ func _evaluation_failure(
 func _finish_reapplication(
 	existing: ActiveGameplayEffect, spec: GameplayEffectSpec, evaluation: GameplayEffectEvaluationResult
 ) -> void:
-	operations.recompose_and_emit(spec)
 	if not _still_current(existing, spec):
 		return
 	if spec.period <= 0.0:

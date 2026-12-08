@@ -9,8 +9,8 @@
 ## packet opens with the schema version it speaks and a byte of flags; when any
 ## name in it was written as a position in the shared table, the table's
 ## fingerprint follows, and a peer holding a different table refuses a protocol
-## mismatch instead of reading every tag as some other tag. Then the kind in four
-## bits, the entity, seven presence bits, and only the fields and the body those
+## mismatch instead of reading every tag as some other tag. Then the kind in five
+## bits, the entity, eight presence bits, and only the fields and the body those
 ## bits vouch for. A bare confirm is a handful of bytes.
 ##
 ## Nothing here decodes an object. Godot can put one in a packet and take it out
@@ -30,7 +30,7 @@ class_name GameplayNetCodec extends RefCounted
 
 ## What this codec speaks. Bumped whenever a bit changes meaning: a bit stream
 ## has no field an older reader can skip, so every change to the layout is one.
-const SCHEMA_VERSION: int = 3
+const SCHEMA_VERSION: int = 4
 
 ## Why a packet was not turned into a message. Named rather than logged: a
 ## caller that has to parse a sentence to find out is a caller that stops
@@ -47,12 +47,12 @@ const REASON_PROTOCOL_MISMATCH: StringName = &"protocol_mismatch"
 const VERSION_BITS: int = 8
 const FLAGS_BITS: int = 8
 const FLAG_SHARED_NAMES: int = 1
-const KIND_BITS: int = 4
+const KIND_BITS: int = 5
 
 ## Which of a message's optional fields it carries, one bit each, in this order.
-enum Carries { DEFINITION, ACTIVATION, PREDICTION, SEQUENCE, BODY, PAYLOAD, BASELINE }
+enum Carries { DEFINITION, ACTIVATION, PREDICTION, SEQUENCE, BODY, PAYLOAD, BASELINE, RESYNC_TICKET }
 
-const CARRIES_BITS: int = 7
+const CARRIES_BITS: int = 8
 
 ## Why the last decode answered null. Empty when it answered a message.
 ##
@@ -111,6 +111,7 @@ static func write_message(
 		_carries_body(message),
 		not message.payload.is_empty(),
 		message.baseline_sequence != 0,
+		message.resync_ticket != 0,
 	]
 	var mask: int = 0
 	for index: int in carries.size():
@@ -131,6 +132,8 @@ static func write_message(
 		writer.write_signed(message.sequence)
 	if carries[Carries.BASELINE]:
 		writer.write_signed(message.baseline_sequence)
+	if carries[Carries.RESYNC_TICKET]:
+		writer.write_signed(message.resync_ticket)
 	if carries[Carries.BODY]:
 		_write_body(writer, message)
 	if carries[Carries.PAYLOAD]:
@@ -259,6 +262,9 @@ static func read_message(
 		made.sequence = reader.read_signed()
 	if _has(mask, Carries.BASELINE):
 		made.baseline_sequence = reader.read_signed()
+	if _has(mask, Carries.RESYNC_TICKET):
+		made.resync_ticket = reader.read_signed()
+		_refuse_nothing(reader, made.resync_ticket, 0)
 	if _has(mask, Carries.BODY):
 		_read_body(reader, made)
 	if _has(mask, Carries.PAYLOAD):

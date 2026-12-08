@@ -338,8 +338,7 @@ func test_detach_forgets_a_pending_prediction_so_a_late_reject_cannot_reach_the_
 	)
 	var predicted_key: GameplayPredictionKey = runtime.journal.current_window()
 	assert_not_null(predicted_key, "there is a window to lose track of")
-	runtime.journal.record(GameplayPredictionOperation.cost(null, MANA, 30.0))
-	first_owner.set_attribute_base(MANA, 70.0)
+	runtime.journal.record(GameplayPredictionOperation.predict_cost(null, first_owner, MANA, 30.0))
 
 	runtime.detach(first_owner)
 

@@ -252,8 +252,7 @@ func test_cases_seven_and_nine_an_accepted_guess_is_paid_for_once() -> void:
 	var mine: AbilitySystemComponent = _asc(first, id)
 
 	var key: GameplayPredictionKey = _predicting(id, scene)
-	mine.set_attribute_base(MANA, 70.0)
-	first.journal.record(GameplayPredictionOperation.cost(key, MANA, 30.0))
+	first.journal.record(GameplayPredictionOperation.predict_cost(key, mine, MANA, 30.0))
 	assert_eq(first.journal.size(), 1, "the guess is owed while the answer travels")
 
 	link.drain()
@@ -269,8 +268,7 @@ func test_cases_eight_and_ten_a_refused_guess_takes_its_cooldown_with_it() -> vo
 	var mine: AbilitySystemComponent = _asc(first, id)
 
 	var key: GameplayPredictionKey = _predicting(id, scene)
-	mine.set_attribute_base(MANA, 70.0)
-	first.journal.record(GameplayPredictionOperation.cost(key, MANA, 30.0))
+	first.journal.record(GameplayPredictionOperation.predict_cost(key, mine, MANA, 30.0))
 	made += 1
 	var cooldown: GameplayEffect = EffectFactory.infinite(
 		[] as Array[GameplayEffectModifier]
@@ -369,3 +367,35 @@ func test_case_thirteen_a_respawn_keeps_the_grants_and_the_state() -> void:
 		"and nothing the component owns moved with it"
 	)
 #endregion
+
+
+## A legacy prediction with no storage receipt may not overwrite authority.
+## Its rejection requests a fresh full reading and does not trust a stale one.
+func test_a_conflicted_prediction_recovers_through_a_correlated_snapshot() -> void:
+	var id: GameplayNetEntityId = _everywhere(FIRST_ENTITY, SECOND_PEER)
+	var scene: PackedScene = _ability(GameplayAbility.NetExecutionPolicy.LOCAL_PREDICTED)
+	var mine: AbilitySystemComponent = _asc(first, id)
+	var key: GameplayPredictionKey = _predicting(id, scene)
+	mine.set_attribute_base(MANA, 70.0)
+	first.journal.record(GameplayPredictionOperation.cost(key, MANA, 30.0))
+	_asc(server, id).set_attribute_base(MANA, 43.0)
+	var requests: Array[GameplayNetMessage] = []
+	first.message_ready.connect(func(m: GameplayNetMessage) -> void:
+		if m.kind == GameplayNetMessage.Kind.STATE_RESYNC:
+			requests.append(m)
+	)
+	link.flush()
+	link.flush()
+	assert_eq(mine.get_attribute_base(MANA), 70.0, "no blind inverse")
+	assert_eq(requests.size(), 1)
+	if requests.is_empty():
+		return
+	var stale: GameplayNetMessage = GameplayNetMessage.of(GameplayNetMessage.Kind.STATE_SNAPSHOT, id)
+	stale.sequence = 1
+	stale.state = GameplayNetState.snapshot()
+	stale.state.attributes[MANA] = 99.0
+	assert_false(first.receive(stale), "an uncorrelated reading cannot settle recovery")
+	link.drain()
+	assert_eq(mine.get_attribute_base(MANA), 43.0)
+	assert_eq(_asc(second, id).get_attribute_base(MANA), 100.0, "recovery is recipient scoped")
+	assert_true(first.journal.is_empty())

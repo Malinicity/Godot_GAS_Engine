@@ -255,3 +255,18 @@ func test_dirty_custom_refusal_compensates_itself_before_earlier_costs() -> void
 	assert_eq(_commit(ability).status, AbilityCommitResult.Status.COST_APPLICATION_FAILED)
 	assert_eq(RecordingCustomCost.rollbacks(), [&"rollback:dirty", &"rollback:first"] as Array[StringName])
 	assert_eq(fixture.base_of(HEALTH), before)
+
+
+## The one-shot receipt is an explicit capability, not a slot on the ASC.
+func test_owned_charge_receipt_cannot_be_consumed_by_a_matching_ordinary_application() -> void:
+	var journal: GameplayAttributeWriteJournal = GameplayAttributeWriteJournal.new()
+	var effect: GameplayEffect = _reversible_charge(4.0)
+	var receipt: GameplayOwnedCharge = GameplayOwnedCharge.new(effect, 1.0, journal)
+	var before: float = fixture.base_of(HEALTH)
+	assert_not_null(asc.apply_gameplay_effect(effect, asc))
+	var spec: GameplayEffectSpec = receipt.consume(asc)
+	assert_not_null(spec)
+	assert_null(receipt.consume(asc))
+	assert_true(asc.apply_effect_spec_result(spec).is_ok())
+	assert_true(journal.compensate(asc))
+	assert_eq(fixture.base_of(HEALTH), before - 4.0, "the ordinary debit was never owned")

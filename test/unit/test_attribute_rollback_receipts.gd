@@ -177,3 +177,23 @@ func test_guarded_tag_prediction_reverses_owned_write_once() -> void:
 	assert_true(operation.reverse(fixture.asc))
 	assert_false(operation.reverse(fixture.asc))
 	assert_eq(fixture.asc.tags.count_exact(PREDICTED_TAG), 0)
+
+
+func test_legacy_prediction_cannot_overwrite_a_new_authoritative_base_or_tag() -> void:
+	var legacy: GameplayPredictionOperation = GameplayPredictionOperation.attribute_delta(null, HEALTH, -10.0)
+	fixture.set_base(HEALTH, 45.0)
+	fixture.asc.add_tag(PREDICTED_TAG)
+	var old_tag: GameplayPredictionOperation = GameplayPredictionOperation.tag(null, PREDICTED_TAG, 0, 1)
+	assert_false(legacy.reverse(fixture.asc))
+	assert_false(old_tag.reverse(fixture.asc))
+	assert_eq(fixture.base_of(HEALTH), 45.0)
+	assert_eq(fixture.asc.tags.count_exact(PREDICTED_TAG), 1)
+
+
+func test_guarded_tag_chain_rebases_only_its_adjacent_receipts() -> void:
+	var journal: GameplayPredictionJournal = GameplayPredictionJournal.new()
+	var key: GameplayPredictionKey = journal.next_key(2)
+	journal.record(GameplayPredictionOperation.predict_tag(key, fixture.asc, PREDICTED_TAG, 1))
+	journal.record(GameplayPredictionOperation.predict_tag(key, fixture.asc, PREDICTED_TAG, 3))
+	assert_eq(journal.reject(key, fixture.asc), 2)
+	assert_eq(fixture.asc.tags.count_exact(PREDICTED_TAG), 0)

@@ -27,11 +27,9 @@ func restore_attribute(
 	return receipt.restore_if_unchanged(_owner, expected)
 
 
-func reverse_delta(name: StringName, delta: float) -> bool:
-	if not is_available():
-		return false
-	var mutation: AttributeMutationResult = _owner.set_attribute_base(name, _owner.get_attribute_base(name) - delta)
-	return mutation != null and mutation.is_ok() and is_available()
+## A delta alone cannot prove it belongs to the current authoritative base.
+func reverse_delta(_name: StringName, _delta: float) -> bool:
+	return false
 
 
 func remove_effect(handle: GameplayEffectHandle) -> bool:
@@ -48,6 +46,25 @@ func tag_revision() -> int:
 
 func tag_count(tag: StringName) -> int:
 	return _owner.tags.count_exact(tag) if is_available() else 0
+
+
+func restore_tag(
+	tag: StringName, old_count: int, new_count: int,
+	storage: GameplayTagState.ReceiptIdentity, revision: int
+) -> bool:
+	if not is_available() or not _owner.can_accept_gameplay():
+		return false
+	if tag_storage_identity() != storage or tag_revision() != revision or tag_count(tag) != new_count:
+		return false
+	if absi(old_count - new_count) > GameplayNetState.MAX_TAG_MUTATIONS:
+		return false
+	var epoch: int = _owner.effects.generation()
+	_owner.set_tag_count(tag, old_count)
+	return (
+		is_available() and _owner.effects.accepts_generation(epoch)
+		and tag_storage_identity() == storage and tag_revision() == revision + absi(old_count - new_count)
+		and tag_count(tag) == old_count
+	)
 
 
 func add_tag(tag: StringName) -> void:

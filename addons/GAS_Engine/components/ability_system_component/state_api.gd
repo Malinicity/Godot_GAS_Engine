@@ -215,14 +215,14 @@ func remove_tag(tag: StringName) -> void:
 ## immunity, a trigger - is watching the signals those emit. Writing the
 ## field would move the number without telling anybody.
 func set_tag_count(tag: StringName, count: int) -> void:
-	var wanted: int = maxi(count, 0)
-	var held: int = tags.count_exact(tag)
-	while held < wanted:
-		add_tag(tag)
-		held += 1
-	while held > wanted:
-		remove_tag(tag)
-		held -= 1
+	var epoch: int = effects.generation()
+	var changes: Array[GameplayTagState.ChangeReceipt] = tags.stage_exact_count(tag, maxi(count, 0))
+	effects.inhibition.begin_state_mutation()
+	for receipt: GameplayTagState.ChangeReceipt in changes:
+		if effects.generation() != epoch:
+			break
+		emit_tag_change(receipt.tag, int(receipt.change) as GameplayTagRuntime.Change, receipt.count_after, receipt.ancestors)
+	effects.inhibition.end_state_mutation()
 
 
 func clear_tag(tag: StringName) -> void:

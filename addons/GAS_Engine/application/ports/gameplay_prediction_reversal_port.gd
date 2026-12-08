@@ -34,6 +34,13 @@ func tag_count(_tag: StringName) -> int:
 	return 0
 
 
+func restore_tag(
+	_tag: StringName, _old_count: int, _new_count: int,
+	_storage: GameplayTagState.ReceiptIdentity, _revision: int
+) -> bool:
+	return false
+
+
 func add_tag(_tag: StringName) -> void:
 	pass
 

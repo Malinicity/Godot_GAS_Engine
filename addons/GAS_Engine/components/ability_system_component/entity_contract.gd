@@ -322,6 +322,8 @@ func _adopt_attribute_sets() -> void:
 
 func _process(delta: float) -> void:
 	_composition.advance_time(delta)
+	if network != null:
+		network.state.poll_recovery()
 
 
 ## Advance turn-based effects. Called by an external turn manager; the frame

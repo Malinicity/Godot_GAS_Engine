@@ -4,6 +4,10 @@
 class_name GameplayPurgePublicationPort extends RefCounted
 
 
+func publish_tag_receipt(receipt: GameplayTagState.ChangeReceipt) -> void:
+	publish_tag_removal(receipt.tag, receipt.change, receipt.count_after)
+
+
 func publish_tag_removal(_tag: StringName, _change: GameplayTagState.Change, _count: int) -> void:
 	pass
 

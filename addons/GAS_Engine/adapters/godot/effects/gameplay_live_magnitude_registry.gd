@@ -200,6 +200,10 @@ func _reevaluate(binding: GameplayLiveMagnitudeBinding) -> void:
 		_disconnect(binding)
 		return
 
+	# A provisionally extracted row may return on rollback; do not disconnect
+	# its binding or resolve against an unowned contribution meanwhile.
+	if owner_asc == null or not owner_asc.effects.contains_active(binding.active_effect) or not binding.active_effect.state_attached:
+		return
 	if _reevaluation_depth >= MAX_REEVALUATION_PASSES:
 		if owner_asc != null:
 			GodotEffectPublication.magnitude_cycle_aborted(owner_asc, binding.output_attribute)
@@ -220,7 +224,7 @@ func _reevaluate(binding: GameplayLiveMagnitudeBinding) -> void:
 	context.level = spec.level if spec != null else 1.0
 
 	var resolved: GameplayMagnitudeResult = binding.magnitude.resolve(context)
-	if resolved.is_ok():
+	if resolved.is_ok() and owner_asc != null and owner_asc.effects.contains_active(binding.active_effect) and binding.active_effect.state_attached and binding.active_effect.spec == spec:
 		var contribution: AttributeModifierContribution = _find_contribution(binding)
 		if contribution != null:
 			# Scaled by what the contribution's own operation means, not by the

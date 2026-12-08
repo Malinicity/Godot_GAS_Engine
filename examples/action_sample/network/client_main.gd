@@ -174,11 +174,9 @@ func _guess_wrong() -> void:
 
 	var asc: AbilitySystemComponent = session.world.hero.asc
 	_mana_before_the_guess = asc.get_attribute_base(SampleAttributes.MANA)
-	asc.set_attribute_base(SampleAttributes.MANA, _mana_before_the_guess - GUESSED_COST)
-	# No key on the operation: `start` opened the window for the guess it just
-	# made, and this is what a window is for.
+	# The open prediction window owns the exact native debit and its preimage.
 	session.network.journal.record(
-		GameplayPredictionOperation.cost(null, SampleAttributes.MANA, GUESSED_COST)
+		GameplayPredictionOperation.predict_cost(null, asc, SampleAttributes.MANA, GUESSED_COST)
 	)
 	step = Step.REFUSAL
 	session.say("predicted a channel and spent %.0f mana on it" % GUESSED_COST)

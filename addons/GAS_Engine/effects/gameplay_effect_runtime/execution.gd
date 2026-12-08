@@ -33,20 +33,26 @@ static func commit(
 		state.handles.register(active)
 		active.component_states = spec.prepared_component_states()
 		state.membership.append(active)
-	# The base writes and membership are committed before a cleanse listener
-	# can write, reset or remove the incoming effect. Never report a refusal
-	# merely because a postcommit listener changed the generation.
-	if purge != null:
-		state.forget_purge(purge)
-		purge.commit(state.operations)
-	if not state.owns_publication(epoch, active, spec):
-		return active
+	# Commit the incoming tag/contribution state and every composed value before
+	# announcing the purge or any incoming mutation.
+	state.inhibition.begin_state_mutation()
+	var tag_changes: Array[GameplayTagState.ChangeReceipt] = []
 	if not is_instant:
-		state.inhibition.initialize(active)
-
-	if not state.owns_publication(epoch, active, spec):
-		return active
-	state.recompose_and_emit(spec)
+		tag_changes = state.inhibition.stage_initial_attachment(active)
+	if state.owns_publication(epoch, active, spec):
+		var mutations: Array[AttributeMutationResult] = state.attributes.recompose_all()
+		if state.owns_publication(epoch, active, spec):
+			if purge != null:
+				mutations = purge.take_attribute_changes(mutations)
+				state.forget_purge(purge)
+				purge.commit(state.operations)
+			if state.owns_publication(epoch, active, spec) and not is_instant:
+				state.inhibition.publish_tag_changes(active, active.state_attached, tag_changes)
+			if state.owns_publication(epoch, active, spec):
+				state.operations.publish_attribute_changes(mutations, spec)
+			if state.owns_publication(epoch, active, spec) and not is_instant and active.state_attached:
+				state.inhibition.finish_attachment(active, true)
+	state.inhibition.end_state_mutation()
 	if not state.owns_publication(epoch, active, spec):
 		return active
 	if commits_base:

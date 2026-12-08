@@ -28,6 +28,14 @@ class ReceiptIdentity extends RefCounted:
 	pass
 
 
+## Immutable-by-convention publication preimage, captured at the write.
+class ChangeReceipt extends RefCounted:
+	var tag: StringName = &""
+	var change: GameplayTagState.Change = GameplayTagState.Change.NONE
+	var count_after: int = 0
+	var ancestors: Dictionary[StringName, int] = {}
+
+
 var _receipt_identity: GameplayTagState.ReceiptIdentity = ReceiptIdentity.new()
 var _counts: Dictionary[StringName, int] = {}
 var _revision: int = 0
