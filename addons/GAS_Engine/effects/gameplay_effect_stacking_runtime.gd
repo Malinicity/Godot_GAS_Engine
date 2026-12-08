@@ -266,15 +266,21 @@ func _settle_expiring(active: ActiveGameplayEffect, new_count: int) -> void:
 		operations.report_refusal(evaluation)
 		return
 
-	if not replace_stack_state(active, active.spec, evaluation, new_count):
+	if not replace_stack_state(active, active.spec, evaluation, new_count, true):
 		active.spec.stack_count = old_count
 		evaluation.status = AttributeEvaluationResult.Status.INVALID_OPERATION
 		operations.report_refusal(evaluation)
 		_restart_clocks(active)
 		return
 	_restart_clocks(active)
-
-	operations.recompose_and_emit(original)
+	var mutations: Array[AttributeMutationResult] = attributes.recompose_all()
+	if not _still_current(active, original):
+		return
+	if active.state_attached and GameplayEffectOperationsPort.mode_for(original) == GameplayEffectEvaluator.Mode.CONTRIBUTION:
+		live_magnitudes.create_bindings_for(active)
+	if not _still_current(active, original):
+		return
+	operations.publish_attribute_changes(mutations, original)
 	if not _still_current(active, original):
 		return
 	if original.period <= 0.0:

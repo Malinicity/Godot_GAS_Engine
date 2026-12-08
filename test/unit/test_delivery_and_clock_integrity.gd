@@ -112,3 +112,46 @@ func test_turn_clock_rules_are_captured_separately_from_runtime_turns() -> void:
 	assert_eq(active.clock_rules().initial_turns(), 4)
 	assert_false(active.clock_rules().ticks_on_turn_start())
 	assert_eq(active.clock_rules().inhibition_policy(), GameplayEffectClockRules.Inhibition.RESET_PERIOD_ON_UNINHIBIT)
+
+
+class UnacknowledgedExchange extends DelayedExchange:
+	func requires_ack() -> bool:
+		return false
+
+
+func test_same_recovery_ticket_can_retry_a_lost_unacknowledged_response() -> void:
+	var exchange: UnacknowledgedExchange = UnacknowledgedExchange.new()
+	var runtime: GameplayNetStateRuntime = GameplayNetStateRuntime.new()
+	runtime.exchange = exchange
+	var request: GameplayNetMessage = GameplayNetMessage.of(GameplayNetMessage.Kind.STATE_RESYNC, GameplayNetEntityId.of(19))
+	request.resync_ticket = 7
+	assert_true(runtime.honour_resync(request, 2))
+	assert_eq(exchange.sent.size(), 1)
+	exchange.clock += GameplayNetStateRuntime.RETRY_MSEC
+	assert_true(runtime.honour_resync(request, 2))
+	assert_eq(exchange.sent.size(), 2)
+	if exchange.sent.size() == 2:
+		assert_eq(exchange.sent[1].resync_ticket, request.resync_ticket)
+		assert_gt(exchange.sent[1].sequence, exchange.sent[0].sequence)
+		assert_eq(exchange.sent[1].to_peer, 2)
+
+
+func test_idle_poll_retries_the_same_correlated_pending_reading() -> void:
+	var exchange: DelayedExchange = DelayedExchange.new()
+	var runtime: GameplayNetStateRuntime = GameplayNetStateRuntime.new()
+	runtime.exchange = exchange
+	var request: GameplayNetMessage = GameplayNetMessage.of(GameplayNetMessage.Kind.STATE_RESYNC, GameplayNetEntityId.of(20))
+	request.resync_ticket = 8
+	assert_true(runtime.honour_resync(request, 3))
+	exchange.clock += GameplayNetStateRuntime.RETRY_MSEC
+	runtime.poll_recovery()
+	assert_eq(exchange.sent.size(), 2)
+	if exchange.sent.size() == 2:
+		assert_eq(exchange.sent[1].sequence, exchange.sent[0].sequence)
+		assert_eq(exchange.sent[1].resync_ticket, request.resync_ticket)
+		assert_true(runtime.acknowledge(exchange.sent[1], 3))
+	exchange.clock += GameplayNetStateRuntime.RETRY_MSEC
+	runtime.poll_recovery()
+	assert_eq(exchange.sent.size(), 2, "ACK settles idle retry")
+	assert_true(runtime.honour_resync(request, 3), "duplicate settled request")
+	assert_eq(exchange.sent.size(), 2, "a completed ticket cannot restart delivery")

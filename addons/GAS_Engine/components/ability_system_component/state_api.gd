@@ -57,16 +57,25 @@ func _emit_hierarchical_tag_change(
 func emit_attribute_changed(
 	mutation: AttributeMutationResult, source_spec: GameplayEffectSpec
 ) -> void:
+	var epoch: int = effects.generation()
+	var storage: AttributeData = attributes.find(mutation.attribute_name)
+	var revision: int = storage.current_revision() if storage != null else -1
 	attribute_changed.emit(
 		mutation.attribute_name,
 		mutation.old_current_value,
 		mutation.new_current_value,
 		source_spec
 	)
-	attributes.notify_current_changed(
-		mutation.attribute_name, mutation.old_current_value, mutation.new_current_value
-	)
-	ability_runtime.request_passive_reevaluation()
+	# A signal listener may have already published a replacement value or
+	# reset the actor. Its dependency hook owns the newer transition.
+	if _disposed or effects.generation() != epoch:
+		return
+	if storage != null and attributes.find(mutation.attribute_name) == storage and storage.current_revision() == revision:
+		attributes.notify_current_changed(
+			mutation.attribute_name, mutation.old_current_value, mutation.new_current_value
+		)
+	if not _disposed and effects.generation() == epoch:
+		ability_runtime.request_passive_reevaluation()
 
 
 ## Who these abilities belong to, and who they happen to.

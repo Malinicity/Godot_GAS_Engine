@@ -16,6 +16,7 @@ var _entries: Dictionary[StringName, Entry] = {}
 var _write_order: Array[StringName] = []
 var _closed: bool = false
 var _failed: bool = false
+var _refused_dependency: bool = false
 
 
 ## All writes must still target their staged storage before any write is admitted.
@@ -90,7 +91,22 @@ func commit_write(attributes: GameplayAttributeRuntime, staged: AttributeBaseMut
 
 
 func is_valid() -> bool:
-	return not _closed and not _failed
+	return not _closed and not _failed and not _refused_dependency
+
+
+## A failed dependency admission does not itself imply failed compensation.
+func refuse_dependency() -> void:
+	_refused_dependency = true
+
+
+## Check every owned receipt, including one superseded by a later callback.
+func owns_committed_writes(owner: AbilitySystemComponent) -> bool:
+	if not is_valid():
+		return false
+	for entry: Entry in _entries.values():
+		if not _owns(entry, owner):
+			return false
+	return true
 
 
 ## Restore only this journal's writes, and only while the storage still has

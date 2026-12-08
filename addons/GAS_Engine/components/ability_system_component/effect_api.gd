@@ -100,7 +100,7 @@ func apply_owned_charge(
 	if spec == null:
 		return null
 	var result: GameplayEffectApplicationResult = apply_effect_spec_result(spec)
-	if result == null or not result.is_ok() or result.spec != spec or not journal.is_valid():
+	if result == null or not result.is_ok() or result.spec != spec or not journal.owns_committed_writes(self as AbilitySystemComponent):
 		return null
 	var applied: ActiveGameplayEffect = result.active_effect
 	return applied if applied != null and applied.spec == spec else null

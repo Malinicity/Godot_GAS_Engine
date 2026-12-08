@@ -197,3 +197,39 @@ func test_guarded_tag_chain_rebases_only_its_adjacent_receipts() -> void:
 	journal.record(GameplayPredictionOperation.predict_tag(key, fixture.asc, PREDICTED_TAG, 3))
 	assert_eq(journal.reject(key, fixture.asc), 2)
 	assert_eq(fixture.asc.tags.count_exact(PREDICTED_TAG), 0)
+
+
+func test_three_adjacent_owned_predictions_reverse_without_losing_revision_chain() -> void:
+	var journal: GameplayPredictionJournal = GameplayPredictionJournal.new()
+	var key: GameplayPredictionKey = journal.next_key(2)
+	fixture.set_base(HEALTH, 90.0)
+	for value: float in [80.0, 70.0, 60.0]:
+		journal.record(GameplayPredictionOperation.predict_base(key, fixture.asc, HEALTH, value))
+	var result: GameplayPredictionRejection = journal.reject_detailed(key, fixture.asc)
+	assert_eq(result.reversed_count, 3)
+	assert_false(result.requires_reconciliation())
+	assert_eq(fixture.base_of(HEALTH), 90.0)
+
+
+func test_independent_predicted_write_is_not_absorbed_into_an_older_rejection() -> void:
+	var journal: GameplayPredictionJournal = GameplayPredictionJournal.new()
+	fixture.set_base(HEALTH, 90.0)
+	var first: GameplayPredictionKey = journal.next_key(2)
+	var second: GameplayPredictionKey = journal.next_key(2)
+	journal.record(GameplayPredictionOperation.predict_cost(first, fixture.asc, HEALTH, 10.0))
+	journal.record(GameplayPredictionOperation.predict_cost(second, fixture.asc, HEALTH, 10.0))
+	var result: GameplayPredictionRejection = journal.reject_detailed(first, fixture.asc)
+	assert_true(result.requires_reconciliation())
+	assert_eq(journal.size(), 1)
+	assert_eq(fixture.base_of(HEALTH), 70.0)
+
+
+func test_superseded_attribute_signal_does_not_run_its_stale_dependency_hook() -> void:
+	var maximum: StringName = &"max_health"
+	fixture.asc.attribute_changed.connect(func(name: StringName, _old: float, value: float, _spec: GameplayEffectSpec) -> void:
+		if name == maximum and value == 50.0:
+			fixture.set_base(maximum, 100.0)
+	)
+	fixture.set_base(maximum, 50.0)
+	assert_eq(fixture.base_of(maximum), 100.0)
+	assert_eq(fixture.base_of(HEALTH), 100.0, "superseded maximum must not trim durable health")

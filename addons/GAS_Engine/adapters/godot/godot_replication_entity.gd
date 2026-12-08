@@ -189,10 +189,7 @@ func apply_atomic(
 		_owner.tags.invalidate_receipts()
 	var notifications: Array[GameplayTagState.ChangeReceipt] = _commit_tags(canonical)
 	# This is the commit point. User code runs only after every native write.
-	for mutation: AttributeMutationResult in mutations:
-		if not _current_epoch(epoch):
-			return true
-		_owner.emit_attribute_changed(mutation, null)
+	GodotAttributePublication.publish_batch(_owner, mutations, null)
 	for receipt: GameplayTagState.ChangeReceipt in notifications:
 		if not _current_epoch(epoch):
 			return true

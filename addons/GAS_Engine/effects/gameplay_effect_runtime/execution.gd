@@ -58,7 +58,7 @@ static func commit(
 	if not state.owns_publication(epoch, active, spec):
 		return active
 	if commits_base:
-		state.notify_execute_hooks(evaluation.base_mutations)
+		_notify_committed_hooks(state, evaluation.base_mutations, owned_writes, epoch)
 	if not state.owns_publication(epoch, active, spec):
 		return active
 
@@ -98,6 +98,27 @@ static func commit(
 		tick(state, active)
 
 	return active
+
+
+## Each execute hook receives an explicit, short-lived dependency capability.
+## No scope is kept on the ASC or the published spec.
+static func _notify_committed_hooks(
+	state: GameplayEffectRuntimeState, mutations: Array[AttributeBaseMutation],
+	journal: GameplayAttributeWriteJournal, epoch: int
+) -> void:
+	if journal == null:
+		state.notify_execute_hooks(mutations)
+		return
+	for staged: AttributeBaseMutation in mutations:
+		if not state.accepts_generation(epoch) or not journal.is_valid():
+			return
+		var data: GameplayEffectExecuteData = staged.execute_data
+		if data == null:
+			continue
+		data.begin_owned_dependencies(journal)
+		var single: Array[AttributeBaseMutation] = [staged]
+		state.notify_execute_hooks(single)
+		data.end_owned_dependencies()
 
 
 ## Play the cues and fire the events of one periodic tick. Called by the

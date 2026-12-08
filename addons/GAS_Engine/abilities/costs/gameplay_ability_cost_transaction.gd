@@ -64,7 +64,7 @@ func commit_custom_costs(ability: GameplayAbility) -> bool:
 			committed_custom_costs.append(cost)
 		if outcome != GameplayAbilityPreparedCustomCost.CommitOutcome.COMMITTED or not is_current(ability):
 			return false
-	return true
+	return _writes.owns_committed_writes(_owner)
 
 
 ## Reverse execution order, then check the restored values. A changed attribute

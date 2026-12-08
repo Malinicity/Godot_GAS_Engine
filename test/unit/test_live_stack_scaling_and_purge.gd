@@ -238,6 +238,14 @@ func test_a_purge_that_rolls_back_leaves_one_binding_and_one_cue() -> void:
 #endregion
 
 
+func _open_purge(active: ActiveGameplayEffect) -> GameplayEffectPurgeTransaction:
+	var query: GameplayEffectQuery = GameplayEffectQuery.new()
+	query.effect_definition = active.get_effect_def()
+	return GameplayEffectPurgeTransaction.begin(
+		target.asc.effects.membership, target.asc.effects.handles, target.asc.tags, target.asc.attributes, query
+	)
+
+
 func test_purge_reports_terminal_restoration_and_never_restores_absent_reference() -> void:
 	var active: ActiveGameplayEffect = Factory.apply(target.asc, _watched_and_drawn(), source.owner)
 	assert_not_null(active)
@@ -245,11 +253,7 @@ func test_purge_reports_terminal_restoration_and_never_restores_absent_reference
 		return
 	# A manual removal means the provisional purge did not own this reference.
 	target.asc.remove_tag(CLEANSED)
-	var query: GameplayEffectQuery = GameplayEffectQuery.new()
-	query.effect_definition = active.get_effect_def()
-	var transaction: GameplayEffectPurgeTransaction = GameplayEffectPurgeTransaction.begin(
-		target.asc.effects.membership, target.asc.effects.handles, target.asc.tags, target.asc.attributes, query
-	)
+	var transaction: GameplayEffectPurgeTransaction = _open_purge(active)
 	assert_true(transaction.is_ready())
 	assert_eq(transaction.rollback(), GameplayEffectPurgeTransaction.Settlement.RESTORED)
 	assert_eq(transaction.rollback(), GameplayEffectPurgeTransaction.Settlement.RESTORED)
@@ -297,3 +301,21 @@ func test_attachment_and_removal_publish_only_after_native_tag_and_attribute_com
 	if active != null:
 		target.asc.remove_active_effect(active)
 	assert_eq(seen, [true, true] as Array[bool])
+
+
+func test_conflicted_purge_row_does_not_duplicate_its_tag_on_failed_restoration() -> void:
+	var active: ActiveGameplayEffect = Factory.apply(target.asc, _watched_and_drawn(), source.owner)
+	assert_not_null(active)
+	if active == null:
+		return
+	var transaction: GameplayEffectPurgeTransaction = _open_purge(active)
+	assert_true(transaction.is_ready())
+	# Simulate another owner restoring the exact row before compensation.
+	target.asc.effects.membership.restore(active, 0)
+	target.asc.effects.handles.register(active)
+	target.asc.attributes.add_contributions(active.contributed_modifiers)
+	target.asc.add_tag(CLEANSED)
+	assert_eq(transaction.rollback(), GameplayEffectPurgeTransaction.Settlement.RESTORE_FAILED)
+	assert_eq(target.asc.tags.count_exact(CLEANSED), 1)
+	assert_eq(transaction.settlement(), GameplayEffectPurgeTransaction.Settlement.RESTORE_FAILED)
+	assert_eq(_bindings(), 1)

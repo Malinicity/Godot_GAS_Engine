@@ -198,15 +198,21 @@ func acknowledge(message: GameplayNetMessage, from_peer: int) -> bool:
 func request_reconciliation(id: GameplayNetEntityId) -> bool:
 	if id == null or not id.is_valid() or not exchange.can_request_reconciliation():
 		return false
-	if _recoveries.has(id.value):
+	if _recoveries.has(id.value) and not _applying:
 		return true
+	_renew_recovery(id, not _applying)
+	return true
+
+
+func _renew_recovery(id: GameplayNetEntityId, send_now: bool) -> void:
 	_next_ticket += 1
 	var recovery: Recovery = Recovery.new()
 	recovery.ticket = _next_ticket
 	_recoveries[id.value] = recovery
 	_received.erase(id.value)
-	_send_recovery(id, recovery)
-	return true
+	recovery.retry_at = exchange.monotonic_msec() + RETRY_MSEC
+	if send_now:
+		_send_recovery(id, recovery)
 
 
 func _send_recovery(id: GameplayNetEntityId, recovery: Recovery) -> void:
@@ -224,10 +230,14 @@ func honour_resync(message: GameplayNetMessage, peer: int) -> bool:
 	if stream == null:
 		return false
 	var clock: int = exchange.monotonic_msec()
-	if message.resync_ticket <= stream.resync_ticket:
-		if message.resync_ticket == stream.resync_ticket and stream.pending != null and stream.pending_ticket == stream.resync_ticket:
-			_retry(stream, message.entity, peer)
+	if message.resync_ticket < stream.resync_ticket:
 		return true
+	if message.resync_ticket == stream.resync_ticket:
+		if stream.pending != null and stream.pending_ticket == stream.resync_ticket:
+			_retry(stream, message.entity, peer)
+			return true
+		if exchange.requires_ack() and stream.confirmed != null:
+			return true
 	if clock < stream.resync_at:
 		return false
 	stream.resync_ticket = message.resync_ticket
@@ -240,7 +250,7 @@ func honour_resync(message: GameplayNetMessage, peer: int) -> bool:
 ## A runtime can be shared by many ASCs. Pace polling once per clock interval.
 func poll_recovery() -> void:
 	var clock: int = exchange.monotonic_msec()
-	if clock < _next_poll:
+	if _applying or clock < _next_poll:
 		return
 	_next_poll = clock + 100
 	for value: int in _recoveries.keys():
@@ -354,19 +364,29 @@ func _commit(message: GameplayNetMessage, staged: GameplayNetState, entity: Game
 		_received.erase(message.entity.value)
 		_applying = false
 		exchange.refuse_state(message, GameplayNetExchangePort.StateRefusal.NOTHING_TO_UPDATE)
-		if exchange.requires_ack():
-			request_reconciliation(message.entity)
+		if exchange.requires_ack() and exchange.can_request_reconciliation():
+			# A rejected correlated snapshot must not request its own frozen
+			# contents forever. Rotate the ticket without synchronous recursion.
+			_renew_recovery(message.entity, false)
 		return false
-	_recoveries.erase(message.entity.value)
+	var recovery: Recovery = _recoveries.get(message.entity.value)
+	if recovery != null and recovery.ticket == message.resync_ticket:
+		_recoveries.erase(message.entity.value)
 	_applied_sequence[message.entity.value] = message.sequence
-	_received[message.entity.value] = staged
+	if not _recoveries.has(message.entity.value):
+		_received[message.entity.value] = staged
 	for value: int in message.state.running_abilities:
+		if epoch != _delivery_epoch:
+			break
 		exchange.notify_activation(message.entity, GameplayNetDefinitionId.from_wire(value), true)
 	for value: int in message.state.stopped_abilities:
+		if epoch != _delivery_epoch:
+			break
 		exchange.notify_activation(message.entity, GameplayNetDefinitionId.from_wire(value), false)
-	exchange.notify_state(message.entity, message.state)
+	if epoch == _delivery_epoch:
+		exchange.notify_state(message.entity, message.state)
 	_applying = false
-	if exchange.requires_ack() and epoch == _delivery_epoch:
+	if exchange.requires_ack() and epoch == _delivery_epoch and not _recoveries.has(message.entity.value):
 		_send_ack(message)
 	return true
 

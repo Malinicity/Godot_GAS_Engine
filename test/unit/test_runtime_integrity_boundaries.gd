@@ -227,3 +227,64 @@ func test_refused_atomic_tag_batch_does_not_attempt_attribute_write() -> void:
 	assert_false(GameplayReplicationUseCase.apply_to(state, target))
 	assert_eq(target.writes, 0)
 	assert_true(target.tags.is_empty())
+
+
+class RecoveryExchange extends Exchange:
+	var clock: int = 0
+	var runtime: GameplayNetStateRuntime = null
+	var recover_on_notify: bool = false
+
+	func can_request_reconciliation() -> bool:
+		return true
+
+	func monotonic_msec() -> int:
+		return clock
+
+	func notify_state(entity: GameplayNetEntityId, state: GameplayNetState) -> void:
+		super.notify_state(entity, state)
+		if recover_on_notify:
+			recover_on_notify = false
+			runtime.request_reconciliation(entity)
+
+
+func test_failed_recovery_reading_rotates_ticket_without_recursive_publication() -> void:
+	var exchange: RecoveryExchange = RecoveryExchange.new()
+	var runtime: GameplayNetStateRuntime = GameplayNetStateRuntime.new()
+	runtime.exchange = exchange
+	var response: GameplayNetMessage = _snapshot(1)
+	assert_true(runtime.request_reconciliation(response.entity))
+	assert_eq(exchange.sent.size(), 1)
+	response.resync_ticket = exchange.sent[0].resync_ticket
+	exchange.replica.refuse_write = true
+	assert_false(runtime.apply(response))
+	assert_eq(exchange.sent.size(), 1, "no synchronous recovery loop")
+	exchange.clock += GameplayNetStateRuntime.RETRY_MSEC
+	runtime.poll_recovery()
+	assert_eq(exchange.sent.size(), 2)
+	if exchange.sent.size() != 2:
+		return
+	var replacement: GameplayNetMessage = _snapshot(2)
+	replacement.resync_ticket = exchange.sent[1].resync_ticket
+	assert_gt(replacement.resync_ticket, response.resync_ticket)
+	exchange.replica.refuse_write = false
+	assert_false(runtime.apply(response))
+	assert_true(runtime.apply(replacement))
+	assert_eq(exchange.notified, 1)
+	assert_eq(exchange.sent[-1].kind, GameplayNetMessage.Kind.STATE_ACK)
+
+
+func test_reconciliation_requested_during_publication_survives_commit() -> void:
+	var exchange: RecoveryExchange = RecoveryExchange.new()
+	var runtime: GameplayNetStateRuntime = GameplayNetStateRuntime.new()
+	runtime.exchange = exchange
+	exchange.runtime = runtime
+	exchange.recover_on_notify = true
+	var message: GameplayNetMessage = _snapshot(1)
+	assert_true(runtime.apply(message))
+	assert_true(exchange.sent.is_empty(), "defer recovery until publication unwinds")
+	exchange.clock += GameplayNetStateRuntime.RETRY_MSEC
+	runtime.poll_recovery()
+	assert_eq(exchange.sent.size(), 1)
+	if not exchange.sent.is_empty():
+		assert_eq(exchange.sent[0].kind, GameplayNetMessage.Kind.STATE_RESYNC)
+	exchange.runtime = null

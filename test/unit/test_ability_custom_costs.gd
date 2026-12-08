@@ -270,3 +270,52 @@ func test_owned_charge_receipt_cannot_be_consumed_by_a_matching_ordinary_applica
 	assert_true(asc.apply_effect_spec_result(spec).is_ok())
 	assert_true(journal.compensate(asc))
 	assert_eq(fixture.base_of(HEALTH), before - 4.0, "the ordinary debit was never owned")
+
+
+class DependentChargeSet extends TestAttributeSet:
+	var receipt: GameplayEffectExecuteData = null
+	var admitted: bool = false
+	var missing_dependency: bool = false
+
+	func post_gameplay_effect_execute(data: GameplayEffectExecuteData) -> void:
+		if data.attribute_name != HEALTH:
+			return
+		receipt = data
+		admitted = data.write_owned_dependency(&"missing" if missing_dependency else MANA, mana.base_value - 3.0)
+
+
+func _dependent_charge_set() -> DependentChargeSet:
+	var attributes: DependentChargeSet = DependentChargeSet.new()
+	asc.attributes.set_attribute_sets([attributes] as Array[AttributeSet], false)
+	return attributes
+
+
+func test_explicit_dependent_debit_is_compensated_with_its_originating_cost() -> void:
+	var attributes: DependentChargeSet = _dependent_charge_set()
+	var refusing: RecordingCustomCost = _cost(&"dependent")
+	refusing.commits = false
+	var ability: ProbeAbility = _granted(func(p: ProbeAbility) -> void:
+		p.cost_effect = _reversible_charge(10.0)
+		p.custom_costs = [refusing] as Array[GameplayAbilityCustomCost]
+	)
+	var before: float = fixture.base_of(&"mana")
+	assert_eq(_commit(ability).status, AbilityCommitResult.Status.COST_APPLICATION_FAILED)
+	assert_true(attributes.admitted)
+	assert_eq(fixture.base_of(HEALTH), 100.0)
+	assert_eq(fixture.base_of(&"mana"), before)
+	assert_not_null(attributes.receipt)
+	if attributes.receipt != null:
+		assert_false(attributes.receipt.write_owned_dependency(&"mana", 1.0), "closed hook cannot reuse debit capability")
+	attributes.receipt = null
+
+
+func test_refused_dependent_debit_does_not_leave_originating_charge() -> void:
+	var attributes: DependentChargeSet = _dependent_charge_set()
+	attributes.missing_dependency = true
+	var ability: ProbeAbility = _granted(func(p: ProbeAbility) -> void:
+		p.cost_effect = _reversible_charge(10.0)
+	)
+	assert_eq(_commit(ability).status, AbilityCommitResult.Status.COST_APPLICATION_FAILED)
+	assert_false(attributes.admitted)
+	assert_eq(fixture.base_of(HEALTH), 100.0)
+	attributes.receipt = null

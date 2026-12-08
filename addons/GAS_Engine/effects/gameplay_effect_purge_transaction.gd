@@ -44,6 +44,7 @@ var _removed_at: Array[int] = []
 var _was_attached: Array[bool] = []
 
 var _tag_removals: Array[GameplayTagState.ChangeReceipt] = []
+var _tag_removal_ends: Array[int] = []
 var _attribute_mutations: Array[AttributeMutationResult] = []
 
 ## True once commit() or rollback() has run, or immediately for a transaction
@@ -115,6 +116,7 @@ func stage(query: GameplayEffectQuery) -> void:
 			for tag: StringName in active.granted_tags:
 				_tag_removals.append(_tags.change_one(tag, false))
 			_attributes.remove_contributions_of(active.application_order)
+		_tag_removal_ends.append(_tag_removals.size())
 		_handles.forget(active)
 
 	if _resolved:
@@ -207,21 +209,25 @@ func _restore(recompose: bool) -> GameplayEffectPurgeTransaction.Settlement:
 	_resolved = true
 	var restored: bool = true
 
-	for removal: GameplayTagState.ChangeReceipt in _tag_removals:
-		# An already absent reference was never ours to restore.
-		if removal.change != GameplayTagState.Change.NONE:
-			_tags.add(removal.tag)
 	for i: int in range(_removed.size() - 1, -1, -1):
 		var active: ActiveGameplayEffect = _removed[i]
 		if _membership.contains(active) or _handles.resolve(active.handle) != null:
 			restored = false
 			continue
-		if _was_attached[i]:
-			_attributes.add_contributions(active.contributed_modifiers)
 		_membership.restore(active, _removed_at[i])
 		_handles.register(active)
 		if not _membership.contains(active) or _handles.resolve(active.handle) != active:
 			restored = false
+			continue
+		if _was_attached[i]:
+			_attributes.add_contributions(active.contributed_modifiers)
+		# Only restore a tag reference for the row whose ownership was restored.
+		var start: int = 0 if i == 0 else _tag_removal_ends[i - 1]
+		for index: int in range(start, _tag_removal_ends[i]):
+			var receipt: GameplayTagState.ChangeReceipt = _tag_removals[index]
+			if receipt.change != GameplayTagState.Change.NONE:
+				if _tags.add(receipt.tag) == GameplayTagRuntime.Change.NONE:
+					restored = false
 	if recompose and not _removed.is_empty():
 		for mutation: AttributeMutationResult in _attributes.recompose_all():
 			if not mutation.is_ok():
@@ -242,4 +248,5 @@ func _release() -> void:
 	_removed_at.clear()
 	_was_attached.clear()
 	_tag_removals.clear()
+	_tag_removal_ends.clear()
 	_attribute_mutations.clear()
