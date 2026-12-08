@@ -7,6 +7,7 @@ const EffectFactory = preload("res://test/fixtures/test_effect_factory.gd")
 const HEALTH: StringName = &"health"
 const WAIT_MSEC: int = 5000
 
+var _roots: Array[Node] = []
 var _peers: Array[ENetMultiplayerPeer] = []
 var _apis: Array[SceneMultiplayer] = []
 var _transports: Array[GameplayNetTransportMultiplayer] = []
@@ -28,17 +29,27 @@ func after_each() -> void:
 	_transports.clear()
 	_apis.clear()
 	_peers.clear()
+	_roots.clear()
 	_owner_reads.clear()
 	_watcher_reads.clear()
 
 
 func _machine(socket: ENetMultiplayerPeer, role: GameplayNetAuthority.Role) -> GameplayNetworkRuntime:
+	# SceneMultiplayer created outside SceneTree.set_multiplayer() has no
+	# root path. Even raw peer_packet delivery requires a valid scene root.
+	# Give each peer its own live subtree and keep explicit polling below.
+	var peer_root: Node = Node.new()
+	peer_root.name = "S4PeerRoot_%d" % _roots.size()
+	add_child_autofree(peer_root)
+	_roots.append(peer_root)
 	_peers.append(socket)
 	var api: SceneMultiplayer = SceneMultiplayer.new()
+	api.root_path = peer_root.get_path()
 	api.multiplayer_peer = socket
+	assert_eq(api.root_path, peer_root.get_path(), "custom multiplayer root is initialized before polling")
 	_apis.append(api)
 	var carrier: GameplayNetTransportMultiplayer = GameplayNetTransportMultiplayer.new()
-	carrier.bind(api)
+	assert_true(carrier.bind(api), "ENet carrier binds the initialized API")
 	_transports.append(carrier)
 	var runtime: GameplayNetworkRuntime = GameplayNetworkRuntime.new()
 	runtime.role = role
@@ -46,6 +57,7 @@ func _machine(socket: ENetMultiplayerPeer, role: GameplayNetAuthority.Role) -> G
 	runtime.replication_mode = GameplayNetReplication.Mode.MIXED
 	assert_true(runtime.enable_strict_authority())
 	runtime.set_transport(carrier)
+	assert_true(runtime.transport == carrier, "strict runtime accepts the session carrier")
 	_runtimes.append(runtime)
 	return runtime
 
@@ -64,8 +76,9 @@ func _pump_until(predicate: Callable) -> bool:
 
 
 func _entity(runtime: GameplayNetworkRuntime, id: GameplayNetEntityId, owner: int) -> ASCFixture:
-	var fixture: ASCFixture = Fixture.create("S4Peer_%d" % _runtimes.find(runtime))
-	add_child_autofree(fixture.owner)
+	var index: int = _runtimes.find(runtime)
+	var fixture: ASCFixture = Fixture.create("S4Peer_%d" % index)
+	_roots[index].add_child(fixture.owner)
 	fixture.asc.set_process(false)
 	assert_true(runtime.attach(fixture.asc, id, owner))
 	return fixture
