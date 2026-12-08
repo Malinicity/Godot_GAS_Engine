@@ -321,7 +321,10 @@ func _adopt_attribute_sets() -> void:
 
 
 func _process(delta: float) -> void:
-	_composition.advance_time(delta, Engine.get_process_frames())
+	# Disabled automatic processing denotes a caller-driven simulation step.
+	# Such a step has the explicit local cap, not a shared render-frame quota.
+	var frame: int = Engine.get_process_frames() if is_processing() else -1
+	_composition.advance_time(delta, frame)
 	if network != null:
 		network.state.poll_recovery()
 

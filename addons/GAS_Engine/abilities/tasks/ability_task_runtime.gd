@@ -180,9 +180,19 @@ func gameplay_event(event: GameplayEventData) -> void:
 func target_data(ability: GameplayAbility, data: GameplayAbilityTargetData) -> void:
 	if data == null or not is_instance_valid(ability):
 		return
+	# Legacy pre-activation synchronous handover retains its object contract.
+	# Real executions take independent readings from one captured baseline.
+	var identity: int = ability.activation_id
+	var scoped: bool = identity > 0 and ability.is_active
+	var baseline: GameplayAbilityTargetData = data.copied() if scoped else data
+	if baseline == null:
+		return
 	_dispatch(func(task: GameplayAbilityTask) -> void:
-		var captured: GameplayAbilityTargetData = data.copied()
+		if scoped and not ability.is_activation_current(identity):
+			return
+		var captured: GameplayAbilityTargetData = baseline.copied() if scoped else baseline
 		if captured != null and not task.is_finished() and task.belongs_to_current_activation():
-			task.handle_target_data(captured)
+			if not scoped or ability.is_activation_current(identity):
+				task.handle_target_data(captured)
 	, ability)
 #endregion

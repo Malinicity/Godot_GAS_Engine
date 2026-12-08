@@ -385,3 +385,37 @@ func test_target_data_receipt_cannot_address_an_ended_activation() -> void:
 	running.instance.end_ability()
 	assert_eq(asc.command_queue.flush(asc), 1)
 	assert_eq(pending.status, GameplayAbilityCommandQueue.Status.REFUSED)
+
+
+func test_manual_entity_steps_do_not_share_automatic_frame_quota() -> void:
+	var other: ASCFixture = Fixture.create("ManualCommandTarget")
+	add_child_autofree(other.owner)
+	other.asc.set_process(false)
+	var first: GameplayAbilityCommandQueue.Receipt = asc.command_queue.enqueue_self_event(&"Event.Manual")
+	var second: GameplayAbilityCommandQueue.Receipt = other.asc.command_queue.enqueue_self_event(&"Event.Manual")
+	asc._process(0.0)
+	other.asc._process(0.0)
+	assert_eq(first.status, GameplayAbilityCommandQueue.Status.SUCCEEDED)
+	assert_eq(second.status, GameplayAbilityCommandQueue.Status.SUCCEEDED)
+
+
+func test_scoped_target_waiters_receive_independent_captured_payloads() -> void:
+	var ability: GameplayAbility = ExplicitLifecycleAbility.new()
+	ability.auto_end_on_activate_return = false
+	var spec: GameplayAbilitySpec = TestAbilityFactory.give(asc, ability)
+	var running: GameplayAbilityActivationResult = asc.try_activate_ability_handle(spec.handle)
+	assert_true(running.is_ok())
+	var first: AbilityTaskWaitTargetData = running.instance.wait_target_data()
+	var second: AbilityTaskWaitTargetData = running.instance.wait_target_data()
+	var data: GameplayAbilityTargetData = GameplayAbilityTargetData.new()
+	data.append_node(fixture.owner)
+	first.finished.connect(func(_task: GameplayAbilityTask, _ok: bool, _reason: GameplayAbilityTask.CancelReason) -> void:
+		first.target_data.clear()
+		data.clear()
+	)
+	running.instance.submit_target_data(data)
+	assert_eq(first.state, GameplayAbilityTask.State.SUCCEEDED)
+	assert_eq(second.state, GameplayAbilityTask.State.SUCCEEDED)
+	assert_true(second.target_data != data and second.target_data != first.target_data)
+	assert_eq(second.target_data.get_target_nodes(), [fixture.owner] as Array[Node])
+	running.instance.end_ability()

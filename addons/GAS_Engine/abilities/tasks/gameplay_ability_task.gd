@@ -55,7 +55,8 @@ var owner_ability: GameplayAbility:
 		if state != State.CREATED or _owner_ability != null:
 			return
 		_owner_ability = value
-		_prepared_scoped = is_instance_valid(value) and value.is_active
+		# A manually marked active legacy ability has no issued execution identity.
+		_prepared_scoped = is_instance_valid(value) and value.is_active and value.activation_id > 0
 		_prepared_activation = value.activation_id if _prepared_scoped else 0
 
 ## What this task is called, when anything needs to name it later.
@@ -147,7 +148,7 @@ func start() -> void:
 	if _prepared_scoped and not can_start_for_owner():
 		cancel(CancelReason.ABILITY_ENDED)
 		return
-	_scoped = is_instance_valid(owner_ability) and owner_ability.is_active
+	_scoped = is_instance_valid(owner_ability) and owner_ability.is_active and owner_ability.activation_id > 0
 	_activation = owner_ability.activation_id if _scoped else 0
 	state = State.RUNNING
 	_on_start()
