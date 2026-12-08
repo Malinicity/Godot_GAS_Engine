@@ -6,6 +6,7 @@ import argparse
 import json
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
 from pathlib import Path
@@ -15,6 +16,7 @@ sys.path.insert(0, str(ROOT / "tooling"))
 
 from local_verify import find_godot, log_faults  # noqa: E402
 import seal_policy  # noqa: E402
+from engine_cli import EDITOR_FLAG, IMPORT_FLAG  # noqa: E402
 ROLES = ("authority", "owner", "observer")
 EXPECTED = {
     "owner_terminal": "1|1|2",
@@ -34,12 +36,12 @@ def marker(directory: Path, name: str) -> str:
     return path.read_text(encoding="utf-8").strip() if path.is_file() else ""
 
 
-def launch(godot: str, directory: Path, role: str) -> subprocess.Popen:
-    command = [godot, "--headless", "--path", str(ROOT), "--log-file",
+def launch(godot: str, project: Path, directory: Path, role: str) -> subprocess.Popen:
+    command = [godot, "--headless", "--path", str(project), "--log-file",
                str(directory / (role + ".engine.log")), "-s", SCRIPT,
                "--", role, str(directory)]
     with (directory / (role + ".console.log")).open("wb") as log:
-        return subprocess.Popen(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
+        return subprocess.Popen(command, cwd=project, stdout=log, stderr=subprocess.STDOUT)
 
 
 def wait_marker(directory: Path, name: str, process: subprocess.Popen, deadline: float) -> None:
@@ -75,13 +77,51 @@ def collect(directory: Path, processes: dict, faults: list[str]) -> dict:
     return evidence
 
 
+def checkout_status(project: Path) -> str:
+    return subprocess.check_output(
+        ["git", "status", "--porcelain", "--untracked-files=no"],
+        cwd=project, text=True,
+    ).rstrip()
+
+
 def preflight() -> list[str]:
     faults: list[str] = []
     seal_policy.check(ROOT, faults)
-    dirty = git("status", "--porcelain", "--untracked-files=no")
+    runner = Path(__file__).resolve().relative_to(ROOT).as_posix()
+    if git("diff", "HEAD", "--", runner):
+        faults.append("integration runner differs from the committed revision")
+    return faults
+
+
+def failed(head: str, phase: str, faults: list[str]) -> dict:
+    return {"head": head, "verdict": "FAIL", "phase": phase,
+            "processes": {}, "checks": {}, "faults": faults}
+
+
+def import_project(godot: str, project: Path, directory: Path) -> list[str]:
+    config = project / "project.godot"
+    original = config.read_bytes()
+    console = directory / "import.console.log"
+    engine = directory / "import.engine.log"
+    command = [godot, "--headless", "--path", str(project), "--log-file",
+               str(engine), EDITOR_FLAG, IMPORT_FLAG]
+    try:
+        with console.open("wb") as output:
+            result = subprocess.run(command, cwd=project, stdout=output,
+                                    stderr=subprocess.STDOUT, timeout=300)
+    finally:
+        if config.read_bytes() != original:
+            (directory / "import-project-rewrite.txt").write_bytes(config.read_bytes())
+            config.write_bytes(original)
+    output = console.read_text(encoding="utf-8", errors="replace")
+    if engine.is_file():
+        output += "\n" + engine.read_text(encoding="utf-8", errors="replace")
+    faults = log_faults(output, suite=False)
+    if result.returncode != 0 or "Godot Engine" not in output:
+        faults.append("isolated import failed: exit " + str(result.returncode))
+    dirty = checkout_status(project)
     if dirty:
-        faults.append("tracked worktree must be clean; inspect git status --short")
-        faults.extend("tracked change: " + line for line in dirty.splitlines())
+        faults.extend("isolated import changed: " + line for line in dirty.splitlines())
     return faults
 
 
@@ -89,16 +129,54 @@ def run(godot: str, directory: Path, timeout: int) -> dict:
     head = git("rev-parse", "HEAD")
     faults = preflight()
     if faults:
-        return {"head": head, "verdict": "FAIL", "phase": "preflight",
-                "processes": {}, "checks": {}, "faults": faults}
+        return failed(head, "preflight", faults)
+    original_status = checkout_status(ROOT)
+    with tempfile.TemporaryDirectory(prefix="gas-s4-") as temporary:
+        project = Path(temporary) / "checkout"
+        added = False
+        receipt = failed(head, "checkout", ["isolated checkout not created"])
+        try:
+            git("worktree", "add", "--quiet", "--detach", str(project), head)
+            added = True
+            faults = []
+            seal_policy.check(project, faults)
+            dirty = checkout_status(project)
+            if dirty:
+                faults.extend("isolated checkout changed: " + line for line in dirty.splitlines())
+            if faults:
+                receipt = failed(head, "checkout", faults)
+            else:
+                faults = import_project(godot, project, directory)
+                receipt = failed(head, "import", faults) if faults else scenario(
+                    godot, project, directory, head, timeout
+                )
+        except (OSError, RuntimeError, subprocess.SubprocessError) as error:
+            receipt = failed(head, "checkout_or_import", [str(error)])
+        finally:
+            if added:
+                try:
+                    git("worktree", "remove", "--force", str(project))
+                except (OSError, subprocess.SubprocessError) as error:
+                    receipt["faults"].append("isolated checkout cleanup: " + str(error))
+                    receipt["verdict"] = "FAIL"
+    receipt["source_checkout_changes"] = original_status.splitlines()
+    receipt["checkout"] = "isolated committed revision"
+    if git("rev-parse", "HEAD") != head:
+        receipt["faults"].append("source HEAD changed during execution")
+        receipt["verdict"] = "FAIL"
+    return receipt
+
+
+def scenario(godot: str, project: Path, directory: Path, head: str, timeout: int) -> dict:
+    faults: list[str] = []
     processes: dict[str, subprocess.Popen] = {}
     deadline = time.monotonic() + timeout
     try:
-        processes["authority"] = launch(godot, directory, "authority")
+        processes["authority"] = launch(godot, project, directory, "authority")
         wait_marker(directory, "port", processes["authority"], deadline)
-        processes["owner"] = launch(godot, directory, "owner")
+        processes["owner"] = launch(godot, project, directory, "owner")
         wait_marker(directory, "owner_initial", processes["owner"], deadline)
-        processes["observer"] = launch(godot, directory, "observer")
+        processes["observer"] = launch(godot, project, directory, "observer")
         while any(p.poll() is None for p in processes.values()):
             if any(p.poll() not in (None, 0) for p in processes.values()):
                 raise RuntimeError("a Godot peer exited nonzero")
@@ -117,11 +195,11 @@ def run(godot: str, directory: Path, timeout: int) -> dict:
     for name, expected in EXPECTED.items():
         if checks[name] != expected:
             faults.append("missing or incorrect checkpoint: " + name)
-    if git("rev-parse", "HEAD") != head:
-        faults.append("HEAD changed during execution")
-    dirty = git("status", "--porcelain", "--untracked-files=no")
+    if subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=project, text=True).strip() != head:
+        faults.append("isolated HEAD changed during execution")
+    dirty = checkout_status(project)
     if dirty:
-        faults.extend("tracked change during execution: " + line for line in dirty.splitlines())
+        faults.extend("isolated checkout changed during execution: " + line for line in dirty.splitlines())
     return {"head": head, "verdict": "FAIL" if faults else "PASS", "phase": "scenario",
             "processes": evidence, "checks": checks, "faults": faults}
 
@@ -131,14 +209,16 @@ def main() -> int:
     parser.add_argument("--godot")
     parser.add_argument("--timeout", type=int, default=60)
     args = parser.parse_args()
+    if args.timeout <= 0:
+        parser.error("timeout must be positive")
     godot = find_godot(args.godot)
     directory = ROOT / "artifacts" / "gates" / "full" / ("s4-" + uuid.uuid4().hex)
     directory.mkdir(parents=True)
     receipt = run(godot, directory, args.timeout)
     (directory / "receipt.json").write_text(json.dumps(receipt, indent=2), encoding="utf-8")
     print(json.dumps(receipt, indent=2), flush=True)
-    if receipt["verdict"] == "FAIL" and receipt["phase"] == "scenario":
-        for role in ROLES:
+    if receipt["verdict"] == "FAIL":
+        for role in ("import", *ROLES):
             for suffix in (".console.log", ".engine.log"):
                 path = directory / (role + suffix)
                 if path.is_file():

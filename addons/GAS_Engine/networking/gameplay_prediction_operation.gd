@@ -147,11 +147,20 @@ static func predict_base(
 	under: GameplayPredictionKey, owner: AbilitySystemComponent, name: StringName,
 	requested: float, of_kind: GameplayPredictionOperation.Kind = Kind.ATTRIBUTE_DELTA
 ) -> GameplayPredictionOperation:
-	if is_instance_valid(owner) and owner.network != null and owner.network.activation.require_effective_grants:
-		return owner.network.journal.transact(under, owner.network.registry.entity_for(owner), GodotPredictionReversal.new(owner), func(reserved: GameplayPredictionKey) -> GameplayPredictionOperation:
-			return _predict_base(reserved, owner, name, requested, of_kind)
-		)
-	return _predict_base(under, owner, name, requested, of_kind)
+	return _predict(under, owner, func(reserved: GameplayPredictionKey) -> GameplayPredictionOperation:
+		return _predict_base(reserved, owner, name, requested, of_kind)
+	)
+
+
+## One admission boundary for every native speculative producer. Legacy
+## callers still receive the original receipt, without automatic recording.
+static func _predict(under: GameplayPredictionKey, owner: AbilitySystemComponent, producer: Callable) -> GameplayPredictionOperation:
+	if not is_instance_valid(owner):
+		return null
+	var network: GameplayNetworkRuntime = owner.network
+	if network != null and network.activation.require_effective_grants:
+		return network.journal.transact(under, network.registry.entity_for(owner), GodotPredictionReversal.new(owner), producer)
+	return producer.call(under) as GameplayPredictionOperation
 
 
 static func _predict_base(
@@ -231,11 +240,9 @@ static func tag_write(
 static func predict_tag(
 	under: GameplayPredictionKey, owner: AbilitySystemComponent, name: StringName, wanted: int
 ) -> GameplayPredictionOperation:
-	if is_instance_valid(owner) and owner.network != null and owner.network.activation.require_effective_grants:
-		return owner.network.journal.transact(under, owner.network.registry.entity_for(owner), GodotPredictionReversal.new(owner), func(reserved: GameplayPredictionKey) -> GameplayPredictionOperation:
-			return _predict_tag(reserved, owner, name, wanted)
-		)
-	return _predict_tag(under, owner, name, wanted)
+	return _predict(under, owner, func(reserved: GameplayPredictionKey) -> GameplayPredictionOperation:
+		return _predict_tag(reserved, owner, name, wanted)
+	)
 
 
 static func _predict_tag(
