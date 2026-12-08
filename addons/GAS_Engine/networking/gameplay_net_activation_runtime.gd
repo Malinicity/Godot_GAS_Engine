@@ -30,6 +30,7 @@ class IntentResult extends RefCounted:
 	var assigned: int = 0
 	var accepted: bool = false
 	var settled: bool = false
+	var outcome: GameplayNetActorPort.RunOutcome = GameplayNetActorPort.RunOutcome.new()
 
 
 func forget_peer(peer: int) -> void:
@@ -174,13 +175,13 @@ func honour_request(
 		return false
 
 	var refusal: StringName = _why_not(message, from_peer, definition)
+	if require_effective_grants and refusal != GameplayNetCommandPort.REASON_PEER_MISMATCH:
+		return _honour_effective(message, from_peer, definition, apply, refusal)
 	if refusal != &"":
 		if apply:
 			exchange.refuse(message, refusal)
 			answer(GameplayNetMessage.Kind.ACTIVATION_REJECT, message, from_peer)
 		return false
-	if require_effective_grants:
-		return _honour_effective(message, from_peer, definition, apply)
 	if not apply:
 		return true
 	var assigned: GameplayNetActivationId = answer(GameplayNetMessage.Kind.ACTIVATION_CONFIRM, message, from_peer)
@@ -190,15 +191,15 @@ func honour_request(
 
 ## Reserve semantic intent before authored code; packet sequence changes do not
 ## permit a second start. Keep a bounded terminal answer for retries.
-func _honour_effective(message: GameplayNetMessage, peer: int, definition: Resource, apply: bool) -> bool:
+func _honour_effective(message: GameplayNetMessage, peer: int, definition: Resource, apply: bool, refusal: StringName) -> bool:
 	var actor: GameplayNetActorPort = exchange.actor_for(message.entity)
 	var sender: int = message.prediction_key.peer if peer <= 0 else peer
 	var key: int = message.prediction_key.value
 	var highest: int = _intent_highest.get(sender, 0)
-	if sender <= 0 or (not _intents.has(sender) and _intents.size() >= MAX_INTENT_PEERS):
+	if sender <= 0 or key <= 0 or (not _intents.has(sender) and _intents.size() >= MAX_INTENT_PEERS):
 		return false
 	var remembered: Dictionary = _intents.get(sender, {})
-	if key <= maxi(0, highest - INTENT_WINDOW) or actor == null:
+	if key <= maxi(0, highest - INTENT_WINDOW):
 		if apply:
 			exchange.refuse(message, GameplayNetCommandPort.REASON_POLICY)
 		return false
@@ -206,11 +207,12 @@ func _honour_effective(message: GameplayNetMessage, peer: int, definition: Resou
 	if existing != null:
 		if not existing.settled or existing.entity != message.entity.value or existing.definition != message.definition.value:
 			return false
+		var still_allowed: bool = existing.accepted and refusal == &""
 		if apply:
-			_publish_answer(message, peer, existing.assigned, existing.accepted)
-		return existing.accepted
+			_publish_result(message, sender, existing, still_allowed)
+		return still_allowed
 	if not apply:
-		return definition != null and actor.effective_start_allowed(definition)
+		return refusal == &"" and actor != null and definition != null and actor.effective_start_allowed(definition)
 	var entry: IntentResult = IntentResult.new()
 	entry.entity = message.entity.value
 	entry.definition = message.definition.value
@@ -222,14 +224,38 @@ func _honour_effective(message: GameplayNetMessage, peer: int, definition: Resou
 			remembered.erase(old_key)
 	_intents[sender] = remembered
 	_intent_highest[sender] = highest
-	entry.accepted = definition != null and actor.effective_start_allowed(definition) and actor.start_effective(definition, GameplayNetActivationId.of(message.entity, entry.assigned))
+	# Snapshot the request before authored activation code can mutate it.
+	var asked: GameplayNetMessage = GameplayNetMessage.of(GameplayNetMessage.Kind.ACTIVATION_REQUEST, GameplayNetEntityId.of(entry.entity))
+	asked.definition = GameplayNetDefinitionId.from_wire(entry.definition)
+	asked.prediction_key = GameplayPredictionKey.of(sender, key)
+	entry.accepted = refusal == &"" and actor != null and definition != null and actor.effective_start_allowed(definition) and actor.start_effective(definition, GameplayNetActivationId.of(asked.entity, entry.assigned), entry.outcome)
 	if _intents.get(sender, {}).get(key) != entry:
 		return false
 	entry.settled = true
-	if not entry.accepted:
-		exchange.refuse(message, GameplayNetCommandPort.REASON_POLICY)
-	_publish_answer(message, peer, entry.assigned, entry.accepted)
-	return entry.accepted
+	var accepted: bool = entry.accepted and exchange.is_owned_by(asked.entity, sender)
+	if not accepted:
+		exchange.refuse(message, refusal if refusal != &"" else GameplayNetCommandPort.REASON_POLICY)
+	_publish_result(asked, sender, entry, accepted)
+	return accepted
+
+
+## Confirmation is admission, never a terminal success. Repeated requests
+## retrieve the same admission and the actual completion, when available.
+func _publish_result(asked: GameplayNetMessage, sender: int, entry: IntentResult, accepted: bool) -> void:
+	var entity: int = asked.entity.value
+	var key: int = asked.prediction_key.value
+	var definition: int = asked.definition.value
+	_publish_answer(asked, sender, entry.assigned, accepted)
+	if not accepted or _intents.get(sender, {}).get(key) != entry or not exchange.is_owned_by(GameplayNetEntityId.of(entity), sender):
+		return
+	var status: GameplayNetActorPort.RunOutcome.Status = entry.outcome.status()
+	if status == GameplayNetActorPort.RunOutcome.Status.RUNNING:
+		return
+	var terminal: GameplayNetMessage = GameplayNetMessage.of(GameplayNetMessage.Kind.ACTIVATION_REQUEST, GameplayNetEntityId.of(entity))
+	terminal.definition = GameplayNetDefinitionId.from_wire(definition)
+	terminal.prediction_key = GameplayPredictionKey.of(sender, key)
+	var kind: GameplayNetMessage.Kind = GameplayNetMessage.Kind.ACTIVATION_FINISHED if status == GameplayNetActorPort.RunOutcome.Status.FINISHED else GameplayNetMessage.Kind.ACTIVATION_CANCELLED
+	_send_answer(kind, terminal, sender, GameplayNetActivationId.of(terminal.entity, entry.assigned))
 
 
 func _issue_run(id: GameplayNetEntityId) -> int:

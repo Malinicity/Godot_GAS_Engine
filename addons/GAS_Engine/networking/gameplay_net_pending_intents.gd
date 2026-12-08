@@ -7,6 +7,7 @@ class_name GameplayNetPendingIntents extends RefCounted
 const CAPACITY: int = 128
 const RETRY_MSEC: int = 500
 const TIMEOUT_MSEC: int = 10000
+const TERMINAL_TIMEOUT_MSEC: int = 60000
 const RETRY_BUDGET: int = 32
 
 class Intent extends RefCounted:
@@ -16,6 +17,9 @@ class Intent extends RefCounted:
 	var key: int = 0
 	var retry_at: int = 0
 	var deadline: int = 0
+	var admitted_run: int = 0
+	var ancestors: Array[int] = []
+	var prediction_reversed: bool = false
 
 	func request() -> GameplayNetMessage:
 		var made: GameplayNetMessage = GameplayNetMessage.of(GameplayNetMessage.Kind.ACTIVATION_REQUEST, GameplayNetEntityId.of(entity))
@@ -25,6 +29,7 @@ class Intent extends RefCounted:
 
 
 var _pending: Dictionary[int, Intent] = {}
+var _retry_cursor: int = 0
 
 
 func has_capacity() -> bool:
@@ -51,18 +56,52 @@ func admit(message: GameplayNetMessage, local_peer: int, now: int) -> bool:
 	intent.definition = message.definition.value
 	intent.peer = key.peer
 	intent.key = key.value
+	for ancestor: GameplayPredictionKey in key.chain():
+		if ancestor.peer == key.peer and ancestor.value != key.value:
+			intent.ancestors.append(ancestor.value)
 	intent.retry_at = now + RETRY_MSEC
 	intent.deadline = now + TIMEOUT_MSEC
 	_pending[key.value] = intent
 	return true
 
 
-func matches_answer(message: GameplayNetMessage) -> bool:
+func bound_intent(message: GameplayNetMessage) -> Intent:
 	if message == null or message.prediction_key == null or message.entity == null or message.definition == null:
-		return false
+		return null
 	var key: GameplayPredictionKey = message.prediction_key
 	var intent: Intent = _pending.get(key.value)
-	return intent != null and intent.peer == key.peer and intent.entity == message.entity.value and intent.definition == message.definition.value
+	if intent == null or intent.peer != key.peer or intent.entity != message.entity.value or intent.definition != message.definition.value:
+		return null
+	return intent
+
+
+func matches_answer(message: GameplayNetMessage) -> bool:
+	return bound_intent(message) != null
+
+
+func mark_admitted(intent: Intent, run: int, now: int) -> void:
+	if intent.admitted_run == 0:
+		intent.admitted_run = run
+		intent.deadline = now + TERMINAL_TIMEOUT_MSEC
+		intent.retry_at = now + RETRY_MSEC
+
+
+func lease_keys(peer: int) -> Dictionary[int, bool]:
+	var keys: Dictionary[int, bool] = {}
+	for intent: Intent in _pending.values():
+		if intent.peer == peer:
+			keys[intent.key] = true
+	return keys
+
+
+func invalidate_descendants(key: GameplayPredictionKey) -> Array[int]:
+	var entities: Array[int] = []
+	for intent: Intent in _pending.values():
+		if intent.peer == key.peer and intent.admitted_run == 0 and intent.ancestors.has(key.value):
+			intent.prediction_reversed = true
+			if not entities.has(intent.entity):
+				entities.append(intent.entity)
+	return entities
 
 
 func consume_answer(message: GameplayNetMessage) -> bool:
@@ -84,12 +123,15 @@ func expired(now: int) -> Array[Intent]:
 
 func retries(now: int) -> Array[GameplayNetMessage]:
 	var result: Array[GameplayNetMessage] = []
-	for intent: Intent in _pending.values():
+	var keys: Array[int] = []
+	keys.assign(_pending.keys())
+	for _offset: int in mini(RETRY_BUDGET, keys.size()):
+		var key: int = keys[_retry_cursor % keys.size()]
+		_retry_cursor = (_retry_cursor + 1) % keys.size()
+		var intent: Intent = _pending[key]
 		if now >= intent.retry_at and now < intent.deadline:
 			intent.retry_at = now + RETRY_MSEC
 			result.append(intent.request())
-			if result.size() >= RETRY_BUDGET:
-				break
 	return result
 
 
@@ -97,6 +139,7 @@ func drain() -> Array[Intent]:
 	var result: Array[Intent] = []
 	result.assign(_pending.values())
 	_pending.clear()
+	_retry_cursor = 0
 	return result
 
 

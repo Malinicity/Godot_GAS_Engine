@@ -5,6 +5,7 @@
 class_name GameplayAbilityActivationScope extends RefCounted
 
 signal settled
+signal terminal(succeeded: bool)
 
 var _identity: int = 0
 var _cause: int = 0
@@ -14,6 +15,8 @@ var _retired: bool = false
 var _settled: bool = false
 var _success: bool = false
 var _reason: GameplayAbilityTask.CancelReason = GameplayAbilityTask.CancelReason.NONE
+var _network_entity: int = 0
+var _network_run: int = 0
 var _providers: Dictionary[GameplayTargetProvider, Callable] = {}
 var _cues: Dictionary[int, GameplayCueParams] = {}
 
@@ -43,6 +46,24 @@ func is_open() -> bool:
 
 func is_settled() -> bool:
 	return _settled
+
+
+func succeeded() -> bool:
+	return _settled and _success
+
+
+func bind_network_run(assigned: GameplayNetActivationId) -> void:
+	if _retired or assigned == null or not assigned.is_valid() or _network_run != 0:
+		return
+	_network_entity = assigned.entity.value
+	_network_run = assigned.sequence
+	for provider: GameplayTargetProvider in providers():
+		_claim_provider(provider)
+
+
+func _claim_provider(provider: GameplayTargetProvider) -> void:
+	if _network_run != 0:
+		provider.claim(GameplayNetActivationId.of(GameplayNetEntityId.of(_network_entity), _network_run))
 
 
 func cancellation_reason() -> GameplayAbilityTask.CancelReason:
@@ -89,6 +110,7 @@ func aim(ability: GameplayAbility, provider: GameplayTargetProvider) -> void:
 	var callback: Callable = _confirmed.bind(weakref(ability), provider)
 	_providers[provider] = callback
 	provider.confirmed.connect(callback)
+	_claim_provider(provider)
 	provider.begin(ability)
 
 
@@ -165,4 +187,5 @@ func finish(success: bool, reason: GameplayAbilityTask.CancelReason) -> void:
 	_success = success
 	_reason = GameplayAbilityTask.CancelReason.NONE if success else reason
 	_settled = true
+	terminal.emit(_success)
 	settled.emit()

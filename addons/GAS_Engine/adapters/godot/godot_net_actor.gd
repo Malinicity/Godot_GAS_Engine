@@ -53,17 +53,22 @@ func effective_start_allowed(definition: Resource) -> bool:
 	return spec != null and GameplayNetworkRules.honours_request(true, int(spec.definition.net_execution_policy) as GameplayNetworkRules.Execution) and GameplayNetworkRules.accepts_remote_start(int(spec.definition.net_security_policy) as GameplayNetworkRules.Security)
 
 
-func start_effective(definition: Resource, assigned: GameplayNetActivationId) -> bool:
+func start_effective(definition: Resource, assigned: GameplayNetActivationId, outcome: GameplayNetActorPort.RunOutcome = null) -> bool:
 	var spec: GameplayAbilitySpec = _effective_grant(definition)
 	if spec == null or not effective_start_allowed(definition):
 		return false
 	var result: GameplayAbilityActivationResult = _owner.try_activate_ability_handle(spec.handle)
-	if not result.is_ok():
+	var receipt: GameplayAbilityActivationReceipt = result.receipt()
+	if not receipt.is_ok():
 		return false
-	var instance: GameplayAbility = result.instance
-	if is_instance_valid(instance) and instance.is_activation_current(result.activation_id):
-		for provider: GameplayTargetProvider in instance.aiming_providers():
-			provider.claim(assigned)
+	var scope: GameplayAbilityActivationScope = result.completion_scope()
+	if scope != null and scope.identity() == receipt.activation_id:
+		scope.bind_network_run(assigned)
+		if outcome != null:
+			if scope.is_settled():
+				outcome.finish(scope.succeeded())
+			else:
+				scope.terminal.connect(outcome.finish, CONNECT_ONE_SHOT)
 	return true
 
 

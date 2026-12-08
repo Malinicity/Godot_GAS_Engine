@@ -197,6 +197,10 @@ func _try_activate_with(
 		result.capture_receipt()
 		return result
 	result.activation_id = started
+	# Pin the scope before any start observer or authored body can end it.
+	var scope: GameplayAbilityActivationScope = instance.activation_scope()
+	if scope != null and scope.identity() == started:
+		result._completion_scope = scope
 
 	result.status = GameplayAbilityActivationResult.Status.SUCCESS
 	spec.last_activation_result = result.receipt()

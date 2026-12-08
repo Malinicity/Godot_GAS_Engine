@@ -150,12 +150,10 @@ func record(operation: GameplayPredictionOperation) -> void:
 
 
 func _entity_for(key: GameplayPredictionKey) -> int:
-	var cursor: GameplayPredictionKey = key
-	while cursor != null:
+	for cursor: GameplayPredictionKey in key.chain():
 		var encoded: String = _encode(cursor)
 		if _entity_by_key.has(encoded):
 			return _entity_by_key[encoded]
-		cursor = cursor.parent
 	return 0
 
 
@@ -190,6 +188,31 @@ func accept(key: GameplayPredictionKey) -> int:
 		operation.accepted = true
 	_forget(bound, key)
 	return bound.size()
+
+
+## Strict network leases answer independently. A parent confirmation cannot
+## accept a child's independently outstanding speculative writes.
+func accept_separate(key: GameplayPredictionKey, leases: Dictionary[int, bool]) -> int:
+	if _settling or key == null:
+		return 0
+	var accepted: Array[GameplayPredictionOperation] = []
+	for operation: GameplayPredictionOperation in under(key):
+		var belongs: bool = false
+		for ancestor: GameplayPredictionKey in operation.key.chain():
+			if ancestor.same_as(key):
+				belongs = true
+				break
+			if ancestor.peer == key.peer and leases.has(ancestor.value):
+				break
+		if belongs:
+			operation.accepted = true
+			accepted.append(operation)
+	for operation: GameplayPredictionOperation in accepted:
+		_written.erase(operation)
+		_entity_by_key.erase(_encode(operation.key))
+	close_window(key)
+	_entity_by_key.erase(_encode(key))
+	return accepted.size()
 
 
 ## The authority refused. Put back everything that stood on the guess.

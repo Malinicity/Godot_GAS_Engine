@@ -168,6 +168,7 @@ var _prediction_settlement: GodotNetPredictionSettlement = null
 var _publication: GodotNetPublication = null
 var transport_generation: int = 0
 signal activation_timed_out(key: GameplayPredictionKey, entity: GameplayNetEntityId)
+signal activation_terminal(key: GameplayPredictionKey, activation: GameplayNetActivationId, succeeded: bool)
 
 ## Bounded replay window per authenticated connection. Never evict a number
 ## and later accept it again: numbers below the window are permanently stale
@@ -543,6 +544,8 @@ func _is_fresh(message: GameplayNetMessage, from_peer: int) -> bool:
 
 
 func _reserve(message: GameplayNetMessage, from_peer: int) -> bool:
+	if activation.require_effective_grants and not _seen.has(from_peer) and _seen.size() >= GameplayNetActivationRuntime.MAX_INTENT_PEERS:
+		return false
 	if not _is_fresh(message, from_peer):
 		return false
 	var highest: int = maxi(_highest.get(from_peer, 0), message.sequence)
@@ -602,6 +605,8 @@ func _act_on(
 	apply: bool = true
 ) -> bool:
 	var id: GameplayNetEntityId = message.entity
+	if activation.require_effective_grants and message.kind == GameplayNetMessage.Kind.ACTIVATION_REQUEST:
+		return activation.honour_request(message, from_peer, apply)
 	if registry.asc_for(id) == null:
 		if apply:
 			_refuse(message, REASON_UNKNOWN_ENTITY)
@@ -612,7 +617,7 @@ func _act_on(
 			return _announce_grant(message, apply)
 		GameplayNetMessage.Kind.ACTIVATION_REQUEST:
 			return activation.honour_request(message, from_peer, apply)
-		GameplayNetMessage.Kind.ACTIVATION_CONFIRM, GameplayNetMessage.Kind.ACTIVATION_REJECT:
+		GameplayNetMessage.Kind.ACTIVATION_CONFIRM, GameplayNetMessage.Kind.ACTIVATION_REJECT, GameplayNetMessage.Kind.ACTIVATION_FINISHED, GameplayNetMessage.Kind.ACTIVATION_CANCELLED:
 			return _prediction_settlement.settle(message, apply)
 		GameplayNetMessage.Kind.BATCH:
 			# Unreachable from would_apply: gather() never takes a BATCH member.

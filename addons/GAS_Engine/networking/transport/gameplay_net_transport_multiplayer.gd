@@ -17,9 +17,13 @@ class_name GameplayNetTransportMultiplayer extends GameplayNetTransport
 ## Godot's own multiplayer, or null before anybody bound one.
 var api: SceneMultiplayer = null
 var _sessions: GameplayNetSessionEnvelope = GameplayNetSessionEnvelope.new()
+var _bound_peer: MultiplayerPeer = null
 ## Set before bind, on all peers. Legacy raw codec carriers are explicit.
 var require_sessions: bool = false
 func configure_sessions(required: bool) -> bool:
+	# A new runtime must not inherit an established carrier's replay window.
+	if required and require_sessions and not _sessions.established_peers().is_empty():
+		return false
 	if require_sessions != required:
 		_sessions.reset()
 		require_sessions = required
@@ -38,12 +42,15 @@ func session_ready(peer: int) -> bool:
 ## twice and for a state delta is nothing at all, so it was only ever noticed by
 ## the half that hurt.
 func bind(scene_multiplayer: SceneMultiplayer) -> bool:
+	if require_sessions and api != null and api == scene_multiplayer and _bound_peer == api.multiplayer_peer:
+		return true
 	_unbind()
 	api = scene_multiplayer
 	if api == null:
 		return false
 	# Never enabled, and said out loud here so that a project that turned it on
 	# elsewhere is turning it off for this transport rather than inheriting it.
+	_bound_peer = api.multiplayer_peer
 	api.allow_object_decoding = false
 	api.peer_packet.connect(_on_peer_packet)
 	api.peer_disconnected.connect(_on_peer_departed)
@@ -142,6 +149,7 @@ func _on_peer_departed(id: int) -> void:
 
 
 func _unbind() -> void:
+	var departed: Array[int] = _sessions.established_peers() if require_sessions else [] as Array[int]
 	if api != null:
 		if api.peer_packet.is_connected(_on_peer_packet):
 			api.peer_packet.disconnect(_on_peer_packet)
@@ -151,3 +159,6 @@ func _unbind() -> void:
 			api.peer_connected.disconnect(_on_peer_joined)
 	_sessions.reset()
 	api = null
+	_bound_peer = null
+	for id: int in departed:
+		peer_departed.emit(id)

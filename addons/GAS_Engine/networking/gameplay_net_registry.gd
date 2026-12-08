@@ -42,6 +42,11 @@ var _bindings: GodotNetEntityBindings = GodotNetEntityBindings.new()
 
 ## Scene bindings are local; the ledger owns all identity and routing decisions.
 var _registration: GameplayNetRegistrationLedger = GameplayNetRegistrationLedger.new()
+var _routing_epoch: int = 0
+
+
+func routing_epoch() -> int:
+	return _routing_epoch
 var _definition_by_id: Dictionary[int, Resource] = {}
 
 ## What a local effect handle is called on the wire.
@@ -85,6 +90,7 @@ func register_entity(
 	if not _registration.register_entity(id.value, token, owner_peer, replication_mode):
 		return false
 	_bindings.bind(id.value, asc, token)
+	_routing_epoch += 1
 	return true
 
 
@@ -92,7 +98,10 @@ func register_entity(
 ## registered: setting ownership on an entity that names nothing is a mistake
 ## worth learning about, the same reason `set_replication_mode` refuses one.
 func set_owner(id: GameplayNetEntityId, new_owner_peer: int) -> bool:
-	return id != null and _registration.set_owner(id.value, new_owner_peer)
+	if id == null or not _registration.set_owner(id.value, new_owner_peer):
+		return false
+	_routing_epoch += 1
+	return true
 
 
 #region How much is said about one entity
@@ -106,7 +115,10 @@ func set_owner(id: GameplayNetEntityId, new_owner_peer: int) -> bool:
 func set_replication_mode(
 	id: GameplayNetEntityId, mode: GameplayNetReplication.Mode
 ) -> bool:
-	return id != null and _registration.set_mode(id.value, int(mode))
+	if id == null or not _registration.set_mode(id.value, int(mode)):
+		return false
+	_routing_epoch += 1
+	return true
 
 
 ## How much is said about this entity, or `fallback` when it has no say of its
@@ -124,7 +136,10 @@ func replication_mode_for(
 
 ## Forget what this entity asked for, so it follows the runtime again.
 func clear_replication_mode(id: GameplayNetEntityId) -> bool:
-	return id != null and _registration.clear_mode(id.value)
+	if id == null or not _registration.clear_mode(id.value):
+		return false
+	_routing_epoch += 1
+	return true
 #endregion
 
 
@@ -137,6 +152,7 @@ func forget_entity(id: GameplayNetEntityId) -> void:
 		return
 	_bindings.forget(id.value)
 	_registration.forget_entity(id.value)
+	_routing_epoch += 1
 
 
 ## Every component this registry currently names, for a runtime tearing itself
@@ -233,6 +249,7 @@ func net_effect_id(handle: GameplayEffectHandle) -> int:
 ## A registry holding components is a registry keeping a whole scene's worth of
 ## nodes reachable, which is the leak this addon has already had once.
 func clear() -> void:
+	_routing_epoch += 1
 	_bindings.clear()
 	_registration.clear()
 	_definition_by_id.clear()

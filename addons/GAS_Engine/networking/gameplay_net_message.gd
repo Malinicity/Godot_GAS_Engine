@@ -57,6 +57,8 @@ enum Kind {
 	BATCH,
 	STATE_ACK,
 	STATE_RESYNC,
+	ACTIVATION_FINISHED,
+	ACTIVATION_CANCELLED,
 }
 
 ## The slot an input names when the grant was bound to none.
@@ -200,6 +202,8 @@ func is_complete() -> bool:
 				activation != null and activation.is_valid()
 				and prediction_key != null and prediction_key.is_valid()
 			)
+		Kind.ACTIVATION_FINISHED, Kind.ACTIVATION_CANCELLED:
+			return definition != null and definition.is_valid() and activation != null and activation.is_valid() and activation.entity.same_as(entity) and prediction_key != null and prediction_key.peer > 0 and prediction_key.value > 0
 		Kind.STATE_SNAPSHOT, Kind.STATE_DELTA:
 			return state != null
 		Kind.TARGET_DATA:

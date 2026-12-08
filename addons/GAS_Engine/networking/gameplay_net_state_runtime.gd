@@ -13,7 +13,6 @@ const MAX_DELIVERY_STREAMS: int = 4096
 const MAX_RECOVERIES: int = 4096
 const POLL_BUDGET: int = 32
 
-
 class DeliveryStream extends RefCounted:
 	var entity: int = 0
 	var recipient: int = 0
@@ -28,7 +27,6 @@ class DeliveryStream extends RefCounted:
 	var retry_at: int = 0
 	var needs_snapshot: bool = false
 
-
 var _streams: Dictionary[String, DeliveryStream] = {}
 var _counted: Dictionary[int, int] = {}
 var _applied_sequence: Dictionary[int, int] = {}
@@ -38,26 +36,26 @@ var _applying_entity: int = 0
 var _delivery_epoch: int = 0
 var _next_ticket: int = 0
 var _next_poll: int = 0
+var _recovery_cursor: int = 0
+var _stream_cursor: int = 0
 var _recoveries: Dictionary[int, Recovery] = {}
-
 
 class Recovery extends RefCounted:
 	var ticket: int = 0
 	var retry_at: int = 0
 
-
 static func _key(entity: int, recipient: int) -> String:
 	return "%d|%d" % [entity, recipient]
-
 
 func reset_delivery() -> void:
 	_delivery_epoch += 1
 	_next_poll = 0
+	_recovery_cursor = 0
+	_stream_cursor = 0
 	_recoveries.clear()
 	_streams.clear()
 	_applied_sequence.clear()
 	_received.clear()
-
 
 func forget(id: GameplayNetEntityId = null) -> void:
 	if id == null:
@@ -74,14 +72,12 @@ func forget(id: GameplayNetEntityId = null) -> void:
 		if remembered.begins_with("%d|" % id.value):
 			_streams.erase(remembered)
 
-
 func forget_peer(peer: int) -> void:
 	for remembered: String in _streams.keys():
 		if remembered.ends_with("|%d" % peer):
 			_streams.erase(remembered)
 	if not exchange.is_authority() and exchange.is_authority_peer(peer):
 		reset_delivery()
-
 
 func invalidate(message: GameplayNetMessage) -> void:
 	if not message.is_state():
@@ -95,14 +91,13 @@ func invalidate(message: GameplayNetMessage) -> void:
 		if exchange.requires_ack():
 			stream.pending = null
 			stream.pending_sequence = 0
-			stream.pending_ticket = 0
+			stream.pending_ticket = message.resync_ticket
 			stream.confirmed = null
 			stream.confirmed_sequence = 0
 			stream.needs_snapshot = true
 			stream.retry_at = exchange.monotonic_msec() + RETRY_MSEC
 		else:
 			_streams.erase(remembered)
-
 
 ## Permissions may change while an ACK is travelling. Never retry a reading
 ## captured for a different visibility visibility_scope, nor promote its old ACK.
@@ -123,14 +118,11 @@ func _stream_for(id: GameplayNetEntityId, peer: int) -> DeliveryStream:
 		_streams[remembered] = stream
 	return stream
 
-
 func snapshot_for(id: GameplayNetEntityId, to_peer: int) -> GameplayNetMessage:
 	return _message(GameplayNetMessage.Kind.STATE_SNAPSHOT, id, to_peer)
 
-
 func delta_for(id: GameplayNetEntityId, to_peer: int) -> GameplayNetMessage:
 	return _message(GameplayNetMessage.Kind.STATE_DELTA, id, to_peer)
-
 
 func _message(
 	kind: GameplayNetMessage.Kind, id: GameplayNetEntityId, to_peer: int, ticket: int = 0
@@ -142,6 +134,10 @@ func _message(
 		return null
 	if stream.pending != null:
 		return _retry(stream, id, to_peer)
+	if stream.needs_snapshot:
+		kind = GameplayNetMessage.Kind.STATE_SNAPSHOT
+		if ticket == 0:
+			ticket = stream.pending_ticket
 	var now: GameplayNetState = exchange.snapshot_for(id, to_peer)
 	if now == null or not now.fits_limits():
 		return null
@@ -177,7 +173,6 @@ func _message(
 		return null
 	return message
 
-
 func _retry(stream: DeliveryStream, id: GameplayNetEntityId, peer: int) -> GameplayNetMessage:
 	var clock: int = exchange.monotonic_msec()
 	if clock < stream.retry_at:
@@ -190,7 +185,6 @@ func _retry(stream: DeliveryStream, id: GameplayNetEntityId, peer: int) -> Gamep
 	stream.retry_at = clock + RETRY_MSEC
 	# Keep the reading even after a failed retry: an earlier copy may arrive.
 	return message if exchange.publish(message) else null
-
 
 func acknowledge(message: GameplayNetMessage, from_peer: int) -> bool:
 	if not exchange.is_authority() or message == null or message.entity == null or from_peer <= 0:
@@ -210,7 +204,6 @@ func acknowledge(message: GameplayNetMessage, from_peer: int) -> bool:
 	stream.retry_at = 0
 	return true
 
-
 ## Request a full reading, not a guessed inverse. Only the matching ticket
 ## can retire this debt; retries are paced and keep the same ticket.
 func request_reconciliation(id: GameplayNetEntityId) -> bool:
@@ -220,11 +213,12 @@ func request_reconciliation(id: GameplayNetEntityId) -> bool:
 		return true
 	if not _recoveries.has(id.value) and _recoveries.size() >= MAX_RECOVERIES:
 		return false
-	_renew_recovery(id, not _applying)
-	return true
+	return _renew_recovery(id, not _applying)
 
 
-func _renew_recovery(id: GameplayNetEntityId, send_now: bool) -> void:
+func _renew_recovery(id: GameplayNetEntityId, send_now: bool) -> bool:
+	if not _recoveries.has(id.value) and _recoveries.size() >= MAX_RECOVERIES:
+		return false
 	_next_ticket += 1
 	var recovery: Recovery = Recovery.new()
 	recovery.ticket = _next_ticket
@@ -233,6 +227,7 @@ func _renew_recovery(id: GameplayNetEntityId, send_now: bool) -> void:
 	recovery.retry_at = exchange.monotonic_msec() + RETRY_MSEC
 	if send_now:
 		_send_recovery(id, recovery)
+	return true
 
 
 func _send_recovery(id: GameplayNetEntityId, recovery: Recovery) -> void:
@@ -273,31 +268,36 @@ func poll_recovery() -> void:
 	if _applying or clock < _next_poll:
 		return
 	_next_poll = clock + 100
-	var remaining: int = POLL_BUDGET
-	for value: int in _recoveries.keys():
+	var recoveries: Array[int] = []
+	recoveries.assign(_recoveries.keys())
+	for _offset: int in mini(POLL_BUDGET, recoveries.size()):
+		var value: int = recoveries[_recovery_cursor % recoveries.size()]
+		_recovery_cursor = (_recovery_cursor + 1) % recoveries.size()
 		var recovery: Recovery = _recoveries.get(value)
 		if recovery != null and clock >= recovery.retry_at:
 			_send_recovery(GameplayNetEntityId.of(value), recovery)
-			remaining -= 1
-			if remaining == 0:
-				break
-	remaining = POLL_BUDGET
-	for remembered: String in _streams.keys():
+	var streams: Array[String] = []
+	streams.assign(_streams.keys())
+	for _offset: int in mini(POLL_BUDGET, streams.size()):
+		var remembered: String = streams[_stream_cursor % streams.size()]
+		_stream_cursor = (_stream_cursor + 1) % streams.size()
 		var stream: DeliveryStream = _streams.get(remembered)
-		if stream == null or (stream.pending == null and not stream.needs_snapshot) or clock < stream.retry_at:
+		if stream == null:
 			continue
 		var id: GameplayNetEntityId = GameplayNetEntityId.of(stream.entity)
-		if exchange.visibility_for(id, stream.recipient) != stream.visibility:
+		var visibility: int = exchange.visibility_for(id, stream.recipient)
+		if visibility != stream.visibility:
 			_streams.erase(remembered)
+			if visibility >= 0:
+				_message(GameplayNetMessage.Kind.STATE_SNAPSHOT, id, stream.recipient, stream.pending_ticket)
+			continue
+		if (stream.pending == null and not stream.needs_snapshot) or clock < stream.retry_at:
 			continue
 		if stream.needs_snapshot:
 			stream.retry_at = clock + RETRY_MSEC
-			_message(GameplayNetMessage.Kind.STATE_SNAPSHOT, id, stream.recipient, stream.resync_ticket)
+			_message(GameplayNetMessage.Kind.STATE_SNAPSHOT, id, stream.recipient, stream.pending_ticket)
 		else:
 			_retry(stream, id, stream.recipient)
-		remaining -= 1
-		if remaining == 0:
-			break
 
 
 func _valid_next(message: GameplayNetMessage, previous: int) -> bool:

@@ -29,7 +29,21 @@ func effective_start_allowed(_definition: Resource) -> bool:
 	return false
 
 
-func start_effective(_definition: Resource, _assigned: GameplayNetActivationId) -> bool:
+## A value-only observation of the actual admitted execution. It may settle
+## before start_effective returns or after arbitrarily many host ticks.
+class RunOutcome extends RefCounted:
+	enum Status { RUNNING, FINISHED, CANCELLED }
+	var _status: Status = Status.RUNNING
+
+	func status() -> Status:
+		return _status
+
+	func finish(success: bool) -> void:
+		if _status == Status.RUNNING:
+			_status = Status.FINISHED if success else Status.CANCELLED
+
+
+func start_effective(_definition: Resource, _assigned: GameplayNetActivationId, _outcome: RunOutcome = null) -> bool:
 	return false
 
 

@@ -70,7 +70,7 @@ func refuse(message: GameplayNetMessage, reason: StringName) -> void:
 
 func can_open_prediction() -> bool:
 	var runtime: GameplayNetworkRuntime = _target()
-	return runtime != null and runtime.pending_intents.has_capacity()
+	return runtime != null and runtime.pending_intents.has_capacity() and runtime.journal.size() < 4096
 
 
 func discard_prediction(key: GameplayPredictionKey) -> void:

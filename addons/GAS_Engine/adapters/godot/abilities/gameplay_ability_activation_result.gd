@@ -31,6 +31,7 @@ var handle: GameplayAbilityHandle = null
 ## for an earlier activation. The result never stores a scene object.
 var _instance_id: int = 0
 var _receipt: GameplayAbilityActivationReceipt = null
+var _completion_scope: GameplayAbilityActivationScope = null
 
 var instance: GameplayAbility:
 	get:
@@ -45,6 +46,10 @@ var instance: GameplayAbility:
 		_instance_id = value.get_instance_id() if is_instance_valid(value) else 0
 ## Captured before publication, never read from a reused Node after callbacks.
 var activation_id: int = 0
+
+
+func completion_scope() -> GameplayAbilityActivationScope:
+	return _completion_scope
 
 
 func is_ok() -> bool:

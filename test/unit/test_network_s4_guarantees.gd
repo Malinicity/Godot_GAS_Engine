@@ -49,6 +49,11 @@ func test_effective_grant_and_semantic_retry_are_required() -> void:
 	assert_eq(instance.activations, 1)
 	assert_true(_runtime.receive_from_peer(_request(id, definition, 2, 4), 2))
 	assert_eq(instance.activations, 1, "new packet sequence must not start the same semantic intent twice")
+	assert_true(_runtime.registry.set_owner(id, 3))
+	assert_false(_runtime.receive_from_peer(_request(id, definition, 3, 5), 2))
+	assert_true(_runtime.registry.set_owner(id, 2))
+	assert_false(_runtime.receive_from_peer(_request(id, definition, 3, 6), 2), "ownership transfer must not revive an already denied intent")
+	assert_eq(instance.activations, 1)
 
 
 func _handshake(server: GameplayNetSessionEnvelope, client: GameplayNetSessionEnvelope) -> void:
@@ -115,3 +120,136 @@ func test_materialized_state_is_bounded_after_delta_merge() -> void:
 	assert_true(change.fits_limits())
 	var merged: GameplayNetState = GameplayNetState.merge_readings(state, change)
 	assert_false(merged.fits_limits())
+
+func test_stale_hello_cannot_pin_a_reused_peer_forever() -> void:
+	var server: GameplayNetSessionEnvelope = GameplayNetSessionEnvelope.new()
+	var old_client: GameplayNetSessionEnvelope = GameplayNetSessionEnvelope.new()
+	var fresh_client: GameplayNetSessionEnvelope = GameplayNetSessionEnvelope.new()
+	var stale_hello: PackedByteArray = old_client.client_hello(1, 0)
+	var stale_challenge: PackedByteArray = server.read(2, true, stale_hello, 0).reply
+	var stale_proof: PackedByteArray = old_client.read(1, false, stale_challenge, 0).reply
+	var fresh_hello: PackedByteArray = fresh_client.client_hello(1, 0)
+	assert_true(server.read(2, true, fresh_hello, 1).reply.is_empty())
+	var deadline: int = GameplayNetSessionEnvelope.CHALLENGE_MSEC
+	var fresh_challenge: PackedByteArray = server.read(2, true, fresh_hello, deadline).reply
+	assert_false(fresh_challenge.is_empty())
+	assert_false(server.read(2, true, stale_proof, deadline).established)
+	var fresh_proof: PackedByteArray = fresh_client.read(1, false, fresh_challenge, deadline).reply
+	var ready: PackedByteArray = server.read(2, true, fresh_proof, deadline).reply
+	assert_true(fresh_client.read(1, false, ready, deadline).established)
+	assert_true(server.read(2, true, stale_hello, deadline + 1).reply.is_empty())
+	assert_true(server.ready(2))
+
+
+func test_retry_budget_rotates_under_continuous_due_work() -> void:
+	var pending: GameplayNetPendingIntents = GameplayNetPendingIntents.new()
+	var id: GameplayNetEntityId = GameplayNetEntityId.of(1)
+	var definition: GameplayNetDefinitionId = GameplayNetDefinitionId.from_wire(7)
+	for key: int in range(1, GameplayNetPendingIntents.CAPACITY + 1):
+		assert_true(pending.admit(_request(id, definition, key, key), 2, 0))
+	var visited: Dictionary[int, bool] = {}
+	for step: int in range(1, 5):
+		var retry: Array[GameplayNetMessage] = pending.retries(step * GameplayNetPendingIntents.RETRY_MSEC)
+		assert_eq(retry.size(), GameplayNetPendingIntents.RETRY_BUDGET)
+		for message: GameplayNetMessage in retry:
+			visited[message.prediction_key.value] = true
+	assert_eq(visited.size(), GameplayNetPendingIntents.CAPACITY)
+
+
+func _reply(asked: GameplayNetMessage, kind: GameplayNetMessage.Kind, run: int, sequence: int) -> GameplayNetMessage:
+	var message: GameplayNetMessage = GameplayNetMessage.of(kind, asked.entity)
+	message.definition = asked.definition
+	message.prediction_key = asked.prediction_key
+	message.activation = GameplayNetActivationId.of(asked.entity, run)
+	message.sequence = sequence
+	return message
+
+
+func test_terminal_receipt_is_independent_and_correlated() -> void:
+	_runtime = GameplayNetworkRuntime.new()
+	_runtime.role = GameplayNetAuthority.Role.CLIENT
+	_runtime.peer = 2
+	assert_true(_runtime.enable_strict_authority())
+	var fixture: ASCFixture = Fixture.create("TerminalClient")
+	add_child_autofree(fixture.owner)
+	fixture.asc.set_process(false)
+	var id: GameplayNetEntityId = GameplayNetEntityId.of(1)
+	assert_true(_runtime.attach(fixture.asc, id, 2))
+	var definition: GameplayNetDefinitionId = GameplayNetDefinitionId.from_wire(7)
+	var admissions: Array[bool] = []
+	var terminals: Array[bool] = []
+	_runtime.activation_answered.connect(func(_key: GameplayPredictionKey, _run: GameplayNetActivationId, accepted: bool) -> void: admissions.append(accepted))
+	_runtime.activation_terminal.connect(func(_key: GameplayPredictionKey, _run: GameplayNetActivationId, succeeded: bool) -> void: terminals.append(succeeded))
+	var asked: GameplayNetMessage = _request(id, definition, 1, 1)
+	assert_true(_runtime.publish(asked))
+	assert_true(_runtime.receive_from_peer(_reply(asked, GameplayNetMessage.Kind.ACTIVATION_CONFIRM, 9, 1), 1))
+	assert_eq(admissions.size(), 1)
+	assert_true(terminals.is_empty())
+	assert_eq(_runtime.pending_intents.size(), 1)
+	assert_false(_runtime.receive_from_peer(_reply(asked, GameplayNetMessage.Kind.ACTIVATION_FINISHED, 8, 2), 1))
+	assert_true(_runtime.receive_from_peer(_reply(asked, GameplayNetMessage.Kind.ACTIVATION_CONFIRM, 9, 3), 1))
+	assert_eq(admissions.size(), 1)
+	var cancelled: GameplayNetMessage = _reply(asked, GameplayNetMessage.Kind.ACTIVATION_CANCELLED, 9, 4)
+	var wire: PackedByteArray = GameplayNetCodec.encode(cancelled)
+	var decoded: GameplayNetMessage = GameplayNetCodec.decode(wire)
+	assert_not_null(decoded)
+	if decoded == null:
+		return
+	assert_true(_runtime.receive_from_peer(decoded, 1))
+	assert_eq(terminals.size(), 1)
+	assert_eq(terminals[0], false)
+	assert_eq(_runtime.pending_intents.size(), 0)
+	assert_false(_runtime.receive_from_peer(_reply(asked, GameplayNetMessage.Kind.ACTIVATION_CANCELLED, 9, 5), 1))
+	var later: GameplayNetMessage = _request(id, definition, 2, 6)
+	assert_true(_runtime.publish(later))
+	assert_true(_runtime.receive_from_peer(_reply(later, GameplayNetMessage.Kind.ACTIVATION_FINISHED, 10, 7), 1), "terminal may arrive before admission")
+	assert_eq(admissions.size(), 2)
+	assert_eq(terminals.size(), 2)
+	assert_eq(terminals[1], true)
+	assert_false(_runtime.receive_from_peer(_reply(later, GameplayNetMessage.Kind.ACTIVATION_CONFIRM, 10, 8), 1))
+
+
+func test_authority_reports_actual_cancelled_execution_on_retry() -> void:
+	_runtime = GameplayNetworkRuntime.new()
+	_runtime.role = GameplayNetAuthority.Role.AUTHORITY
+	_runtime.peer = 1
+	assert_true(_runtime.enable_strict_authority())
+	var fixture: ASCFixture = Fixture.create("TerminalAuthority")
+	add_child_autofree(fixture.owner)
+	fixture.asc.set_process(false)
+	var id: GameplayNetEntityId = GameplayNetEntityId.of(1)
+	assert_true(_runtime.attach(fixture.asc, id, 2))
+	var scene: PackedScene = AbilityFactory.net_ability(GameplayAbility.NetExecutionPolicy.LOCAL_PREDICTED, "res://test_only/s4_terminal.tscn")
+	var definition: GameplayNetDefinitionId = _runtime.registry.register_definition(scene)
+	var handle: GameplayAbilityHandle = fixture.asc.give_ability(scene)
+	var spec: GameplayAbilitySpec = fixture.asc.get_ability_spec(handle)
+	assert_not_null(spec)
+	if spec == null:
+		return
+	var instance: ProbeAbility = spec.per_actor_instance as ProbeAbility
+	assert_not_null(instance)
+	if instance == null:
+		return
+	instance.channels = true
+	instance.succeeds = false
+	var replies: Array[GameplayNetMessage.Kind] = []
+	_runtime.message_ready.connect(func(message: GameplayNetMessage) -> void: replies.append(message.kind))
+	assert_true(_runtime.receive_from_peer(_request(id, definition, 1, 1), 2))
+	assert_true(replies.has(GameplayNetMessage.Kind.ACTIVATION_CONFIRM))
+	assert_false(replies.has(GameplayNetMessage.Kind.ACTIVATION_CANCELLED))
+	instance.channel_gate.emit()
+	await get_tree().process_frame
+	assert_true(_runtime.receive_from_peer(_request(id, definition, 1, 2), 2))
+	assert_true(replies.has(GameplayNetMessage.Kind.ACTIVATION_CANCELLED))
+	assert_eq(instance.activations, 1)
+
+func test_session_data_budget_is_per_connection_and_recovers() -> void:
+	var server: GameplayNetSessionEnvelope = GameplayNetSessionEnvelope.new()
+	var client: GameplayNetSessionEnvelope = GameplayNetSessionEnvelope.new()
+	_handshake(server, client)
+	var packet: PackedByteArray = client.wrap(1, PackedByteArray([1]))
+	var now: int = Time.get_ticks_msec()
+	for _index: int in range(GameplayNetSessionEnvelope.MAX_DATA_PACKETS):
+		assert_false(server.read(2, true, packet, now).payload.is_empty())
+	assert_true(server.read(2, true, packet, now).payload.is_empty())
+	assert_false(server.read(2, true, packet, now + GameplayNetSessionEnvelope.DATA_WINDOW_MSEC).payload.is_empty())

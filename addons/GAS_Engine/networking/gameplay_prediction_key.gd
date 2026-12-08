@@ -21,6 +21,7 @@
 class_name GameplayPredictionKey extends RefCounted
 
 const NONE: int = 0
+const MAX_CHAIN: int = 1024
 
 ## Which machine guessed, and its own count of guesses.
 var peer: int = 0
@@ -62,11 +63,10 @@ func same_as(other: GameplayPredictionKey) -> bool:
 func depends_on(other: GameplayPredictionKey) -> bool:
 	if other == null:
 		return false
-	var standing: GameplayPredictionKey = parent
-	while standing != null:
-		if standing.same_as(other):
+	var ancestry: Array[GameplayPredictionKey] = chain()
+	for index: int in range(1, ancestry.size()):
+		if ancestry[index].same_as(other):
 			return true
-		standing = standing.parent
 	return false
 
 
@@ -76,7 +76,9 @@ func depends_on(other: GameplayPredictionKey) -> bool:
 func chain() -> Array[GameplayPredictionKey]:
 	var standing: Array[GameplayPredictionKey] = []
 	var here: GameplayPredictionKey = self
-	while here != null:
+	var seen: Dictionary[GameplayPredictionKey, bool] = {}
+	while here != null and standing.size() < MAX_CHAIN and not seen.has(here):
+		seen[here] = true
 		standing.append(here)
 		here = here.parent
 	return standing

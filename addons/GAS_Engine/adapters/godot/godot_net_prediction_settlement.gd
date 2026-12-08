@@ -40,11 +40,13 @@ func abandon() -> void:
 func _expire(runtime: GameplayNetworkRuntime, intent: GameplayNetPendingIntents.Intent) -> void:
 	var id: GameplayNetEntityId = GameplayNetEntityId.of(intent.entity)
 	var key: GameplayPredictionKey = GameplayPredictionKey.of(intent.peer, intent.key)
-	_reject(runtime, key, id)
+	if intent.admitted_run == 0:
+		_reject(runtime, key, id)
 	if runtime.registry.asc_for(id) != null:
 		runtime.state.request_reconciliation(id)
 	runtime.activation_timed_out.emit(key, id)
-	runtime.activation_answered.emit(key, null, false)
+	if intent.admitted_run == 0:
+		runtime.activation_answered.emit(key, null, false)
 
 
 func settle(message: GameplayNetMessage, apply: bool) -> bool:
@@ -52,11 +54,9 @@ func settle(message: GameplayNetMessage, apply: bool) -> bool:
 	if runtime == null:
 		return false
 	if runtime.activation.require_effective_grants:
-		var admitted: bool = runtime.pending_intents.consume_answer(message) if apply else runtime.pending_intents.matches_answer(message)
-		if not admitted:
-			if apply:
-				runtime._refuse(message, GameplayNetworkRuntime.REASON_ALREADY_APPLIED)
-			return false
+		return _settle_strict(runtime, message, apply)
+	if message.kind == GameplayNetMessage.Kind.ACTIVATION_FINISHED or message.kind == GameplayNetMessage.Kind.ACTIVATION_CANCELLED:
+		return false
 	if not apply:
 		return true
 	var accepted: bool = message.kind == GameplayNetMessage.Kind.ACTIVATION_CONFIRM
@@ -68,8 +68,47 @@ func settle(message: GameplayNetMessage, apply: bool) -> bool:
 	return true
 
 
+func _settle_strict(runtime: GameplayNetworkRuntime, message: GameplayNetMessage, apply: bool) -> bool:
+	var intent: GameplayNetPendingIntents.Intent = runtime.pending_intents.bound_intent(message)
+	if intent == null or message.activation == null or not message.activation.is_valid() or not message.activation.entity.same_as(message.entity) or message.activation.sequence <= 0 or (intent.admitted_run != 0 and intent.admitted_run != message.activation.sequence):
+		if apply:
+			runtime._refuse(message, GameplayNetworkRuntime.REASON_ALREADY_APPLIED)
+		return false
+	if not apply:
+		return true
+	var key: GameplayPredictionKey = GameplayPredictionKey.of(intent.peer, intent.key)
+	var entity: GameplayNetEntityId = GameplayNetEntityId.of(intent.entity)
+	var assigned: GameplayNetActivationId = GameplayNetActivationId.of(entity, message.activation.sequence)
+	if message.kind == GameplayNetMessage.Kind.ACTIVATION_REJECT:
+		runtime.pending_intents.consume_answer(message)
+		if intent.admitted_run != 0:
+			# Ownership/session loss after admission is uncertainty, not a rollback.
+			_expire(runtime, intent)
+		else:
+			_reject(runtime, key, entity)
+			runtime.activation_answered.emit(key, assigned, false)
+		return true
+	var terminal: bool = message.kind == GameplayNetMessage.Kind.ACTIVATION_FINISHED or message.kind == GameplayNetMessage.Kind.ACTIVATION_CANCELLED
+	var success: bool = message.kind == GameplayNetMessage.Kind.ACTIVATION_FINISHED
+	var first: bool = intent.admitted_run == 0
+	runtime.pending_intents.mark_admitted(intent, assigned.sequence, Time.get_ticks_msec())
+	if terminal:
+		runtime.pending_intents.consume_answer(message)
+	if first:
+		runtime.journal.accept_separate(key, runtime.pending_intents.lease_keys(intent.peer))
+		if intent.prediction_reversed:
+			runtime.state.request_reconciliation(entity)
+		runtime.activation_answered.emit(GameplayPredictionKey.of(intent.peer, intent.key), GameplayNetActivationId.of(GameplayNetEntityId.of(intent.entity), assigned.sequence), true)
+	if terminal:
+		runtime.activation_terminal.emit(key, assigned, success)
+	return true
+
+
 static func _reject(runtime: GameplayNetworkRuntime, key: GameplayPredictionKey, entity: GameplayNetEntityId) -> void:
+	var descendants: Array[int] = runtime.pending_intents.invalidate_descendants(key)
 	var outcome: GameplayPredictionRejection = runtime.journal.reject_routed(key, entity, runtime.state.exchange)
+	for value: int in descendants:
+		runtime.state.request_reconciliation(GameplayNetEntityId.of(value))
 	if outcome.requires_reconciliation():
 		for value: int in outcome.unresolved_entities():
 			runtime.state.request_reconciliation(GameplayNetEntityId.of(value))

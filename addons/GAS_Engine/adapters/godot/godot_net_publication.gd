@@ -16,11 +16,12 @@ class StateFence extends RefCounted:
 	var visibility: int = -1
 	var local_identity: int = 0
 	var generation: int = 0
+	var routing_epoch: int = 0
 
 	func current(runtime: GameplayNetworkRuntime) -> bool:
 		var id: GameplayNetEntityId = GameplayNetEntityId.of(entity)
 		var asc: AbilitySystemComponent = runtime.registry.asc_for(id)
-		return is_instance_valid(asc) and asc.get_instance_id() == local_identity and asc.effects.generation() == generation and runtime.state.exchange.visibility_for(id, recipient) == visibility
+		return runtime.registry.routing_epoch() == routing_epoch and is_instance_valid(asc) and asc.get_instance_id() == local_identity and asc.effects.generation() == generation and runtime.state.exchange.visibility_for(id, recipient) == visibility
 
 
 func can_publish(message: GameplayNetMessage) -> bool:
@@ -38,13 +39,15 @@ func publish(message: GameplayNetMessage) -> bool:
 		return false
 	message.ensure_sequence()
 	if not runtime.batching.route_is_safe(message) or (runtime.activation.require_effective_grants and not _strict_route(runtime, message)):
+		if runtime.batching.can_gather(message):
+			runtime.batching.mark_failed(message)
 		runtime._refuse(message, GameplayNetworkRuntime.REASON_POLICY)
 		return false
 	var leased: bool = runtime.activation.require_effective_grants and not runtime.is_authority() and message.kind == GameplayNetMessage.Kind.ACTIVATION_REQUEST
 	if leased and (runtime.is_batching() or not runtime.pending_intents.admit(message, runtime.peer, Time.get_ticks_msec())):
 		runtime._refuse(message, GameplayNetworkRuntime.REASON_POLICY)
 		return false
-	if runtime.batching.can_gather(message):
+	if runtime.batching.can_gather(message) and not (runtime.activation.require_effective_grants and _activation_reply(message)):
 		var captured: GameplayNetMessage = message
 		if runtime.transport != null:
 			captured = GameplayNetCodec.decode(GameplayNetCodec.encode(message, runtime.names), runtime.names)
@@ -85,6 +88,10 @@ static func _recipients(runtime: GameplayNetworkRuntime, message: GameplayNetMes
 	return runtime.transport.peers()
 
 
+static func _activation_reply(message: GameplayNetMessage) -> bool:
+	return message.kind == GameplayNetMessage.Kind.ACTIVATION_CONFIRM or message.kind == GameplayNetMessage.Kind.ACTIVATION_REJECT or message.kind == GameplayNetMessage.Kind.ACTIVATION_FINISHED or message.kind == GameplayNetMessage.Kind.ACTIVATION_CANCELLED
+
+
 static func _strict_route(runtime: GameplayNetworkRuntime, message: GameplayNetMessage) -> bool:
 	if not message.is_complete():
 		return false
@@ -94,8 +101,8 @@ static func _strict_route(runtime: GameplayNetworkRuntime, message: GameplayNetM
 				return false
 	if not runtime.is_authority():
 		return true
-	if message.kind == GameplayNetMessage.Kind.ACTIVATION_CONFIRM or message.kind == GameplayNetMessage.Kind.ACTIVATION_REJECT:
-		return message.to_peer > 0
+	if _activation_reply(message):
+		return message.to_peer > 0 and message.prediction_key != null and message.prediction_key.peer == message.to_peer
 	if not message.is_state():
 		return true
 	var owner: bool = runtime.registry.is_owned_by(message.entity, message.to_peer)
@@ -122,6 +129,7 @@ static func _capture_fences(runtime: GameplayNetworkRuntime, message: GameplayNe
 	fence.recipient = message.to_peer
 	fence.local_identity = asc.get_instance_id()
 	fence.generation = asc.effects.generation()
+	fence.routing_epoch = runtime.registry.routing_epoch()
 	fence.visibility = runtime.state.exchange.visibility_for(message.entity, message.to_peer)
 	into.append(fence)
 	return fence.visibility >= 0
