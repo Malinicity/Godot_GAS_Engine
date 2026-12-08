@@ -7,7 +7,8 @@ class_name GameplayEffectRuntimeExecution extends RefCounted
 ## Write everything the evaluation staged, in the one order that keeps the
 ## observable sequence honest: values first, then state, then notifications.
 static func commit(
-	state: GameplayEffectRuntimeState, spec: GameplayEffectSpec, evaluation: GameplayEffectEvaluationResult, order: int
+	state: GameplayEffectRuntimeState, spec: GameplayEffectSpec, evaluation: GameplayEffectEvaluationResult,
+	order: int, purge: GameplayEffectPurgeTransaction = null
 ) -> ActiveGameplayEffect:
 	var epoch: int = state.generation()
 	# Periodic writes nothing here - its modifiers are tick mutations, and
@@ -32,8 +33,15 @@ static func commit(
 		state.handles.register(active)
 		active.component_states = spec.prepared_component_states()
 		state.membership.append(active)
-		# Decides the starting inhibited/attached state - an ongoing_query
-		# already unsatisfied registers inhibited from the start.
+	# The base writes and membership are committed before a cleanse listener
+	# can write, reset or remove the incoming effect. Never report a refusal
+	# merely because a postcommit listener changed the generation.
+	if purge != null:
+		state.forget_purge(purge)
+		purge.commit(state.operations)
+	if not state.owns_publication(epoch, active, spec):
+		return active
+	if not is_instant:
 		state.inhibition.initialize(active)
 
 	if not state.owns_publication(epoch, active, spec):

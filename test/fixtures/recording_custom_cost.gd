@@ -34,6 +34,7 @@ static var ledger: Array[StringName] = []
 ## False makes commit() answer false, which is the interesting failure:
 ## everything before it in the order has already taken something.
 @export var commits: bool = true
+@export var refuses_after_mutation: bool = false
 
 
 static func said(what: String, label_of: StringName) -> void:
@@ -70,4 +71,5 @@ func prepare(
 	var prepared: RecordingPreparedCost = RecordingPreparedCost.new()
 	prepared.label = label
 	prepared.succeeds = commits
+	prepared.refuses_after_mutation = refuses_after_mutation
 	return prepared

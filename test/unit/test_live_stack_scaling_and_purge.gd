@@ -255,3 +255,21 @@ func test_purge_reports_terminal_restoration_and_never_restores_absent_reference
 	assert_eq(transaction.rollback(), GameplayEffectPurgeTransaction.Settlement.RESTORED)
 	assert_eq(target.asc.tags.count_exact(CLEANSED), 0)
 	assert_true(target.asc.effects.contains_active(active))
+
+
+func test_cleanse_listener_cannot_invalidate_already_committed_debit() -> void:
+	var old: GameplayEffect = _watched_and_drawn()
+	assert_not_null(Factory.apply(target.asc, old, source.owner))
+	var before: float = target.base_of(DEFENSE)
+	var observed: Array[float] = []
+	target.asc.active_effect_removed.connect(func(row: ActiveGameplayEffect) -> void:
+		if row.get_effect_def() != old:
+			return
+		observed.append(target.base_of(DEFENSE))
+		target.set_base(DEFENSE, before + 7.0)
+	, CONNECT_ONE_SHOT)
+	var outcome: GameplayEffectApplicationResult = Factory.apply_result(target.asc, _cleanser(CLEANSED), source.owner)
+	assert_true(outcome.is_ok(), "a postcommit observer does not refuse the already committed cleanse")
+	assert_eq(observed, [before + 1.0] as Array[float])
+	assert_eq(target.base_of(DEFENSE), before + 7.0)
+	assert_eq(target.asc.effects.active_count(), 0)

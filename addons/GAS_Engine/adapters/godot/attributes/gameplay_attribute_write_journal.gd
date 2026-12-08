@@ -13,6 +13,7 @@ class Entry extends RefCounted:
 
 
 var _entries: Dictionary[StringName, Entry] = {}
+var _write_order: Array[StringName] = []
 var _closed: bool = false
 var _failed: bool = false
 
@@ -83,6 +84,9 @@ func commit_write(attributes: GameplayAttributeRuntime, staged: AttributeBaseMut
 		entry.before = previous
 		_entries[staged.attribute_name] = entry
 	entry.revision = identity.base_revision()
+	# One preimage per storage; compensate in reverse last-write order.
+	_write_order.erase(staged.attribute_name)
+	_write_order.append(staged.attribute_name)
 
 
 func is_valid() -> bool:
@@ -102,7 +106,8 @@ func compensate(owner: AbilitySystemComponent) -> bool:
 		return false
 	var changed: bool = false
 	var verified: Array[Entry] = []
-	for entry: Entry in _entries.values():
+	for index: int in range(_write_order.size() - 1, -1, -1):
+		var entry: Entry = _entries[_write_order[index]]
 		if not _owns(entry, owner):
 			restored = false
 			continue
@@ -132,3 +137,4 @@ func _owns(entry: Entry, owner: AbilitySystemComponent) -> bool:
 func release() -> void:
 	_closed = true
 	_entries.clear()
+	_write_order.clear()

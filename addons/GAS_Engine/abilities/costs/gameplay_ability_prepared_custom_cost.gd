@@ -13,8 +13,10 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayAbilityPreparedCustomCost extends RefCounted
 
-## Set by the engine once commit() answered true, so a rollback knows which of
-## several prepared costs actually took anything.
+## Explicit settlement for adapters that can fail after external mutation.
+enum CommitOutcome { REFUSED_UNCHANGED, COMMITTED, REFUSED_NEEDS_ROLLBACK }
+
+## Set by the engine when compensation is owed, including partial refusal.
 var committed: bool = false
 
 
@@ -24,8 +26,13 @@ func commit() -> bool:
 	return false
 
 
-## Put back exactly what commit() took. Called only on a prepared cost whose
-## commit() answered true, and never twice. Return true only after restoring
-## the external state; false becomes ROLLBACK_FAILED.
+## Compatibility for existing atomic custom costs. An adapter that can mutate
+## before refusing must override this method and return REFUSED_NEEDS_ROLLBACK.
+func commit_checked() -> GameplayAbilityPreparedCustomCost.CommitOutcome:
+	return CommitOutcome.COMMITTED if commit() else CommitOutcome.REFUSED_UNCHANGED
+
+
+## Put back exactly what was taken. Called once for either committed or
+## explicitly dirty-refused costs. False becomes ROLLBACK_FAILED.
 func rollback() -> bool:
 	return false

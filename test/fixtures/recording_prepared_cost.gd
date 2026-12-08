@@ -9,11 +9,19 @@ class_name RecordingPreparedCost extends GameplayAbilityPreparedCustomCost
 
 var label: StringName = &"cost"
 var succeeds: bool = true
+var refuses_after_mutation: bool = false
 
 
 func commit() -> bool:
 	RecordingCustomCost.said("commit", label)
 	return succeeds
+
+
+func commit_checked() -> GameplayAbilityPreparedCustomCost.CommitOutcome:
+	if refuses_after_mutation:
+		RecordingCustomCost.said("commit", label)
+		return GameplayAbilityPreparedCustomCost.CommitOutcome.REFUSED_NEEDS_ROLLBACK
+	return super.commit_checked()
 
 
 func rollback() -> bool:

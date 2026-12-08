@@ -39,6 +39,8 @@ func restore_base(owner: AbilitySystemComponent) -> AttributeMutationResult:
 		return null
 	var staged: AttributeBaseMutation = AttributeBaseMutation.new()
 	staged.attribute_name = attribute_name
+	staged.storage = identity
+	staged.storage_revision = identity.base_revision()
 	staged.old_base_value = identity.base_value
 	staged.requested_base_value = base_before
 	staged.committed_base_value = base_before

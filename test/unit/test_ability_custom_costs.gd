@@ -241,3 +241,17 @@ func test_failed_cost_reports_conflict_instead_of_overwriting_a_new_health_write
 	)
 	assert_eq(_commit(ability).status, AbilityCommitResult.Status.ROLLBACK_FAILED)
 	assert_eq(fixture.base_of(HEALTH), 23.0)
+
+
+func test_dirty_custom_refusal_compensates_itself_before_earlier_costs() -> void:
+	var first: RecordingCustomCost = _cost(&"first")
+	var dirty: RecordingCustomCost = _cost(&"dirty")
+	dirty.refuses_after_mutation = true
+	var ability: ProbeAbility = _granted(func(probe: ProbeAbility) -> void:
+		probe.cost_effect = _reversible_charge(7.0)
+		probe.custom_costs = [first, dirty] as Array[GameplayAbilityCustomCost]
+	)
+	var before: float = fixture.base_of(HEALTH)
+	assert_eq(_commit(ability).status, AbilityCommitResult.Status.COST_APPLICATION_FAILED)
+	assert_eq(RecordingCustomCost.rollbacks(), [&"rollback:dirty", &"rollback:first"] as Array[StringName])
+	assert_eq(fixture.base_of(HEALTH), before)
