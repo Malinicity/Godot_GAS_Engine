@@ -60,7 +60,7 @@ enum Settlement { OPEN, NO_WORK, COMMITTED, RESTORED, RESTORE_FAILED }
 
 var _resolved: bool = false
 var _staged: bool = false
-var _settlement: Settlement = Settlement.OPEN
+var _settlement: GameplayEffectPurgeTransaction.Settlement = Settlement.OPEN
 var _stage_ok: bool = true
 
 
@@ -146,7 +146,7 @@ func is_ready() -> bool:
 	return _staged and _stage_ok and (_settlement == Settlement.OPEN or _settlement == Settlement.NO_WORK)
 
 
-func settlement() -> Settlement:
+func settlement() -> GameplayEffectPurgeTransaction.Settlement:
 	return _settlement
 
 
@@ -187,16 +187,16 @@ func commit(publication: GameplayPurgePublicationPort) -> void:
 ## the same objects, holding the same tag and contribution lists they were
 ## never actually cleared of, at the same position - then recompose silently.
 ## Nothing this transaction did is observable.
-func rollback() -> Settlement:
+func rollback() -> GameplayEffectPurgeTransaction.Settlement:
 	return _restore(true)
 
 
 ## Reset owns recomposition and removal publication after restoring the rows.
-func rollback_for_reset() -> Settlement:
+func rollback_for_reset() -> GameplayEffectPurgeTransaction.Settlement:
 	return _restore(false)
 
 
-func _restore(recompose: bool) -> Settlement:
+func _restore(recompose: bool) -> GameplayEffectPurgeTransaction.Settlement:
 	if _resolved:
 		return _settlement
 	_resolved = true

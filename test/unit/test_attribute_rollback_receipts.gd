@@ -4,6 +4,7 @@ extends GutTest
 
 const Fixture = preload("res://test/fixtures/asc_fixture.gd")
 const HEALTH: StringName = &"health"
+const PREDICTED_TAG: StringName = &"State.PredictionReceipt"
 
 var fixture: ASCFixture = null
 
@@ -138,34 +139,35 @@ func test_staged_base_batch_commits_two_current_storage_rows() -> void:
 	assert_eq(fixture.base_of(&"attack"), 12.0)
 
 
-func test_guarded_tag_prediction_refuses_aba() -> void:
-	var tag: StringName = &"State.PredictionRevision"
-	fixture.asc.add_tag(tag)
-	var operation: GameplayPredictionOperation = GameplayPredictionOperation.tag_write(null, fixture.asc.tags, tag, 0, 1)
+## Each test receives fresh storage from before_each; share only preparation.
+func _predict_tag() -> GameplayPredictionOperation:
+	fixture.asc.add_tag(PREDICTED_TAG)
+	var operation: GameplayPredictionOperation = GameplayPredictionOperation.tag_write(
+		null, fixture.asc.tags, PREDICTED_TAG, 0, 1
+	)
 	assert_not_null(operation)
-	fixture.asc.remove_tag(tag)
-	fixture.asc.add_tag(tag)
+	return operation
+
+
+func test_guarded_tag_prediction_refuses_aba() -> void:
+	var operation: GameplayPredictionOperation = _predict_tag()
+	fixture.asc.remove_tag(PREDICTED_TAG)
+	fixture.asc.add_tag(PREDICTED_TAG)
 	assert_false(operation.reverse(fixture.asc))
-	assert_eq(fixture.asc.tags.count_exact(tag), 1)
+	assert_eq(fixture.asc.tags.count_exact(PREDICTED_TAG), 1)
 
 
 func test_guarded_tag_prediction_refuses_equal_authoritative_reading() -> void:
-	var tag: StringName = &"State.PredictionAuthority"
-	fixture.asc.add_tag(tag)
-	var operation: GameplayPredictionOperation = GameplayPredictionOperation.tag_write(null, fixture.asc.tags, tag, 0, 1)
-	assert_not_null(operation)
+	var operation: GameplayPredictionOperation = _predict_tag()
 	var state: GameplayNetState = GameplayNetState.delta()
-	state.tags[tag] = 1
+	state.tags[PREDICTED_TAG] = 1
 	assert_true(GameplayNetReplication.apply(state, fixture.asc))
 	assert_false(operation.reverse(fixture.asc))
-	assert_eq(fixture.asc.tags.count_exact(tag), 1)
+	assert_eq(fixture.asc.tags.count_exact(PREDICTED_TAG), 1)
 
 
 func test_guarded_tag_prediction_reverses_owned_write_once() -> void:
-	var tag: StringName = &"State.PredictionOwned"
-	fixture.asc.add_tag(tag)
-	var operation: GameplayPredictionOperation = GameplayPredictionOperation.tag_write(null, fixture.asc.tags, tag, 0, 1)
-	assert_not_null(operation)
+	var operation: GameplayPredictionOperation = _predict_tag()
 	assert_true(operation.reverse(fixture.asc))
 	assert_false(operation.reverse(fixture.asc))
-	assert_eq(fixture.asc.tags.count_exact(tag), 0)
+	assert_eq(fixture.asc.tags.count_exact(PREDICTED_TAG), 0)
