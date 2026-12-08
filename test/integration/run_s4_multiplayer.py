@@ -5,13 +5,16 @@ from __future__ import annotations
 import argparse
 import json
 import subprocess
+import sys
 import time
 import uuid
 from pathlib import Path
 
-from local_verify import find_godot, log_faults
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tooling"))
 
-ROOT = Path(__file__).resolve().parents[1]
+from local_verify import find_godot, log_faults  # noqa: E402
+import seal_policy  # noqa: E402
 ROLES = ("authority", "owner", "observer")
 EXPECTED = {
     "owner_terminal": "1|1|2",
@@ -72,14 +75,25 @@ def collect(directory: Path, processes: dict, faults: list[str]) -> dict:
     return evidence
 
 
+def preflight() -> list[str]:
+    faults: list[str] = []
+    seal_policy.check(ROOT, faults)
+    dirty = git("status", "--porcelain", "--untracked-files=no")
+    if dirty:
+        faults.append("tracked worktree must be clean; inspect git status --short")
+        faults.extend("tracked change: " + line for line in dirty.splitlines())
+    return faults
+
+
 def run(godot: str, directory: Path, timeout: int) -> dict:
     head = git("rev-parse", "HEAD")
-    faults: list[str] = []
+    faults = preflight()
+    if faults:
+        return {"head": head, "verdict": "FAIL", "phase": "preflight",
+                "processes": {}, "checks": {}, "faults": faults}
     processes: dict[str, subprocess.Popen] = {}
     deadline = time.monotonic() + timeout
     try:
-        if git("status", "--porcelain", "--untracked-files=no"):
-            raise RuntimeError("tracked worktree must be clean")
         processes["authority"] = launch(godot, directory, "authority")
         wait_marker(directory, "port", processes["authority"], deadline)
         processes["owner"] = launch(godot, directory, "owner")
@@ -103,9 +117,12 @@ def run(godot: str, directory: Path, timeout: int) -> dict:
     for name, expected in EXPECTED.items():
         if checks[name] != expected:
             faults.append("missing or incorrect checkpoint: " + name)
-    if git("rev-parse", "HEAD") != head or git("status", "--porcelain", "--untracked-files=no"):
-        faults.append("tracked checkout changed during execution")
-    return {"head": head, "verdict": "FAIL" if faults else "PASS",
+    if git("rev-parse", "HEAD") != head:
+        faults.append("HEAD changed during execution")
+    dirty = git("status", "--porcelain", "--untracked-files=no")
+    if dirty:
+        faults.extend("tracked change during execution: " + line for line in dirty.splitlines())
+    return {"head": head, "verdict": "FAIL" if faults else "PASS", "phase": "scenario",
             "processes": evidence, "checks": checks, "faults": faults}
 
 
@@ -120,6 +137,13 @@ def main() -> int:
     receipt = run(godot, directory, args.timeout)
     (directory / "receipt.json").write_text(json.dumps(receipt, indent=2), encoding="utf-8")
     print(json.dumps(receipt, indent=2), flush=True)
+    if receipt["verdict"] == "FAIL" and receipt["phase"] == "scenario":
+        for role in ROLES:
+            for suffix in (".console.log", ".engine.log"):
+                path = directory / (role + suffix)
+                if path.is_file():
+                    print(f"--- {path.name} ---", flush=True)
+                    print(path.read_text(encoding="utf-8", errors="replace"), flush=True)
     print("S4_MULTIPROCESS_" + receipt["verdict"], directory, flush=True)
     return 0 if receipt["verdict"] == "PASS" else 1
 

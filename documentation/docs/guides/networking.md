@@ -268,7 +268,7 @@ There is no second `record()` call in strict mode. Capacity is 4096 operations t
 From the repository root, after successful local import and verification:
 
 ```powershell
-python tooling/run_s4_multiplayer.py
+python test/integration/run_s4_multiplayer.py
 ```
 
-The runner selects the installed Godot executable (or takes `--godot`), starts an authority, owner and observer in separate OS processes on an ephemeral loopback port, injects logical packet faults at the carrier boundary, and tests terminal correlation, reconnect/replay isolation and ownership projection convergence. A fresh receipt under `artifacts/gates/full/s4-*/receipt.json` records the exact SHA, distinct process IDs, exit codes, final readings and faults. Both the full local verifier and this separate harness must pass. The harness does not replace the existing two-process sample or any unit acceptance tests.
+The integration-test runner is deliberately separate from the sealed quality-policy tooling. It verifies the existing seal and refuses a dirty tracked checkout, listing each changed path. The runner selects the installed Godot executable (or takes `--godot`), starts an authority, owner and observer in separate OS processes on an ephemeral loopback port, injects logical packet faults at the carrier boundary, and tests terminal correlation, reconnect/replay isolation and ownership projection convergence. A fresh receipt under `artifacts/gates/full/s4-*/receipt.json` records the exact SHA, distinct process IDs, exit codes, final readings and faults. Both the full local verifier and this separate harness must pass. The harness does not replace the existing two-process sample or any unit acceptance tests.
