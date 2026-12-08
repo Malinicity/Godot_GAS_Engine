@@ -327,3 +327,23 @@ func test_cleanup_releases_live_subscriptions_and_keeps_registry_reusable() -> v
 	target.set_base(DEFENSE, 5.0)
 	Factory.apply(target.asc, effect, source.owner)
 	assert_almost_eq(target.current_of(DEFENSE), 25.0, TOLERANCE, "a new subscription works")
+
+
+## A tag observer may move a capture during attachment publication. The new
+## binding must already listen, or its contribution misses that first change.
+func test_new_live_binding_observes_capture_changes_during_tag_publication() -> void:
+	var granted: StringName = &"State.LiveCaptureReady"
+	source.set_base(ATTACK, 10.0)
+	target.set_base(DEFENSE, 5.0)
+	var magnitude: GameplayAttributeBasedMagnitude = GameplayAttributeBasedMagnitude.new()
+	magnitude.capture = _live_capture(GameplayAttributeCaptureDefinition.Actor.SOURCE, ATTACK)
+	var effect: GameplayEffect = Factory.granting(
+		Factory.infinite([_add_modifier(DEFENSE, magnitude)]), [granted] as Array[StringName]
+	)
+	target.asc.tag_added.connect(func(tag: StringName) -> void:
+		if tag == granted:
+			source.set_base(ATTACK, 40.0)
+	)
+	var active: ActiveGameplayEffect = Factory.apply(target.asc, effect, source.owner)
+	assert_not_null(active)
+	assert_almost_eq(target.current_of(DEFENSE), 45.0, TOLERANCE, "capture observed the first tag callback")

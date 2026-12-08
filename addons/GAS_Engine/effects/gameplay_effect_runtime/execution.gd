@@ -47,6 +47,8 @@ static func commit(
 				state.forget_purge(purge)
 				purge.commit(state.operations)
 			if state.owns_publication(epoch, active, spec) and not is_instant:
+				state.inhibition.prepare_attachment_publication(active)
+			if state.owns_publication(epoch, active, spec) and not is_instant:
 				state.inhibition.publish_tag_changes(active, active.state_attached, tag_changes)
 			if state.owns_publication(epoch, active, spec):
 				state.operations.publish_attribute_changes(mutations, spec)

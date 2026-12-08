@@ -219,7 +219,7 @@ func reject_routed(key: GameplayPredictionKey, fallback: GameplayNetEntityId, ex
 	return _settle(key, null, fallback, exchange)
 
 
-func _settle(key: GameplayPredictionKey, target: GameplayPredictionReversalPort, fallback: GameplayNetEntityId, exchange: GameplayNetExchangePort) -> GameplayPredictionRejection:
+func _settle(key: GameplayPredictionKey, default_target: GameplayPredictionReversalPort, fallback: GameplayNetEntityId, exchange: GameplayNetExchangePort) -> GameplayPredictionRejection:
 	var entities: Array[int] = []
 	if _settling:
 		if fallback != null:
@@ -239,14 +239,14 @@ func _settle(key: GameplayPredictionKey, target: GameplayPredictionReversalPort,
 	var unresolved: int = 0
 	for index: int in owed.size():
 		var operation: GameplayPredictionOperation = owed[index]
-		var destination: GameplayPredictionReversalPort = target
+		var target: GameplayPredictionReversalPort = default_target
 		if exchange != null:
-			destination = exchange.resolve_prediction_target(GameplayNetEntityId.of(routes[index]))
-		if operation.reverse_with(destination):
+			target = exchange.resolve_prediction_target(GameplayNetEntityId.of(routes[index]))
+		if operation.reverse_with(target):
 			reversed_count += 1
 			for earlier: int in range(index + 1, owed.size()):
 				if routes[earlier] == routes[index]:
-					owed[earlier].rebase_after(operation, destination)
+					owed[earlier].rebase_after(operation, target)
 		elif operation.needs_no_compensation():
 			no_change += 1
 		else:
@@ -254,6 +254,8 @@ func _settle(key: GameplayPredictionKey, target: GameplayPredictionReversalPort,
 			if routes[index] > 0 and not entities.has(routes[index]):
 				entities.append(routes[index])
 	_settling = false
+	if entities.is_empty():
+		return GameplayPredictionRejection.new(reversed_count, no_change, unresolved)
 	return GameplayPredictionRejection.new(reversed_count, no_change, unresolved, entities)
 
 

@@ -41,10 +41,14 @@ func create_bindings_for(active: ActiveGameplayEffect) -> void:
 		return
 
 	for index: int in spec.modifier_count():
+		if not _owns_binding_row(active, spec):
+			return
 		var modifier: GameplayEffectModifier = spec.lifetime_definition().modifier_at(index)
 		if modifier == null or modifier.magnitude == null:
 			continue
 		_connect_external(active, index, modifier)
+		if not _owns_binding_row(active, spec):
+			return
 		var attribute_based: GameplayAttributeBasedMagnitude = modifier.magnitude as GameplayAttributeBasedMagnitude
 		if attribute_based == null or attribute_based.capture == null:
 			continue
@@ -113,7 +117,11 @@ func _connect(
 func _connect_external(
 	active: ActiveGameplayEffect, modifier_index: int, modifier: GameplayEffectModifier
 ) -> void:
-	for dependency: Signal in modifier.magnitude.external_dependencies():
+	var spec: GameplayEffectSpec = active.spec
+	var dependencies: Array[Signal] = modifier.magnitude.external_dependencies()
+	if not _owns_binding_row(active, spec):
+		return
+	for dependency: Signal in dependencies:
 		if dependency.is_null():
 			continue
 		var binding: GameplayLiveMagnitudeBinding = GameplayLiveMagnitudeBinding.new()
@@ -202,7 +210,7 @@ func _reevaluate(binding: GameplayLiveMagnitudeBinding) -> void:
 
 	# A provisionally extracted row may return on rollback; do not disconnect
 	# its binding or resolve against an unowned contribution meanwhile.
-	if owner_asc == null or not owner_asc.effects.contains_active(binding.active_effect) or not binding.active_effect.state_attached:
+	if not _owns_binding_row(binding.active_effect, binding.active_effect.spec):
 		return
 	if _reevaluation_depth >= MAX_REEVALUATION_PASSES:
 		if owner_asc != null:
@@ -224,7 +232,7 @@ func _reevaluate(binding: GameplayLiveMagnitudeBinding) -> void:
 	context.level = spec.level if spec != null else 1.0
 
 	var resolved: GameplayMagnitudeResult = binding.magnitude.resolve(context)
-	if resolved.is_ok() and owner_asc != null and owner_asc.effects.contains_active(binding.active_effect) and binding.active_effect.state_attached and binding.active_effect.spec == spec:
+	if resolved.is_ok() and _owns_binding_row(binding.active_effect, spec):
 		var contribution: AttributeModifierContribution = _find_contribution(binding)
 		if contribution != null:
 			# Scaled by what the contribution's own operation means, not by the
@@ -246,6 +254,13 @@ func _reevaluate(binding: GameplayLiveMagnitudeBinding) -> void:
 
 ## Whether everything this binding has to read still exists. A binding to an
 ## external dependency watches no component, so only a capture needs one.
+func _owns_binding_row(active: ActiveGameplayEffect, spec: GameplayEffectSpec) -> bool:
+	return (
+		is_instance_valid(owner_asc) and owner_asc.effects.contains_active(active)
+		and active.state_attached and active.spec == spec
+	)
+
+
 func _still_resolvable(binding: GameplayLiveMagnitudeBinding) -> bool:
 	if binding.capture != null and not is_instance_valid(binding.observed_asc):
 		return false

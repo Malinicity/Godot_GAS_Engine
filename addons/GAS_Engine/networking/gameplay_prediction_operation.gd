@@ -205,16 +205,13 @@ static func tag(
 ## cannot establish ABA ownership; new integrations should use this factory.
 static func tag_write(
 	under: GameplayPredictionKey, storage: GameplayTagRuntime, tag_name: StringName,
-	was: int, now: int, before_revision: int = -1
+	was: int, now: int
 ) -> GameplayPredictionOperation:
 	if storage == null or tag_name == &"" or was < 0 or now < 0 or storage.count_exact(tag_name) != now:
-		return null
-	if before_revision >= 0 and storage.revision() != before_revision + absi(now - was):
 		return null
 	var made: GameplayPredictionOperation = tag(under, tag_name, was, now)
 	made._tag_storage = storage.receipt_identity()
 	made._tag_revision = storage.revision()
-	made._tag_before_revision = before_revision
 	return made
 
 
@@ -230,10 +227,12 @@ static func predict_tag(
 		return null
 	var revision: int = storage.revision()
 	owner.set_tag_count(name, wanted)
-	var made: GameplayPredictionOperation = tag_write(under, storage, name, before, wanted, revision)
-	if made == null or not is_instance_valid(owner) or owner.tags != storage:
+	var made: GameplayPredictionOperation = tag_write(under, storage, name, before, wanted)
+	if made == null or not is_instance_valid(owner) or owner.tags != storage or storage.revision() != revision + absi(wanted - before):
 		made = tag(under, name, before, wanted)
 		made._uncertain_write = true
+	else:
+		made._tag_before_revision = revision
 	return made
 
 

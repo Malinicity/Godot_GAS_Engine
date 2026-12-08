@@ -182,11 +182,11 @@ func _apply_stack_reapplication(
 		purge.commit(operations)
 	if not _still_current(existing, spec):
 		return GameplayEffectApplicationResult.ok(spec, existing)
-	operations.publish_attribute_changes(mutations, spec)
-	if not _still_current(existing, spec):
-		return GameplayEffectApplicationResult.ok(spec, existing)
 	if existing.state_attached and GameplayEffectOperationsPort.mode_for(spec) == GameplayEffectEvaluator.Mode.CONTRIBUTION:
 		live_magnitudes.create_bindings_for(existing)
+	if not _still_current(existing, spec):
+		return GameplayEffectApplicationResult.ok(spec, existing)
+	operations.publish_attribute_changes(mutations, spec)
 	if not _still_current(existing, spec):
 		return GameplayEffectApplicationResult.ok(spec, existing)
 	_finish_reapplication(existing, spec, evaluation)

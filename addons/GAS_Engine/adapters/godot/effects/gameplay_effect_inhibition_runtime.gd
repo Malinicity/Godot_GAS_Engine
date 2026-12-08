@@ -241,6 +241,7 @@ func initialize(active: ActiveGameplayEffect) -> void:
 	var receipts: Array[GameplayTagState.ChangeReceipt] = stage_initial_attachment(active)
 	if membership.contains(active) and attributes != null:
 		var mutations: Array[AttributeMutationResult] = attributes.recompose_all()
+		prepare_attachment_publication(active)
 		publish_tag_changes(active, active.state_attached, receipts)
 		operations.publish_attribute_changes(mutations, active.spec)
 		finish_attachment(active, active.state_attached)
@@ -278,6 +279,8 @@ func set_attached(active: ActiveGameplayEffect, attached: bool) -> void:
 	begin_state_mutation()
 	var receipts: Array[GameplayTagState.ChangeReceipt] = stage_attachment(active, attached)
 	var mutations: Array[AttributeMutationResult] = attributes.recompose_all()
+	if attached:
+		prepare_attachment_publication(active)
 	publish_tag_changes(active, attached, receipts)
 	operations.publish_attribute_changes(mutations, active.spec)
 	finish_attachment(active, attached)
@@ -310,17 +313,22 @@ func publish_tag_changes(
 		operations.publish_tag_receipt(receipt)
 
 
+## Subscribe after native state is installed, before a tag or attribute
+## observer can move a capture. Cues and ticks remain postpublication.
+func prepare_attachment_publication(active: ActiveGameplayEffect) -> void:
+	if not active.state_attached or not membership.contains(active) or live_magnitudes == null:
+		return
+	if GameplayEffectOperationsPort.mode_for(active.spec) == GameplayEffectEvaluator.Mode.CONTRIBUTION:
+		live_magnitudes.create_bindings_for(active)
+
+
 func finish_attachment(active: ActiveGameplayEffect, attached: bool) -> void:
 	if active.state_attached != attached:
 		return
 	if not attached:
 		_deactivate_persistent_cues(active)
 		return
-	if not membership.contains(active) or live_magnitudes == null:
-		return
-	if GameplayEffectOperationsPort.mode_for(active.spec) == GameplayEffectEvaluator.Mode.CONTRIBUTION:
-		live_magnitudes.create_bindings_for(active)
-	if not membership.contains(active) or not active.state_attached:
+	if not membership.contains(active):
 		return
 	_resume_periodic_clock(active)
 	if membership.contains(active) and active.state_attached:
