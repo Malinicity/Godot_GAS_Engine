@@ -333,6 +333,7 @@ func granted_tags() -> Array[StringName]:
 func can_share_stack(other: GameplayEffectLifetimeDefinition) -> bool:
 	return (
 		other != null and _components == other._components
+		and _same_grant_slots(other)
 		and _granted_tags == other._granted_tags and _asset_tags == other._asset_tags
 		and _stack_type == other._stack_type
 		and _clock.policy() == other._clock.policy()
@@ -345,6 +346,22 @@ func can_share_stack(other: GameplayEffectLifetimeDefinition) -> bool:
 		and GameplayEffectQuery.same_definition(_immunity, other._immunity)
 		and GameplayEffectQuery.same_definition(_purge, other._purge)
 	)
+
+
+## A grant component skips preparation when joining a stack. Already committed
+## handles cannot stand in for a different captured grant layout.
+func _same_grant_slots(other: GameplayEffectLifetimeDefinition) -> bool:
+	for index: int in _component_readings.size():
+		var left: GameplayEffectGrantAbilitiesComponent = _component_readings[index] as GameplayEffectGrantAbilitiesComponent
+		if left == null:
+			continue
+		var right: GameplayEffectGrantAbilitiesComponent = other._component_readings[index] as GameplayEffectGrantAbilitiesComponent
+		if right == null or left.grants.size() != right.grants.size():
+			return false
+		for grant_index: int in left.grants.size():
+			if not GameplayEffectAbilityGrant.same_definition(left.grants[grant_index], right.grants[grant_index]):
+				return false
+	return true
 
 
 func ongoing_query() -> GameplayTagQuery:

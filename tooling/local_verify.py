@@ -158,7 +158,7 @@ def _summarize_faults(log: str, limit: int = 80) -> list[str]:
     markers = (
         "[Failed]:", "failing tests ----", "SCRIPT ERROR:", "Parse Error:",
         "ERROR: BUG:", "ObjectDB instances", "resources still in use",
-        "unfreed children", "GAS_ENGINE_GUT_RESULT:",
+        "unfreed children", "GAS_ENGINE_GUT_RESULT:", "GAS_ENGINE_GUT_DETAIL:",
     )
     out: list[str] = []
     last_test = ""
@@ -172,7 +172,7 @@ def _summarize_faults(log: str, limit: int = 80) -> list[str]:
                 out.append(last_test)
                 last_test = ""
             out.append(line.rstrip())
-    return out[-limit:] if len(out) > limit else out
+    return list(dict.fromkeys(out))[-limit:]
 
 
 _VERBOSE_ENGINE: bool = False
@@ -241,16 +241,13 @@ def run_engine(godot: str, stage: str, args: list[str], config: bytes,
 
 def _parse_shard_counts(log: str) -> tuple[int, int, int, int]:
     """Extract (passed, failed, pending, orphans) from a shard log."""
-    match = VERDICT.search(log)
-    if match:
-        return int(match.group(1)), 0, 0, 0
-    counts = {"passed": 0, "failed": 0, "pending": 0, "orphans": 0}
-    for line in re.findall(r"^GAS_ENGINE_GUT_RESULT:.*$", log, re.MULTILINE):
-        for key in counts:
-            found = re.search(key + r"=(\d+)", line)
-            if found:
-                counts[key] = int(found.group(1))
-    return counts["passed"], counts["failed"], counts["pending"], counts["orphans"]
+    verdicts = re.findall(r"^GAS_ENGINE_GUT_RESULT:.*$", log, re.MULTILINE)
+    line = verdicts[-1] if verdicts else ""
+    counts = re.search(r"passed=(-?\d+) failed=(-?\d+) pending=(-?\d+) orphans=(\d+|unknown)", line)
+    if not counts:
+        return -1, -1, -1, -1
+    p, f, pending, orphans = counts.groups()
+    return int(p), int(f), int(pending), -1 if orphans == "unknown" else int(orphans)
 
 
 def _run_gut_shard(godot: str, shard_idx: int, total: int,
@@ -272,10 +269,11 @@ def _run_gut_shard(godot: str, shard_idx: int, total: int,
     log = out_bytes.decode("utf-8", errors="replace")
     if shard_log.is_file():
         log += "\n" + shard_log.read_text(encoding="utf-8", errors="replace")
-    shard_log.unlink(missing_ok=True)
     faults = log_faults(log, True)
     if code != 0 and not faults:
         faults.append(f"shard {shard_idx} exit code {code}")
+    if faults or code != 0:
+        shard_log.write_text(log, encoding="utf-8")
     return code, log, faults, _parse_shard_counts(log)
 
 
@@ -287,12 +285,12 @@ def _run_gut_parallel(godot: str, config: bytes, timeout: int) -> bool:
     before = engine_evidence.fingerprint()
     all_faults: list[str] = []
     failed_logs: list[str] = []
-    tot_p = tot_f = tot_pend = tot_orph = 0
+    totals = (0, 0, 0, 0)
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         futures = [pool.submit(_run_gut_shard, godot, idx, batches, timeout) for idx in range(batches)]
         for fut in as_completed(futures):
             code, log, faults, (p, f, pend, orph) = fut.result()
-            tot_p, tot_f, tot_pend, tot_orph = tot_p + p, tot_f + f, tot_pend + pend, tot_orph + orph
+            totals = tuple(a + b if a >= 0 and b >= 0 else -1 for a, b in zip(totals, (p, f, pend, orph)))
             if faults or code != 0:
                 all_faults.extend(faults or [f"exit code {code}"])
                 failed_logs.append(log)
@@ -300,10 +298,10 @@ def _run_gut_parallel(godot: str, config: bytes, timeout: int) -> bool:
         atomic_write(PROJECT, config)
     if before != engine_evidence.fingerprint():
         all_faults.append("covered sources changed during execution")
-    passed = not all_faults and tot_p > 0 and tot_f == 0 and tot_pend == 0 and tot_orph == 0
+    passed = not all_faults and totals[0] > 0 and totals[1:] == (0, 0, 0)
+    counts = " ".join(f"{k}={v if v >= 0 else 'unknown'}" for k, v in zip(("passed", "failed", "pending", "orphans"), totals))
     verdict_line = (
-        f"GAS_ENGINE_GUT_RESULT: {'PASS' if passed else 'FAIL'} "
-        f"passed={tot_p} failed={tot_f} pending={tot_pend} orphans={tot_orph}"
+        f"GAS_ENGINE_GUT_RESULT: {'PASS' if passed else 'FAIL'} " + counts
     )
     detail = verdict_line if passed else "; ".join(dict.fromkeys(all_faults))
     engine_evidence.record(RECEIPTS, stage, "PASS" if passed else "FAIL", detail)
@@ -358,17 +356,15 @@ def run_full_verification(godot: str, config: bytes, timeout: int,
                           fast: bool = False) -> bool:
     """Engine first after cheap safety checks; overlap static gates with GUT shards."""
     imported = suite = False
-    gates_future = None
     if preflight():
         import_args = [engine_cli.EDITOR_FLAG, engine_cli.IMPORT_FLAG]
         imported = run_engine(
             godot, engine_evidence.GODOT_IMPORT, import_args, config, timeout
         )
         if fast:
-            suite = True
             print("gut-suite: SKIPPED (--fast mode; static gates + import only)", flush=True)
             verified = verify_gates(skip_engine_stages=True)
-            return imported and suite and verified
+            return imported and verified
         if _JOBS > 1 and imported:
             with ThreadPoolExecutor(max_workers=2) as pool:
                 gates_future = pool.submit(verify_gates, True)
@@ -401,8 +397,8 @@ def main() -> int:
     parser.add_argument("--repair-only", action=gate_io.STORE_TRUE)
     parser.add_argument("--fast", action=gate_io.STORE_TRUE, help="Skip GUT for rapid verification.")
     parser.add_argument("--verbose", action=gate_io.STORE_TRUE, help="Pass --verbose to Godot.")
-    parser.add_argument("--clean", action=gate_io.STORE_TRUE, help="Clean logs after run (default).")
-    parser.add_argument("--keep-logs", action=gate_io.STORE_TRUE, help="Keep logs in artifacts/gates/full.")
+    parser.add_argument("--clean", action=gate_io.STORE_TRUE, help="Clean logs even when verification fails.")
+    parser.add_argument("--keep-logs", action=gate_io.STORE_TRUE, help="Keep receipts and shard logs in artifacts/gates/full.")
     parser.add_argument("--clean-only", action=gate_io.STORE_TRUE, help="Delete logs and exit.")
     args = parser.parse_args()
     os.chdir(ROOT)
@@ -429,12 +425,12 @@ def main() -> int:
         passed = run_full_verification(
             godot, config, args.timeout, fast=args.fast
         )
-        if not args.keep_logs:
+        if not args.keep_logs and (passed or args.clean):
             clean_receipts()
         total_elapsed = round(time.perf_counter() - started, 2)
         print(f"Total local verification: {total_elapsed}s", flush=True)
-        print("GAS_ENGINE_LOCAL_VERIFY_" + ("PASS" if passed else "FAIL"), flush=True)
-        if args.keep_logs:
+        print("GAS_ENGINE_LOCAL_VERIFY_" + ("FAST_" if args.fast else "") + ("PASS" if passed else "FAIL"), flush=True)
+        if args.keep_logs or (not passed and not args.clean):
             print("Local evidence:", RECEIPTS)
         return 0 if passed else 1
     except KeyboardInterrupt:

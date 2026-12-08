@@ -296,6 +296,8 @@ func _report(
 	var written: bool = _write_result(verdict, line, note)
 	if written:
 		print(line)
+		if not clean:
+			print("GAS_ENGINE_GUT_DETAIL: ", note)
 	if DisplayServer.get_name() == HEADLESS_DISPLAY:
 		_finish_headless.call_deferred(0 if clean and written else 1)
 

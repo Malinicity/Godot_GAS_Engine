@@ -190,6 +190,33 @@ func test_removing_a_stack_retires_the_ability_exactly_once() -> void:
 	target.asc.effects.remove(active)
 	assert_null(target.asc.ability_runtime.get_spec(handle))
 	assert_eq(target.asc.ability_runtime.specs().size(), 0)
+func test_changed_grant_definition_creates_an_independent_stack() -> void:
+	var original_scene: PackedScene = Factory.ability_scene(ProbeAbility.build(&"Ability.OriginalStackGrant"))
+	var replacement_scene: PackedScene = Factory.ability_scene(ProbeAbility.build(&"Ability.ReplacementStackGrant"))
+	var effect: GameplayEffect = Factory.granting_ability(
+		Factory.stacked(Factory.infinite([]), GameplayEffect.StackingType.AGGREGATE_BY_TARGET, 0), original_scene
+	)
+	var first: ActiveGameplayEffect = Factory.apply(target.asc, effect)
+	assert_not_null(first)
+	if first == null:
+		return
+	var original: GameplayAbilityHandle = first.granted_ability_handles[0]
+	var component: GameplayEffectGrantAbilitiesComponent = effect.components[0] as GameplayEffectGrantAbilitiesComponent
+	component.grants[0].ability_scene = replacement_scene
+	component.grants[0].removal_policy = GameplayEffectAbilityGrant.RemovalPolicy.KEEP_AFTER_EFFECT_END
+	var second: ActiveGameplayEffect = Factory.apply(target.asc, effect)
+	assert_not_null(second)
+	if second == null:
+		return
+	assert_not_same(first, second)
+	assert_eq(first.stack_count, 1)
+	assert_eq(second.stack_count, 1)
+	assert_eq(target.asc.get_ability_specs().size(), 2)
+	var replacement: GameplayAbilityHandle = second.granted_ability_handles[0]
+	target.asc.effects.remove(first)
+	assert_null(target.asc.get_ability_spec(original), "the original removal policy still owns its handle")
+	target.asc.effects.remove(second)
+	assert_not_null(target.asc.get_ability_spec(replacement), "the new grant keeps its own removal policy")
 #endregion
 
 

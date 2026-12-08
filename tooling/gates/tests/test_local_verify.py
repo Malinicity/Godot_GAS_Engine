@@ -69,6 +69,18 @@ class ProcessEvidenceTests(unittest.TestCase):
         self.assertEqual(driver.log_faults(self.PASS + "\nERROR: expected rejection", True), [])
 
 
+    def test_shard_unknown_counts_are_not_reported_as_zero(self):
+        line = "GAS_ENGINE_GUT_RESULT: FAIL passed=163 failed=1 pending=0 orphans=unknown"
+        self.assertEqual(driver._parse_shard_counts(line), (163, 1, 0, -1))
+        self.assertEqual(driver._parse_shard_counts("missing"), (-1, -1, -1, -1))
+        self.assertTrue(driver.log_faults(line, True))
+
+    def test_summary_removes_identical_lines_but_keeps_faults(self):
+        lines = "SCRIPT ERROR: Parse Error: broken\n"
+        self.assertEqual(driver._summarize_faults(lines + lines), [lines.strip()])
+        self.assertTrue(driver.log_faults(lines + self.PASS, True))
+
+
 class ImportBoundaryTests(unittest.TestCase):
     def test_failed_import_never_runs_gut_or_keeps_old_logs(self):
         with TemporaryDirectory() as scratch:

@@ -15,13 +15,16 @@
 extends GutTest
 
 const README: String = "res://README.md"
+const QUICKSTART: String = "documentation/docs/quickstart.md"
+const NETWORK_GUIDE: String = "documentation/docs/guides/networking.md"
+const ATTRIBUTE_GUIDE: String = "documentation/docs/guides/attributes.md"
+const FireballScript = preload("res://test/fixtures/quick_start_fireball.gd")
 
 ## What the README tells a reader to call the component's node. It is not
 ## decoration: the component finds the thing it acts on by asking its parent,
 ## and everything else finds the component by this name.
 const CHILD_NAME: String = "AbilitySystemComponent"
 
-const ENEMIES: StringName = &"enemies"
 const FULL: float = 100.0
 const AFTER_ONE_FIREBALL: float = 70.0
 
@@ -52,23 +55,33 @@ func _packed(ability: GameplayAbility) -> PackedScene:
 	return scene
 
 
+func _cast_at(
+	hero: AbilitySystemComponent, handle: GameplayAbilityHandle, target: AbilitySystemComponent
+) -> GameplayAbilityActivationResult:
+	var aim: GameplayAbilityTargetData = GameplayAbilityTargetData.new()
+	assert_true(aim.append_node(target.get_parent()), "the target was captured")
+	var context: GameplayEffectContext = GameplayEffectContext.new(hero.get_parent())
+	context.target_data = aim
+	var activation: GameplayAbilityActivationContext = GameplayAbilityActivationContext.from_effect_context(context)
+	return hero.try_activate_ability_handle(handle, activation)
+
+
 func test_the_printed_quick_start_takes_a_target_from_100_to_70() -> void:
 	var hero: AbilitySystemComponent = _character("Hero")
 	var goblin: AbilitySystemComponent = _character("Goblin")
-	goblin.get_parent().add_to_group(ENEMIES)
 
 	assert_eq(goblin.get_attribute_current(QuickStartAttributes.HEALTH), FULL, "full to start")
 
 	var handle: GameplayAbilityHandle = hero.give_ability(_packed(QuickStartFireball.new()))
 	assert_true(handle.is_valid(), "the ability was granted")
 
-	var fired: GameplayAbilityActivationResult = hero.ability_runtime.try_activate(handle)
+	var fired: GameplayAbilityActivationResult = _cast_at(hero, handle, goblin)
 	assert_true(fired.is_ok(), "and it activated: %s" % fired.status)
 
 	assert_eq(
 		goblin.get_attribute_current(QuickStartAttributes.HEALTH),
 		AFTER_ONE_FIREBALL,
-		"the number the README promises"
+		"the number the quickstart promises"
 	)
 
 
@@ -77,10 +90,11 @@ func test_the_printed_quick_start_takes_a_target_from_100_to_70() -> void:
 func test_the_caster_is_not_its_own_target() -> void:
 	var hero: AbilitySystemComponent = _character("Hero")
 	var goblin: AbilitySystemComponent = _character("Goblin")
-	goblin.get_parent().add_to_group(ENEMIES)
 
-	var handle: GameplayAbilityHandle = hero.give_ability(_packed(QuickStartFireball.new()))
-	hero.ability_runtime.try_activate(handle)
+	var handle: GameplayAbilityHandle = hero.give_ability_script(FireballScript)
+	assert_true(handle.is_valid(), "script grant succeeded")
+	assert_true(_cast_at(hero, handle, goblin).is_ok(), "script grant activated")
+	assert_eq(goblin.get_attribute_current(QuickStartAttributes.HEALTH), AFTER_ONE_FIREBALL)
 
 	assert_eq(
 		hero.get_attribute_current(QuickStartAttributes.HEALTH), FULL, "the caster is untouched"
@@ -98,6 +112,16 @@ func test_two_characters_do_not_share_one_health_pool() -> void:
 
 	assert_eq(goblin.get_attribute_current(QuickStartAttributes.HEALTH), 40.0, "one moved")
 	assert_eq(hero.get_attribute_current(QuickStartAttributes.HEALTH), FULL, "the other did not")
+func test_script_grant_clamps_repeated_damage_to_zero() -> void:
+	var hero: AbilitySystemComponent = _character("Hero")
+	var dummy: AbilitySystemComponent = _character("Dummy")
+	var handle: GameplayAbilityHandle = hero.give_ability_script(FireballScript)
+	assert_true(handle.is_valid())
+	for expected: float in [70.0, 40.0, 10.0, 0.0]:
+		assert_true(_cast_at(hero, handle, dummy).is_ok())
+		assert_eq(dummy.get_attribute_current(QuickStartAttributes.HEALTH), expected)
+		assert_eq(dummy.get_attribute_base(QuickStartAttributes.HEALTH), expected)
+	assert_eq(hero.get_attribute_current(QuickStartAttributes.HEALTH), FULL)
 #endregion
 
 
@@ -110,22 +134,21 @@ func test_two_characters_do_not_share_one_health_pool() -> void:
 ## the guide wrong, which is the exact failure this project keeps closing.
 const MUST_APPEAR: Array[String] = [
 	"asc.name = \"AbilitySystemComponent\"",
-	"asc.give_ability(FIREBALL)",
-	"asc.ability_runtime.try_activate(handle)",
-	"if not commit_ability().is_ok():",
-	"apply_effect_to_targets(_payload(), struck)",
+	"asc.give_ability_script(FireballScript)",
+	"asc.try_activate_ability_handle(fireball, activation)",
+	"var paid: AbilityCommitResult = commit_ability()",
+	"apply_effect_to_targets(_damage_effect(), aimed)",
 	"effect.policy = GameplayEffect.DurationPolicy.INSTANT",
 	"modifier.operation = GameplayEffectModifier.Operation.ADD",
-	"AbilitySystemLocator.find_for_node(enemy)",
+	"aim.append_node(target)",
+	"GameplayAbilityActivationContext.from_effect_context(context)",
 	"func pre_attribute_base_change(",
 	"func _init() -> void:",
 ]
 
 
 func test_the_readme_still_prints_the_calls_that_were_run() -> void:
-	var printed: String = FileAccess.get_file_as_string(README)
-
-	assert_false(printed.is_empty(), "the README is where it is expected to be")
+	var printed: String = _guide(QUICKSTART, "# GAS_Engine in 10 minutes")
 	for line: String in MUST_APPEAR:
 		assert_true(printed.contains(line), "the quick start still prints `%s`" % line)
 #endregion
@@ -143,7 +166,7 @@ const NETWORK_MUST_APPEAR: Array[String] = [
 	"SceneMultiplayer",
 	"send_bytes",
 	"peer_packet",
-	"Authority.",
+	"authority",
 	"FULL",
 	"MIXED",
 	"MINIMAL",
@@ -187,18 +210,13 @@ const NETWORK_MUST_NOT_APPEAR: Array[String] = [
 ]
 
 
-## One section of the README, from its heading to the next one that ends it.
-##
-## Read rather than assumed: a section somebody deleted fails loudly here
-## instead of matching nothing and passing quietly.
-func _section(heading: String, ends_at: String) -> String:
-	var printed: String = FileAccess.get_file_as_string(README)
-	var opened: int = printed.find(heading)
-	assert_true(opened >= 0, "the README still has a `%s` section" % heading)
-	if opened < 0:
-		return ""
-	var closed: int = printed.find(ends_at, opened + 1)
-	return printed.substr(opened, closed - opened if closed > opened else -1)
+## Verify the linked canonical guide, not a removed README section.
+func _guide(path: String, heading: String) -> String:
+	var readme: String = FileAccess.get_file_as_string(README)
+	assert_true(readme.contains("(" + path + ")"), "README links the guide: %s" % path)
+	var printed: String = FileAccess.get_file_as_string("res://" + path)
+	assert_true(printed.contains(heading), "guide retains its heading: %s" % heading)
+	return printed
 
 
 ## Matched without case throughout. What is checked is that the section tells
@@ -214,7 +232,7 @@ func _assert_section_says(
 
 
 func test_the_readme_says_what_the_network_layer_actually_ships() -> void:
-	var section: String = _section("### Networking", "\n## ")
+	var section: String = _guide(NETWORK_GUIDE, "# Networking")
 	_assert_section_says(section, NETWORK_MUST_APPEAR, "networking")
 
 
@@ -228,7 +246,7 @@ func test_the_readme_says_what_the_network_layer_actually_ships() -> void:
 ## those are the ones that outlive the limitation, because nothing fails when
 ## a promise goes stale.
 func test_the_readme_describes_the_final_network_contract() -> void:
-	var section: String = _section("### Networking", "\n## ")
+	var section: String = _guide(NETWORK_GUIDE, "# Networking")
 	_assert_section_says(section, NETWORK_NOT_PREDICTED, "networking")
 
 	var lowered: String = section.to_lower()
@@ -272,12 +290,12 @@ const AGGREGATION_MUST_APPEAR: Array[String] = [
 
 
 func test_the_readme_documents_both_aggregation_profiles() -> void:
-	var section: String = _section("### Attributes", "\n### ")
+	var section: String = _guide(ATTRIBUTE_GUIDE, "## Aggregation profiles")
 	_assert_section_says(section, AGGREGATION_MUST_APPEAR, "attributes")
 
 	# The channels are the part somebody gets wrong: a modifier that lands on a
 	# later one multiplies what the earlier ones produced.
 	assert_true(
-		section.contains("0") and section.contains("9"),
+		section.contains("0–9"),
 		"the section names the range of evaluation channels"
 	)

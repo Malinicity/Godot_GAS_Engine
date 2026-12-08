@@ -20,3 +20,17 @@ enum RemovalPolicy {
 
 @export var input_id: int = -1
 @export var removal_policy: GameplayEffectAbilityGrant.RemovalPolicy = RemovalPolicy.CANCEL_AND_REMOVE_ON_EFFECT_END
+
+## Captured grants describe the state owned by an active stack.
+static func same_definition(left: GameplayEffectAbilityGrant, right: GameplayEffectAbilityGrant) -> bool:
+	if left == right:
+		return true
+	if left == null or right == null or left.get_script() != right.get_script():
+		return false
+	if left.get_script() != load("res://addons/GAS_Engine/effects/gameplay_effect_ability_grant.gd"):
+		return false
+	return (
+		left.ability_scene == right.ability_scene and left.input_id == right.input_id
+		and left.removal_policy == right.removal_policy
+		and GameplayScalableFloat.same_definition(left.level, right.level)
+	)

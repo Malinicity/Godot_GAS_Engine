@@ -35,6 +35,8 @@ network.peer = api.get_unique_id()
 | Your own `GameplayNetTransport` subclass | Any other socket layer: override `send()`, `local_peer()`, `peers()` and `is_connected_to_network()`, and emit `packet_received(packet, from_peer)`. |
 | None | Carry messages yourself: send what `message_ready(message)` emits and hand what arrives to `receive(message)`. |
 
+The native adapter calls `SceneMultiplayer.send_bytes()` and listens to `peer_packet`; it does not use RPC node paths.
+
 Anything that carries packets without being a transport - a replay, a relay - hands them to `receive_packet(packet, from_peer)`, which decodes them the way a transport's packet is decoded.
 
 ## The wire
@@ -95,7 +97,7 @@ A message about an entity or a definition the receiver does not know is refused.
 
 ## Ability network policies
 
-Four fields on `GameplayAbility`, frozen at grant, describe an ability on a network:
+The `GameplayAbility.NetExecutionPolicy`, `NetSecurityPolicy` and `ReplicationPolicy` enums describe separate decisions, frozen at grant. The other flags govern input and cancellation.
 
 **`net_execution_policy`** - where it runs, and what a client does when starting it:
 
@@ -178,11 +180,11 @@ A predicting client does things before it is allowed to. The `journal` records t
 network.journal.record(GameplayPredictionOperation.cost(null, &"mana", 12.0))
 ```
 
-What can be predicted and undone is closed, one `GameplayPredictionOperation.Kind` each: a cost, a cooldown, an attribute change, a cue, a tag with its counts on either side, and an animation with the claim it took on its surface. Periodic ticks, execution calculations, custom costs whose `prediction_kind()` is `NONE`, and anything the client cannot observe are not predicted.
+What can be predicted and undone is closed, one `GameplayPredictionOperation.Kind` each: a cost, a cooldown, an attribute change, a cue, a tag with its counts on either side, and an animation with the claim it took on its surface. Periodic ticks, arbitrary execution calculations, custom costs whose `prediction_kind()` is `NONE`, and any server-side effect the client cannot observe are not predicted.
 
 ## Aiming over the network
 
-An ability that aims interactively is aimed on the client and checked on the authority:
+Target data validation is performed by the authority. An ability that aims interactively is aimed on the client and checked on the authority:
 
 1. The client asks with `start()` and, when accepted, aims locally.
 2. The authority, on `activation_requested`, starts the same ability and claims its provider for that run: `provider.claim(activation)`.
@@ -209,7 +211,7 @@ See [Writing a provider](targeting.md#writing-a-provider).
 
 A client applies readings in order and emits `state_applied(entity, state)`. Attributes arrive as values and tags as counts; effects arrive as readings - which effect, how many stacks, how long left - for your UI to show. A delta carries only what changed: an effect that moved is sent by the identity it keeps for its whole life, and one that ended by that identity alone.
 
-`replication_mode` decides how much each peer is told:
+The per-entity replication mode (`replication_mode`) decides how much each peer is told:
 
 | Mode | Effects are told to | Everyone else gets |
 |---|---|---|
@@ -224,6 +226,10 @@ Cue bindings choose separately whether a cue is sent: `REPLICATED` or `LOCAL_ONL
 Use `begin_batch()` and `end_batch()` for atomic admission of a single operation or a sequence of state readings of one entity. Those readings are staged and consolidated before application. Arbitrary gameplay callbacks and multiple entities cannot be rolled back; group independent commands with `begin_batch(false)` instead. Recipient groups are transmitted separately, and all members must share their wrapper's route. `message_ready` announces the wrapper, not its individual queued members. Call `flush_deferred_batch()` from wherever you tick the network.
 
 Every message that is not acted on is reported through `message_refused(message, reason)`. The reasons include `wrong_direction`, `unknown_entity`, `unknown_definition`, `not_owned`, `policy_refuses`, `already_applied`, `out_of_order`, `peer_mismatch`, `target_unknown`, `target_unreachable`, `target_invalid` and `activation_unknown`. A packet that never became a message is reported with `message` null and the codec's own reason: `malformed`, `incomplete`, `unsupported_schema` or `protocol_mismatch`. Log them: a refusal otherwise looks exactly like a lost packet.
+
+## Limitations
+
+A protocol mismatch produces a typed refusal rather than silently accepting incompatible messages. Interest management and interpolation belong to the game. Supported prediction is not general rollback; session recovery, atomic publication and multi-peer acceptance are still subject to the forensic backlog.
 
 ## Next
 

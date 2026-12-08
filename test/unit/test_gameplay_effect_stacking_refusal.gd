@@ -36,16 +36,8 @@ func after_each() -> void:
 	target = null
 
 
-## An operation outside the enum, set after the stacks are already up.
-##
-## The evaluator names this case itself: "a resource written by another
-## version, or set from code". It is the controllable stand-in for a whole
-## class - a captured source that has gone away, an attribute that no longer
-## exists, a divisor that has reached zero - where a spec that evaluated
-## perfectly at application does not evaluate now.
-const OUTSIDE_THE_ENUM: int = 99
-
-
+## Remove the target attribute after admission. Captured math is immutable;
+## the missing live attribute produces a genuine re-evaluation refusal.
 func _stack_that_stops_evaluating() -> ActiveGameplayEffect:
 	var effect: GameplayEffect = Factory.with_stack_expiration_policy(
 		Factory.stacked(
@@ -59,7 +51,8 @@ func _stack_that_stops_evaluating() -> ActiveGameplayEffect:
 	Factory.apply(target.asc, effect)
 	assert_eq(active.stack_count, 3, "three stacks, all applied cleanly")
 
-	target.asc.attributes.set_attribute_sets([])
+	target.asc.attributes.set_attribute_sets([] as Array[AttributeSet], false)
+	assert_false(target.asc.has_attribute(ATTACK), "the live target attribute disappeared")
 	return active
 
 
@@ -73,8 +66,10 @@ func _stack_that_stops_evaluating() -> ActiveGameplayEffect:
 func test_a_refused_expiration_leaves_the_count_it_found() -> void:
 	var active: ActiveGameplayEffect = _stack_that_stops_evaluating()
 
+	var before: int = target.asc.effects.refusal_log.recent().size()
 	target.asc.effects.expire(active)
 
+	assert_gt(target.asc.effects.refusal_log.recent().size(), before, "evaluation actually refused")
 	assert_eq(active.stack_count, 3, "the receipt kept its count")
 	assert_eq(
 		active.spec.stack_count, active.stack_count,

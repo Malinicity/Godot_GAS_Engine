@@ -282,8 +282,8 @@ asc.compatibility_profile = profile
 
 | | `GODOT_NATIVE` (default) | `CHANNEL_FOLDED` |
 |---|---|---|
-| Arithmetic | One pass: `((base + ΣADD) × ΠMULTIPLY) / ΠDIVIDE`. | Ten channels, each folding over the previous one. |
-| Operations | `ADD`, `MULTIPLY`, `DIVIDE`, `OVERRIDE`. | All eight; `MULTIPLY` and `DIVIDE` behave as their additive forms. |
+| Arithmetic | One pass: `((base + ΣADD) × ΠMULTIPLY) / ΠDIVIDE`. | Ten channels (0–9), each folding over the previous one. |
+| Operations | `ADD`, `MULTIPLY`, `DIVIDE`, `OVERRIDE`. | `ADD`, `MULTIPLY`, `DIVIDE`, `OVERRIDE`, `MULTIPLY_ADDITIVE`, `DIVIDE_ADDITIVE`, `MULTIPLY_COMPOUND`, `ADD_FINAL`. Legacy `MULTIPLY` and `DIVIDE` behave as their additive forms. |
 | Winning override | The most recently applied. | The first applied. |
 | Two `×1.5` multipliers | `×2.25` | `×2.0` with `MULTIPLY_ADDITIVE`, `×2.25` with `MULTIPLY_COMPOUND`. |
 | Execution outputs on a stacked effect | Not scaled by the stack count. | Multiplied by the stack count unless the execution handles stacks itself. |
@@ -291,4 +291,4 @@ asc.compatibility_profile = profile
 
 The full formulas and every operation are on [Modifiers and magnitudes](gameplay-effects/modifiers-and-magnitudes.md#operations).
 
-Choose one profile per project and keep it: the same effect composes to different numbers under the two. The asset validator warns when an effect uses `MULTIPLY` or `DIVIDE`, or stacks without setting `factor_in_stack_count`, under `CHANNEL_FOLDED`.
+Changing profiles will rebalance a game. Choose one profile per project and keep it: the same effect composes to different numbers under the two. The asset validator warns when an effect uses `MULTIPLY` or `DIVIDE`, or stacks without setting `factor_in_stack_count`, under `CHANNEL_FOLDED`.

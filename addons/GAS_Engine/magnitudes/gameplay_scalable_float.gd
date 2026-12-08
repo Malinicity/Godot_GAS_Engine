@@ -49,3 +49,37 @@ func freeze_definition() -> void:
 	if _curve != null:
 		_curve = _curve.duplicate(true) as Curve
 	_frozen = true
+
+## Compare captured built-in scalar definitions rather than detached identity.
+## Custom scalar subclasses retain opaque identity.
+static func same_definition(left: GameplayScalableFloat, right: GameplayScalableFloat) -> bool:
+	if left == right:
+		return true
+	if left == null or right == null or left.get_script() != right.get_script():
+		return false
+	if left.get_script() != load("res://addons/GAS_Engine/magnitudes/gameplay_scalable_float.gd"):
+		return false
+	return left.value == right.value and _same_curve(left._curve, right._curve)
+
+
+static func _same_curve(left: Curve, right: Curve) -> bool:
+	if left == right:
+		return true
+	if left == null or right == null or left.point_count != right.point_count:
+		return false
+	if left.min_domain != right.min_domain or left.max_domain != right.max_domain:
+		return false
+	if left.min_value != right.min_value or left.max_value != right.max_value:
+		return false
+	for index: int in left.point_count:
+		if left.get_point_position(index) != right.get_point_position(index):
+			return false
+		if left.get_point_left_tangent(index) != right.get_point_left_tangent(index):
+			return false
+		if left.get_point_right_tangent(index) != right.get_point_right_tangent(index):
+			return false
+		if left.get_point_left_mode(index) != right.get_point_left_mode(index):
+			return false
+		if left.get_point_right_mode(index) != right.get_point_right_mode(index):
+			return false
+	return true
