@@ -178,7 +178,7 @@ class MemoryReplication extends GameplayReplicationEntityPort:
 		if names.size() > 1:
 			return false
 		for name: StringName in names:
-			write_attribute(name, state.attributes.has(name), state.attributes.get(name, 0.0), state.current_attributes.has(name), state.current_attributes.get(name, 0.0))
+			write_attribute(name, state.attributes.has(name), float(state.attributes.get(name, 0.0)), state.current_attributes.has(name), float(state.current_attributes.get(name, 0.0)))
 		for tag: StringName in desired:
 			if desired[tag] == 0:
 				held.erase(tag)
