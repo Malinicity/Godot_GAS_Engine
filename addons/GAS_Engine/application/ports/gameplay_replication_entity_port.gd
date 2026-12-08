@@ -62,3 +62,10 @@ func add_tag(_tag: StringName) -> void:
 
 func remove_tag(_tag: StringName) -> void:
 	pass
+
+## Atomic authoritative write capability. Adapters without this contract refuse
+## the batch rather than acknowledging a partially applied reading.
+func apply_atomic(
+	_state: GameplayNetState, _names: Array[StringName], _desired: Dictionary[StringName, int]
+) -> bool:
+	return false

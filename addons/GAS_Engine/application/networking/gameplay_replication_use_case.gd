@@ -120,31 +120,7 @@ static func apply_to(state: GameplayNetState, entity: GameplayReplicationEntityP
 			return false
 		if not is_finite(state.attributes.get(name, 0.0)) or not is_finite(state.current_attributes.get(name, 0.0)):
 			return false
-	for name: StringName in names:
-		if not entity.is_available() or not entity.write_attribute(
-			name, state.attributes.has(name), state.attributes.get(name, 0.0),
-			state.current_attributes.has(name), state.current_attributes.get(name, 0.0)
-		):
-			return false
-	var remaining: int = GameplayNetState.MAX_TAG_MUTATIONS
-	for tag: StringName in desired:
-		if not entity.is_available():
-			return false
-		var held: int = entity.tag_count(tag)
-		if held < 0 or held > GameplayNetState.MAX_TAG_MUTATIONS:
-			return false
-		var work: int = absi(desired[tag] - held)
-		if work > remaining or not _hold_exactly(entity, tag, desired[tag], held):
-			return false
-		remaining -= work
-	for tag: StringName in desired:
-		if not entity.is_available() or entity.tag_count(tag) != desired[tag]:
-			return false
-	if not state.is_delta():
-		for tag: StringName in entity.tag_names():
-			if not desired.has(tag):
-				return false
-	return entity.is_available()
+	return entity.apply_atomic(state, names, desired)
 
 
 ## Every attribute this reading says anything about, base or current, each
@@ -186,17 +162,3 @@ static func _tag_work_fits(desired: Dictionary[StringName, int], entity: Gamepla
 			return false
 		remaining -= work
 	return true
-
-
-## Keep per-reference notifications, but refuse unexpected count drift.
-static func _hold_exactly(entity: GameplayReplicationEntityPort, tag: StringName, wanted: int, held: int) -> bool:
-	while held != wanted:
-		if not entity.is_available() or entity.tag_count(tag) != held:
-			return false
-		if held < wanted:
-			entity.add_tag(tag)
-			held += 1
-		else:
-			entity.remove_tag(tag)
-			held -= 1
-	return entity.is_available() and entity.tag_count(tag) == wanted

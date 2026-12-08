@@ -154,6 +154,8 @@ static func _restacked(
 			GameplayEffectMutationResult.Status.EVALUATION_FAILED
 		)
 
-	runtime.stacking.replace_stack_state(active, active.spec, evaluation, count)
+	if not runtime.stacking.replace_stack_state(active, active.spec, evaluation, count):
+		active.spec.stack_count = previous_count
+		return GameplayEffectMutationResult.refused(GameplayEffectMutationResult.Status.EVALUATION_FAILED)
 	runtime.recompose_and_emit(active.spec)
 	return GameplayEffectMutationResult.ok(active)

@@ -165,3 +165,30 @@ func test_a_replicated_cue_still_goes_out() -> void:
 
 	assert_true(_snapshot().cues.has(IMPACT), "the default is still to tell everybody")
 #endregion
+
+
+func test_replication_observers_see_complete_native_batch() -> void:
+	var incoming: GameplayNetState = GameplayNetState.delta()
+	incoming.attributes[&"health"] = 31.0
+	incoming.current_attributes[&"health"] = 31.0
+	incoming.attributes[&"attack"] = 17.0
+	incoming.current_attributes[&"attack"] = 17.0
+	incoming.tags[IMPACT] = 2
+	var observed: Array[bool] = []
+	asc.attribute_changed.connect(func(_name: StringName, _old: float, _new: float, _spec: GameplayEffectSpec) -> void:
+		observed.append(asc.get_attribute_base(&"health") == 31.0 and asc.get_attribute_base(&"attack") == 17.0 and asc.tags.count_exact(IMPACT) == 2)
+	)
+	assert_true(GameplayNetReplication.apply(incoming, asc))
+	assert_false(observed.is_empty())
+	assert_false(observed.has(false))
+
+
+func test_replication_rejected_row_does_not_write_prior_attributes_or_tags() -> void:
+	var incoming: GameplayNetState = GameplayNetState.delta()
+	var before: float = asc.get_attribute_base(&"health")
+	incoming.attributes[&"health"] = before + 5.0
+	incoming.attributes[&"attack"] = INF
+	incoming.tags[IMPACT] = 2
+	assert_false(GameplayNetReplication.apply(incoming, asc))
+	assert_eq(asc.get_attribute_base(&"health"), before)
+	assert_eq(asc.tags.count_exact(IMPACT), 0)

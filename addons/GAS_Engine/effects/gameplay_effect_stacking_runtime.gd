@@ -64,15 +64,13 @@ func replace_stack_state(
 	spec: GameplayEffectSpec,
 	evaluation: GameplayEffectEvaluationResult,
 	new_count: int
-) -> void:
+) -> bool:
+	if spec.period <= 0.0 and not GameplayAttributeWriteJournal.commit_batch(attributes, evaluation.base_mutations):
+		return false
 	var was_attached: bool = existing.state_attached
 	if was_attached:
 		attributes.remove_contributions_of(existing.application_order)
 		live_magnitudes.disconnect_bindings_for(existing)
-	if spec.period <= 0.0:
-		for staged: AttributeBaseMutation in evaluation.base_mutations:
-			attributes.commit_base_write(staged)
-
 	existing.spec = spec
 	existing.stack_count = new_count
 	existing.contributed_modifiers = evaluation.contributions
@@ -83,6 +81,7 @@ func replace_stack_state(
 		attributes.add_contributions(evaluation.contributions)
 		if GameplayEffectOperationsPort.mode_for(spec) == GameplayEffectEvaluator.Mode.CONTRIBUTION:
 			live_magnitudes.create_bindings_for(existing)
+	return true
 
 
 ## A component that opts out of re-preparing on a stack reapplication (see
@@ -175,7 +174,9 @@ func _apply_stack_reapplication(
 	if not evaluation.is_ok():
 		return _evaluation_failure(spec, evaluation)
 
-	replace_stack_state(existing, spec, evaluation, new_count)
+	if not replace_stack_state(existing, spec, evaluation, new_count):
+		evaluation.status = AttributeEvaluationResult.Status.INVALID_OPERATION
+		return _evaluation_failure(spec, evaluation)
 	refresh_clocks_on_reapplication(existing)
 	_finish_reapplication(existing, spec, evaluation)
 	if _still_current(existing, spec):
@@ -254,7 +255,12 @@ func _settle_expiring(active: ActiveGameplayEffect, new_count: int) -> void:
 		operations.report_refusal(evaluation)
 		return
 
-	replace_stack_state(active, active.spec, evaluation, new_count)
+	if not replace_stack_state(active, active.spec, evaluation, new_count):
+		active.spec.stack_count = old_count
+		evaluation.status = AttributeEvaluationResult.Status.INVALID_OPERATION
+		operations.report_refusal(evaluation)
+		_restart_clocks(active)
+		return
 	_restart_clocks(active)
 
 	operations.recompose_and_emit(original)

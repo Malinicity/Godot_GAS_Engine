@@ -15,12 +15,8 @@ static func commit(
 	var commits_base: bool = spec.period <= 0.0
 	var owned_writes: GameplayAttributeWriteJournal = spec.cost_write_journal
 	spec.cost_write_journal = null
-	if commits_base:
-		for staged: AttributeBaseMutation in evaluation.base_mutations:
-			if owned_writes != null:
-				owned_writes.commit_write(state.attributes, staged)
-			else:
-				state.attributes.commit_base_write(staged)
+	if commits_base and not GameplayAttributeWriteJournal.commit_batch(state.attributes, evaluation.base_mutations, owned_writes):
+		return null
 
 	var active: ActiveGameplayEffect = ActiveGameplayEffect.new(spec, order)
 	active.contributed_modifiers = evaluation.contributions
@@ -107,8 +103,10 @@ static func tick(state: GameplayEffectRuntimeState, active: ActiveGameplayEffect
 		state.report_refusal(evaluation)
 		return
 
-	for staged: AttributeBaseMutation in evaluation.base_mutations:
-		state.attributes.commit_base_write(staged)
+	if not GameplayAttributeWriteJournal.commit_batch(state.attributes, evaluation.base_mutations):
+		evaluation.status = AttributeEvaluationResult.Status.INVALID_OPERATION
+		state.report_refusal(evaluation)
+		return
 
 	state.recompose_and_emit(spec)
 	if not _owns_tick(state, epoch, active, spec):

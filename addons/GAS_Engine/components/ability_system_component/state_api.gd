@@ -7,7 +7,7 @@ class_name AbilitySystemStateApi extends AbilitySystemEntityContract
 
 #region Runtime callbacks
 ## Emit the right tag signal for what the tag runtime reported.
-func emit_tag_change(tag: StringName, change: GameplayTagRuntime.Change, new_count: int) -> void:
+func emit_tag_change(tag: StringName, change: GameplayTagRuntime.Change, new_count: int, captured_ancestors: Dictionary[StringName, int] = {}) -> void:
 	match change:
 		GameplayTagRuntime.Change.ADDED:
 			tag_added.emit(tag)
@@ -18,7 +18,7 @@ func emit_tag_change(tag: StringName, change: GameplayTagRuntime.Change, new_cou
 			tag_removed.emit(tag)
 		_:
 			pass
-	_emit_hierarchical_tag_change(tag, change)
+	_emit_hierarchical_tag_change(tag, change, captured_ancestors)
 	# Which tag moved is known here, and saying so is what lets the effect
 	# runtime ask only the effects whose requirements are about it.
 	effects.on_owner_tag_changed(tag)
@@ -38,14 +38,14 @@ func emit_tag_change(tag: StringName, change: GameplayTagRuntime.Change, new_cou
 ## it to zero, because every other change moves the count by one from at
 ## least one.
 func _emit_hierarchical_tag_change(
-	tag: StringName, change: GameplayTagRuntime.Change
+	tag: StringName, change: GameplayTagRuntime.Change, captured_ancestors: Dictionary[StringName, int] = {}
 ) -> void:
 	if change == GameplayTagRuntime.Change.NONE:
 		return
 	var added: bool = change == GameplayTagRuntime.Change.ADDED
 	var removed: bool = change == GameplayTagRuntime.Change.REMOVED
 	for ancestor: StringName in GameplayTagRuntime.ancestors_of(tag):
-		var total: int = tags.count(ancestor)
+		var total: int = captured_ancestors.get(ancestor, tags.count(ancestor))
 		tag_or_child_count_changed.emit(ancestor, total)
 		if added and total == 1:
 			tag_or_child_presence_changed.emit(ancestor, true)

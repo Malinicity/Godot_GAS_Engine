@@ -25,3 +25,15 @@ var committed_base_value: float = 0.0
 ## so the committing caller knows which mutations to fire post hooks for
 ## without re-deriving "was this effect-driven" from anything else.
 var execute_data: GameplayEffectExecuteData = null
+
+## Native staging binds a write to its original storage and revision. Synthetic
+## compensation receipts keep their independently checked ownership contract.
+var storage: AttributeData = null
+var storage_revision: int = -1
+
+
+func still_matches(candidate: AttributeData) -> bool:
+	return candidate != null and (storage == null or (
+		storage == candidate and storage_revision == candidate.base_revision()
+		and old_base_value == candidate.base_value
+	))

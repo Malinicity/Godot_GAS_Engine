@@ -99,3 +99,40 @@ func test_completed_cost_cannot_be_undone_after_finish() -> void:
 	var transaction: GameplayAbilityCostTransaction = GameplayAbilityCostTransaction.new()
 	transaction.finish()
 	assert_false(transaction.undo())
+
+
+func test_staged_base_batch_refuses_aba_without_committing_earlier_row() -> void:
+	var runtime: GameplayAttributeRuntime = fixture.asc.attributes
+	var health_before: float = fixture.base_of(HEALTH)
+	var attack: StringName = &"attack"
+	var attack_before: float = fixture.base_of(attack)
+	var first: AttributeBaseMutation = runtime.stage_base_write(HEALTH, health_before + 1.0)
+	var second: AttributeBaseMutation = runtime.stage_base_write(attack, attack_before + 1.0)
+	fixture.set_base(attack, attack_before + 2.0)
+	fixture.set_base(attack, attack_before)
+	var writes: Array[AttributeBaseMutation] = [first, second]
+	assert_false(GameplayAttributeWriteJournal.commit_batch(runtime, writes))
+	assert_eq(fixture.base_of(HEALTH), health_before)
+	assert_eq(fixture.base_of(attack), attack_before)
+
+
+func test_staged_base_batch_refuses_nonfinite_second_write() -> void:
+	var runtime: GameplayAttributeRuntime = fixture.asc.attributes
+	var before: float = fixture.base_of(HEALTH)
+	var first: AttributeBaseMutation = runtime.stage_base_write(HEALTH, before + 1.0)
+	var second: AttributeBaseMutation = runtime.stage_base_write(&"attack", 3.0)
+	second.committed_base_value = INF
+	var writes: Array[AttributeBaseMutation] = [first, second]
+	assert_false(GameplayAttributeWriteJournal.commit_batch(runtime, writes))
+	assert_eq(fixture.base_of(HEALTH), before)
+
+
+func test_staged_base_batch_commits_two_current_storage_rows() -> void:
+	var runtime: GameplayAttributeRuntime = fixture.asc.attributes
+	var writes: Array[AttributeBaseMutation] = [
+		runtime.stage_base_write(HEALTH, 25.0),
+		runtime.stage_base_write(&"attack", 12.0),
+	]
+	assert_true(GameplayAttributeWriteJournal.commit_batch(runtime, writes))
+	assert_eq(fixture.base_of(HEALTH), 25.0)
+	assert_eq(fixture.base_of(&"attack"), 12.0)

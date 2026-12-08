@@ -110,3 +110,152 @@ func add_tag(tag: StringName) -> void:
 func remove_tag(tag: StringName) -> void:
 	if is_available():
 		_owner.remove_tag(tag)
+
+## One replication row owns both value axes and their storage revisions.
+class AttributeReading extends RefCounted:
+	var name: StringName = &""
+	var storage: AttributeData = null
+	var base_revision: int = -1
+	var current_revision: int = -1
+	var before_current: float = 0.0
+	var has_base: bool = false
+	var has_current: bool = false
+	var base: float = 0.0
+	var current: float = 0.0
+	var staged: AttributeBaseMutation = null
+
+	func matches(runtime: GameplayAttributeRuntime) -> bool:
+		return runtime.find(name) == storage and storage.base_revision() == base_revision and storage.current_revision() == current_revision
+
+
+class TagReading extends RefCounted:
+	var tag: StringName = &""
+	var change: GameplayTagRuntime.Change = GameplayTagRuntime.Change.NONE
+	var count_after: int = 0
+	var ancestors: Dictionary[StringName, int] = {}
+
+
+func apply_atomic(
+	state: GameplayNetState, names: Array[StringName], desired: Dictionary[StringName, int]
+) -> bool:
+	if not is_available() or not _owner.can_accept_gameplay():
+		return false
+	var epoch: int = _owner.effects.generation()
+	var delta: bool = state.is_delta()
+	var rows: Array[AttributeReading] = []
+	var old_tags: Dictionary[StringName, int] = {}
+	var canonical: Dictionary[StringName, int] = {}
+	for tag: StringName in desired:
+		var key: StringName = GameplayTagRedirects.resolve(tag)
+		if key == &"" or canonical.has(key):
+			return false
+		canonical[key] = desired[tag]
+		old_tags[key] = _owner.tags.count_exact(key)
+	for name: StringName in names:
+		var row: AttributeReading = _capture_reading(state, name)
+		if row == null:
+			return false
+		rows.append(row)
+
+	var writes: Array[AttributeBaseMutation] = []
+	for row: AttributeReading in rows:
+		if not _current_epoch(epoch) or not _stage_reading(row):
+			return false
+		if row.staged != null:
+			writes.append(row.staged)
+
+	if not _current_epoch(epoch):
+		return false
+	for row: AttributeReading in rows:
+		if not row.matches(_owner.attributes):
+			return false
+	for tag: StringName in old_tags:
+		if _owner.tags.count_exact(tag) != old_tags[tag]:
+			return false
+	if not delta:
+		for tag: StringName in _owner.tags.active_tags():
+			if not canonical.has(tag):
+				return false
+	if not GameplayAttributeWriteJournal.commit_batch(_owner.attributes, writes):
+		return false
+
+	var mutations: Array[AttributeMutationResult] = []
+	for row: AttributeReading in rows:
+		row.storage.invalidate_base_receipts()
+		row.storage.write_current_from_replication(row.current)
+		if not is_equal_approx(row.before_current, row.current):
+			var mutation: AttributeMutationResult = AttributeMutationResult.new()
+			mutation.attribute_name = row.name
+			mutation.old_current_value = row.before_current
+			mutation.new_current_value = row.current
+			mutation.current_changed = true
+			mutations.append(mutation)
+	var notifications: Array[TagReading] = _commit_tags(canonical, old_tags)
+	# This is the commit point. User code runs only after every native write.
+	for mutation: AttributeMutationResult in mutations:
+		if not _current_epoch(epoch):
+			return true
+		_owner.emit_attribute_changed(mutation, null)
+	for receipt: TagReading in notifications:
+		if not _current_epoch(epoch):
+			return true
+		_owner.emit_tag_change(receipt.tag, receipt.change, receipt.count_after, receipt.ancestors)
+	return true
+
+
+func _current_epoch(epoch: int) -> bool:
+	return is_available() and _owner.can_accept_gameplay() and _owner.effects.accepts_generation(epoch)
+
+
+func _capture_reading(state: GameplayNetState, name: StringName) -> AttributeReading:
+	var storage: AttributeData = _owner.attributes.find(name)
+	if storage == null:
+		return null
+	var row: AttributeReading = AttributeReading.new()
+	row.name = name
+	row.storage = storage
+	row.base_revision = storage.base_revision()
+	row.current_revision = storage.current_revision()
+	row.before_current = storage.current_value
+	row.has_base = state.attributes.has(name)
+	row.has_current = state.current_attributes.has(name)
+	row.base = state.attributes.get(name, storage.base_value)
+	row.current = state.current_attributes.get(name, storage.current_value)
+	return row
+
+
+func _stage_reading(row: AttributeReading) -> bool:
+	if not row.matches(_owner.attributes):
+		return false
+	if row.has_base:
+		row.staged = _owner.attributes.stage_base_write(row.name, row.base)
+		if row.staged == null:
+			return false
+		if not row.has_current:
+			var evaluation: AttributeEvaluationResult = _owner.attributes.evaluate(row.name, row.staged)
+			if not evaluation.is_ok():
+				return false
+			row.current = evaluation.final_value
+	return is_finite(row.current) and row.matches(_owner.attributes)
+
+
+func _commit_tags(
+	desired: Dictionary[StringName, int], before: Dictionary[StringName, int]
+) -> Array[TagReading]:
+	var notifications: Array[TagReading] = []
+	for tag: StringName in desired:
+		var held: int = before[tag]
+		while held != desired[tag]:
+			var receipt: TagReading = TagReading.new()
+			receipt.tag = tag
+			if held < desired[tag]:
+				receipt.change = _owner.tags.add(tag)
+				held += 1
+			else:
+				receipt.change = _owner.tags.remove(tag)
+				held -= 1
+			receipt.count_after = held
+			for ancestor: StringName in GameplayTagRuntime.ancestors_of(tag):
+				receipt.ancestors[ancestor] = _owner.tags.count(ancestor)
+			notifications.append(receipt)
+	return notifications

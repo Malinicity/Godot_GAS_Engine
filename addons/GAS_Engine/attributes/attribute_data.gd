@@ -23,6 +23,7 @@ class_name AttributeData extends Resource
 
 ## Monotonic local write revision, never authored or sent over the wire.
 var _base_revision: int = 0
+var _current_revision: int = 0
 
 ## The durable underlying value. Instant effects and execution calculations
 ## write here; active modifiers never do.
@@ -49,7 +50,10 @@ var _base_revision: int = 0
 ## The effective value: the base plus every active contribution, clamped.
 ## Derived. Writing it directly bypasses the aggregator and the next
 ## recomposition will overwrite it.
-@export var current_value: float = 0.0
+@export var current_value: float = 0.0:
+	set(value):
+		current_value = value
+		_current_revision += 1
 
 
 func _init(initial_value: float = 0.0) -> void:
@@ -70,6 +74,10 @@ func write_current_from_replication(value: float) -> void:
 
 func base_revision() -> int:
 	return _base_revision
+
+
+func current_revision() -> int:
+	return _current_revision
 
 
 ## An authoritative reading supersedes a prediction even if its value is

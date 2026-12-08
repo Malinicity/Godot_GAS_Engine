@@ -99,10 +99,17 @@ static func apply(state: GameplayEffectRuntimeState, spec: GameplayEffectSpec) -
 			spec, evaluation.status, evaluation.error_attribute_name
 		)
 
+	if spec.period <= 0.0 and not GameplayAttributeWriteJournal.can_commit_batch(state.attributes, evaluation.base_mutations, spec.cost_write_journal):
+		state._rollback_purge(purge)
+		state.components.discard_for(spec)
+		return state._refuse(GameplayEffectApplicationResult.Status.EVALUATION_FAILED, spec)
 	purge.commit(state.operations)
 	state.forget_purge(purge)
 	if not state.accepts_generation(epoch):
 		state.components.discard_for(spec)
 		return state._refuse(GameplayEffectApplicationResult.Status.INVALID_SPEC, spec)
 	var active: ActiveGameplayEffect = GameplayEffectRuntimeExecution.commit(state, spec, evaluation, order)
+	if active == null:
+		state.components.discard_for(spec)
+		return state._refuse(GameplayEffectApplicationResult.Status.EVALUATION_FAILED, spec)
 	return GameplayEffectApplicationResult.ok(spec, active)

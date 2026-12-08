@@ -34,24 +34,8 @@ var _contributions: GameplayAttributeContributions = GameplayAttributeContributi
 
 
 #region Sets and lookup
-## Take a set of authored attribute sets and make them this runtime's.
-##
-## `isolate` deep-copies them, so two runtimes handed the same authored resource
-## do not share one pool of health - which looks like a working game until the
-## whole party dies at once. It has no default value on purpose: the protective
-## choice must not be the one a caller has to remember to ask for.
-##
-## Builds its own array and never writes into the caller's. Isolating in place
-## did, and the array it rewrote belonged to the game: one array assigned to two
-## components left the second holding the first's live, already-damaged copies,
-## and left the game's own variable no longer holding what it authored. Nulls
-## keep their positions - every reader here already skips them, and dropping
-## them would silently renumber a caller's sets.
-##
-## Called again on every later assignment rather than once at wiring, because a
-## game that builds its actors in code hands these over after the node exists.
-## Taking them only once failed silently: this runtime kept the array it was
-## wired with and the new sets were never read at all.
+## Adopt an independent array; optionally isolate authored storage, preserving null slots.
+## Reassignment reinitializes the runtime so code-first actor construction remains supported.
 func set_attribute_sets(sets: Array[AttributeSet], isolate: bool) -> void:
 	var taken: Array[AttributeSet] = []
 	for authored: AttributeSet in sets:
@@ -63,16 +47,7 @@ func set_attribute_sets(sets: Array[AttributeSet], isolate: bool) -> void:
 	initialize()
 
 
-## Adopt one more set, leaving every set already here alone.
-##
-## Not set_attribute_sets() with one appended: that re-initialises the whole
-## collection, and initialising seeds current from base on every attribute -
-## so putting a kit on would wipe whatever a character's buffs had made of
-## their health. Only what arrives is seeded.
-##
-## The instance adopted is returned rather than the one handed in, because an
-## isolating component duplicates what it is given and a caller holding the
-## original would be holding something this runtime has never seen.
+## Adopt only the arriving set; existing values and contributions remain untouched.
 func adopt_attribute_set(authored: AttributeSet, isolate: bool) -> AttributeSet:
 	if authored == null:
 		return null
@@ -163,13 +138,7 @@ func get_current_value(attribute_name: StringName) -> float:
 	return attribute.current_value if attribute != null else 0.0
 
 
-## Write a replicated reading of one attribute - base, current, or both - as
-## one mutation, `current_value`'s own before and after taken across the
-## whole write rather than around two independent public calls - R7-02. A
-## base write through `set_attribute_base` used to recompose and could emit
-## a value only this machine's own contributions produced, before an
-## authoritative current then silently overwrote it. `commit_base_write`
-## clamps the way `set_attribute_base` does, without the recompose it adds.
+## Stage and validate a single authoritative reading before writing either axis.
 func apply_replicated_attribute(
 	attribute_name: StringName, has_base: bool, new_base: float, has_current: bool, new_current: float
 ) -> AttributeMutationResult:
@@ -182,25 +151,29 @@ func apply_replicated_attribute(
 	if (has_base and not is_finite(new_base)) or (has_current and not is_finite(new_current)):
 		mutation.status = AttributeEvaluationResult.Status.NON_FINITE_VALUE
 		return mutation
+	var revision: int = attribute.base_revision()
+	var current_revision: int = attribute.current_revision()
 	var old_current: float = attribute.current_value
-	if has_base or has_current:
-		attribute.invalidate_base_receipts()
-	if has_base:
-		var staged: AttributeBaseMutation = stage_base_write(attribute_name, new_base)
-		if staged == null or find(attribute_name) != attribute:
-			mutation.status = AttributeEvaluationResult.Status.ATTRIBUTE_NOT_FOUND
-			return mutation
-		mutation = commit_base_write(staged)
-		if not mutation.is_ok():
-			return mutation
-	if has_current:
-		attribute.write_current_from_replication(new_current)
-	elif has_base:
-		var evaluation: AttributeEvaluationResult = evaluate(attribute_name)
+	var staged: AttributeBaseMutation = stage_base_write(attribute_name, new_base) if has_base else null
+	if has_base and staged == null:
+		mutation.status = AttributeEvaluationResult.Status.ATTRIBUTE_NOT_FOUND
+		return mutation
+	if has_base and not has_current:
+		var evaluation: AttributeEvaluationResult = evaluate(attribute_name, staged)
 		if not evaluation.is_ok():
 			mutation.status = evaluation.status
 			return mutation
-		attribute.current_value = evaluation.final_value
+		new_current = evaluation.final_value
+	if find(attribute_name) != attribute or revision != attribute.base_revision() or current_revision != attribute.current_revision():
+		mutation.status = AttributeEvaluationResult.Status.INVALID_OPERATION
+		return mutation
+	if has_base:
+		mutation = commit_base_write(staged)
+		if not mutation.is_ok():
+			return mutation
+	if has_base or has_current:
+		attribute.invalidate_base_receipts()
+		attribute.write_current_from_replication(new_current)
 	mutation.old_current_value = old_current
 	mutation.new_current_value = attribute.current_value
 	mutation.current_changed = not is_equal_approx(old_current, attribute.current_value)
@@ -240,7 +213,7 @@ func contributions_for(attribute_name: StringName) -> Array[AttributeModifierCon
 ## Compose one attribute from its base and its active contributions.
 ##
 ## Pure: reads state, writes none. `recompose` is what turns this into a value.
-func evaluate(attribute_name: StringName) -> AttributeEvaluationResult:
+func evaluate(attribute_name: StringName, staged: AttributeBaseMutation = null) -> AttributeEvaluationResult:
 	var result: AttributeEvaluationResult = AttributeEvaluationResult.new()
 
 	var attribute_set: AttributeSet = find_set(attribute_name)
@@ -249,9 +222,8 @@ func evaluate(attribute_name: StringName) -> AttributeEvaluationResult:
 		return result
 
 	var attribute: AttributeData = attribute_set.attribute_named(attribute_name)
-	var composed: float = _compose_from(
-		attribute.base_value, attribute_name, result, _contributions.standing(attribute_name)
-	)
+	var base: float = attribute.base_value if staged == null else staged.committed_base_value
+	var composed: float = _compose_from(base, attribute_name, result, _contributions.standing(attribute_name))
 	if not result.is_ok():
 		return result
 
@@ -441,18 +413,16 @@ func recompose_all() -> Array[AttributeMutationResult]:
 	return results
 
 
-## One attribute recomposed against the set that declares it.
-##
-## Null when it composed, did not move, and `always` is false. Everything else is
-## a result: a failure carries its status, a move carries both values, and an
-## unmoved attribute asked about by name carries the value it kept. What it
-## started from is taken before the clamp hook runs, as a snapshot always was.
+## Return a mutation for changes/failures or whenever the caller requests one.
+## Snapshot before the clamp; refuse to overwrite a newer or replaced storage.
 func _recompose_in(
 	attribute_set: AttributeSet, attribute_name: StringName, always: bool
 ) -> AttributeMutationResult:
 	var attribute: AttributeData = attribute_set.attribute_named(attribute_name)
 	var base_before: float = attribute.base_value
 	var current_before: float = attribute.current_value
+	var base_revision: int = attribute.base_revision()
+	var current_revision: int = attribute.current_revision()
 
 	var contributions: Array[AttributeModifierContribution] = _contributions.standing(attribute_name)
 	var status: AttributeEvaluationResult.Status = AttributeEvaluationResult.Status.OK
@@ -477,6 +447,8 @@ func _recompose_in(
 		clamped = attribute_set.pre_attribute_change(attribute_name, unclamped)
 		if not is_finite(clamped):
 			status = AttributeEvaluationResult.Status.NON_FINITE_VALUE
+	if find(attribute_name) != attribute or attribute.base_revision() != base_revision or attribute.current_revision() != current_revision:
+		status = AttributeEvaluationResult.Status.INVALID_OPERATION
 	var composed: bool = status == AttributeEvaluationResult.Status.OK
 	var moved: bool = composed and not is_equal_approx(clamped, current_before)
 	if composed and not moved and not always:
@@ -566,6 +538,8 @@ func _stage_clamped(
 	var staged: AttributeBaseMutation = AttributeBaseMutation.new()
 	staged.attribute_name = attribute_name
 	staged.old_base_value = attribute.base_value
+	staged.storage = attribute
+	staged.storage_revision = attribute.base_revision()
 	staged.requested_base_value = requested
 	staged.committed_base_value = attribute_set.pre_attribute_base_change(attribute_name, requested)
 	return staged
@@ -580,8 +554,12 @@ func stage_gameplay_effect_base_write(data: GameplayEffectExecuteData) -> Attrib
 	if attribute_set == null:
 		return null
 
-	data.old_base = get_base_value(data.attribute_name)
+	var original: AttributeData = attribute_set.attribute_named(data.attribute_name)
+	var revision: int = original.base_revision()
+	data.old_base = original.base_value
 	if not attribute_set.pre_gameplay_effect_execute(data):
+		return null
+	if find(data.attribute_name) != original or original.base_revision() != revision:
 		return null
 	if not is_finite(data.proposed_base):
 		return null
@@ -604,6 +582,9 @@ func commit_base_write(staged: AttributeBaseMutation) -> AttributeMutationResult
 		mutation.status = AttributeEvaluationResult.Status.ATTRIBUTE_NOT_FOUND
 		return mutation
 
+	if not staged.still_matches(attribute):
+		mutation.status = AttributeEvaluationResult.Status.INVALID_OPERATION
+		return mutation
 	if not is_finite(staged.committed_base_value):
 		mutation.status = AttributeEvaluationResult.Status.NON_FINITE_VALUE
 		return mutation

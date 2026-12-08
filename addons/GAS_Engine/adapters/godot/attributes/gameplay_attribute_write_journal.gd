@@ -17,6 +17,46 @@ var _closed: bool = false
 var _failed: bool = false
 
 
+## All writes must still target their staged storage before any write is admitted.
+## The commit path itself invokes no gameplay hooks or publication callbacks.
+static func commit_batch(
+	attributes: GameplayAttributeRuntime, staged_writes: Array[AttributeBaseMutation],
+	owned: GameplayAttributeWriteJournal = null
+) -> bool:
+	if not can_commit_batch(attributes, staged_writes, owned):
+		return false
+	for staged: AttributeBaseMutation in staged_writes:
+		if owned == null:
+			if not attributes.commit_base_write(staged).is_ok():
+				return false
+		else:
+			owned.commit_write(attributes, staged)
+			if not owned.is_valid():
+				return false
+	return true
+
+
+static func can_commit_batch(
+	attributes: GameplayAttributeRuntime, staged_writes: Array[AttributeBaseMutation],
+	owned: GameplayAttributeWriteJournal = null
+) -> bool:
+	if attributes == null or (owned != null and not owned.is_valid()):
+		return false
+	var seen: Array[StringName] = []
+	for staged: AttributeBaseMutation in staged_writes:
+		if staged == null or seen.has(staged.attribute_name) or not is_finite(staged.committed_base_value):
+			return false
+		var identity: AttributeData = attributes.find(staged.attribute_name)
+		if not staged.still_matches(identity):
+			return false
+		if owned != null:
+			var entry: Entry = owned._entries.get(staged.attribute_name)
+			if entry != null and (entry.conflicted or entry.before.identity != identity or entry.revision != identity.base_revision()):
+				return false
+		seen.append(staged.attribute_name)
+	return true
+
+
 ## Called at the actual storage write, before effect publication.
 func commit_write(attributes: GameplayAttributeRuntime, staged: AttributeBaseMutation) -> void:
 	if _closed:
