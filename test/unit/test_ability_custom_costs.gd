@@ -319,3 +319,36 @@ func test_refused_dependent_debit_does_not_leave_originating_charge() -> void:
 	assert_false(attributes.admitted)
 	assert_eq(fixture.base_of(HEALTH), 100.0)
 	attributes.receipt = null
+
+
+func test_declared_implicit_debits_join_the_cost_journal() -> void:
+	var planned: TransactionalAttributeSet = TransactionalAttributeSet.new()
+	asc.attributes.set_attribute_sets([planned] as Array[AttributeSet], false)
+	var failing: RecordingCustomCost = _cost(&"bounded")
+	failing.commits = false
+	var ability: ProbeAbility = _granted(func(p: ProbeAbility) -> void:
+		p.cost_effect = Factory.instant([Factory.add(&"max_health", -60.0)])
+		p.custom_costs = [failing] as Array[GameplayAbilityCustomCost]
+	)
+	assert_eq(_commit(ability).status, AbilityCommitResult.Status.COST_APPLICATION_FAILED)
+	assert_eq(planned.max_health.base_value, 100.0)
+	assert_eq(planned.health.base_value, 100.0)
+	assert_eq(planned.health.current_value, 100.0)
+	assert_eq(planned.mana.base_value, 50.0)
+
+
+class UnownedHookSet extends TestAttributeSet:
+	func post_gameplay_effect_execute(data: GameplayEffectExecuteData) -> void:
+		if data.attribute_name == HEALTH:
+			mana.base_value -= 3.0
+
+
+func test_unauthorized_post_execute_base_write_refuses_cost_without_adopting_it() -> void:
+	var changed: UnownedHookSet = UnownedHookSet.new()
+	asc.attributes.set_attribute_sets([changed] as Array[AttributeSet], false)
+	var ability: ProbeAbility = _granted(func(p: ProbeAbility) -> void:
+		p.cost_effect = _reversible_charge(10.0)
+	)
+	assert_eq(_commit(ability).status, AbilityCommitResult.Status.COST_APPLICATION_FAILED)
+	assert_eq(changed.health.base_value, 100.0)
+	assert_eq(changed.mana.base_value, 47.0, "unowned writes are detected but not blindly compensated")

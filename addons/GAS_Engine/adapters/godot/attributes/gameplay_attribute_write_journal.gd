@@ -25,6 +25,36 @@ static func commit_batch(
 	attributes: GameplayAttributeRuntime, staged_writes: Array[AttributeBaseMutation],
 	owned: GameplayAttributeWriteJournal = null
 ) -> bool:
+	if attributes != null and attributes.has_dependent_bounds() and not staged_writes.is_empty():
+		var plan: GameplayAttributeDependencyPlan = GameplayAttributeDependencyPlan.prepare(attributes, staged_writes)
+		if plan == null:
+			return false
+		return commit_plan(attributes, plan, owned)
+	return commit_prepared_batch(attributes, staged_writes, owned)
+
+
+## Commit the prepared graph with optional ownership of every implicit clamp.
+## Currents are installed by recomposition once membership is settled.
+static func commit_plan(
+	attributes: GameplayAttributeRuntime, plan: GameplayAttributeDependencyPlan,
+	owned: GameplayAttributeWriteJournal = null
+) -> bool:
+	if plan == null or not plan.matches(attributes):
+		return false
+	var prepared: Array[AttributeBaseMutation] = plan.writes()
+	if not commit_prepared_batch(attributes, prepared, owned):
+		return false
+	for staged: AttributeBaseMutation in prepared:
+		if staged.execute_data != null:
+			staged.execute_data.committed_base = staged.committed_base_value
+	return true
+
+
+## No reevaluation or callbacks at the native commit boundary.
+static func commit_prepared_batch(
+	attributes: GameplayAttributeRuntime, staged_writes: Array[AttributeBaseMutation],
+	owned: GameplayAttributeWriteJournal = null
+) -> bool:
 	if not can_commit_batch(attributes, staged_writes, owned):
 		return false
 	for staged: AttributeBaseMutation in staged_writes:
@@ -107,6 +137,12 @@ func owns_committed_writes(owner: AbilitySystemComponent) -> bool:
 		if not _owns(entry, owner):
 			return false
 	return true
+
+
+## Verify ownership of a changed native storage without adopting its write.
+func owns_storage(name: StringName, storage: AttributeData) -> bool:
+	var entry: Entry = _entries.get(name)
+	return entry != null and not entry.conflicted and entry.before.identity == storage and entry.revision == storage.base_revision()
 
 
 ## Restore only this journal's writes, and only while the storage still has

@@ -128,7 +128,7 @@ func stage(query: GameplayEffectQuery) -> void:
 		return
 
 	# A clamp hook may reset the entity during recomposition.
-	var mutations: Array[AttributeMutationResult] = _attributes.recompose_all()
+	var mutations: Array[AttributeMutationResult] = _attributes.recompose_all(true)
 	if not _resolved:
 		_attribute_mutations = mutations
 		for mutation: AttributeMutationResult in mutations:

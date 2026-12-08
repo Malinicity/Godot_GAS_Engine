@@ -288,3 +288,52 @@ func test_reconciliation_requested_during_publication_survives_commit() -> void:
 	if not exchange.sent.is_empty():
 		assert_eq(exchange.sent[0].kind, GameplayNetMessage.Kind.STATE_RESYNC)
 	exchange.runtime = null
+
+
+class MultiRecoveryExchange extends RecoveryExchange:
+	var other: Replica = Replica.new()
+	var retire_other: bool = false
+
+	func resolve_entity(id: GameplayNetEntityId) -> GameplayReplicationEntityPort:
+		return replica if id.value == 3 else other
+
+	func notify_state(entity: GameplayNetEntityId, state: GameplayNetState) -> void:
+		super.notify_state(entity, state)
+		if retire_other:
+			retire_other = false
+			runtime.forget(GameplayNetEntityId.of(4))
+
+
+func test_recovery_tickets_cannot_settle_another_entity() -> void:
+	var exchange: MultiRecoveryExchange = MultiRecoveryExchange.new()
+	var runtime: GameplayNetStateRuntime = GameplayNetStateRuntime.new()
+	runtime.exchange = exchange
+	var first: GameplayNetMessage = _snapshot(1)
+	var second: GameplayNetMessage = _snapshot(1)
+	second.entity = GameplayNetEntityId.of(4)
+	assert_true(runtime.request_reconciliation(first.entity))
+	assert_true(runtime.request_reconciliation(second.entity))
+	var ticket_a: int = exchange.sent[0].resync_ticket
+	var ticket_b: int = exchange.sent[1].resync_ticket
+	second.resync_ticket = ticket_a
+	assert_false(runtime.apply(second))
+	assert_eq(exchange.other.writes, 0)
+	second.resync_ticket = ticket_b
+	first.resync_ticket = ticket_a
+	assert_true(runtime.apply(second))
+	assert_true(runtime.apply(first))
+	assert_eq(exchange.replica.writes, 1)
+	assert_eq(exchange.other.writes, 1)
+
+
+func test_retiring_another_entity_during_publication_does_not_suppress_ack() -> void:
+	var exchange: MultiRecoveryExchange = MultiRecoveryExchange.new()
+	var runtime: GameplayNetStateRuntime = GameplayNetStateRuntime.new()
+	runtime.exchange = exchange
+	exchange.runtime = runtime
+	exchange.retire_other = true
+	assert_true(runtime.apply(_snapshot(1)))
+	assert_eq(exchange.sent.size(), 1)
+	if not exchange.sent.is_empty():
+		assert_eq(exchange.sent[0].kind, GameplayNetMessage.Kind.STATE_ACK)
+	exchange.runtime = null

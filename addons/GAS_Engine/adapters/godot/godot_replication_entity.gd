@@ -170,7 +170,9 @@ func apply_atomic(
 		for tag: StringName in _owner.tags.active_tags():
 			if not canonical.has(tag):
 				return false
-	if not GameplayAttributeWriteJournal.commit_batch(_owner.attributes, writes):
+	if not _bounds_accept_readings(rows):
+		return false
+	if not GameplayAttributeWriteJournal.commit_prepared_batch(_owner.attributes, writes):
 		return false
 
 	var mutations: Array[AttributeMutationResult] = []
@@ -194,6 +196,29 @@ func apply_atomic(
 		if not _current_epoch(epoch):
 			return true
 		_owner.emit_tag_change(receipt.tag, int(receipt.change) as GameplayTagRuntime.Change, receipt.count_after, receipt.ancestors)
+	return true
+
+
+## A replicated reading supplies authoritative currents; never recompute a
+## different local dependency plan over a potentially reduced projection.
+func _bounds_accept_readings(rows: Array[AttributeReading]) -> bool:
+	var bounds: Dictionary[StringName, StringName] = _owner.attributes.dependent_bounds()
+	if bounds.is_empty():
+		return true
+	var bases: Dictionary[StringName, float] = {}
+	var currents: Dictionary[StringName, float] = {}
+	for name: StringName in _owner.attributes.all_attribute_names():
+		bases[name] = _owner.attributes.get_base_value(name)
+		currents[name] = _owner.attributes.get_current_value(name)
+	for row: AttributeReading in rows:
+		bases[row.name] = row.staged.committed_base_value if row.staged != null else row.storage.base_value
+		currents[row.name] = row.current
+	for name: StringName in bounds:
+		var limit: StringName = bounds[name]
+		if not bases.has(name) or not currents.has(limit):
+			return false
+		if bases[name] > currents[limit] or currents[name] > currents[limit]:
+			return false
 	return true
 
 

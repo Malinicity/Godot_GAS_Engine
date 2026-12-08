@@ -16,7 +16,13 @@ static func commit(
 	var commits_base: bool = spec.period <= 0.0
 	var owned_writes: GameplayAttributeWriteJournal = spec.cost_write_journal
 	spec.cost_write_journal = null
-	if commits_base and not GameplayAttributeWriteJournal.commit_batch(state.attributes, evaluation.base_mutations, owned_writes):
+	if state.attributes.has_dependent_bounds():
+		var projected: GameplayAttributeDependencyPlan = GameplayAttributeDependencyPlan.prepare(state.attributes, evaluation.base_mutations, evaluation.contributions)
+		if projected == null or not state.accepts_generation(epoch):
+			return null
+		if commits_base and not evaluation.base_mutations.is_empty() and not GameplayAttributeWriteJournal.commit_plan(state.attributes, projected, owned_writes):
+			return null
+	elif commits_base and not GameplayAttributeWriteJournal.commit_batch(state.attributes, evaluation.base_mutations, owned_writes):
 		return null
 
 	var active: ActiveGameplayEffect = ActiveGameplayEffect.new(spec, order)
@@ -115,10 +121,14 @@ static func _notify_committed_hooks(
 		var data: GameplayEffectExecuteData = staged.execute_data
 		if data == null:
 			continue
+		var fence: GameplayAttributeWriteFence = GameplayAttributeWriteFence.capture(state.attributes)
 		data.begin_owned_dependencies(journal)
 		var single: Array[AttributeBaseMutation] = [staged]
 		state.notify_execute_hooks(single)
 		data.end_owned_dependencies()
+		if not state.accepts_generation(epoch) or not fence.owned_base_changes(state.attributes, journal):
+			journal.refuse_dependency()
+			return
 
 
 ## Play the cues and fire the events of one periodic tick. Called by the

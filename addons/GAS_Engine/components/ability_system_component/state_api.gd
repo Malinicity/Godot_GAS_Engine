@@ -185,6 +185,16 @@ func set_attribute_base(
 		missing.status = AttributeEvaluationResult.Status.ATTRIBUTE_NOT_FOUND
 		return missing
 
+	if attributes.has_dependent_bounds():
+		var plan: GameplayAttributeDependencyPlan = GameplayAttributeDependencyPlan.prepare(attributes, [staged] as Array[AttributeBaseMutation])
+		if plan == null or not plan.commit_native(attributes):
+			var refused: AttributeMutationResult = AttributeMutationResult.new()
+			refused.attribute_name = attribute_name
+			refused.status = AttributeEvaluationResult.Status.INVALID_OPERATION
+			return refused
+		var settled: AttributeMutationResult = plan.result_for(attribute_name)
+		effects.operations.publish_attribute_changes(plan.changed_results(), source_spec)
+		return settled
 	var result: AttributeMutationResult = attributes.commit_base_write(staged)
 	if result.is_ok():
 		effects.recompose_and_emit(source_spec)

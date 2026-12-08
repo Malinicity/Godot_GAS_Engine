@@ -213,7 +213,10 @@ func contributions_for(attribute_name: StringName) -> Array[AttributeModifierCon
 ## Compose one attribute from its base and its active contributions.
 ##
 ## Pure: reads state, writes none. `recompose` is what turns this into a value.
-func evaluate(attribute_name: StringName, staged: AttributeBaseMutation = null) -> AttributeEvaluationResult:
+func evaluate(
+	attribute_name: StringName, staged: AttributeBaseMutation = null,
+	additional: Array[AttributeModifierContribution] = [], excluded_order: int = -1
+) -> AttributeEvaluationResult:
 	var result: AttributeEvaluationResult = AttributeEvaluationResult.new()
 
 	var attribute_set: AttributeSet = find_set(attribute_name)
@@ -223,7 +226,7 @@ func evaluate(attribute_name: StringName, staged: AttributeBaseMutation = null) 
 
 	var attribute: AttributeData = attribute_set.attribute_named(attribute_name)
 	var base: float = attribute.base_value if staged == null else staged.committed_base_value
-	var composed: float = _compose_from(base, attribute_name, result, _contributions.standing(attribute_name))
+	var composed: float = _compose_from(base, attribute_name, result, _contributions.projected(attribute_name, additional, excluded_order))
 	if not result.is_ok():
 		return result
 
@@ -401,7 +404,17 @@ func recompose(attribute_name: StringName) -> AttributeMutationResult:
 ## Reports only what moved or failed, and builds a result only for those: one
 ## per attribute, most of them thrown straight away, was a third of what a
 ## recomposition cost.
-func recompose_all() -> Array[AttributeMutationResult]:
+func dependent_bounds() -> Dictionary[StringName, StringName]:
+	return _index.dependent_bounds()
+
+
+func has_dependent_bounds() -> bool:
+	return _index.has_dependent_bounds()
+
+
+func recompose_all(provisional: bool = false) -> Array[AttributeMutationResult]:
+	if has_dependent_bounds():
+		return GameplayAttributeDependencyPlan.recompose(self, provisional)
 	var results: Array[AttributeMutationResult] = []
 	for attribute_name: StringName in _index.listed():
 		var attribute_set: AttributeSet = find_set(attribute_name)
@@ -525,7 +538,9 @@ func stage_base_write(attribute_name: StringName, requested: float) -> Attribute
 	var attribute_set: AttributeSet = find_set(attribute_name)
 	if attribute_set == null:
 		return null
-	return _stage_clamped(attribute_set, attribute_name, requested)
+	var fence: GameplayAttributeWriteFence = GameplayAttributeWriteFence.capture(self)
+	var staged: AttributeBaseMutation = _stage_clamped(attribute_set, attribute_name, requested)
+	return staged if fence.unchanged(self) else null
 
 
 ## The clamp core both stage_base_write and stage_gameplay_effect_base_write
@@ -554,17 +569,18 @@ func stage_gameplay_effect_base_write(data: GameplayEffectExecuteData) -> Attrib
 	if attribute_set == null:
 		return null
 
-	var original: AttributeData = attribute_set.attribute_named(data.attribute_name)
-	var revision: int = original.base_revision()
-	data.old_base = original.base_value
+	var fence: GameplayAttributeWriteFence = GameplayAttributeWriteFence.capture(self)
+	data.old_base = attribute_set.attribute_named(data.attribute_name).base_value
 	if not attribute_set.pre_gameplay_effect_execute(data):
 		return null
-	if find(data.attribute_name) != original or original.base_revision() != revision:
+	if not fence.unchanged(self):
 		return null
 	if not is_finite(data.proposed_base):
 		return null
 
 	var staged: AttributeBaseMutation = _stage_clamped(attribute_set, data.attribute_name, data.proposed_base)
+	if not fence.unchanged(self):
+		return null
 	staged.execute_data = data
 	data.committed_base = staged.committed_base_value
 	return staged

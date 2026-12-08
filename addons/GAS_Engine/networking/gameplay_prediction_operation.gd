@@ -154,11 +154,12 @@ static func predict_base(
 	var before: GameplayAttributeRollback = GameplayAttributeRollback.capture(owner, name)
 	if before == null:
 		return null
+	var fence: GameplayAttributeWriteFence = GameplayAttributeWriteFence.capture(owner.attributes)
 	var mutation: AttributeMutationResult = owner.set_attribute_base(name, requested)
 	if mutation == null or not mutation.is_ok():
 		return null
 	var made: GameplayPredictionOperation = attribute_write(under, before, mutation.new_base_value)
-	if made == null or not before.matches_storage(owner):
+	if made == null or not before.matches_storage(owner) or not fence.only_base_changed(owner.attributes, name):
 		made = _of(of_kind, under, name, mutation.new_base_value - before.base_before)
 		made._uncertain_write = true
 	made.kind = of_kind

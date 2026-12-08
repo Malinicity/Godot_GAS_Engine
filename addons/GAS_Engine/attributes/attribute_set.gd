@@ -35,6 +35,14 @@ func pre_attribute_change(_attribute_name: StringName, proposed_current_value: f
 	return proposed_current_value
 
 
+## Declarative durable/current upper bounds: dependent attribute -> limiting
+## attribute. The limit is its newly composed current, not its previous value.
+## Declare once when a set is registered; no cycles or ambiguous names.
+## Use independent pure clamp hooks for these rows, not sibling field reads.
+func dependent_upper_bounds() -> Dictionary[StringName, StringName]:
+	return {}
+
+
 ## Called after a current value actually changed. Use it to react to dependent
 ## attributes, e.g. clamping Health when MaxHealth drops.
 func post_attribute_change(

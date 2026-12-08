@@ -74,6 +74,22 @@ func standing(attribute_name: StringName) -> Array[AttributeModifierContribution
 	return _about(attribute_name)
 
 
+## Project a replacement/attachment without changing the live aggregate.
+func projected(
+	attribute_name: StringName, candidates: Array[AttributeModifierContribution], excluded_order: int
+) -> Array[AttributeModifierContribution]:
+	if candidates.is_empty() and excluded_order < 0:
+		return standing(attribute_name)
+	var result: Array[AttributeModifierContribution] = []
+	for contribution: AttributeModifierContribution in standing(attribute_name):
+		if contribution.application_order != excluded_order:
+			result.append(contribution)
+	for contribution: AttributeModifierContribution in candidates:
+		if contribution != null and contribution.attribute_name == attribute_name:
+			result.append(contribution)
+	return result
+
+
 ## One attribute's contributions with the candidates about it after them, as a
 ## new list - the order a preflight asks the algebra to read them in. Nothing is
 ## added here.

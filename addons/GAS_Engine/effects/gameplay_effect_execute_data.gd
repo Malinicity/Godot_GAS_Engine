@@ -36,11 +36,13 @@ func set_proposed_base(value: float) -> bool:
 var _owned_writes: GameplayAttributeWriteJournal = null
 var _owned_target: AbilitySystemComponent = null
 var _owned_epoch: int = -1
+var _owned_opened: bool = false
 
 
 func begin_owned_dependencies(journal: GameplayAttributeWriteJournal) -> void:
-	if journal == null or not is_instance_valid(target_asc):
+	if _owned_opened or journal == null or not is_instance_valid(target_asc):
 		return
+	_owned_opened = true
 	_owned_writes = journal
 	_owned_target = target_asc
 	_owned_epoch = target_asc.effects.generation()

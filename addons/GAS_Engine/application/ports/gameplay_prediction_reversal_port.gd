@@ -4,6 +4,16 @@
 class_name GameplayPredictionReversalPort extends RefCounted
 
 
+## Nonzero native target identity permits checking a pinned routing receipt.
+## Pure injected ports can retain identity zero and provide their own lifetime.
+func target_identity() -> int:
+	return 0
+
+
+func target_generation() -> int:
+	return -1
+
+
 func is_available() -> bool:
 	return false
 

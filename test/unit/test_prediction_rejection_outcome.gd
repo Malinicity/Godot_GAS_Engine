@@ -78,3 +78,56 @@ func test_accept_closes_descendant_windows_but_leaves_unrelated_window() -> void
 	assert_false(journal.close_window(child))
 	assert_true(journal.close_window(separate))
 	assert_null(journal.current_window())
+
+
+class RoutedTarget extends GameplayPredictionReversalPort:
+	var identity: int = 0
+	var writes: int = 0
+	var replace: Callable = Callable()
+
+	func target_identity() -> int:
+		return identity
+
+	func is_available() -> bool:
+		return true
+
+	func reverse_delta(_name: StringName, _delta: float) -> bool:
+		writes += 1
+		if replace.is_valid():
+			replace.call()
+		return true
+
+
+class RoutedExchange extends GameplayNetExchangePort:
+	var targets: Dictionary[int, GameplayPredictionReversalPort] = {}
+
+	func resolve_prediction_target(id: GameplayNetEntityId) -> GameplayPredictionReversalPort:
+		return targets.get(id.value)
+
+
+func test_nested_rejection_does_not_compensate_a_replacement_entity() -> void:
+	var journal: GameplayPredictionJournal = GameplayPredictionJournal.new()
+	var exchange: RoutedExchange = RoutedExchange.new()
+	var first: RoutedTarget = RoutedTarget.new()
+	var child_target: RoutedTarget = RoutedTarget.new()
+	var replacement: RoutedTarget = RoutedTarget.new()
+	first.identity = 101
+	child_target.identity = 102
+	replacement.identity = 103
+	exchange.targets[1] = first
+	exchange.targets[2] = child_target
+	child_target.replace = func() -> void:
+		exchange.targets[1] = replacement
+	var root: GameplayPredictionKey = journal.next_key(2)
+	journal.open_window(root, GameplayNetEntityId.of(1))
+	var child: GameplayPredictionKey = journal.next_key_in_window(2)
+	journal.open_window(child, GameplayNetEntityId.of(2))
+	journal.record(GameplayPredictionOperation.cost(root, &"Mana", 1.0))
+	journal.record(GameplayPredictionOperation.cost(child, &"Mana", 1.0))
+	var result: GameplayPredictionRejection = journal.reject_routed(root, GameplayNetEntityId.of(1), exchange)
+	assert_eq(result.reversed_count, 1)
+	assert_eq(result.unresolved_count, 1)
+	assert_eq(first.writes, 0)
+	assert_eq(replacement.writes, 0)
+	assert_true(result.unresolved_entities().is_empty(), "replacement must not inherit the old debt")
+	child_target.replace = Callable()

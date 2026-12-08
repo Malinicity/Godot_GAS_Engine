@@ -65,7 +65,13 @@ func replace_stack_state(
 	evaluation: GameplayEffectEvaluationResult,
 	new_count: int, defer_bindings: bool = false
 ) -> bool:
-	if spec.period <= 0.0 and not GameplayAttributeWriteJournal.commit_batch(attributes, evaluation.base_mutations):
+	if attributes.has_dependent_bounds():
+		var projected: GameplayAttributeDependencyPlan = GameplayAttributeDependencyPlan.prepare(attributes, evaluation.base_mutations, evaluation.contributions, existing.application_order)
+		if projected == null:
+			return false
+		if spec.period <= 0.0 and not evaluation.base_mutations.is_empty() and not GameplayAttributeWriteJournal.commit_plan(attributes, projected):
+			return false
+	elif spec.period <= 0.0 and not GameplayAttributeWriteJournal.commit_batch(attributes, evaluation.base_mutations):
 		return false
 	var was_attached: bool = existing.state_attached
 	if was_attached:

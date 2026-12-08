@@ -230,6 +230,11 @@ func _settle(key: GameplayPredictionKey, default_target: GameplayPredictionRever
 	for operation: GameplayPredictionOperation in owed:
 		var value: int = _entity_for(operation.key)
 		routes.append(value if value > 0 or fallback == null else fallback.value)
+	var destinations: Dictionary[int, GameplayPredictionReversalPort] = {}
+	if exchange != null:
+		for route: int in routes:
+			if not destinations.has(route):
+				destinations[route] = exchange.resolve_prediction_target(GameplayNetEntityId.of(route))
 	# Retire the settled windows and detach their operations before callbacks.
 	# A recursive response must not reverse the same operation a second time.
 	_settling = true
@@ -241,7 +246,9 @@ func _settle(key: GameplayPredictionKey, default_target: GameplayPredictionRever
 		var operation: GameplayPredictionOperation = owed[index]
 		var target: GameplayPredictionReversalPort = default_target
 		if exchange != null:
-			target = exchange.resolve_prediction_target(GameplayNetEntityId.of(routes[index]))
+			target = destinations.get(routes[index])
+			if not _still_routed(target, exchange, routes[index]):
+				target = null
 		if operation.reverse_with(target):
 			reversed_count += 1
 			for earlier: int in range(index + 1, owed.size()):
@@ -252,11 +259,26 @@ func _settle(key: GameplayPredictionKey, default_target: GameplayPredictionRever
 		else:
 			unresolved += 1
 			if routes[index] > 0 and not entities.has(routes[index]):
-				entities.append(routes[index])
+				if exchange == null or _still_routed(destinations.get(routes[index]), exchange, routes[index]):
+					entities.append(routes[index])
 	_settling = false
 	if entities.is_empty():
 		return GameplayPredictionRejection.new(reversed_count, no_change, unresolved)
 	return GameplayPredictionRejection.new(reversed_count, no_change, unresolved, entities)
+
+
+## Do not resolve debt against a replacement occupant after a callback.
+func _still_routed(
+	pinned: GameplayPredictionReversalPort, exchange: GameplayNetExchangePort, route: int
+) -> bool:
+	if pinned == null or not pinned.is_available():
+		return false
+	var current: GameplayPredictionReversalPort = exchange.resolve_prediction_target(GameplayNetEntityId.of(route))
+	if current == null or not current.is_available():
+		return false
+	if pinned.target_identity() == 0:
+		return current == pinned
+	return current.target_identity() == pinned.target_identity() and current.target_generation() == pinned.target_generation()
 
 
 ## Drop what has been answered for, and close the window it was open under.

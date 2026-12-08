@@ -4,14 +4,24 @@
 class_name GodotPredictionReversal extends GameplayPredictionReversalPort
 
 var _owner: AbilitySystemComponent = null
+var _generation: int = -1
 
 
 func _init(owner: AbilitySystemComponent) -> void:
 	_owner = owner
+	_generation = owner.effects.generation() if is_instance_valid(owner) else -1
+
+
+func target_identity() -> int:
+	return _owner.get_instance_id() if is_instance_valid(_owner) else 0
+
+
+func target_generation() -> int:
+	return _generation
 
 
 func is_available() -> bool:
-	return is_instance_valid(_owner) and not _owner._disposed
+	return is_instance_valid(_owner) and not _owner._disposed and _owner.effects.accepts_generation(_generation)
 
 
 func restore_attribute(

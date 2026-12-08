@@ -233,3 +233,60 @@ func test_superseded_attribute_signal_does_not_run_its_stale_dependency_hook() -
 	fixture.set_base(maximum, 50.0)
 	assert_eq(fixture.base_of(maximum), 100.0)
 	assert_eq(fixture.base_of(HEALTH), 100.0, "superseded maximum must not trim durable health")
+
+
+## The dependency contract is declarative, not a postpublication repair.
+func test_declared_bounds_settle_transitive_bases_and_currents_before_first_signal() -> void:
+	var planned: TransactionalAttributeSet = TransactionalAttributeSet.new()
+	fixture.asc.attributes.set_attribute_sets([planned] as Array[AttributeSet], false)
+	var seen: Array[bool] = []
+	fixture.asc.attribute_changed.connect(func(_name: StringName, _old: float, _new: float, _spec: GameplayEffectSpec) -> void:
+		seen.append(planned.health.base_value == 30.0 and planned.health.current_value == 30.0 and planned.mana.base_value == 30.0 and planned.mana.current_value == 30.0)
+	)
+	assert_true(fixture.asc.set_attribute_base(&"max_health", 30.0).is_ok())
+	assert_eq(seen.size(), 3)
+	assert_false(seen.has(false))
+
+
+class CyclicBoundsSet extends TransactionalAttributeSet:
+	func dependent_upper_bounds() -> Dictionary[StringName, StringName]:
+		return {HEALTH: MANA, MANA: HEALTH}
+
+
+func test_declared_dependency_cycle_refuses_before_any_base_write() -> void:
+	var planned: CyclicBoundsSet = CyclicBoundsSet.new()
+	fixture.asc.attributes.set_attribute_sets([planned] as Array[AttributeSet], false)
+	var before: float = planned.health.base_value
+	assert_false(fixture.asc.set_attribute_base(HEALTH, 20.0).is_ok())
+	assert_eq(planned.health.base_value, before)
+
+
+class ImpureClampSet extends TestAttributeSet:
+	var inject: bool = false
+
+	func pre_attribute_base_change(name: StringName, proposed: float) -> float:
+		if inject and name == HEALTH:
+			mana.base_value -= 1.0
+		return super.pre_attribute_base_change(name, proposed)
+
+
+func test_impure_base_clamp_refuses_the_staged_write_without_rewinding_sibling() -> void:
+	var changed: ImpureClampSet = ImpureClampSet.new()
+	fixture.asc.attributes.set_attribute_sets([changed] as Array[AttributeSet], false)
+	changed.inject = true
+	var result: AttributeMutationResult = fixture.asc.set_attribute_base(HEALTH, 70.0)
+	assert_false(result.is_ok())
+	assert_eq(changed.health.base_value, 100.0)
+	assert_eq(changed.mana.base_value, 49.0)
+
+
+func test_prediction_with_implicit_sibling_debit_demands_authoritative_recovery() -> void:
+	var planned: TransactionalAttributeSet = TransactionalAttributeSet.new()
+	fixture.asc.attributes.set_attribute_sets([planned] as Array[AttributeSet], false)
+	var journal: GameplayPredictionJournal = GameplayPredictionJournal.new()
+	var key: GameplayPredictionKey = journal.next_key(2)
+	journal.record(GameplayPredictionOperation.predict_base(key, fixture.asc, &"max_health", 30.0))
+	var outcome: GameplayPredictionRejection = journal.reject_detailed(key, fixture.asc)
+	assert_true(outcome.requires_reconciliation())
+	assert_eq(planned.max_health.base_value, 30.0)
+	assert_eq(planned.health.base_value, 30.0)

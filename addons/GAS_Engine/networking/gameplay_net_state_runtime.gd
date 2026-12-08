@@ -30,6 +30,7 @@ var _counted: Dictionary[int, int] = {}
 var _applied_sequence: Dictionary[int, int] = {}
 var _received: Dictionary[int, GameplayNetState] = {}
 var _applying: bool = false
+var _applying_entity: int = 0
 var _delivery_epoch: int = 0
 var _next_ticket: int = 0
 var _next_poll: int = 0
@@ -59,7 +60,8 @@ func forget(id: GameplayNetEntityId = null) -> void:
 		reset_delivery()
 		_counted.clear()
 		return
-	_delivery_epoch += 1
+	if _applying_entity == id.value:
+		_delivery_epoch += 1
 	_recoveries.erase(id.value)
 	_counted.erase(id.value)
 	_applied_sequence.erase(id.value)
@@ -198,7 +200,7 @@ func acknowledge(message: GameplayNetMessage, from_peer: int) -> bool:
 func request_reconciliation(id: GameplayNetEntityId) -> bool:
 	if id == null or not id.is_valid() or not exchange.can_request_reconciliation():
 		return false
-	if _recoveries.has(id.value) and not _applying:
+	if _recoveries.has(id.value) and _applying_entity != id.value:
 		return true
 	_renew_recovery(id, not _applying)
 	return true
@@ -302,7 +304,7 @@ func apply(message: GameplayNetMessage, commit: bool = true) -> bool:
 			if entity != null and entity.is_available():
 				reason = GameplayNetExchangePort.StateRefusal.OUT_OF_ORDER if message.sequence <= previous else GameplayNetExchangePort.StateRefusal.NOTHING_TO_UPDATE
 			exchange.refuse_state(message, reason)
-			if not _applying and entity != null and entity.is_available() and exchange.requires_ack() and message.sequence > previous:
+			if entity != null and entity.is_available() and exchange.can_request_reconciliation() and exchange.requires_ack() and message.sequence > previous and _applying_entity != message.entity.value:
 				request_reconciliation(message.entity)
 		return false
 	if not commit:
@@ -353,16 +355,19 @@ func apply_atomic(messages: Array[GameplayNetMessage]) -> bool:
 
 func _commit(message: GameplayNetMessage, staged: GameplayNetState, entity: GameplayReplicationEntityPort) -> bool:
 	_applying = true
+	_applying_entity = message.entity.value
 	var epoch: int = _delivery_epoch
 	var applied: bool = GameplayReplicationUseCase.apply_to(message.state, entity)
 	if epoch != _delivery_epoch:
 		_applying = false
+		_applying_entity = 0
 		return false
 	if not applied:
 		# Native callbacks may have published earlier writes. Require a full
 		# reading, not a claimed atomic rollback.
 		_received.erase(message.entity.value)
 		_applying = false
+		_applying_entity = 0
 		exchange.refuse_state(message, GameplayNetExchangePort.StateRefusal.NOTHING_TO_UPDATE)
 		if exchange.requires_ack() and exchange.can_request_reconciliation():
 			# A rejected correlated snapshot must not request its own frozen
@@ -386,6 +391,7 @@ func _commit(message: GameplayNetMessage, staged: GameplayNetState, entity: Game
 	if epoch == _delivery_epoch:
 		exchange.notify_state(message.entity, message.state)
 	_applying = false
+	_applying_entity = 0
 	if exchange.requires_ack() and epoch == _delivery_epoch and not _recoveries.has(message.entity.value):
 		_send_ack(message)
 	return true
