@@ -25,6 +25,13 @@ class Receipt extends RefCounted:
 	var _admitted_at: float = 0.0
 	var _settled_at: float = -1.0
 	var _target_activation: int = 0
+	var _causal: GameplayIngressLedger.Span = null
+
+	func causal_id() -> int:
+		return _causal.id if _causal != null else 0
+
+	func causal_parent_id() -> int:
+		return _causal.parent_id if _causal != null else 0
 
 	var sequence: int:
 		get:
@@ -99,6 +106,8 @@ class TraceEntry extends RefCounted:
 	var status: GameplayAbilityCommandQueue.Status = Status.QUEUED
 	var activation_id: int = 0
 	var parent_sequence: int = 0
+	var causal_id: int = 0
+	var causal_parent_id: int = 0
 	var epoch: int = 0
 	var admitted_at: float = 0.0
 	var settled_at: float = 0.0
@@ -108,6 +117,7 @@ class TraceEntry extends RefCounted:
 ## among ready work without letting a scheduled future command block it.
 var delivery_policy: GameplayAbilityCommandQueue.DeliveryPolicy = DeliveryPolicy.STRICT_FIFO
 
+var ingress: GameplayIngressLedger = GameplayIngressLedger.new()
 var _waiting: Array[Request] = []
 var _trace: Array[TraceEntry] = []
 var _clock: float = 0.0
@@ -199,6 +209,7 @@ func _admit(request: Request, valid: bool, captured_epoch: int = -1) -> Receipt:
 	receipt._epoch = _epoch
 	receipt._admitted_at = _clock
 	receipt._target_activation = request.target_activation
+	receipt._causal = ingress.reserve(GameplayIngressLedger.Kind.QUEUED, receipt.sequence)
 	if _closed:
 		receipt._settle(Status.CLOSED)
 	elif captured_epoch >= 0 and captured_epoch != _epoch:
@@ -246,6 +257,7 @@ func flush_to(target: GameplayCommandExecutionPort, budget: int = FRAME_BUDGET) 
 		var request: Request = _waiting[ready]
 		_waiting.remove_at(ready)
 		_executing_sequence = request.receipt.sequence
+		ingress.enter(request.receipt._causal)
 		_execute(request, target)
 		# Cleanup may cancel the queue while a callback is in flight. The
 		# executed operation keeps its actual outcome, not a forged rollback.
@@ -270,6 +282,21 @@ func _ready_index(cutoff: int) -> int:
 
 func has_ready_work() -> bool:
 	return _ready_index(_sequence) >= 0
+
+
+## Demand, not capacity: sparse queues must not reserve unused slots.
+func ready_count() -> int:
+	if _closed:
+		return 0
+	var count: int = 0
+	for request: Request in _waiting:
+		if request.due_at <= _clock:
+			count += 1
+			if count == FRAME_BUDGET:
+				break
+		elif delivery_policy == DeliveryPolicy.STRICT_FIFO:
+			break
+	return count
 
 
 static func _execute(request: Request, target: GameplayCommandExecutionPort) -> void:
@@ -319,12 +346,15 @@ func close() -> void:
 
 func _record(receipt: Receipt) -> void:
 	receipt._settled_at = _clock
+	ingress.finish(receipt._causal, receipt.status == Status.SUCCEEDED, receipt.activation_id)
 	var entry: TraceEntry = TraceEntry.new()
 	entry.sequence = receipt.sequence
 	entry.kind = receipt.kind
 	entry.status = receipt.status
 	entry.activation_id = receipt.activation_id
 	entry.parent_sequence = receipt.parent_sequence
+	entry.causal_id = receipt.causal_id()
+	entry.causal_parent_id = receipt.causal_parent_id()
 	entry.epoch = receipt.epoch()
 	entry.admitted_at = receipt.admitted_at()
 	entry.settled_at = receipt.settled_at()
@@ -342,6 +372,8 @@ func recent_trace() -> Array[TraceEntry]:
 		copy.status = entry.status
 		copy.activation_id = entry.activation_id
 		copy.parent_sequence = entry.parent_sequence
+		copy.causal_id = entry.causal_id
+		copy.causal_parent_id = entry.causal_parent_id
 		copy.epoch = entry.epoch
 		copy.admitted_at = entry.admitted_at
 		copy.settled_at = entry.settled_at

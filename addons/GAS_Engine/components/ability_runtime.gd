@@ -56,6 +56,12 @@ var queries: AbilityQueryRuntime = AbilityQueryRuntime.new()
 var grants: GameplayAbilityGrantRegistry = GameplayAbilityGrantRegistry.new()
 var _held_inputs: Array[int] = []
 var _retiring: Array[GameplayAbilitySpec] = []
+var ingress: GameplayIngressLedger = null
+var _generation: int = 0
+
+
+func generation() -> int:
+	return _generation
 
 
 #region Grant pipeline
@@ -179,14 +185,16 @@ func remove_ability(
 	handle: GameplayAbilityHandle,
 	policy: AbilityRuntime.AbilityRemovalPolicy = AbilityRemovalPolicy.CANCEL_IMMEDIATELY
 ) -> bool:
+	var span: GameplayIngressLedger.Span = ingress.begin(GameplayIngressLedger.Kind.REMOVE, handle.id if handle != null else 0) if ingress != null else null
 	var spec: GameplayAbilitySpec = get_spec(handle)
-	if spec == null:
-		return false
-	if policy == AbilityRemovalPolicy.AFTER_ACTIVE_END:
-		instancing.mark_pending_removal(spec)
-	else:
-		_retire(spec)
-	return true
+	if spec != null:
+		if policy == AbilityRemovalPolicy.AFTER_ACTIVE_END:
+			instancing.mark_pending_removal(spec)
+		else:
+			_retire(spec)
+	if ingress != null:
+		ingress.finish(span, spec != null)
+	return spec != null
 
 
 ## Retire the snapshot of grants currently bound to a slot.
@@ -259,6 +267,7 @@ func abort_all(
 
 
 func clear() -> void:
+	_generation += 1
 	policies.begin_suspension()
 	for spec: GameplayAbilitySpec in GameplayAbilitySpec.snapshot_from(grants):
 		_retire(spec, false)
@@ -491,27 +500,41 @@ func input_action_released(action: StringName) -> void:
 func _route_action(action: StringName, pressed: bool) -> void:
 	if action == &"":
 		return
+	var span: GameplayIngressLedger.Span = ingress.begin(GameplayIngressLedger.Kind.INPUT) if ingress != null else null
+	var epoch: int = _generation
+	var snapshot: Array[GameplayAbilitySpec] = GameplayAbilitySpec.snapshot_from(grants)
 	# Formal tasks hear the transition first, as they do for a slot.
 	if pressed:
 		tasks.input_action_pressed(action)
 	else:
 		tasks.input_action_released(action)
-	for spec: GameplayAbilitySpec in GameplayAbilitySpec.snapshot_from(grants):
-		if spec.input_action != action:
+	for spec: GameplayAbilitySpec in snapshot:
+		if epoch != _generation:
+			break
+		if not grants.contains(spec) or spec.input_action != action:
 			continue
 		if pressed:
 			_press(spec)
 		else:
 			_release_input(spec)
+	if ingress != null:
+		ingress.finish(span, true)
 
 
 func input_pressed(input_id: int) -> void:
+	var span: GameplayIngressLedger.Span = ingress.begin(GameplayIngressLedger.Kind.INPUT, input_id) if ingress != null else null
+	var epoch: int = _generation
+	var snapshot: Array[GameplayAbilitySpec] = GameplayAbilitySpec.snapshot_from(grants)
 	if not _held_inputs.has(input_id):
 		_held_inputs.append(input_id)
 	tasks.input_pressed(input_id)
-	for spec: GameplayAbilitySpec in GameplayAbilitySpec.snapshot_from(grants):
-		if spec.input_id == input_id:
+	for spec: GameplayAbilitySpec in snapshot:
+		if epoch != _generation:
+			break
+		if grants.contains(spec) and spec.input_id == input_id:
 			_press(spec)
+	if ingress != null:
+		ingress.finish(span, true)
 
 
 ## One press reaching one grant.
@@ -531,11 +554,18 @@ func _press(spec: GameplayAbilitySpec) -> void:
 
 
 func input_released(input_id: int) -> void:
+	var span: GameplayIngressLedger.Span = ingress.begin(GameplayIngressLedger.Kind.INPUT, input_id) if ingress != null else null
+	var epoch: int = _generation
+	var snapshot: Array[GameplayAbilitySpec] = GameplayAbilitySpec.snapshot_from(grants)
 	_held_inputs.erase(input_id)
 	tasks.input_released(input_id)
-	for spec: GameplayAbilitySpec in GameplayAbilitySpec.snapshot_from(grants):
-		if spec.input_id == input_id:
+	for spec: GameplayAbilitySpec in snapshot:
+		if epoch != _generation:
+			break
+		if grants.contains(spec) and spec.input_id == input_id:
 			_release_input(spec)
+	if ingress != null:
+		ingress.finish(span, true)
 
 
 func _release_input(spec: GameplayAbilitySpec) -> void:
@@ -548,15 +578,18 @@ func _release_input(spec: GameplayAbilitySpec) -> void:
 
 ## A remote logical input belongs to one grant, not the local held-slot set.
 func remote_input(spec: GameplayAbilitySpec, pressed: bool) -> void:
-	if not grants.contains(spec):
-		return
-	tasks.input_for_spec(spec, pressed)
-	if not grants.contains(spec):
-		return
-	if pressed:
-		_press(spec)
-	else:
-		_release_input(spec)
+	var span: GameplayIngressLedger.Span = ingress.begin(GameplayIngressLedger.Kind.REMOTE_INPUT) if ingress != null else null
+	var epoch: int = _generation
+	var accepted: bool = grants.contains(spec)
+	if accepted:
+		tasks.input_for_spec(spec, pressed)
+		if epoch == _generation and grants.contains(spec):
+			if pressed:
+				_press(spec)
+			else:
+				_release_input(spec)
+	if ingress != null:
+		ingress.finish(span, accepted)
 
 
 func _deliver_input(
@@ -586,7 +619,12 @@ func cancel_tasks_for_ability(ability: GameplayAbility, reason: GameplayAbilityT
 
 
 func submit_target_data(ability: GameplayAbility, data: GameplayAbilityTargetData) -> void:
-	tasks.target_data(ability, data)
+	var accepted: bool = is_instance_valid(ability) and data != null and instancing.owns_instance(ability)
+	var span: GameplayIngressLedger.Span = ingress.begin(GameplayIngressLedger.Kind.TARGET, ability.activation_id if accepted else 0) if ingress != null else null
+	if accepted:
+		tasks.target_data(ability, data)
+	if ingress != null:
+		ingress.finish(span, accepted)
 
 
 func advance_time(delta: float) -> void:

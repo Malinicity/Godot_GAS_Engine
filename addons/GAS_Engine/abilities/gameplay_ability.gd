@@ -395,9 +395,17 @@ func try_activate(context: GameplayEffectContext = null) -> bool:
 	var captured: GameplayEffectContext = context.copied_for_activation() if context != null else null
 	if (context != null and captured == null) or not is_instance_valid(owner_asc) or not owner_asc.can_accept_gameplay() or is_active or is_lifecycle_busy():
 		return false
+	var ledger: GameplayIngressLedger = owner_asc.command_queue.ingress
+	var span: GameplayIngressLedger.Span = ledger.begin(GameplayIngressLedger.Kind.ACTIVATE)
+	var previous: int = activation_id
 	_prepare_runtime_activation(captured, GameplayAbilityActivationContext.from_effect_context(captured))
+	if activation_id == previous:
+		ledger.finish(span, false)
+		return false
 	var scope: GameplayAbilityActivationScope = _scope
+	var started: int = activation_id
 	_execute_runtime_activation()
+	ledger.finish(span, true, started)
 	if scope == null:
 		return false
 	return await scope.completed()
@@ -430,8 +438,15 @@ func _prepare_runtime_activation(
 	if is_active or is_lifecycle_busy() or owner_asc == null:
 		return
 	_starting = true
-	activation_id = owner_asc.ability_runtime.lifecycle.next_activation_id()
-	current_context = context
+	var caster: AbilitySystemComponent = owner_asc
+	var grant: GameplayAbilitySpec = current_spec
+	var reading: GameplayEffectContext = context.copied_for_activation() if context != null else null
+	if (context != null and reading == null) or not is_instance_valid(caster) or owner_asc != caster or not caster.can_accept_gameplay() or current_spec != grant or (grant != null and (grant.pending_remove or caster.get_ability_spec(grant.handle) != grant)):
+		_starting = false
+		return
+	activation_id = caster.ability_runtime.lifecycle.next_activation_id()
+	# Legacy mutable execution view is separate from the canonical snapshot.
+	current_context = reading
 	_scope = GameplayAbilityActivationScope.new(self, activation_id, activation)
 	_cancelability_override = -1
 	is_active = true
@@ -462,8 +477,10 @@ func _begin_runtime_activation(context: GameplayEffectContext) -> void:
 	var captured: GameplayEffectContext = context.copied_for_activation() if context != null else null
 	if context != null and captured == null:
 		return
+	var previous: int = activation_id
 	_prepare_runtime_activation(captured, GameplayAbilityActivationContext.from_effect_context(captured))
-	_execute_runtime_activation()
+	if activation_id != previous:
+		_execute_runtime_activation()
 
 
 ## Whether returning from `_activate_ability()` ends this ability.
@@ -663,6 +680,8 @@ func commit_ability() -> AbilityCommitResult:
 		result.status = AbilityCommitResult.Status.ALREADY_COMMITTED
 		return result
 	_committing = true
+	var ledger: GameplayIngressLedger = owner_asc.command_queue.ingress if is_instance_valid(owner_asc) else null
+	var span: GameplayIngressLedger.Span = ledger.begin(GameplayIngressLedger.Kind.COMMIT, activation_id, _scope.cause_id() if _scope != null else 0) if ledger != null else null
 	var was_active: bool = is_active
 	result.transaction.begin(self)
 	_attempt_commit(result)
@@ -671,6 +690,8 @@ func commit_ability() -> AbilityCommitResult:
 	_committing = false
 	if was_active and not is_active and is_instance_valid(owner_asc):
 		owner_asc.ability_runtime.request_passive_reevaluation()
+	if ledger != null:
+		ledger.finish(span, result.is_ok())
 	return result
 
 
@@ -784,6 +805,8 @@ func end_ability(
 	if not is_active or _ending:
 		return
 	var scope: GameplayAbilityActivationScope = activation_scope()
+	var ledger: GameplayIngressLedger = owner_asc.command_queue.ingress if is_instance_valid(owner_asc) else null
+	var span: GameplayIngressLedger.Span = ledger.begin(GameplayIngressLedger.Kind.END, activation_id, scope.cause_id() if scope != null else 0) if ledger != null else null
 	_ending = true
 	is_active = false
 	if is_instance_valid(_execution):
@@ -807,6 +830,8 @@ func end_ability(
 	_ending = false
 	if is_instance_valid(owner_asc):
 		owner_asc.ability_runtime.request_passive_reevaluation()
+	if ledger != null:
+		ledger.finish(span, true)
 
 
 ## See AbilityTagSemanticsRuntime.set_activation_owned_tags.

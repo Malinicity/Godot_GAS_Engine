@@ -12,6 +12,9 @@
 class_name AbilityTaskRuntime extends RefCounted
 
 var ownership: GameplayAbilityInstancingPort = null
+var ingress: GameplayIngressLedger = null
+var _generation: int = 0
+var _advancing: bool = false
 
 var _tasks: Array[GameplayAbilityTask] = []
 var _cancelling_all: bool = false
@@ -37,9 +40,12 @@ func register(task: GameplayAbilityTask) -> GameplayAbilityTask:
 
 	if _cancelling_all or _cancelling_abilities.has(task.owner_ability) or not task.can_start_for_owner():
 		return null
+	var span: GameplayIngressLedger.Span = ingress.begin(GameplayIngressLedger.Kind.TASK, task.owner_ability.activation_id) if ingress != null else null
 	_tasks.append(task)
 	task.finished.connect(_on_task_finished)
 	task.start()
+	if ingress != null:
+		ingress.finish(span, true)
 	return task
 
 
@@ -72,7 +78,10 @@ func _on_task_finished(
 ## `is_finished`, because a task ended by an earlier neighbour in this same
 ## dispatch must not also be delivered to.
 func _dispatch(deliver: Callable, only_for: GameplayAbility = null) -> void:
+	var generation: int = _generation
 	for task: GameplayAbilityTask in _tasks.duplicate():
+		if generation != _generation:
+			break
 		if task.is_finished():
 			continue
 		if only_for != null and task.owner_ability != only_for:
@@ -99,6 +108,7 @@ func cancel_all(reason: GameplayAbilityTask.CancelReason) -> void:
 	if _cancelling_all:
 		return
 	_cancelling_all = true
+	_generation += 1
 	for task: GameplayAbilityTask in _tasks.duplicate():
 		if not task.is_finished():
 			task.cancel(reason)
@@ -106,7 +116,11 @@ func cancel_all(reason: GameplayAbilityTask.CancelReason) -> void:
 
 
 func advance_time(delta: float) -> void:
+	if _advancing or not is_finite(delta) or delta < 0.0:
+		return
+	_advancing = true
 	_dispatch(func(task: GameplayAbilityTask) -> void: task.advance_time(delta))
+	_advancing = false
 
 
 func input_pressed(input_id: int) -> void:
@@ -170,7 +184,7 @@ func gameplay_event(event: GameplayEventData) -> void:
 		return
 	_dispatch(func(task: GameplayAbilityTask) -> void:
 		var reading: GameplayEventData = event.copied()
-		if reading != null and not task.is_finished():
+		if reading != null and not task.is_finished() and task.belongs_to_current_activation():
 			task.handle_gameplay_event(reading)
 	)
 

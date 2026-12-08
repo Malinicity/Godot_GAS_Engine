@@ -9,6 +9,7 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name AbilityLifecycleRuntime extends RefCounted
 
+var ingress: GameplayIngressLedger = null
 var publication: GameplayActivationPublicationPort = null
 var registry: GameplayAbilityGrantRegistry = null
 var gate: AbilityActivationGate = null
@@ -99,6 +100,17 @@ func try_activate_from_event(
 func try_activate_with(
 	handle: GameplayAbilityHandle, activation: GameplayAbilityActivationContext
 ) -> GameplayAbilityActivationResult:
+	var ledger: GameplayIngressLedger = ingress
+	var span: GameplayIngressLedger.Span = ledger.begin(GameplayIngressLedger.Kind.ACTIVATE, handle.id if handle != null else 0) if ledger != null else null
+	var result: GameplayAbilityActivationResult = _try_activate_with(handle, activation)
+	if ledger != null:
+		ledger.finish(span, result.is_ok(), result.activation_id)
+	return result
+
+
+func _try_activate_with(
+	handle: GameplayAbilityHandle, activation: GameplayAbilityActivationContext
+) -> GameplayAbilityActivationResult:
 	var result: GameplayAbilityActivationResult = GameplayAbilityActivationResult.new()
 	result.handle = handle
 	var spec: GameplayAbilitySpec = registry.resolve(handle) as GameplayAbilitySpec if registry != null else null
@@ -117,16 +129,27 @@ func try_activate_with(
 		result.capture_receipt()
 		return result
 	var context: GameplayEffectContext = captured.effect_context if captured != null else null
+	var event: GameplayEventData = captured.gameplay_event.copied() if captured != null and captured.gameplay_event != null else null
+	if captured != null and captured.gameplay_event != null and event == null:
+		result.status = GameplayAbilityActivationResult.Status.ACTIVATION_FAILED
+		result.capture_receipt()
+		return result
+	if registry == null or registry.resolve(handle) != spec:
+		result.status = GameplayAbilityActivationResult.Status.SPEC_NOT_FOUND
+		result.capture_receipt()
+		return result
 	var error: GameplayAbilityActivationVerdict.Code = gate.activation_error(spec)
 	if error == GameplayAbilityActivationVerdict.Code.NONE and captured != null:
 		# Only an activation carrying an event can answer the source gates, and
 		# only after the ordinary gates have had their say - a spec that is on
 		# cooldown is on cooldown whoever asked.
-		error = gate.source_gate_error(spec, captured.gameplay_event)
+		error = gate.source_gate_error(spec, event)
 	if registry == null or registry.resolve(handle) != spec or instancing == null:
 		result.status = GameplayAbilityActivationResult.Status.SPEC_NOT_FOUND
 		result.capture_receipt()
 		return result
+	if error == GameplayAbilityActivationVerdict.Code.NONE and spec.pending_remove:
+		error = GameplayAbilityActivationVerdict.Code.PENDING_REMOVAL
 	if error != GameplayAbilityActivationVerdict.Code.NONE:
 		result.status = _translate(error)
 		spec.last_activation_result = result.receipt()
@@ -162,8 +185,17 @@ func try_activate_with(
 		return result
 
 	result.instance = instance
+	var previous: int = instance.activation_id
 	instance._prepare_runtime_activation(context, captured)
-	var started: int = instance.activation_id
+	var started: int = instance.activation_id if is_instance_valid(instance) else 0
+	if started <= previous:
+		if is_instance_valid(instance) and instance != spec.per_actor_instance and spec.active_instances.has(instance) and not instance.is_active and instancing != null:
+			spec.active_instances.erase(instance)
+			instancing.retire_instance(instance)
+		result.instance = null
+		result.status = GameplayAbilityActivationResult.Status.ACTIVATION_FAILED
+		result.capture_receipt()
+		return result
 	result.activation_id = started
 
 	result.status = GameplayAbilityActivationResult.Status.SUCCESS

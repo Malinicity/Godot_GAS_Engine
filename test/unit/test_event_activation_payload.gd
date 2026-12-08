@@ -408,3 +408,19 @@ func test_external_subscription_releases_when_the_source_disposes_first() -> voi
 	assert_false(source.asc.events.has_external_task(task))
 	task.cancel(GameplayAbilityTask.CancelReason.MANUAL)
 	assert_true(task.is_finished())
+
+func test_activation_context_readers_cannot_rewrite_the_canonical_capture() -> void:
+	var spec: GameplayAbilitySpec = _listening()
+	var event: GameplayEventData = _blow(19.0)
+	event.context = GameplayEffectContext.new(fixture.owner)
+	event.context.target_data = GameplayAbilityTargetData.new()
+	event.context.target_data.append_node(fixture.owner)
+	asc.send_gameplay_event(event)
+	var instance: GameplayAbility = spec.per_actor_instance
+	var first: GameplayEventData = instance.get_activation_event()
+	first.magnitude = 99.0
+	first.context.target_data.clear()
+	var second: GameplayEventData = instance.get_activation_event()
+	assert_eq(second.magnitude, 19.0)
+	assert_eq(second.context.target_data.get_target_nodes(), [fixture.owner] as Array[Node])
+	assert_not_same(first, second)

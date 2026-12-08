@@ -18,6 +18,10 @@ func is_available() -> bool:
 	return is_instance_valid(_owner) and _owner.can_accept_gameplay()
 
 
+func generation() -> int:
+	return _owner.ability_runtime.generation() if is_available() else -1
+
+
 ## Freeze what the two parties had on them, at the one moment that answers it.
 ##
 ## Taken here rather than in each listener for the reason the fields exist:
@@ -66,8 +70,9 @@ func accepts(spec: GameplayAbilitySpec, event: GameplayEventData) -> bool:
 func deliver_waiting_tasks(event: GameplayEventData) -> Array[GameplayAbilitySpec]:
 	if not is_available():
 		return []
+	var epoch: int = generation()
 	_owner.ability_runtime.tasks.gameplay_event(event)
-	if not is_available():
+	if not is_available() or generation() != epoch:
 		return []
 	return _owner.ability_runtime.specs()
 
@@ -98,8 +103,9 @@ func unregister_external_task(task: GameplayAbilityTask) -> void:
 ## waiter or a custom payload may end a task during delivery.
 func _publish_external_tasks(event: GameplayEventData) -> void:
 	var subscriptions: Dictionary[int, WeakRef] = _external_tasks.duplicate()
+	var epoch: int = generation()
 	for identity: int in subscriptions:
-		if not is_available():
+		if not is_available() or generation() != epoch:
 			break
 		var entry: WeakRef = subscriptions[identity]
 		if _external_tasks.get(identity) != entry:
@@ -110,7 +116,7 @@ func _publish_external_tasks(event: GameplayEventData) -> void:
 			continue
 		var reading: GameplayEventData = event.copied()
 		if (
-			reading != null and is_available()
+			reading != null and is_available() and generation() == epoch
 			and _external_tasks.get(identity) == entry and not task.is_finished() and task.belongs_to_current_activation()
 		):
 			task.handle_gameplay_event(reading)
@@ -120,11 +126,12 @@ func _publish_external_tasks(event: GameplayEventData) -> void:
 func publish(event: GameplayEventData) -> void:
 	if not is_available():
 		return
+	var epoch: int = generation()
 	_publish_external_tasks(event)
-	if not is_available():
+	if not is_available() or generation() != epoch:
 		return
 	var reading: GameplayEventData = event.copied()
-	if reading != null and is_available():
+	if reading != null and is_available() and generation() == epoch:
 		_owner.gameplay_event_received.emit(reading)
 
 
@@ -142,9 +149,10 @@ class DispatchSession extends GameplayEventDispatchPort:
 	var include_owner_tasks: bool = false
 	var _selected: Dictionary[GameplayAbilityHandle, GameplayAbilitySpec] = {}
 	var _reading: GameplayEventData = null
+	var generation: int = -1
 
 	func is_available() -> bool:
-		return delivery != null and delivery.is_available()
+		return delivery != null and delivery.is_available() and delivery.generation() == generation
 
 	func event_tag() -> StringName:
 		return event.event_tag if event != null else &""
@@ -190,6 +198,7 @@ func open_dispatch(
 ) -> GameplayEventDispatchPort:
 	var session: DispatchSession = DispatchSession.new()
 	session.delivery = self
+	session.generation = generation()
 	session.event = event
 	session.specs.assign(specs)
 	session.include_owner_tasks = include_owner_tasks

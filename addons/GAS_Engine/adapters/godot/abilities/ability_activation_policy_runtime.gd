@@ -187,8 +187,8 @@ func _drain() -> void:
 		var batch: Array[GameplayAbilitySpec] = _woken.duplicate()
 		_woken.clear()
 		for spec: GameplayAbilitySpec in batch:
-			if registry != null and lifecycle != null and registry.resolve(spec.handle) != null:
-				lifecycle.try_activate(spec.handle)
+			if not is_suspended() and registry != null and lifecycle != null and registry.resolve(spec.handle) == spec:
+				_activate_from_policy(spec, GameplayIngressLedger.Kind.TAG_TRIGGER)
 	if not _woken.is_empty():
 		push_warning(
 			"GAS_Engine: a tag trigger kept waking itself; stopped after "
@@ -239,7 +239,15 @@ func on_spec_granted(spec: GameplayAbilitySpec) -> void:
 ## never retried by reevaluate(), which only ever looks at PASSIVE specs.
 ## try_activate() itself already no-ops on a gate refusal.
 func _activate_once(spec: GameplayAbilitySpec) -> void:
-	lifecycle.try_activate(spec.handle)
+	_activate_from_policy(spec, GameplayIngressLedger.Kind.ACTIVATE)
+
+
+func _activate_from_policy(spec: GameplayAbilitySpec, kind: GameplayIngressLedger.Kind) -> void:
+	var ledger: GameplayIngressLedger = lifecycle.ingress
+	var span: GameplayIngressLedger.Span = ledger.begin(kind, spec.handle.id) if ledger != null else null
+	var result: GameplayAbilityActivationResult = lifecycle.try_activate(spec.handle)
+	if ledger != null:
+		ledger.finish(span, result.is_ok(), result.activation_id)
 #endregion
 
 
@@ -302,7 +310,7 @@ func _reevaluate_one_spec(spec: GameplayAbilitySpec) -> void:
 		return
 	if gate.activation_error(spec) == GameplayAbilityActivationVerdict.Code.NONE:
 		_attempted_this_cycle.append(spec)
-		lifecycle.try_activate(spec.handle)
+		_activate_from_policy(spec, GameplayIngressLedger.Kind.PASSIVE)
 #endregion
 
 

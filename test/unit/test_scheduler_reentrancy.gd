@@ -290,3 +290,35 @@ func test_an_end_of_turn_effect_ticks_after_the_turn_is_spent() -> void:
 	assert_eq(_ticks(), 1, "its one turn ended, so it ticked")
 	assert_eq(asc.effects.active_count(), 0, "and then it was over")
 #endregion
+
+func test_entity_tick_budget_retains_debt_for_every_effect() -> void:
+	for _index: int in 5:
+		asc.apply_gameplay_effect(_bleed(1.0, 0.015625))
+	asc.scheduler.advance_time(1.0)
+	assert_eq(_ticks(), GameplayEffectScheduler.TOTAL_CATCH_UP_BUDGET)
+	assert_eq(asc.scheduler.last_tick_debt, 64)
+	assert_eq(asc.effects.active_count(), 1)
+	asc.scheduler.advance_time(0.0)
+	assert_eq(_ticks(), 320)
+	assert_eq(asc.scheduler.last_tick_debt, 0)
+	assert_eq(asc.effects.active_count(), 0)
+	assert_push_warning("64 ticks behind; the backlog will be paid over the following updates")
+
+
+func test_automatic_tick_budget_protects_previous_debt_across_entities() -> void:
+	var budget: GameplayEffectScheduler.FrameBudget = GameplayEffectScheduler.FrameBudget.new()
+	var schedulers: Array[GameplayEffectScheduler] = []
+	for _index: int in 5:
+		var scheduler: GameplayEffectScheduler = GameplayEffectScheduler.new()
+		scheduler.membership = asc.scheduler.membership
+		scheduler.commands = asc.scheduler.commands
+		scheduler.last_tick_debt = GameplayEffectScheduler.TOTAL_CATCH_UP_BUDGET
+		schedulers.append(scheduler)
+		budget.claim(scheduler, 0)
+	var total: int = 0
+	for scheduler: GameplayEffectScheduler in schedulers:
+		var granted: int = budget.claim(scheduler, 1)
+		assert_gt(granted, 0)
+		assert_eq(budget.claim(scheduler, 1), 0)
+		total += granted
+	assert_eq(total, GameplayEffectScheduler.FrameBudget.GLOBAL_TICK_BUDGET)

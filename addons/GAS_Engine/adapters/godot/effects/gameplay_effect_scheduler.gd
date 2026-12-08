@@ -19,6 +19,81 @@ class_name GameplayEffectScheduler extends RefCounted
 ## considered. Without the cap, one enormous delta could run thousands of ticks
 ## in a single frame and freeze the game.
 const MAX_PERIODIC_CATCH_UP_TICKS_PER_FRAME: int = 64
+const TOTAL_CATCH_UP_BUDGET: int = 256
+
+## Global automatic frame budget. Manual hosts retain deterministic local steps.
+## Reserve for known outstanding debt first; unused claims are returned only
+## after the corresponding scheduler step has finished.
+class FrameBudget extends RefCounted:
+	const GLOBAL_TICK_BUDGET: int = 1024
+	var _known: Dictionary[int, WeakRef] = {}
+	var _seen: Dictionary[int, int] = {}
+	var _reserved: Dictionary[int, int] = {}
+	var _claimed: Dictionary[int, int] = {}
+	var _frame: int = -1
+	var _available: int = 0
+	var _rotation: int = 0
+
+	func claim(scheduler: GameplayEffectScheduler, frame: int) -> int:
+		if scheduler == null or frame < 0:
+			return 0
+		var id: int = scheduler.get_instance_id()
+		if frame != _frame:
+			_open_frame(frame)
+		if not _known.has(id):
+			_known[id] = weakref(scheduler)
+		_seen[id] = frame
+		if _claimed.has(id):
+			return 0
+		var reserved: int = _reserved.get(id, 0)
+		_reserved.erase(id)
+		var extra: int = mini(GameplayEffectScheduler.TOTAL_CATCH_UP_BUDGET - reserved, _available)
+		_available -= extra
+		_claimed[id] = reserved + extra
+		return reserved + extra
+
+	func release(scheduler: GameplayEffectScheduler, frame: int, unused: int) -> void:
+		if frame != _frame or scheduler == null:
+			return
+		var id: int = scheduler.get_instance_id()
+		var claimed: int = _claimed.get(id, 0)
+		_claimed[id] = 0
+		_available += clampi(unused, 0, claimed)
+
+	func _open_frame(frame: int) -> void:
+		_frame = frame
+		_available = GLOBAL_TICK_BUDGET
+		_reserved.clear()
+		_claimed.clear()
+		var debt: Array[int] = []
+		for id: int in _known.keys():
+			var scheduler: GameplayEffectScheduler = _known[id].get_ref() as GameplayEffectScheduler
+			if scheduler == null or _seen.get(id, -1) < frame - 1:
+				_known.erase(id)
+				_seen.erase(id)
+			elif scheduler.last_tick_debt > 0 and not scheduler._suspended and scheduler.membership != null and scheduler.commands != null:
+				debt.append(id)
+		if debt.is_empty():
+			return
+		debt.sort()
+		var count: int = debt.size()
+		var start: int = posmod(_rotation, count)
+		var share: int = maxi(1, floori(float(GLOBAL_TICK_BUDGET) / float(count)))
+		for offset: int in count:
+			var id: int = debt[(start + offset) % count]
+			var scheduler: GameplayEffectScheduler = _known[id].get_ref() as GameplayEffectScheduler
+			if scheduler == null:
+				continue
+			var quota: int = mini(_available, mini(share, mini(scheduler.last_tick_debt, GameplayEffectScheduler.TOTAL_CATCH_UP_BUDGET)))
+			_reserved[id] = quota
+			_available -= quota
+			if _available == 0:
+				break
+		_rotation = (start + maxi(1, GLOBAL_TICK_BUDGET % count)) % count
+
+
+static var _automatic_budget: FrameBudget = null
+
 
 var membership: GameplayEffectActiveRegistry = null
 var commands: GameplayEffectLifecyclePort = null
@@ -29,6 +104,11 @@ var _reported_backlog: Array[ActiveGameplayEffect] = []
 var _advancing: bool = false
 var _suspended: bool = false
 var _epoch: int = 0
+var _advance_epoch: int = 0
+var _rotation: int = 0
+var _remaining_ticks: int = 0
+var last_paid_ticks: int = 0
+var last_tick_debt: int = 0
 
 
 #region Real time
@@ -36,24 +116,42 @@ var _epoch: int = 0
 ##
 ## A negative or non-finite delta is an invalid update and is refused outright.
 ## Accepting one would run the catch-up loop backwards or forever.
-func advance_time(delta: float) -> void:
+func advance_time(delta: float, frame: int = -1) -> void:
 	if not is_finite(delta) or delta < 0.0:
 		push_error("GAS_Engine: refused a non-finite or negative delta of " + str(delta))
 		return
 	if not _can_advance():
 		return
 	_advancing = true
+	_advance_epoch = _epoch
+	var snapshot: Array[ActiveGameplayEffect] = membership.snapshot()
+	var quota: int = TOTAL_CATCH_UP_BUDGET
+	var shared: bool = frame >= 0 and not snapshot.is_empty()
+	if shared:
+		if _automatic_budget == null:
+			_automatic_budget = FrameBudget.new()
+		quota = _automatic_budget.claim(self, frame)
+	_remaining_ticks = quota
+	last_paid_ticks = 0
+	last_tick_debt = 0
 
 	# Snapshot identities. A callback may remove an earlier element, remove
 	# itself, or add a new effect. Each identity present at the beginning is
 	# considered at most once; new effects begin on the next update.
-	var snapshot: Array[ActiveGameplayEffect] = membership.snapshot()
-	for index: int in range(snapshot.size() - 1, -1, -1):
+	var count: int = snapshot.size()
+	for offset: int in count:
+		if _advance_epoch != _epoch:
+			break
+		var index: int = count - 1 - posmod(_rotation + offset, count)
 		var active: ActiveGameplayEffect = snapshot[index]
 		if not _contains(active):
 			continue
 		_advance_one(active, delta)
+	if count > 0 and _advance_epoch == _epoch:
+		_rotation = posmod(_rotation + 1, count) if _remaining_ticks == 0 else 0
 	_prune_backlog()
+	if shared:
+		_automatic_budget.release(self, frame, _remaining_ticks)
 	_advancing = false
 
 
@@ -109,7 +207,7 @@ func _pay_ticks(active: ActiveGameplayEffect, delta: float) -> int:
 		_skip_ticks_while_inhibited(active, owed)
 		return 0
 
-	var payable: int = mini(owed, MAX_PERIODIC_CATCH_UP_TICKS_PER_FRAME)
+	var payable: int = mini(owed, mini(MAX_PERIODIC_CATCH_UP_TICKS_PER_FRAME, _remaining_ticks))
 	var paid: int = 0
 
 	for _tick: int in payable:
@@ -119,6 +217,8 @@ func _pay_ticks(active: ActiveGameplayEffect, delta: float) -> int:
 			_skip_ticks_while_inhibited(active, owed - paid)
 			return 0
 
+		_remaining_ticks -= 1
+		last_paid_ticks += 1
 		commands.tick(active.handle)
 
 		# The callback may remove/inhibit this effect.
@@ -133,6 +233,7 @@ func _pay_ticks(active: ActiveGameplayEffect, delta: float) -> int:
 			return 0
 
 	var backlog: int = owed - paid
+	last_tick_debt += backlog
 	_diagnose_backlog(active, backlog)
 	return backlog
 
@@ -171,6 +272,7 @@ func advance_turn(turns: int = 1) -> void:
 	if turns <= 0 or not _can_advance():
 		return
 	_advancing = true
+	_advance_epoch = _epoch
 	var epoch: int = _epoch
 	for _turn: int in turns:
 		if _suspended or epoch != _epoch:
@@ -222,7 +324,7 @@ func _advance_one_turn(active: ActiveGameplayEffect) -> void:
 
 ## A callback can retire the entity between two ticks.
 func _contains(active: ActiveGameplayEffect) -> bool:
-	return not _suspended and membership != null and commands != null and membership.contains(active)
+	return not _suspended and (not _advancing or _advance_epoch == _epoch) and membership != null and commands != null and membership.contains(active)
 
 
 func _prune_backlog() -> void:
@@ -247,6 +349,9 @@ func end_reset() -> void:
 
 func reset_diagnostics() -> void:
 	_reported_backlog.clear()
+	_rotation = 0
+	last_paid_ticks = 0
+	last_tick_debt = 0
 
 
 func dispose() -> void:

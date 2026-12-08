@@ -4,6 +4,7 @@
 class_name GodotEffectLifecycleCommands extends GameplayEffectLifecyclePort
 
 var _runtime: WeakRef = null
+var ingress: GameplayIngressLedger = null
 
 
 func bind(runtime: GameplayEffectRuntime) -> void:
@@ -29,7 +30,10 @@ func tick(handle: GameplayEffectHandle) -> void:
 	if runtime != null:
 		var active: ActiveGameplayEffect = runtime.handles.resolve(handle)
 		if active != null:
+			var span: GameplayIngressLedger.Span = ingress.begin(GameplayIngressLedger.Kind.TICK) if ingress != null else null
 			runtime.run_periodic_tick(active)
+			if ingress != null:
+				ingress.finish(span, true)
 
 
 func expire(handle: GameplayEffectHandle) -> void:
@@ -37,4 +41,7 @@ func expire(handle: GameplayEffectHandle) -> void:
 	if runtime != null:
 		var active: ActiveGameplayEffect = runtime.handles.resolve(handle)
 		if active != null:
+			var span: GameplayIngressLedger.Span = ingress.begin(GameplayIngressLedger.Kind.EXPIRE) if ingress != null else null
 			runtime.expire(active)
+			if ingress != null:
+				ingress.finish(span, true)

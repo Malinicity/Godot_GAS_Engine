@@ -6,8 +6,19 @@ class_name GameplayAbilityTaskGroup extends GameplayAbilityTask
 
 enum Mode { ALL, ANY }
 
-var mode: GameplayAbilityTaskGroup.Mode = Mode.ALL
-var winner: int = -1
+var _mode: GameplayAbilityTaskGroup.Mode = Mode.ALL
+var mode: GameplayAbilityTaskGroup.Mode:
+	get:
+		return _mode
+	set(value):
+		if state == State.CREATED and (value == Mode.ALL or value == Mode.ANY):
+			_mode = value
+var _winner: int = -1
+var winner: int:
+	get:
+		return _winner
+	set(_value):
+		pass
 var _members: Array[GameplayAbilityTask] = []
 var _claimed: Array[GameplayAbilityTask] = []
 
@@ -24,7 +35,7 @@ static func create(
 			return null
 		if member.state == GameplayAbilityTask.State.CREATED or member._has_group_owner():
 			return null
-		if member._scoped != ability.is_active:
+		if member._scoped != (ability.is_active and ability.activation_id > 0):
 			return null
 		if member._scoped and member._activation != ability.activation_id:
 			return null
@@ -74,7 +85,7 @@ func _evaluate() -> void:
 		if member.succeeded_for_activation():
 			successes += 1
 			if mode == Mode.ANY:
-				winner = index
+				_winner = index
 				succeed()
 				return
 		elif not member.is_finished():

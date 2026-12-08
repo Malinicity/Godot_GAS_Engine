@@ -148,3 +148,31 @@ func test_scoped_task_churn_settles_every_receipt_and_releases_registry() -> voi
 		probe.channel_gate.emit()
 		assert_eq(task.terminal_result().reason(), GameplayAbilityTask.CancelReason.ABILITY_ABORTED)
 		assert_eq(fixture.asc.ability_runtime.tasks.active_count(), 0)
+
+func test_recursive_task_clock_does_not_consume_a_second_step() -> void:
+	var first: AbilityTaskWaitDelay = _delay(1.0)
+	var second: AbilityTaskWaitDelay = _delay(2.0)
+	first.finished.connect(func(_task: GameplayAbilityTask, _ok: bool, _reason: GameplayAbilityTask.CancelReason) -> void:
+		fixture.asc.ability_runtime.advance_time(1.0)
+	, CONNECT_ONE_SHOT)
+	fixture.asc.ability_runtime.advance_time(1.0)
+	assert_eq(second.state, GameplayAbilityTask.State.RUNNING)
+	fixture.asc.ability_runtime.advance_time(1.0)
+	assert_eq(second.state, GameplayAbilityTask.State.SUCCEEDED)
+
+
+func test_running_group_mode_and_terminal_task_state_cannot_be_rewritten() -> void:
+	var first: AbilityTaskWaitDelay = _delay(1.0)
+	var second: AbilityTaskWaitDelay = _delay(2.0)
+	var group: GameplayAbilityTaskGroup = GameplayAbilityTaskGroup.create(ability, [first, second])
+	fixture.asc.register_ability_task(group)
+	group.mode = GameplayAbilityTaskGroup.Mode.ANY
+	fixture.asc.ability_runtime.advance_time(1.0)
+	assert_eq(group.mode, GameplayAbilityTaskGroup.Mode.ALL)
+	assert_false(group.is_finished())
+	first.state = GameplayAbilityTask.State.RUNNING
+	first.cancel_reason = GameplayAbilityTask.CancelReason.MANUAL
+	assert_eq(first.state, GameplayAbilityTask.State.SUCCEEDED)
+	assert_eq(first.cancel_reason, GameplayAbilityTask.CancelReason.NONE)
+	fixture.asc.ability_runtime.advance_time(1.0)
+	assert_true(group.succeeded_for_activation())

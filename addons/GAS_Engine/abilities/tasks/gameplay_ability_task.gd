@@ -68,8 +68,18 @@ var owner_ability: GameplayAbility:
 ## tasks are the channel.
 var instance_name: StringName = &""
 
-var state: GameplayAbilityTask.State = State.CREATED
-var cancel_reason: GameplayAbilityTask.CancelReason = CancelReason.NONE
+var _task_state: GameplayAbilityTask.State = State.CREATED
+var state: GameplayAbilityTask.State:
+	get:
+		return _task_state
+	set(_value):
+		pass
+var _task_cancel_reason: GameplayAbilityTask.CancelReason = CancelReason.NONE
+var cancel_reason: GameplayAbilityTask.CancelReason:
+	get:
+		return _task_cancel_reason
+	set(_value):
+		pass
 var _terminal: TerminalResult = null
 var _activation: int = 0
 var _scoped: bool = false
@@ -150,7 +160,7 @@ func start() -> void:
 		return
 	_scoped = is_instance_valid(owner_ability) and owner_ability.is_active and owner_ability.activation_id > 0
 	_activation = owner_ability.activation_id if _scoped else 0
-	state = State.RUNNING
+	_task_state = State.RUNNING
 	_on_start()
 
 
@@ -162,7 +172,7 @@ func succeed() -> void:
 	if _scoped and not belongs_to_current_activation():
 		cancel(CancelReason.ABILITY_ENDED)
 		return
-	state = State.SUCCEEDED
+	_task_state = State.SUCCEEDED
 	_terminal = TerminalResult.new(state, CancelReason.NONE, _activation)
 	_on_finish()
 	finished.emit(self, true, CancelReason.NONE)
@@ -173,8 +183,8 @@ func succeed() -> void:
 func cancel(reason: GameplayAbilityTask.CancelReason) -> void:
 	if _terminal != null or (state != State.CREATED and state != State.RUNNING):
 		return
-	state = State.CANCELLED
-	cancel_reason = reason if reason != CancelReason.NONE else CancelReason.MANUAL
+	_task_state = State.CANCELLED
+	_task_cancel_reason = reason if reason != CancelReason.NONE else CancelReason.MANUAL
 	_terminal = TerminalResult.new(state, cancel_reason, _activation if _scoped else _prepared_activation)
 	_on_finish()
 	finished.emit(self, false, _terminal.reason())

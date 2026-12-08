@@ -34,6 +34,7 @@ func start(owner: AbilitySystemComponent) -> void:
 	if _wired or _disposed:
 		return
 	_wired = true
+	command_queue.ingress.bind_owner(owner.get_instance_id())
 	_wire(owner)
 	_command_target.bind(owner)
 	if actor_info.owner == null:
@@ -54,6 +55,7 @@ func _wire(owner: AbilitySystemComponent) -> void:
 	effects.handles.bind_owner(owner.get_instance_id())
 	effects.handles.tags = tags
 	_effect_commands.bind(effects)
+	_effect_commands.ingress = command_queue.ingress
 	var operations: GodotEffectOperations = GodotEffectOperations.new()
 	operations.owner_asc = owner
 	operations.attributes = attributes
@@ -87,6 +89,10 @@ func _wire(owner: AbilitySystemComponent) -> void:
 	scheduler.commands = _effect_commands
 
 	ability_runtime.grants.bind_owner(owner.get_instance_id())
+	ability_runtime.ingress = command_queue.ingress
+	ability_runtime.lifecycle.ingress = command_queue.ingress
+	ability_runtime.tasks.ingress = command_queue.ingress
+	events.ingress = command_queue.ingress
 	ability_runtime.tags = tags
 	ability_runtime.active_effect_membership = effects.membership
 	_ability_rules.bind(owner)
@@ -133,7 +139,7 @@ func advance_time(delta: float, frame: int = -1) -> void:
 		if budget > 0:
 			command_queue.flush_to(_command_target, budget)
 	if _can_advance(epoch):
-		scheduler.advance_time(delta)
+		scheduler.advance_time(delta, frame)
 	if _can_advance(epoch):
 		ability_runtime.advance_time(delta)
 	_advancing = false

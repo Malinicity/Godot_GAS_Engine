@@ -7,6 +7,7 @@ class_name GameplayAbilityActivationScope extends RefCounted
 signal settled
 
 var _identity: int = 0
+var _cause: int = 0
 var _owner: WeakRef = null
 var _context: GameplayAbilityActivationContext = null
 var _retired: bool = false
@@ -20,6 +21,7 @@ var _cues: Dictionary[int, GameplayCueParams] = {}
 func _init(ability: GameplayAbility, identity: int, context: GameplayAbilityActivationContext) -> void:
 	_owner = weakref(ability)
 	_identity = identity
+	_cause = GameplayIngressLedger.active_id()
 	_context = context
 
 
@@ -27,8 +29,12 @@ func identity() -> int:
 	return _identity
 
 
+func cause_id() -> int:
+	return _cause
+
+
 func context() -> GameplayAbilityActivationContext:
-	return _context
+	return _context.copied() if _context != null else null
 
 
 func is_open() -> bool:
@@ -78,7 +84,7 @@ func submit_if_current(data: GameplayAbilityTargetData) -> bool:
 
 
 func aim(ability: GameplayAbility, provider: GameplayTargetProvider) -> void:
-	if _retired or provider == null or provider.state != GameplayTargetProvider.State.IDLE or _providers.has(provider):
+	if _current_owner() != ability or not is_instance_valid(provider) or provider.state != GameplayTargetProvider.State.IDLE or _providers.has(provider):
 		return
 	var callback: Callable = _confirmed.bind(weakref(ability), provider)
 	_providers[provider] = callback
@@ -98,14 +104,14 @@ func _confirmed(data: GameplayAbilityTargetData, owner: WeakRef, provider: Gamep
 func _disconnect(provider: GameplayTargetProvider) -> void:
 	var callback: Callable = _providers.get(provider, Callable())
 	_providers.erase(provider)
-	if callback.is_valid() and provider.confirmed.is_connected(callback):
+	if is_instance_valid(provider) and callback.is_valid() and provider.confirmed.is_connected(callback):
 		provider.confirmed.disconnect(callback)
 
 
 func providers() -> Array[GameplayTargetProvider]:
 	var result: Array[GameplayTargetProvider] = []
 	for provider: GameplayTargetProvider in _providers:
-		if provider.is_choosing():
+		if is_instance_valid(provider) and provider.is_choosing():
 			result.append(provider)
 	return result
 
@@ -140,7 +146,8 @@ func retire(owner: AbilitySystemComponent) -> void:
 	_retired = true
 	for provider: GameplayTargetProvider in _providers.keys():
 		_disconnect(provider)
-		provider.cancel()
+		if is_instance_valid(provider):
+			provider.cancel()
 	var cues: Dictionary[int, GameplayCueParams] = _cues
 	_cues = {}
 	for id: int in cues:

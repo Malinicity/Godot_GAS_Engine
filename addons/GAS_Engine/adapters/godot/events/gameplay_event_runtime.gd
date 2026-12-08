@@ -6,6 +6,7 @@
 class_name GameplayEventRuntime extends RefCounted
 
 var delivery: GodotGameplayEventDelivery = null
+var ingress: GameplayIngressLedger = null
 
 
 func dispatch(
@@ -13,7 +14,11 @@ func dispatch(
 ) -> bool:
 	if delivery == null:
 		return false
-	return GameplayEventDispatcher.dispatch(delivery.open_dispatch(event, specs, include_owner_tasks))
+	var span: GameplayIngressLedger.Span = ingress.begin(GameplayIngressLedger.Kind.EVENT) if ingress != null else null
+	var accepted: bool = GameplayEventDispatcher.dispatch(delivery.open_dispatch(event, specs, include_owner_tasks))
+	if ingress != null:
+		ingress.finish(span, accepted)
+	return accepted
 
 
 func register_external_task(task: GameplayAbilityTask) -> bool:

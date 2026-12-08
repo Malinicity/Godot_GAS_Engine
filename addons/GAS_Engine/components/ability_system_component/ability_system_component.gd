@@ -279,11 +279,17 @@ func ability_local_input_action_pressed(action: StringName) -> void:
 
 
 func ability_local_input_action_released(action: StringName) -> void:
-	ability_runtime.input_action_released(action)
+	if can_accept_gameplay():
+		ability_runtime.input_action_released(action)
 
 
 func ability_local_input_released(input_id: int) -> void:
+	if not can_accept_gameplay():
+		return
+	var epoch: int = ability_runtime.generation()
 	ability_runtime.input_released(input_id)
+	if not can_accept_gameplay() or epoch != ability_runtime.generation():
+		return
 	if input_id == generic_confirm_input_id and input_id != -1:
 		input_confirm()
 	elif input_id == generic_cancel_input_id and input_id != -1:
@@ -297,10 +303,20 @@ func ability_local_input_released(input_id: int) -> void:
 ## confirmed first would have handed target data to an ability about to stop.
 ## A provider that already finished hears nothing - it is not waiting.
 func input_confirm() -> void:
+	if not can_accept_gameplay():
+		return
+	var epoch: int = ability_runtime.generation()
+	var ledger: GameplayIngressLedger = command_queue.ingress
+	var span: GameplayIngressLedger.Span = ledger.begin(GameplayIngressLedger.Kind.INPUT)
 	generic_confirmed.emit()
-	ability_runtime.tasks.input_confirm()
-	for provider: GameplayTargetProvider in ability_runtime.queries.previewing_providers():
-		provider.confirm()
+	if can_accept_gameplay() and epoch == ability_runtime.generation():
+		ability_runtime.tasks.input_confirm()
+		for provider: GameplayTargetProvider in ability_runtime.queries.previewing_providers():
+			if not can_accept_gameplay() or epoch != ability_runtime.generation():
+				break
+			if is_instance_valid(provider):
+				provider.confirm()
+	ledger.finish(span, true)
 
 
 ## And no, on the same terms.
@@ -314,16 +330,22 @@ func input_confirm() -> void:
 ## one is entitled to know; what this addon owns - the tasks and the aiming
 ## providers - is what the policy actually governs.
 func input_cancel(from_remote: bool = false) -> void:
+	if not can_accept_gameplay():
+		return
+	var epoch: int = ability_runtime.generation()
+	var ledger: GameplayIngressLedger = command_queue.ingress
+	var kind: GameplayIngressLedger.Kind = GameplayIngressLedger.Kind.REMOTE_INPUT if from_remote else GameplayIngressLedger.Kind.INPUT
+	var span: GameplayIngressLedger.Span = ledger.begin(kind)
 	generic_cancelled.emit()
-	var deaf: Array[GameplayAbility] = (
-		ability_runtime.queries.deaf_to_remote_cancellation() if from_remote
-		else ([] as Array[GameplayAbility])
-	)
-	ability_runtime.tasks.input_cancel(deaf)
-	for provider: GameplayTargetProvider in (
-		ability_runtime.queries.previewing_providers(deaf)
-	):
-		provider.cancel()
+	if can_accept_gameplay() and epoch == ability_runtime.generation():
+		var deaf: Array[GameplayAbility] = ability_runtime.queries.deaf_to_remote_cancellation() if from_remote else ([] as Array[GameplayAbility])
+		ability_runtime.tasks.input_cancel(deaf)
+		for provider: GameplayTargetProvider in ability_runtime.queries.previewing_providers(deaf):
+			if not can_accept_gameplay() or epoch != ability_runtime.generation():
+				break
+			if is_instance_valid(provider):
+				provider.cancel()
+	ledger.finish(span, true)
 
 
 func register_ability_task(task: GameplayAbilityTask) -> GameplayAbilityTask:
