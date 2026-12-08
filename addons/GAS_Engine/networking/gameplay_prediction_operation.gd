@@ -81,6 +81,8 @@ var cue_handle: GameplayCueHandle = null
 var changed_tag: StringName = &""
 var old_count: int = 0
 var new_count: int = 0
+var _tag_storage: int = 0
+var _tag_revision: int = -1
 
 ## For ANIMATION: the claim taken on the surface when the playback started.
 ##
@@ -156,6 +158,19 @@ static func tag(
 	made.changed_tag = tag_name
 	made.old_count = was
 	made.new_count = now
+	return made
+
+
+## Capture a native tag write after it succeeds. A count-only legacy receipt
+## cannot establish ABA ownership; new integrations should use this factory.
+static func tag_write(
+	under: GameplayPredictionKey, storage: GameplayTagRuntime, tag_name: StringName, was: int, now: int
+) -> GameplayPredictionOperation:
+	if storage == null or storage.count_exact(tag_name) != now:
+		return null
+	var made: GameplayPredictionOperation = tag(under, tag_name, was, now)
+	made._tag_storage = storage.get_instance_id()
+	made._tag_revision = storage.revision()
 	return made
 
 
@@ -269,18 +284,23 @@ func _take_off_the_effect(target: GameplayPredictionReversalPort) -> bool:
 func _put_the_tag_back(target: GameplayPredictionReversalPort) -> bool:
 	if changed_tag == &"" or old_count == new_count or old_count < 0 or new_count < 0:
 		return false
+	if _tag_revision >= 0 and (target.tag_storage_identity() != _tag_storage or target.tag_revision() != _tag_revision):
+		return false
 	var held: int = target.tag_count(changed_tag)
 	if held != new_count:
 		return false
 	while held != old_count:
 		if not target.is_available() or target.tag_count(changed_tag) != held:
 			return false
+		var revision: int = target.tag_revision()
 		if held < old_count:
 			target.add_tag(changed_tag)
 			held += 1
 		else:
 			target.remove_tag(changed_tag)
 			held -= 1
+		if _tag_revision >= 0 and (not target.is_available() or target.tag_storage_identity() != _tag_storage or target.tag_revision() != revision + 1):
+			return false
 	return target.is_available() and target.tag_count(changed_tag) == old_count
 
 

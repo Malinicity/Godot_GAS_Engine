@@ -128,9 +128,10 @@ func owns_publication(epoch: int, active: ActiveGameplayEffect, spec: GameplayEf
 	return active.duration_policy() == GameplayEffectTimingState.Policy.INSTANT or contains_active(active)
 
 
-func _rollback_purge(purge: GameplayEffectPurgeTransaction) -> void:
+func _rollback_purge(purge: GameplayEffectPurgeTransaction) -> bool:
 	_pending_purges.erase(purge)
-	purge.rollback()
+	var outcome: GameplayEffectPurgeTransaction.Settlement = purge.rollback()
+	return outcome == GameplayEffectPurgeTransaction.Settlement.RESTORED or outcome == GameplayEffectPurgeTransaction.Settlement.NO_WORK
 
 
 ## True if any uninhibited active effect's GameplayEffectImmunityComponent

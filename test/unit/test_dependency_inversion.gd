@@ -4,7 +4,6 @@ extends GutTest
 
 const Factory = preload("res://test/fixtures/test_effect_factory.gd")
 
-
 class RecordingCommands extends GameplayEffectLifecyclePort:
 	var membership: GameplayEffectActiveRegistry = null
 	var expired: Array[ActiveGameplayEffect] = []
@@ -15,7 +14,6 @@ class RecordingCommands extends GameplayEffectLifecyclePort:
 				expired.append(active)
 				membership.erase(active)
 				return
-
 
 func test_scheduler_expires_through_injected_command_port() -> void:
 	var membership: GameplayEffectActiveRegistry = GameplayEffectActiveRegistry.new()
@@ -43,7 +41,6 @@ func test_scheduler_expires_through_injected_command_port() -> void:
 	scheduler.advance_turn()
 	assert_null(scheduler.commands)
 
-
 func test_lifecycle_adapter_does_not_retain_runtime() -> void:
 	var runtime: GameplayEffectRuntime = GameplayEffectRuntime.new()
 	var watched: WeakRef = weakref(runtime)
@@ -54,7 +51,6 @@ func test_lifecycle_adapter_does_not_retain_runtime() -> void:
 	commands.tick(null)
 	commands.expire(null)
 	commands.remove_effect(null)
-
 
 func test_effect_identity_registry_never_accepts_foreign_or_replaced_rows() -> void:
 	var registry: GameplayEffectHandleRegistry = GameplayEffectHandleRegistry.new()
@@ -176,6 +172,18 @@ class MemoryReplication extends GameplayReplicationEntityPort:
 			base = next_base
 		if has_current:
 			current = next_current
+		return true
+
+	func apply_atomic(state: GameplayNetState, names: Array[StringName], desired: Dictionary[StringName, int]) -> bool:
+		if names.size() > 1:
+			return false
+		for name: StringName in names:
+			write_attribute(name, state.attributes.has(name), state.attributes.get(name, 0.0), state.current_attributes.has(name), state.current_attributes.get(name, 0.0))
+		for tag: StringName in desired:
+			if desired[tag] == 0:
+				held.erase(tag)
+			else:
+				held[tag] = desired[tag]
 		return true
 
 

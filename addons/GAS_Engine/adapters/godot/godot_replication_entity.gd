@@ -142,6 +142,7 @@ func apply_atomic(
 		return false
 	var epoch: int = _owner.effects.generation()
 	var delta: bool = state.is_delta()
+	var tag_revision: int = _owner.tags.revision()
 	var rows: Array[AttributeReading] = []
 	var old_tags: Dictionary[StringName, int] = {}
 	var canonical: Dictionary[StringName, int] = {}
@@ -164,7 +165,7 @@ func apply_atomic(
 		if row.staged != null:
 			writes.append(row.staged)
 
-	if not _current_epoch(epoch):
+	if not _current_epoch(epoch) or _owner.tags.revision() != tag_revision:
 		return false
 	for row: AttributeReading in rows:
 		if not row.matches(_owner.attributes):
@@ -190,6 +191,9 @@ func apply_atomic(
 			mutation.new_current_value = row.current
 			mutation.current_changed = true
 			mutations.append(mutation)
+	# Even an equal authoritative reading retires prior prediction ownership.
+	if not delta or not canonical.is_empty():
+		_owner.tags.invalidate_receipts()
 	var notifications: Array[TagReading] = _commit_tags(canonical, old_tags)
 	# This is the commit point. User code runs only after every native write.
 	for mutation: AttributeMutationResult in mutations:

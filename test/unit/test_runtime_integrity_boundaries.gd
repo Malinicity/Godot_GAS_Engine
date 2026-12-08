@@ -53,6 +53,25 @@ class Replica extends GameplayReplicationEntityPort:
 		else:
 			tags[tag] = tag_count(tag) - 1
 
+	func apply_atomic(state: GameplayNetState, names: Array[StringName], desired: Dictionary[StringName, int]) -> bool:
+		# Inject a refusal before exposing any mutation.
+		if refuse_write and not names.is_empty():
+			writes += 1
+			return false
+		if ignore_tag:
+			for tag: StringName in desired:
+				if tag_count(tag) != desired[tag]:
+					return false
+		for name: StringName in names:
+			if not write_attribute(name, state.attributes.has(name), state.attributes.get(name, 0.0), state.current_attributes.has(name), state.current_attributes.get(name, 0.0)):
+				return false
+		for tag: StringName in desired:
+			if desired[tag] == 0:
+				tags.erase(tag)
+			else:
+				tags[tag] = desired[tag]
+		return true
+
 
 class Exchange extends GameplayNetExchangePort:
 	var replica: Replica = Replica.new()
@@ -126,6 +145,8 @@ func test_failed_state_write_does_not_advance_sequence_notify_or_ack() -> void:
 	assert_true(runtime.apply(message))
 	assert_eq(exchange.notified, 1)
 	assert_eq(exchange.sent.size(), 1)
+	if exchange.sent.is_empty():
+		return
 	assert_eq(exchange.sent[0].kind, GameplayNetMessage.Kind.STATE_ACK)
 	assert_eq(exchange.sent[0].sequence, 1)
 	assert_false(runtime.apply(message))
@@ -192,6 +213,17 @@ func test_aggregate_tag_budget_is_checked_before_any_write() -> void:
 	state.attributes[&"Mana"] = 8.0
 	for index: int in 9:
 		state.tags[StringName("State.%d" % index)] = GameplayNetState.MAX_TAG_COUNT
+	assert_false(GameplayReplicationUseCase.apply_to(state, target))
+	assert_eq(target.writes, 0)
+	assert_true(target.tags.is_empty())
+
+
+func test_refused_atomic_tag_batch_does_not_attempt_attribute_write() -> void:
+	var target: Replica = Replica.new()
+	var state: GameplayNetState = GameplayNetState.delta()
+	state.attributes[&"Mana"] = 8.0
+	state.tags[&"State.New"] = 1
+	target.ignore_tag = true
 	assert_false(GameplayReplicationUseCase.apply_to(state, target))
 	assert_eq(target.writes, 0)
 	assert_true(target.tags.is_empty())

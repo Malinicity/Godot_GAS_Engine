@@ -22,6 +22,14 @@ func remove_effect(_handle: GameplayEffectHandle) -> bool:
 	return false
 
 
+func tag_storage_identity() -> int:
+	return 0
+
+
+func tag_revision() -> int:
+	return -1
+
+
 func tag_count(_tag: StringName) -> int:
 	return 0
 

@@ -56,8 +56,12 @@ var _attribute_mutations: Array[AttributeMutationResult] = []
 
 ## True once commit() or rollback() has run, or immediately for a transaction
 ## that had nothing to purge. Guards both against running twice.
+enum Settlement { OPEN, NO_WORK, COMMITTED, RESTORED, RESTORE_FAILED }
+
 var _resolved: bool = false
 var _staged: bool = false
+var _settlement: Settlement = Settlement.OPEN
+var _stage_ok: bool = true
 
 
 #region Begin
@@ -95,6 +99,7 @@ func stage(query: GameplayEffectQuery) -> void:
 	if _resolved:
 		return
 	if empty:
+		_settlement = Settlement.NO_WORK
 		_resolved = true
 		_release()
 		return
@@ -123,6 +128,7 @@ func stage(query: GameplayEffectQuery) -> void:
 	if _resolved:
 		return
 	if _removed.is_empty():
+		_settlement = Settlement.NO_WORK
 		_resolved = true
 		_release()
 		return
@@ -131,6 +137,17 @@ func stage(query: GameplayEffectQuery) -> void:
 	var mutations: Array[AttributeMutationResult] = _attributes.recompose_all()
 	if not _resolved:
 		_attribute_mutations = mutations
+		for mutation: AttributeMutationResult in mutations:
+			if not mutation.is_ok():
+				_stage_ok = false
+
+
+func is_ready() -> bool:
+	return _staged and _stage_ok and (_settlement == Settlement.OPEN or _settlement == Settlement.NO_WORK)
+
+
+func settlement() -> Settlement:
+	return _settlement
 
 
 static func _remove_one_tag(tags: GameplayTagRuntime, tag: StringName) -> TagRemoval:
@@ -148,9 +165,10 @@ static func _remove_one_tag(tags: GameplayTagRuntime, tag: StringName) -> TagRem
 ## happened - the same notifications and signals an ordinary `remove()` of
 ## each effect would have produced, reason CLEANSE.
 func commit(publication: GameplayPurgePublicationPort) -> void:
-	if _resolved:
+	if _resolved or not is_ready():
 		return
 	_resolved = true
+	_settlement = Settlement.COMMITTED
 
 	if publication != null:
 		for removal: TagRemoval in _tag_removals:
@@ -169,31 +187,43 @@ func commit(publication: GameplayPurgePublicationPort) -> void:
 ## the same objects, holding the same tag and contribution lists they were
 ## never actually cleared of, at the same position - then recompose silently.
 ## Nothing this transaction did is observable.
-func rollback() -> void:
-	_restore(true)
+func rollback() -> Settlement:
+	return _restore(true)
 
 
 ## Reset owns recomposition and removal publication after restoring the rows.
-func rollback_for_reset() -> void:
-	_restore(false)
+func rollback_for_reset() -> Settlement:
+	return _restore(false)
 
 
-func _restore(recompose: bool) -> void:
+func _restore(recompose: bool) -> Settlement:
 	if _resolved:
-		return
+		return _settlement
 	_resolved = true
+	var restored: bool = true
 
 	for removal: TagRemoval in _tag_removals:
-		_tags.add(removal.tag)
+		# An already absent reference was never ours to restore.
+		if removal.change != GameplayTagRuntime.Change.NONE:
+			_tags.add(removal.tag)
 	for i: int in range(_removed.size() - 1, -1, -1):
 		var active: ActiveGameplayEffect = _removed[i]
+		if _membership.contains(active) or _handles.resolve(active.handle) != null:
+			restored = false
+			continue
 		if _was_attached[i]:
 			_attributes.add_contributions(active.contributed_modifiers)
 		_membership.restore(active, _removed_at[i])
 		_handles.register(active)
+		if not _membership.contains(active) or _handles.resolve(active.handle) != active:
+			restored = false
 	if recompose and not _removed.is_empty():
-		_attributes.recompose_all()
+		for mutation: AttributeMutationResult in _attributes.recompose_all():
+			if not mutation.is_ok():
+				restored = false
+	_settlement = Settlement.RESTORED if restored else Settlement.RESTORE_FAILED
 	_release()
+	return _settlement
 #endregion
 
 

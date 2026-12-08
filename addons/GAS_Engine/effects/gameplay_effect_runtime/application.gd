@@ -61,15 +61,11 @@ static func apply(state: GameplayEffectRuntimeState, spec: GameplayEffectSpec) -
 	purge.stage(purge_query)
 
 	# TARGET+SNAPSHOT reads this post-purge state, never what stood before.
-	if not state.accepts_generation(epoch) or not state.operations.capture_target(spec) or (stack_candidate != null and not state.membership.contains(stack_candidate)):
-		state._rollback_purge(purge)
-		state.components.discard_for(spec)
-		return state._refuse(GameplayEffectApplicationResult.Status.EVALUATION_FAILED, spec)
+	if not purge.is_ready() or not state.accepts_generation(epoch) or not state.operations.capture_target(spec) or (stack_candidate != null and not state.membership.contains(stack_candidate)):
+		return _rollback_refusal(state, purge, spec, GameplayEffectApplicationResult.Status.EVALUATION_FAILED)
 
 	if not state.accepts_generation(epoch):
-		state._rollback_purge(purge)
-		state.components.discard_for(spec)
-		return state._refuse(GameplayEffectApplicationResult.Status.INVALID_SPEC, spec)
+		return _rollback_refusal(state, purge, spec, GameplayEffectApplicationResult.Status.INVALID_SPEC)
 
 	if stack_candidate != null:
 		# Stacking logs its own refusals.
@@ -79,7 +75,9 @@ static func apply(state: GameplayEffectRuntimeState, spec: GameplayEffectSpec) -
 				purge.commit(state.operations)
 			state.forget_purge(purge)
 		else:
-			state._rollback_purge(purge)
+			if not state._rollback_purge(purge):
+				state.components.discard_for(spec)
+				return state._refuse(GameplayEffectApplicationResult.Status.ROLLBACK_FAILED, spec)
 			state.components.discard_for(spec)
 		return stack_result
 
@@ -87,22 +85,20 @@ static func apply(state: GameplayEffectRuntimeState, spec: GameplayEffectSpec) -
 	var order: int = state.reserve_application_order()
 	var evaluation: GameplayEffectEvaluationResult = state.evaluate_spec(spec, order)
 	if not state.accepts_generation(epoch):
-		state._rollback_purge(purge)
-		state.components.discard_for(spec)
-		return state._refuse(GameplayEffectApplicationResult.Status.INVALID_SPEC, spec)
+		return _rollback_refusal(state, purge, spec, GameplayEffectApplicationResult.Status.INVALID_SPEC)
 	if not evaluation.is_ok():
-		state._rollback_purge(purge)
+		var restored: bool = state._rollback_purge(purge)
 		state.components.discard_for(spec)
 		state.report_refusal(evaluation)
+		if not restored:
+			return state._refuse(GameplayEffectApplicationResult.Status.ROLLBACK_FAILED, spec)
 		return GameplayEffectApplicationResult.failure(
 			GameplayEffectApplicationResult.Status.EVALUATION_FAILED,
 			spec, evaluation.status, evaluation.error_attribute_name
 		)
 
 	if spec.period <= 0.0 and not GameplayAttributeWriteJournal.can_commit_batch(state.attributes, evaluation.base_mutations, spec.cost_write_journal):
-		state._rollback_purge(purge)
-		state.components.discard_for(spec)
-		return state._refuse(GameplayEffectApplicationResult.Status.EVALUATION_FAILED, spec)
+		return _rollback_refusal(state, purge, spec, GameplayEffectApplicationResult.Status.EVALUATION_FAILED)
 	purge.commit(state.operations)
 	state.forget_purge(purge)
 	if not state.accepts_generation(epoch):
@@ -113,3 +109,12 @@ static func apply(state: GameplayEffectRuntimeState, spec: GameplayEffectSpec) -
 		state.components.discard_for(spec)
 		return state._refuse(GameplayEffectApplicationResult.Status.EVALUATION_FAILED, spec)
 	return GameplayEffectApplicationResult.ok(spec, active)
+
+
+static func _rollback_refusal(
+	state: GameplayEffectRuntimeState, purge: GameplayEffectPurgeTransaction,
+	spec: GameplayEffectSpec, refusal: GameplayEffectApplicationResult.Status
+) -> GameplayEffectApplicationResult:
+	var restored: bool = state._rollback_purge(purge)
+	state.components.discard_for(spec)
+	return state._refuse(refusal if restored else GameplayEffectApplicationResult.Status.ROLLBACK_FAILED, spec)

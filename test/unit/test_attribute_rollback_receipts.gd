@@ -136,3 +136,36 @@ func test_staged_base_batch_commits_two_current_storage_rows() -> void:
 	assert_true(GameplayAttributeWriteJournal.commit_batch(runtime, writes))
 	assert_eq(fixture.base_of(HEALTH), 25.0)
 	assert_eq(fixture.base_of(&"attack"), 12.0)
+
+
+func test_guarded_tag_prediction_refuses_aba() -> void:
+	var tag: StringName = &"State.PredictionRevision"
+	fixture.asc.add_tag(tag)
+	var operation: GameplayPredictionOperation = GameplayPredictionOperation.tag_write(null, fixture.asc.tags, tag, 0, 1)
+	assert_not_null(operation)
+	fixture.asc.remove_tag(tag)
+	fixture.asc.add_tag(tag)
+	assert_false(operation.reverse(fixture.asc))
+	assert_eq(fixture.asc.tags.count_exact(tag), 1)
+
+
+func test_guarded_tag_prediction_refuses_equal_authoritative_reading() -> void:
+	var tag: StringName = &"State.PredictionAuthority"
+	fixture.asc.add_tag(tag)
+	var operation: GameplayPredictionOperation = GameplayPredictionOperation.tag_write(null, fixture.asc.tags, tag, 0, 1)
+	assert_not_null(operation)
+	var state: GameplayNetState = GameplayNetState.delta()
+	state.tags[tag] = 1
+	assert_true(GameplayNetReplication.apply(state, fixture.asc))
+	assert_false(operation.reverse(fixture.asc))
+	assert_eq(fixture.asc.tags.count_exact(tag), 1)
+
+
+func test_guarded_tag_prediction_reverses_owned_write_once() -> void:
+	var tag: StringName = &"State.PredictionOwned"
+	fixture.asc.add_tag(tag)
+	var operation: GameplayPredictionOperation = GameplayPredictionOperation.tag_write(null, fixture.asc.tags, tag, 0, 1)
+	assert_not_null(operation)
+	assert_true(operation.reverse(fixture.asc))
+	assert_false(operation.reverse(fixture.asc))
+	assert_eq(fixture.asc.tags.count_exact(tag), 0)

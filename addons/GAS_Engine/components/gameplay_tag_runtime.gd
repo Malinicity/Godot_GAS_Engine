@@ -39,6 +39,14 @@ func clear_all() -> void:
 	_state.clear_all()
 
 
+func revision() -> int:
+	return _state.revision()
+
+
+func invalidate_receipts() -> void:
+	_state.invalidate_receipts()
+
+
 func count_exact(tag: StringName) -> int:
 	return _state.count_exact(_current(tag))
 

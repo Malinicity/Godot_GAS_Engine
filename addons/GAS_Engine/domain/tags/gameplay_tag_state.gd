@@ -24,6 +24,7 @@ enum Change { NONE, ADDED, INCREMENTED, DECREMENTED, REMOVED }
 const SEPARATOR: String = GameplayTagFamily.SEPARATOR
 
 var _counts: Dictionary[StringName, int] = {}
+var _revision: int = 0
 
 
 #region Mutation
@@ -32,6 +33,7 @@ func add(tag: StringName) -> GameplayTagState.Change:
 	if tag == &"":
 		return Change.NONE
 	var current: StringName = tag
+	invalidate_receipts()
 	if _counts.has(current):
 		_counts[current] += 1
 		return Change.INCREMENTED
@@ -44,6 +46,7 @@ func remove(tag: StringName) -> GameplayTagState.Change:
 	var current: StringName = tag
 	if not _counts.has(current):
 		return Change.NONE
+	invalidate_receipts()
 	_counts[current] -= 1
 	if _counts[current] > 0:
 		return Change.DECREMENTED
@@ -56,12 +59,23 @@ func clear(tag: StringName) -> GameplayTagState.Change:
 	var current: StringName = tag
 	if not _counts.has(current):
 		return Change.NONE
+	invalidate_receipts()
 	_counts.erase(current)
 	return Change.REMOVED
 
 
 func clear_all() -> void:
+	invalidate_receipts()
 	_counts.clear()
+
+
+## Global, monotonic ownership revision; conservative across unrelated tags.
+func revision() -> int:
+	return _revision
+
+
+func invalidate_receipts() -> void:
+	_revision += 1
 
 
 ## How many times this exact tag is held.

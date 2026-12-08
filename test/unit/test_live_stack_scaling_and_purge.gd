@@ -236,3 +236,22 @@ func test_a_purge_that_rolls_back_leaves_one_binding_and_one_cue() -> void:
 	assert_eq(target.asc.effects.active_count(), 1, "and the effect is still running")
 	assert_true(active.state_attached, "with its receipts still attached")
 #endregion
+
+
+func test_purge_reports_terminal_restoration_and_never_restores_absent_reference() -> void:
+	var active: ActiveGameplayEffect = Factory.apply(target.asc, _watched_and_drawn(), source.owner)
+	assert_not_null(active)
+	if active == null:
+		return
+	# A manual removal means the provisional purge did not own this reference.
+	target.asc.remove_tag(CLEANSED)
+	var query: GameplayEffectQuery = GameplayEffectQuery.new()
+	query.effect_definition = active.get_effect_def()
+	var transaction: GameplayEffectPurgeTransaction = GameplayEffectPurgeTransaction.begin(
+		target.asc.effects.membership, target.asc.effects.handles, target.asc.tags, target.asc.attributes, query
+	)
+	assert_true(transaction.is_ready())
+	assert_eq(transaction.rollback(), GameplayEffectPurgeTransaction.Settlement.RESTORED)
+	assert_eq(transaction.rollback(), GameplayEffectPurgeTransaction.Settlement.RESTORED)
+	assert_eq(target.asc.tags.count_exact(CLEANSED), 0)
+	assert_true(target.asc.effects.contains_active(active))
