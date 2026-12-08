@@ -106,7 +106,7 @@ class TraceEntry extends RefCounted:
 
 ## Strict FIFO is the compatibility default. READY_FIRST preserves sequence
 ## among ready work without letting a scheduled future command block it.
-var delivery_policy: DeliveryPolicy = DeliveryPolicy.STRICT_FIFO
+var delivery_policy: GameplayAbilityCommandQueue.DeliveryPolicy = DeliveryPolicy.STRICT_FIFO
 
 var _waiting: Array[Request] = []
 var _trace: Array[TraceEntry] = []
