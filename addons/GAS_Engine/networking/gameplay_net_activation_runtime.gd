@@ -17,6 +17,24 @@ var requests: GameplayNetRequestRuntime = null
 ## The authority's count of runs per entity, which is what an activation id
 ## is made of.
 var _runs: Dictionary[int, int] = {}
+## Opt-in strict authority contract; legacy games still own the start callback.
+var require_effective_grants: bool = false
+const INTENT_WINDOW: int = 1024
+const MAX_INTENT_PEERS: int = 256
+var _intent_highest: Dictionary[int, int] = {}
+var _intents: Dictionary[int, Dictionary] = {}
+
+class IntentResult extends RefCounted:
+	var entity: int = 0
+	var definition: int = 0
+	var assigned: int = 0
+	var accepted: bool = false
+	var settled: bool = false
+
+
+func forget_peer(peer: int) -> void:
+	_intent_highest.erase(peer)
+	_intents.erase(peer)
 
 
 ## Forget one entity's run count. An id reused by a different character
@@ -26,8 +44,14 @@ func forget(id: GameplayNetEntityId) -> void:
 
 
 ## Forget every entity's run count, for a runtime being torn down whole.
+func clear_intents() -> void:
+	_intent_highest.clear()
+	_intents.clear()
+
+
 func clear() -> void:
 	_runs.clear()
+	clear_intents()
 
 
 #region What the authority says
@@ -55,8 +79,7 @@ func _author(
 
 	var message: GameplayNetMessage = GameplayNetMessage.of(kind, id)
 	message.definition = named
-	exchange.publish(message)
-	return true
+	return exchange.publish(message)
 #endregion
 
 
@@ -106,6 +129,8 @@ func start(actor: GameplayNetActorPort, definition: Resource) -> GameplayNetAuth
 	# leaving the two guesses looking unrelated (GAP-02) - which matters the
 	# moment the outer one comes back rejected, since rejecting it unwinds
 	# whatever stood on it too.
+	if require_effective_grants and not exchange.can_open_prediction():
+		return GameplayNetAuthority.Start.REFUSED
 	asking.prediction_key = exchange.next_prediction()
 	# A guess this machine is about to act on gets its window opened here, so
 	# that a game predicting under it records what it did without first
@@ -120,7 +145,10 @@ func start(actor: GameplayNetActorPort, definition: Resource) -> GameplayNetAuth
 	# where there was something to put back.
 	if decided == GameplayNetAuthority.Start.PREDICT_AND_ASK:
 		exchange.open_prediction(asking.prediction_key, id)
-	exchange.publish(asking)
+	var sent: bool = exchange.publish(asking)
+	if require_effective_grants and not sent:
+		exchange.discard_prediction(asking.prediction_key)
+		return GameplayNetAuthority.Start.REFUSED
 	return decided
 #endregion
 
@@ -140,7 +168,7 @@ func honour_request(
 	apply: bool = true
 ) -> bool:
 	var definition: Resource = exchange.definition_for(message.definition)
-	if definition == null:
+	if definition == null and not require_effective_grants:
 		if apply:
 			exchange.refuse(message, GameplayNetCommandPort.REASON_UNKNOWN_DEFINITION)
 		return false
@@ -151,11 +179,67 @@ func honour_request(
 			exchange.refuse(message, refusal)
 			answer(GameplayNetMessage.Kind.ACTIVATION_REJECT, message, from_peer)
 		return false
+	if require_effective_grants:
+		return _honour_effective(message, from_peer, definition, apply)
 	if not apply:
 		return true
 	var assigned: GameplayNetActivationId = answer(GameplayNetMessage.Kind.ACTIVATION_CONFIRM, message, from_peer)
 	exchange.notify_activation(message.entity, definition, message.prediction_key, assigned)
 	return true
+
+
+## Reserve semantic intent before authored code; packet sequence changes do not
+## permit a second start. Keep a bounded terminal answer for retries.
+func _honour_effective(message: GameplayNetMessage, peer: int, definition: Resource, apply: bool) -> bool:
+	var actor: GameplayNetActorPort = exchange.actor_for(message.entity)
+	var sender: int = message.prediction_key.peer if peer <= 0 else peer
+	var key: int = message.prediction_key.value
+	var highest: int = _intent_highest.get(sender, 0)
+	if sender <= 0 or (not _intents.has(sender) and _intents.size() >= MAX_INTENT_PEERS):
+		return false
+	var remembered: Dictionary = _intents.get(sender, {})
+	if key <= maxi(0, highest - INTENT_WINDOW) or actor == null:
+		if apply:
+			exchange.refuse(message, GameplayNetCommandPort.REASON_POLICY)
+		return false
+	var existing: IntentResult = remembered.get(key)
+	if existing != null:
+		if not existing.settled or existing.entity != message.entity.value or existing.definition != message.definition.value:
+			return false
+		if apply:
+			_publish_answer(message, peer, existing.assigned, existing.accepted)
+		return existing.accepted
+	if not apply:
+		return definition != null and actor.effective_start_allowed(definition)
+	var entry: IntentResult = IntentResult.new()
+	entry.entity = message.entity.value
+	entry.definition = message.definition.value
+	entry.assigned = _issue_run(message.entity)
+	remembered[key] = entry
+	highest = maxi(highest, key)
+	for old_key: int in remembered.keys():
+		if old_key <= highest - INTENT_WINDOW:
+			remembered.erase(old_key)
+	_intents[sender] = remembered
+	_intent_highest[sender] = highest
+	entry.accepted = definition != null and actor.effective_start_allowed(definition) and actor.start_effective(definition, GameplayNetActivationId.of(message.entity, entry.assigned))
+	if _intents.get(sender, {}).get(key) != entry:
+		return false
+	entry.settled = true
+	if not entry.accepted:
+		exchange.refuse(message, GameplayNetCommandPort.REASON_POLICY)
+	_publish_answer(message, peer, entry.assigned, entry.accepted)
+	return entry.accepted
+
+
+func _issue_run(id: GameplayNetEntityId) -> int:
+	_runs[id.value] = _runs.get(id.value, 0) + 1
+	return _runs[id.value]
+
+
+func _publish_answer(asked: GameplayNetMessage, peer: int, run: int, accepted: bool) -> void:
+	var kind: GameplayNetMessage.Kind = GameplayNetMessage.Kind.ACTIVATION_CONFIRM if accepted else GameplayNetMessage.Kind.ACTIVATION_REJECT
+	_send_answer(kind, asked, peer, GameplayNetActivationId.of(asked.entity, run))
 
 
 ## Why this request will not be honoured, or nothing when it will.
@@ -196,6 +280,8 @@ func _why_not(
 	var actor: GameplayNetActorPort = exchange.actor_for(message.entity)
 	if actor == null:
 		return GameplayNetCommandPort.REASON_POLICY
+	if require_effective_grants:
+		return &""
 	var where: GameplayNetworkRules.Execution = actor.execution_of(definition)
 	if not GameplayNetworkRules.honours_request(true, where):
 		return GameplayNetCommandPort.REASON_POLICY
@@ -218,13 +304,16 @@ func answer(
 	kind: GameplayNetMessage.Kind, asked: GameplayNetMessage,
 	from_peer: int = GameplayNetRegistrationLedger.NO_PEER
 ) -> GameplayNetActivationId:
-	var id: GameplayNetEntityId = asked.entity
-	_runs[id.value] = _runs.get(id.value, 0) + 1
-	var made: GameplayNetMessage = GameplayNetMessage.of(kind, id)
-	made.activation = GameplayNetActivationId.of(id, _runs[id.value])
+	var assigned: GameplayNetActivationId = GameplayNetActivationId.of(asked.entity, _issue_run(asked.entity))
+	_send_answer(kind, asked, from_peer, assigned)
+	return assigned
+
+
+func _send_answer(kind: GameplayNetMessage.Kind, asked: GameplayNetMessage, peer: int, assigned: GameplayNetActivationId) -> void:
+	var made: GameplayNetMessage = GameplayNetMessage.of(kind, asked.entity)
+	made.activation = assigned
 	made.definition = asked.definition
 	made.prediction_key = asked.prediction_key
-	made.to_peer = from_peer if from_peer > 0 else (asked.prediction_key.peer if asked.prediction_key != null else exchange.owner_of(id))
+	made.to_peer = peer if peer > 0 else (asked.prediction_key.peer if asked.prediction_key != null else exchange.owner_of(asked.entity))
 	exchange.publish(made)
-	return made.activation
 #endregion

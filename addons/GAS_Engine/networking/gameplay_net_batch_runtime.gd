@@ -9,11 +9,21 @@ var exchange: GameplayNetExchangePort = GameplayNetExchangePort.new()
 
 var _batch: GameplayNetBatch = null
 var _depth: int = 0
+var _overflowed: bool = false
+const MAX_GATHERED: int = 256
+
+
+func can_gather(message: GameplayNetMessage) -> bool:
+	return _batch != null and message.kind != GameplayNetMessage.Kind.BATCH and message.kind != GameplayNetMessage.Kind.STATE_RESYNC and message.kind != GameplayNetMessage.Kind.STATE_ACK and message.resync_ticket == 0
 
 
 func gather(message: GameplayNetMessage) -> bool:
-	if _batch == null or message.kind == GameplayNetMessage.Kind.BATCH or message.kind == GameplayNetMessage.Kind.STATE_RESYNC or message.kind == GameplayNetMessage.Kind.STATE_ACK or message.resync_ticket > 0:
+	if not can_gather(message):
 		return false
+	if _batch.messages.size() >= MAX_GATHERED:
+		_overflowed = true
+		exchange.invalidate(message)
+		return true
 	_batch.messages.append(message)
 	return true
 
@@ -23,6 +33,7 @@ func begin(atomic: bool = true) -> void:
 	if _batch == null:
 		_batch = GameplayNetBatch.new()
 		_batch.atomic = atomic
+		_overflowed = false
 
 
 func finish() -> bool:
@@ -35,6 +46,9 @@ func finish() -> bool:
 	_batch = null
 	if gathered == null or gathered.messages.is_empty():
 		return false
+	if _overflowed:
+		_overflowed = false
+		return _reject_gathered(gathered, _wrap(gathered, gathered.messages[0].to_peer), GameplayNetBatch.REASON_TOO_MANY)
 	var groups: Dictionary[int, GameplayNetBatch] = {}
 	for member: GameplayNetMessage in gathered.messages:
 		var recipient: int = member.to_peer
@@ -44,14 +58,14 @@ func finish() -> bool:
 			group.atomic = gathered.atomic
 			groups[recipient] = group
 		group.messages.append(member)
-	# Validate every routing group before transmitting any. A batch exceeding
-	# its limit is explicitly refused, not silently truncated.
-	for group: GameplayNetBatch in groups.values():
+	# Validate and encode every recipient group before the first send.
+	for recipient: int in groups:
+		var group: GameplayNetBatch = groups[recipient]
+		var wrapper: GameplayNetMessage = _wrap(group, recipient)
 		if not group.is_sendable():
-			for member: GameplayNetMessage in gathered.messages:
-				exchange.invalidate(member)
-			exchange.refuse_batch(_wrap(group, group.messages[0].to_peer), GameplayNetBatch.REASON_TOO_MANY)
-			return false
+			return _reject_gathered(gathered, wrapper, GameplayNetBatch.REASON_TOO_MANY)
+		if not exchange.can_publish(wrapper):
+			return _reject_gathered(gathered, wrapper, GameplayNetBatch.REASON_MEMBER_REFUSED)
 	var sent: bool = true
 	for recipient: int in groups:
 		var wrapper: GameplayNetMessage = _wrap(groups[recipient], recipient)
@@ -60,6 +74,19 @@ func finish() -> bool:
 				exchange.invalidate(member)
 			sent = false
 	return sent
+
+
+func _reject_gathered(gathered: GameplayNetBatch, wrapper: GameplayNetMessage, reason: StringName) -> bool:
+	for member: GameplayNetMessage in gathered.messages:
+		exchange.invalidate(member)
+	exchange.refuse_batch(wrapper, reason)
+	return false
+
+
+func mark_failed(message: GameplayNetMessage) -> void:
+	if _batch != null:
+		_overflowed = true
+	exchange.invalidate(message)
 
 
 static func _wrap(batch: GameplayNetBatch, recipient: int) -> GameplayNetMessage:
@@ -92,6 +119,7 @@ func discard() -> void:
 			exchange.invalidate(member)
 	_batch = null
 	_depth = 0
+	_overflowed = false
 
 
 func is_gathering() -> bool:

@@ -68,6 +68,17 @@ func refuse(message: GameplayNetMessage, reason: StringName) -> void:
 		runtime._refuse(message, reason)
 
 
+func can_open_prediction() -> bool:
+	var runtime: GameplayNetworkRuntime = _target()
+	return runtime != null and runtime.pending_intents.has_capacity()
+
+
+func discard_prediction(key: GameplayPredictionKey) -> void:
+	var runtime: GameplayNetworkRuntime = _target()
+	if runtime != null:
+		runtime.journal.close_window(key)
+
+
 func next_prediction() -> GameplayPredictionKey:
 	var runtime: GameplayNetworkRuntime = _target()
 	return runtime.journal.next_key_in_window(runtime.peer) if runtime != null else null

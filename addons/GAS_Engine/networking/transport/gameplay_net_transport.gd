@@ -9,6 +9,15 @@ signal packet_received(packet: PackedByteArray, from_peer: int)
 ## The previous authenticated connection is gone. Never forward packets from
 ## that connection after emitting this signal, even if its peer id is reused.
 signal peer_departed(peer: int)
+signal session_established(peer: int)
+
+
+func configure_sessions(required: bool) -> bool:
+	return not required
+
+
+func session_ready(_peer: int) -> bool:
+	return false
 
 
 func send(
@@ -30,3 +39,8 @@ func peers() -> Array[int]:
 
 func is_connected_to_network() -> bool:
 	return false
+
+
+## Optional connection-incarnation handshakes are progressed by the runtime clock.
+func poll_sessions() -> void:
+	pass

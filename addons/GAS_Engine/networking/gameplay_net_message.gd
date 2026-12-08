@@ -212,8 +212,8 @@ func is_complete() -> bool:
 			# `_identified()` checks an aim's claimed sender against, and an
 			# aim that carried none would cross that check for free.
 			return (
-				aim != null
-				and activation != null and activation.is_valid()
+				aim != null and aim.hits.size() <= GameplayNetAim.MOST_HITS
+				and activation != null and activation.is_valid() and activation.entity.same_as(entity)
 				and prediction_key != null and prediction_key.is_valid()
 			)
 		Kind.GAMEPLAY_EVENT:

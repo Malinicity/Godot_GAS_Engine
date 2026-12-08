@@ -5,15 +5,20 @@ class_name GodotReplicationEntity extends GameplayReplicationEntityPort
 
 var _owner: AbilitySystemComponent = null
 var _registry: GameplayNetRegistry = null
+var _pinned_id: GameplayNetEntityId = null
+var _pinned_generation: int = -1
 
 
-func _init(owner: AbilitySystemComponent, registry: GameplayNetRegistry = null) -> void:
+func _init(owner: AbilitySystemComponent, registry: GameplayNetRegistry = null, pin_registration: bool = false) -> void:
 	_owner = owner
 	_registry = registry
+	if pin_registration and registry != null and is_instance_valid(owner):
+		_pinned_id = registry.entity_for(owner)
+		_pinned_generation = owner.effects.generation()
 
 
 func is_available() -> bool:
-	return is_instance_valid(_owner) and not _owner._disposed
+	return is_instance_valid(_owner) and not _owner._disposed and (_pinned_id == null or (_registry.asc_for(_pinned_id) == _owner and _owner.effects.accepts_generation(_pinned_generation)))
 
 
 func attribute_names() -> Array[StringName]:
@@ -134,6 +139,7 @@ func apply_atomic(
 	if not is_available() or not _owner.can_accept_gameplay():
 		return false
 	var epoch: int = _owner.effects.generation()
+	var runtime: GameplayAttributeRuntime = _owner.attributes
 	var delta: bool = state.is_delta()
 	var tag_revision: int = _owner.tags.revision()
 	var rows: Array[AttributeReading] = []
@@ -158,7 +164,7 @@ func apply_atomic(
 		if row.staged != null:
 			writes.append(row.staged)
 
-	if not _current_epoch(epoch) or _owner.tags.revision() != tag_revision:
+	if not _current_epoch(epoch) or _owner.attributes != runtime or _owner.tags.revision() != tag_revision:
 		return false
 	for row: AttributeReading in rows:
 		if not row.matches(_owner.attributes):

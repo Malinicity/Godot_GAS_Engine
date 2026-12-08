@@ -57,6 +57,14 @@ func refuse(_message: GameplayNetMessage, _reason: StringName) -> void:
 	pass
 
 
+func can_open_prediction() -> bool:
+	return true
+
+
+func discard_prediction(_key: GameplayPredictionKey) -> void:
+	pass
+
+
 func next_prediction() -> GameplayPredictionKey:
 	return null
 

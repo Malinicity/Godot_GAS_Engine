@@ -44,6 +44,10 @@ func resolve_entity(_id: GameplayNetEntityId) -> GameplayReplicationEntityPort:
 	return null
 
 
+func can_publish(_message: GameplayNetMessage) -> bool:
+	return true
+
+
 func publish(_message: GameplayNetMessage) -> bool:
 	return false
 

@@ -71,7 +71,12 @@ func resolve_entity(id: GameplayNetEntityId) -> GameplayReplicationEntityPort:
 	if runtime == null:
 		return null
 	var owner: AbilitySystemComponent = runtime.registry.asc_for(id)
-	return GodotReplicationEntity.new(owner, runtime.registry) if is_instance_valid(owner) else null
+	return GodotReplicationEntity.new(owner, runtime.registry, true) if is_instance_valid(owner) else null
+
+
+func can_publish(message: GameplayNetMessage) -> bool:
+	var runtime: GameplayNetworkRuntime = _target()
+	return runtime != null and runtime.can_publish(message)
 
 
 func publish(message: GameplayNetMessage) -> bool:

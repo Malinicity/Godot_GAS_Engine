@@ -109,7 +109,7 @@ static func _diff_effects(
 static func apply_to(state: GameplayNetState, entity: GameplayReplicationEntityPort) -> bool:
 	if state == null or entity == null or not entity.is_available():
 		return false
-	if not GameplayNetState.valid_tag_counts(state.tags):
+	if not state.fits_limits():
 		return false
 	var desired: Dictionary[StringName, int] = _desired_tags(state, entity)
 	if not _tag_work_fits(desired, entity):

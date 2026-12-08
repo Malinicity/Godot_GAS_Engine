@@ -163,6 +163,11 @@ var requests: GameplayNetRequestRuntime = GameplayNetRequestRuntime.new()
 var activation: GameplayNetActivationRuntime = GameplayNetActivationRuntime.new()
 
 var journal: GameplayPredictionJournal = GameplayPredictionJournal.new()
+var pending_intents: GameplayNetPendingIntents = GameplayNetPendingIntents.new()
+var _prediction_settlement: GodotNetPredictionSettlement = null
+var _publication: GodotNetPublication = null
+var transport_generation: int = 0
+signal activation_timed_out(key: GameplayPredictionKey, entity: GameplayNetEntityId)
 
 ## Bounded replay window per authenticated connection. Never evict a number
 ## and later accept it again: numbers below the window are permanently stale
@@ -171,12 +176,27 @@ const REPLAY_WINDOW: int = 1024
 const REASON_SEND_FAILED: StringName = &"send_failed"
 var _highest: Dictionary[int, int] = {}
 var _seen: Dictionary[int, Dictionary] = {}
+var _retired_entity_ids: Dictionary[int, bool] = {}
+const MAX_STRICT_ENTITY_IDS: int = 65536
+
+
+## Enable before attaching entities or establishing a transport. Strict mode
+## refuses entity ID recycling; use fresh IDs for new incarnations.
+func enable_strict_authority() -> bool:
+	if registry.entity_count() != 0 or transport != null:
+		return false
+	activation.require_effective_grants = true
+	return true
 
 
 func forget_peer(id: int) -> void:
+	transport_generation += 1
 	_highest.erase(id)
 	_seen.erase(id)
 	state.forget_peer(id)
+	activation.forget_peer(id)
+	if activation.require_effective_grants and not is_authority() and id == AUTHORITY_PEER:
+		_prediction_settlement.abandon()
 
 
 ## Start carrying messages over this transport, and stop using the last one.
@@ -187,17 +207,27 @@ func forget_peer(id: int) -> void:
 func set_transport(value: GameplayNetTransport) -> void:
 	if transport == value:
 		return
+	if value != null and not value.configure_sessions(activation.require_effective_grants):
+		_refuse(null, REASON_POLICY)
+		return
+	transport_generation += 1
 	if transport != null:
 		transport.packet_received.disconnect(_on_packet_received)
 		transport.peer_departed.disconnect(forget_peer)
+		transport.session_established.disconnect(_prediction_settlement.reconnected)
+	transport = null
 	_highest.clear()
 	_seen.clear()
 	state.reset_delivery()
+	activation.clear_intents()
+	if activation.require_effective_grants and not is_authority():
+		_prediction_settlement.abandon()
 	batching.discard()
 	transport = value
 	if transport != null:
 		transport.packet_received.connect(_on_packet_received)
 		transport.peer_departed.connect(forget_peer)
+		transport.session_established.connect(_prediction_settlement.reconnected)
 
 
 #region Several messages that arrive together
@@ -239,48 +269,11 @@ var names: GameplayNetNames = GameplayNetNames.from_project()
 ## Gather before announcing: signal-based transports must see the wrapper
 ## only, otherwise they would deliver every member twice.
 func publish(message: GameplayNetMessage) -> bool:
-	if message == null:
-		return false
-	message.ensure_sequence()
-	if not batching.route_is_safe(message):
-		_refuse(message, REASON_POLICY)
-		return false
-	if batching.gather(message):
-		return true
-	message_ready.emit(message)
-	if transport == null:
-		return true
-	return _send(message)
+	return _publication.publish(message)
 
 
-func _send(message: GameplayNetMessage) -> bool:
-	var packet: PackedByteArray = GameplayNetCodec.encode(message, names)
-	if packet.is_empty():
-		_refuse(message, REASON_SEND_FAILED)
-		return false
-	var recipients: Array[int] = _recipients(message)
-	var sent: bool = not recipients.is_empty()
-	for id: int in recipients:
-		if not transport.send(packet, id, _must_arrive(message)):
-			sent = false
-	if not sent:
-		_refuse(message, REASON_SEND_FAILED)
-	return sent
-
-
-## Who this message goes to.
-##
-## A client says everything to the authority and to nobody else. An authority
-## says most things to everybody - and a state reading to the one peer it was
-## computed for, because what a peer may be told about an entity depends on
-## whether it owns it, and broadcasting the owner's reading is broadcasting the
-## owner's answer to everybody.
-func _recipients(message: GameplayNetMessage) -> Array[int]:
-	if not is_authority():
-		return [AUTHORITY_PEER] as Array[int]
-	if message.to_peer != GameplayNetMessage.EVERYBODY:
-		return [message.to_peer] as Array[int]
-	return transport.peers()
+func can_publish(message: GameplayNetMessage) -> bool:
+	return _publication.can_publish(message)
 
 
 ## Every state baseline and its dependent deltas travel reliably.
@@ -314,6 +307,8 @@ func receive_packet(packet: PackedByteArray, from_peer: int) -> bool:
 
 
 func _init() -> void:
+	_publication = GodotNetPublication.new(self)
+	_prediction_settlement = GodotNetPredictionSettlement.new(self)
 	var command: GodotNetCommand = GodotNetCommand.new(self)
 	requests.exchange = command
 	var exchange: GodotNetExchange = GodotNetExchange.new(self)
@@ -325,6 +320,11 @@ func _init() -> void:
 
 func is_authority() -> bool:
 	return role == GameplayNetAuthority.Role.AUTHORITY
+
+
+## Hosts without processed ASCs call this explicitly from their simulation loop.
+func poll_network() -> void:
+	_prediction_settlement.poll()
 
 
 #region Wiring
@@ -344,9 +344,12 @@ func attach(
 ) -> bool:
 	if asc != null and asc.network != null and asc.network != self:
 		return false
+	if activation.require_effective_grants and (id == null or _retired_entity_ids.has(id.value) or _retired_entity_ids.size() + registry.entity_count() >= MAX_STRICT_ENTITY_IDS):
+		return false
 	if not registry.register_entity(id, asc, owner_peer):
 		return false
 	asc.network = self
+	_prediction_settlement.attached(id)
 	return true
 
 
@@ -367,12 +370,15 @@ func detach(asc: AbilitySystemComponent) -> void:
 func _purge_entity_bookkeeping(id: GameplayNetEntityId) -> void:
 	if id == null or not id.is_valid():
 		return
+	if activation.require_effective_grants:
+		_retired_entity_ids[id.value] = true
 	registry.forget_entity(id)
 	state.forget(id)
 	activation.forget(id)
 	# R7-03: a guess this entity made and never heard back on, forgotten by
 	# id rather than left in the journal for whoever this id is reused for
 	# next to inherit a late answer against.
+	pending_intents.forget_entity(id.value)
 	journal.forget_entity(id)
 
 
@@ -396,7 +402,9 @@ func dispose() -> void:
 	_seen.clear()
 	state.forget()
 	activation.clear()
+	_retired_entity_ids.clear()
 	batching.discard()
+	pending_intents.drain()
 	journal.clear()
 #endregion
 
@@ -571,6 +579,8 @@ func _reserve(message: GameplayNetMessage, from_peer: int) -> bool:
 ## `_why_not`, which is where a client's guess is unwound from - a request
 ## silently dropped here instead would leave that guess waiting for ever.
 func _identified(message: GameplayNetMessage, from_peer: int) -> bool:
+	if activation.require_effective_grants and transport != null and not transport.session_ready(from_peer):
+		return false
 	if from_peer == GameplayNetRegistry.NO_PEER:
 		return true
 	if not is_authority():
@@ -602,20 +612,8 @@ func _act_on(
 			return _announce_grant(message, apply)
 		GameplayNetMessage.Kind.ACTIVATION_REQUEST:
 			return activation.honour_request(message, from_peer, apply)
-		GameplayNetMessage.Kind.ACTIVATION_CONFIRM:
-			if apply:
-				journal.accept(message.prediction_key)
-				activation_answered.emit(message.prediction_key, message.activation, true)
-			return true
-		GameplayNetMessage.Kind.ACTIVATION_REJECT:
-			if apply:
-				var outcome: GameplayPredictionRejection = journal.reject_routed(message.prediction_key, message.entity, state.exchange)
-				if outcome.requires_reconciliation():
-					for value: int in outcome.unresolved_entities():
-						state.request_reconciliation(GameplayNetEntityId.of(value))
-					prediction_reconciliation_required.emit(message.entity, outcome)
-				activation_answered.emit(message.prediction_key, message.activation, false)
-			return true
+		GameplayNetMessage.Kind.ACTIVATION_CONFIRM, GameplayNetMessage.Kind.ACTIVATION_REJECT:
+			return _prediction_settlement.settle(message, apply)
 		GameplayNetMessage.Kind.BATCH:
 			# Unreachable from would_apply: gather() never takes a BATCH member.
 			return batching.honour(message, from_peer)

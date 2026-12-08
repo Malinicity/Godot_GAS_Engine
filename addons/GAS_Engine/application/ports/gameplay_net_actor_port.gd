@@ -24,6 +24,15 @@ func input_slot(_definition: Resource) -> int:
 	return GameplayNetMessage.NO_INPUT
 
 
+## Effective-grant authority path; no authored scene fallback.
+func effective_start_allowed(_definition: Resource) -> bool:
+	return false
+
+
+func start_effective(_definition: Resource, _assigned: GameplayNetActivationId) -> bool:
+	return false
+
+
 func input_grants(_definition: Resource) -> Array[GameplayRemoteInputGrant]:
 	var empty: Array[GameplayRemoteInputGrant] = []
 	return empty

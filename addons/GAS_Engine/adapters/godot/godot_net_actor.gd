@@ -35,6 +35,38 @@ func input_slot(definition: Resource) -> int:
 	return spec.input_id if spec != null else GameplayNetMessage.NO_INPUT
 
 
+func _effective_grant(definition: Resource) -> GameplayAbilitySpec:
+	if not is_instance_valid(_owner) or not _owner.can_accept_gameplay():
+		return null
+	var selected: GameplayAbilitySpec = null
+	for spec: GameplayAbilitySpec in _owner.get_ability_specs():
+		if spec.definition == null or spec.pending_remove or spec.definition.source_resource() != definition:
+			continue
+		if selected != null:
+			return null
+		selected = spec
+	return selected
+
+
+func effective_start_allowed(definition: Resource) -> bool:
+	var spec: GameplayAbilitySpec = _effective_grant(definition)
+	return spec != null and GameplayNetworkRules.honours_request(true, int(spec.definition.net_execution_policy) as GameplayNetworkRules.Execution) and GameplayNetworkRules.accepts_remote_start(int(spec.definition.net_security_policy) as GameplayNetworkRules.Security)
+
+
+func start_effective(definition: Resource, assigned: GameplayNetActivationId) -> bool:
+	var spec: GameplayAbilitySpec = _effective_grant(definition)
+	if spec == null or not effective_start_allowed(definition):
+		return false
+	var result: GameplayAbilityActivationResult = _owner.try_activate_ability_handle(spec.handle)
+	if not result.is_ok():
+		return false
+	var instance: GameplayAbility = result.instance
+	if is_instance_valid(instance) and instance.is_activation_current(result.activation_id):
+		for provider: GameplayTargetProvider in instance.aiming_providers():
+			provider.claim(assigned)
+	return true
+
+
 func input_grants(definition: Resource) -> Array[GameplayRemoteInputGrant]:
 	var result: Array[GameplayRemoteInputGrant] = []
 	if not is_instance_valid(_owner):

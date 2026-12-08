@@ -9,6 +9,9 @@ var exchange: GameplayNetExchangePort = GameplayNetExchangePort.new()
 
 ## Recovery retries do not replace the sequence an ACK is travelling back for.
 const RETRY_MSEC: int = 500
+const MAX_DELIVERY_STREAMS: int = 4096
+const MAX_RECOVERIES: int = 4096
+const POLL_BUDGET: int = 32
 
 
 class DeliveryStream extends RefCounted:
@@ -23,6 +26,7 @@ class DeliveryStream extends RefCounted:
 	var pending: GameplayNetState = null
 	var pending_sequence: int = 0
 	var retry_at: int = 0
+	var needs_snapshot: bool = false
 
 
 var _streams: Dictionary[String, DeliveryStream] = {}
@@ -88,7 +92,16 @@ func invalidate(message: GameplayNetMessage) -> void:
 		stream.pending_sequence == message.sequence
 		or (stream.pending == null and stream.confirmed_sequence == message.sequence)
 	):
-		_streams.erase(remembered)
+		if exchange.requires_ack():
+			stream.pending = null
+			stream.pending_sequence = 0
+			stream.pending_ticket = 0
+			stream.confirmed = null
+			stream.confirmed_sequence = 0
+			stream.needs_snapshot = true
+			stream.retry_at = exchange.monotonic_msec() + RETRY_MSEC
+		else:
+			_streams.erase(remembered)
 
 
 ## Permissions may change while an ACK is travelling. Never retry a reading
@@ -101,6 +114,8 @@ func _stream_for(id: GameplayNetEntityId, peer: int) -> DeliveryStream:
 		return null
 	var stream: DeliveryStream = _streams.get(remembered)
 	if stream == null or stream.visibility != visibility_scope:
+		if stream == null and _streams.size() >= MAX_DELIVERY_STREAMS:
+			return null
 		stream = DeliveryStream.new()
 		stream.entity = id.value
 		stream.recipient = peer
@@ -128,7 +143,7 @@ func _message(
 	if stream.pending != null:
 		return _retry(stream, id, to_peer)
 	var now: GameplayNetState = exchange.snapshot_for(id, to_peer)
-	if now == null:
+	if now == null or not now.fits_limits():
 		return null
 	var sending: GameplayNetState = now
 	var baseline: int = 0
@@ -148,6 +163,7 @@ func _message(
 	message.resync_ticket = ticket
 	message.to_peer = to_peer
 	# Install pending before publication: transport may ACK synchronously.
+	stream.needs_snapshot = false
 	if exchange.requires_ack():
 		stream.pending = now.copied()
 		stream.pending_sequence = message.sequence
@@ -202,6 +218,8 @@ func request_reconciliation(id: GameplayNetEntityId) -> bool:
 		return false
 	if _recoveries.has(id.value) and _applying_entity != id.value:
 		return true
+	if not _recoveries.has(id.value) and _recoveries.size() >= MAX_RECOVERIES:
+		return false
 	_renew_recovery(id, not _applying)
 	return true
 
@@ -255,23 +273,35 @@ func poll_recovery() -> void:
 	if _applying or clock < _next_poll:
 		return
 	_next_poll = clock + 100
+	var remaining: int = POLL_BUDGET
 	for value: int in _recoveries.keys():
 		var recovery: Recovery = _recoveries.get(value)
 		if recovery != null and clock >= recovery.retry_at:
 			_send_recovery(GameplayNetEntityId.of(value), recovery)
+			remaining -= 1
+			if remaining == 0:
+				break
+	remaining = POLL_BUDGET
 	for remembered: String in _streams.keys():
 		var stream: DeliveryStream = _streams.get(remembered)
-		if stream == null or stream.pending == null or clock < stream.retry_at:
+		if stream == null or (stream.pending == null and not stream.needs_snapshot) or clock < stream.retry_at:
 			continue
 		var id: GameplayNetEntityId = GameplayNetEntityId.of(stream.entity)
 		if exchange.visibility_for(id, stream.recipient) != stream.visibility:
 			_streams.erase(remembered)
 			continue
-		_retry(stream, id, stream.recipient)
+		if stream.needs_snapshot:
+			stream.retry_at = clock + RETRY_MSEC
+			_message(GameplayNetMessage.Kind.STATE_SNAPSHOT, id, stream.recipient, stream.resync_ticket)
+		else:
+			_retry(stream, id, stream.recipient)
+		remaining -= 1
+		if remaining == 0:
+			break
 
 
 func _valid_next(message: GameplayNetMessage, previous: int) -> bool:
-	if not message.is_state() or message.state == null or message.sequence <= previous:
+	if not message.is_state() or message.state == null or not message.state.fits_limits() or message.sequence <= previous:
 		return false
 	var recovery: Recovery = _recoveries.get(message.entity.value)
 	if recovery != null:
@@ -293,7 +323,7 @@ func apply(message: GameplayNetMessage, commit: bool = true) -> bool:
 	if (
 		not _applying and entity != null and entity.is_available()
 		and exchange.requires_ack() and previous > 0 and message.sequence == previous
-		and message.is_state() and message.state != null and _received.has(message.entity.value)
+		and message.is_state() and message.state != null and message.state.fits_limits() and _received.has(message.entity.value)
 	):
 		if commit:
 			_send_ack(message)
@@ -310,7 +340,7 @@ func apply(message: GameplayNetMessage, commit: bool = true) -> bool:
 	if not commit:
 		return true
 	var staged: GameplayNetState = _merge(_received.get(message.entity.value), message.state)
-	if staged == null:
+	if staged == null or not staged.fits_limits():
 		if exchange.requires_ack():
 			request_reconciliation(message.entity)
 		return false
@@ -321,7 +351,7 @@ func apply(message: GameplayNetMessage, commit: bool = true) -> bool:
 ## against the preceding staged sequence, and commit one consolidated reading.
 ## Commands, multiple targets and arbitrary callbacks are not transactions.
 func apply_atomic(messages: Array[GameplayNetMessage]) -> bool:
-	if messages.is_empty() or _applying:
+	if messages.is_empty() or messages.size() > GameplayNetBatch.MAX_MESSAGES or _applying:
 		return false
 	var first: GameplayNetMessage = messages[0]
 	if first == null or first.entity == null:
@@ -336,11 +366,15 @@ func apply_atomic(messages: Array[GameplayNetMessage]) -> bool:
 	var before: GameplayNetState = _received.get(id)
 	var staged: GameplayNetState = before
 	var full: bool = false
+	var remaining: int = GameplayNetState.MAX_TOTAL_ENTRIES
 	for member: GameplayNetMessage in messages:
 		if member == null or member.entity == null or member.entity.value != id or not _valid_next(member, previous):
 			return false
+		remaining -= member.state.entry_count()
+		if remaining < 0:
+			return false
 		staged = _merge(staged, member.state)
-		if staged == null:
+		if staged == null or not staged.fits_limits():
 			return false
 		previous = member.sequence
 		full = full or not member.state.is_delta()
@@ -357,7 +391,7 @@ func _commit(message: GameplayNetMessage, staged: GameplayNetState, entity: Game
 	_applying = true
 	_applying_entity = message.entity.value
 	var epoch: int = _delivery_epoch
-	var applied: bool = GameplayReplicationUseCase.apply_to(message.state, entity)
+	var applied: bool = GameplayReplicationUseCase.apply_to(message.state, entity) and entity.is_available()
 	if epoch != _delivery_epoch:
 		_applying = false
 		_applying_entity = 0
@@ -389,10 +423,17 @@ func _commit(message: GameplayNetMessage, staged: GameplayNetState, entity: Game
 			break
 		exchange.notify_activation(message.entity, GameplayNetDefinitionId.from_wire(value), false)
 	if epoch == _delivery_epoch:
-		exchange.notify_state(message.entity, message.state)
+		exchange.notify_state(message.entity, message.state.copied())
 	_applying = false
 	_applying_entity = 0
-	if exchange.requires_ack() and epoch == _delivery_epoch and not _recoveries.has(message.entity.value):
+	if epoch != _delivery_epoch:
+		return false
+	if not entity.is_available():
+		_received.erase(message.entity.value)
+		if exchange.requires_ack() and exchange.can_request_reconciliation():
+			_renew_recovery(message.entity, false)
+		return false
+	if exchange.requires_ack() and not _recoveries.has(message.entity.value):
 		_send_ack(message)
 	return true
 
@@ -405,38 +446,4 @@ func _send_ack(message: GameplayNetMessage) -> void:
 
 ## Pure materialization; no callbacks while staging.
 static func _merge(before: GameplayNetState, change: GameplayNetState) -> GameplayNetState:
-	if not change.is_delta():
-		return change.copied()
-	if before == null:
-		return null
-	var result: GameplayNetState = before.copied()
-	result.attributes.merge(change.attributes, true)
-	result.current_attributes.merge(change.current_attributes, true)
-	result.tags.merge(change.tags, true)
-	for tag: StringName in change.removed_tags:
-		result.tags.erase(tag)
-	_merge_ids(result.abilities, change.abilities, change.revoked_abilities)
-	_merge_ids(result.running_abilities, change.running_abilities, change.stopped_abilities)
-	for tag: StringName in change.ended_cues:
-		result.cues.erase(tag)
-	for tag: StringName in change.cues:
-		if not result.cues.has(tag):
-			result.cues.append(tag)
-	for effect_id: int in change.ended_effects:
-		var ended: GameplayNetEffectState = result.effect(effect_id)
-		if ended != null:
-			result.effects.erase(ended)
-	for effect: GameplayNetEffectState in change.effects:
-		var replaced: GameplayNetEffectState = result.effect(effect.id)
-		if replaced != null:
-			result.effects.erase(replaced)
-		result.effects.append(effect.copied())
-	return result
-
-
-static func _merge_ids(into: Array[int], added: Array[int], removed: Array[int]) -> void:
-	for value: int in removed:
-		into.erase(value)
-	for value: int in added:
-		if not into.has(value):
-			into.append(value)
+	return GameplayNetState.merge_readings(before, change)

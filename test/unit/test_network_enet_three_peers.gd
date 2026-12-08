@@ -1,0 +1,124 @@
+## Three independent SceneMultiplayer instances over actual loopback UDP.
+## @meta_license: GAS_Engine Community Use License 1.0
+extends GutTest
+
+const Fixture = preload("res://test/fixtures/asc_fixture.gd")
+const EffectFactory = preload("res://test/fixtures/test_effect_factory.gd")
+const HEALTH: StringName = &"health"
+const WAIT_MSEC: int = 5000
+
+var _peers: Array[ENetMultiplayerPeer] = []
+var _apis: Array[SceneMultiplayer] = []
+var _transports: Array[GameplayNetTransportMultiplayer] = []
+var _runtimes: Array[GameplayNetworkRuntime] = []
+var _owner_reads: Array[GameplayNetState] = []
+var _watcher_reads: Array[GameplayNetState] = []
+
+
+func after_each() -> void:
+	for runtime: GameplayNetworkRuntime in _runtimes:
+		runtime.dispose()
+	for carrier: GameplayNetTransportMultiplayer in _transports:
+		carrier.unbind()
+	for api: SceneMultiplayer in _apis:
+		api.multiplayer_peer = null
+	for socket: ENetMultiplayerPeer in _peers:
+		socket.close()
+	_runtimes.clear()
+	_transports.clear()
+	_apis.clear()
+	_peers.clear()
+	_owner_reads.clear()
+	_watcher_reads.clear()
+
+
+func _machine(socket: ENetMultiplayerPeer, role: GameplayNetAuthority.Role) -> GameplayNetworkRuntime:
+	_peers.append(socket)
+	var api: SceneMultiplayer = SceneMultiplayer.new()
+	api.multiplayer_peer = socket
+	_apis.append(api)
+	var carrier: GameplayNetTransportMultiplayer = GameplayNetTransportMultiplayer.new()
+	carrier.bind(api)
+	_transports.append(carrier)
+	var runtime: GameplayNetworkRuntime = GameplayNetworkRuntime.new()
+	runtime.role = role
+	runtime.peer = carrier.local_peer()
+	runtime.replication_mode = GameplayNetReplication.Mode.MIXED
+	assert_true(runtime.enable_strict_authority())
+	runtime.set_transport(carrier)
+	_runtimes.append(runtime)
+	return runtime
+
+
+func _pump_until(predicate: Callable) -> bool:
+	var deadline: int = Time.get_ticks_msec() + WAIT_MSEC
+	while Time.get_ticks_msec() < deadline:
+		for api: SceneMultiplayer in _apis:
+			api.poll()
+		for runtime: GameplayNetworkRuntime in _runtimes:
+			runtime.poll_network()
+		if predicate.call() == true:
+			return true
+		await get_tree().process_frame
+	return false
+
+
+func _entity(runtime: GameplayNetworkRuntime, id: GameplayNetEntityId, owner: int) -> ASCFixture:
+	var fixture: ASCFixture = Fixture.create("S4Peer_%d" % _runtimes.find(runtime))
+	add_child_autofree(fixture.owner)
+	fixture.asc.set_process(false)
+	assert_true(runtime.attach(fixture.asc, id, owner))
+	return fixture
+
+
+func test_authority_owner_and_late_observer_over_enet() -> void:
+	var host: ENetMultiplayerPeer = ENetMultiplayerPeer.new()
+	var started: Error = host.create_server(0, 2)
+	assert_eq(started, OK)
+	if started != OK:
+		return
+	var authority: GameplayNetworkRuntime = _machine(host, GameplayNetAuthority.Role.AUTHORITY)
+	var port: int = host.get_host().get_local_port()
+	var owner_socket: ENetMultiplayerPeer = ENetMultiplayerPeer.new()
+	var joined: Error = owner_socket.create_client("127.0.0.1", port)
+	assert_eq(joined, OK)
+	if joined != OK:
+		return
+	var owner: GameplayNetworkRuntime = _machine(owner_socket, GameplayNetAuthority.Role.CLIENT)
+	var connected: bool = await _pump_until(func() -> bool: return _transports[1].session_ready(1))
+	assert_true(connected, "strict owner handshake over ENet")
+	if not connected:
+		return
+	var id: GameplayNetEntityId = GameplayNetEntityId.of(101)
+	var source: ASCFixture = _entity(authority, id, owner.peer)
+	source.set_base(HEALTH, 70.0)
+	var effect: GameplayEffect = EffectFactory.infinite([] as Array[GameplayEffectModifier])
+	effect.take_over_path("res://test_only/s4_private_effect.tres")
+	EffectFactory.apply(source.asc, effect)
+	owner.state_applied.connect(func(_id: GameplayNetEntityId, reading: GameplayNetState) -> void: _owner_reads.append(reading))
+	_entity(owner, id, owner.peer)
+	var synced: bool = await _pump_until(func() -> bool: return not _owner_reads.is_empty())
+	assert_true(synced, "owner receives correlated initial state")
+	if not synced:
+		return
+	assert_gt(_owner_reads.back().effects.size(), 0)
+
+	var watcher_socket: ENetMultiplayerPeer = ENetMultiplayerPeer.new()
+	joined = watcher_socket.create_client("127.0.0.1", port)
+	assert_eq(joined, OK)
+	if joined != OK:
+		return
+	var watcher: GameplayNetworkRuntime = _machine(watcher_socket, GameplayNetAuthority.Role.CLIENT)
+	connected = await _pump_until(func() -> bool: return _transports[2].session_ready(1))
+	assert_true(connected, "late observer handshake over ENet")
+	if not connected:
+		return
+	watcher.state_applied.connect(func(_id: GameplayNetEntityId, reading: GameplayNetState) -> void: _watcher_reads.append(reading))
+	_entity(watcher, id, owner.peer)
+	synced = await _pump_until(func() -> bool: return not _watcher_reads.is_empty())
+	assert_true(synced, "late observer receives correlated initial state")
+	if not synced:
+		return
+	assert_eq(_watcher_reads.back().effects.size(), 0)
+	assert_almost_eq(_watcher_reads.back().attributes.get(HEALTH, -1.0), 70.0, 0.01)
+	assert_almost_eq(_owner_reads.back().attributes.get(HEALTH, -1.0), 70.0, 0.01)

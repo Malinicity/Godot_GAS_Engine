@@ -16,6 +16,18 @@ class_name GameplayNetTransportMultiplayer extends GameplayNetTransport
 
 ## Godot's own multiplayer, or null before anybody bound one.
 var api: SceneMultiplayer = null
+var _sessions: GameplayNetSessionEnvelope = GameplayNetSessionEnvelope.new()
+## Set before bind, on all peers. Legacy raw codec carriers are explicit.
+var require_sessions: bool = false
+func configure_sessions(required: bool) -> bool:
+	if require_sessions != required:
+		_sessions.reset()
+		require_sessions = required
+	return true
+
+
+func session_ready(peer: int) -> bool:
+	return _sessions.ready(peer) if require_sessions else peers().has(peer)
 
 
 ## Start using this SceneMultiplayer, and stop using whatever was there.
@@ -35,6 +47,8 @@ func bind(scene_multiplayer: SceneMultiplayer) -> bool:
 	api.allow_object_decoding = false
 	api.peer_packet.connect(_on_peer_packet)
 	api.peer_disconnected.connect(_on_peer_departed)
+	api.peer_connected.connect(_on_peer_joined)
+	poll_sessions()
 	return true
 
 
@@ -62,7 +76,8 @@ func send(
 		if reliable
 		else MultiplayerPeer.TRANSFER_MODE_UNRELIABLE_ORDERED
 	)
-	return api.send_bytes(packet, to_peer, mode, channel) == OK
+	var framed: PackedByteArray = _sessions.wrap(to_peer, packet) if require_sessions else packet
+	return not framed.is_empty() and api.send_bytes(framed, to_peer, mode, channel) == OK
 
 
 func local_peer() -> int:
@@ -92,11 +107,37 @@ func is_connected_to_network() -> bool:
 	return not (api.multiplayer_peer is OfflineMultiplayerPeer)
 
 
+func poll_sessions() -> void:
+	if not require_sessions or api == null or local_peer() == 1 or not peers().has(1):
+		return
+	_send_session_frame(1, _sessions.client_hello(1, Time.get_ticks_msec()))
+
+
+func _on_peer_joined(_id: int) -> void:
+	poll_sessions()
+
+
+func _send_session_frame(id: int, packet: PackedByteArray) -> void:
+	if api != null and not packet.is_empty():
+		api.send_bytes(packet, id, MultiplayerPeer.TRANSFER_MODE_RELIABLE, 0)
+
+
 func _on_peer_packet(id: int, packet: PackedByteArray) -> void:
-	packet_received.emit(packet, id)
+	if not require_sessions:
+		packet_received.emit(packet, id)
+		return
+	if local_peer() != 1 and id != 1:
+		return
+	var reading: GameplayNetSessionEnvelope.Reading = _sessions.read(id, local_peer() == 1, packet)
+	_send_session_frame(id, reading.reply)
+	if reading.established:
+		session_established.emit(id)
+	if not reading.payload.is_empty():
+		packet_received.emit(reading.payload, id)
 
 
 func _on_peer_departed(id: int) -> void:
+	_sessions.forget(id)
 	peer_departed.emit(id)
 
 
@@ -106,4 +147,7 @@ func _unbind() -> void:
 			api.peer_packet.disconnect(_on_peer_packet)
 		if api.peer_disconnected.is_connected(_on_peer_departed):
 			api.peer_disconnected.disconnect(_on_peer_departed)
+		if api.peer_connected.is_connected(_on_peer_joined):
+			api.peer_connected.disconnect(_on_peer_joined)
+	_sessions.reset()
 	api = null

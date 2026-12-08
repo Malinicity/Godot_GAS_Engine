@@ -86,7 +86,7 @@ static func encode(message: GameplayNetMessage, names: GameplayNetNames = null) 
 		header.write_u32(names.fingerprint)
 	var packet: PackedByteArray = header.finish()
 	packet.append_array(written)
-	return packet
+	return packet if packet.size() <= GameplayNetBitWriter.MAX_BYTES else PackedByteArray()
 
 
 ## One message into a stream that is already open.
@@ -96,7 +96,7 @@ static func encode(message: GameplayNetMessage, names: GameplayNetNames = null) 
 static func write_message(
 	writer: GameplayNetBitWriter, message: GameplayNetMessage, inside_batch: bool = false
 ) -> void:
-	if message == null or (inside_batch and message.kind == GameplayNetMessage.Kind.BATCH):
+	if message == null or not message.is_complete() or (inside_batch and message.kind == GameplayNetMessage.Kind.BATCH):
 		writer.fail()
 		return
 	message.ensure_sequence()
@@ -196,7 +196,7 @@ static func _write_batch(writer: GameplayNetBitWriter, batch: GameplayNetBatch) 
 ## what its own kind requires.
 static func decode(bytes: PackedByteArray, names: GameplayNetNames = null) -> GameplayNetMessage:
 	last_refusal = &""
-	if bytes.is_empty():
+	if bytes.is_empty() or bytes.size() > GameplayNetBitWriter.MAX_BYTES:
 		return _refused(REASON_MALFORMED)
 
 	var reader: GameplayNetBitReader = GameplayNetBitReader.new(bytes)

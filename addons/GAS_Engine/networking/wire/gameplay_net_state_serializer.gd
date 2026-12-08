@@ -49,7 +49,7 @@ const MOST_ENTRIES: int = 1023
 
 #region Out
 static func write(writer: GameplayNetBitWriter, state: GameplayNetState) -> void:
-	if not GameplayNetState.valid_tag_counts(state.tags):
+	if state == null or not state.fits_limits():
 		writer.fail()
 		return
 	writer.write_bool(state.is_delta())
@@ -167,7 +167,7 @@ static func read(reader: GameplayNetBitReader) -> GameplayNetState:
 				reader.fail()
 				return null
 			made.tags[tag] = references
-		if not GameplayNetState.valid_tag_counts(made.tags):
+		if not made.fits_limits():
 			reader.fail()
 			return null
 	if _has(holds, Holds.ABILITIES):
