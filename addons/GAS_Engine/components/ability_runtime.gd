@@ -498,43 +498,48 @@ func input_action_released(action: StringName) -> void:
 
 
 func _route_action(action: StringName, pressed: bool) -> void:
-	if action == &"":
-		return
-	var span: GameplayIngressLedger.Span = ingress.begin(GameplayIngressLedger.Kind.INPUT) if ingress != null else null
+	if action != &"":
+		_route_local_input(pressed, 0, action)
+
+
+func input_pressed(input_id: int) -> void:
+	_route_local_input(true, input_id)
+
+
+## Both slot and action input share the same admission, generation and delivery.
+## An empty action identifies a numeric slot, including legacy negative slots.
+func _route_local_input(pressed: bool, input_id: int, action: StringName = &"") -> void:
+	var ledger: GameplayIngressLedger = ingress
+	var span: GameplayIngressLedger.Span = ledger.begin(GameplayIngressLedger.Kind.INPUT, input_id) if ledger != null else null
 	var epoch: int = _generation
 	var snapshot: Array[GameplayAbilitySpec] = GameplayAbilitySpec.snapshot_from(grants)
-	# Formal tasks hear the transition first, as they do for a slot.
-	if pressed:
-		tasks.input_action_pressed(action)
+	var by_action: bool = action != &""
+	if by_action:
+		if pressed:
+			tasks.input_action_pressed(action)
+		else:
+			tasks.input_action_released(action)
+	elif pressed:
+		if not _held_inputs.has(input_id):
+			_held_inputs.append(input_id)
+		tasks.input_pressed(input_id)
 	else:
-		tasks.input_action_released(action)
+		_held_inputs.erase(input_id)
+		tasks.input_released(input_id)
 	for spec: GameplayAbilitySpec in snapshot:
 		if epoch != _generation:
 			break
-		if not grants.contains(spec) or spec.input_action != action:
+		if not grants.contains(spec):
+			continue
+		var matches: bool = spec.input_action == action if by_action else spec.input_id == input_id
+		if not matches:
 			continue
 		if pressed:
 			_press(spec)
 		else:
 			_release_input(spec)
-	if ingress != null:
-		ingress.finish(span, true)
-
-
-func input_pressed(input_id: int) -> void:
-	var span: GameplayIngressLedger.Span = ingress.begin(GameplayIngressLedger.Kind.INPUT, input_id) if ingress != null else null
-	var epoch: int = _generation
-	var snapshot: Array[GameplayAbilitySpec] = GameplayAbilitySpec.snapshot_from(grants)
-	if not _held_inputs.has(input_id):
-		_held_inputs.append(input_id)
-	tasks.input_pressed(input_id)
-	for spec: GameplayAbilitySpec in snapshot:
-		if epoch != _generation:
-			break
-		if grants.contains(spec) and spec.input_id == input_id:
-			_press(spec)
-	if ingress != null:
-		ingress.finish(span, true)
+	if ledger != null:
+		ledger.finish(span, true)
 
 
 ## One press reaching one grant.
@@ -554,18 +559,7 @@ func _press(spec: GameplayAbilitySpec) -> void:
 
 
 func input_released(input_id: int) -> void:
-	var span: GameplayIngressLedger.Span = ingress.begin(GameplayIngressLedger.Kind.INPUT, input_id) if ingress != null else null
-	var epoch: int = _generation
-	var snapshot: Array[GameplayAbilitySpec] = GameplayAbilitySpec.snapshot_from(grants)
-	_held_inputs.erase(input_id)
-	tasks.input_released(input_id)
-	for spec: GameplayAbilitySpec in snapshot:
-		if epoch != _generation:
-			break
-		if grants.contains(spec) and spec.input_id == input_id:
-			_release_input(spec)
-	if ingress != null:
-		ingress.finish(span, true)
+	_route_local_input(false, input_id)
 
 
 func _release_input(spec: GameplayAbilitySpec) -> void:

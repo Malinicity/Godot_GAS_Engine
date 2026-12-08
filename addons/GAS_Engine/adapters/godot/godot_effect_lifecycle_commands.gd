@@ -26,22 +26,27 @@ func remove_effect(
 
 
 func tick(handle: GameplayEffectHandle) -> void:
-	var runtime: GameplayEffectRuntime = _target()
-	if runtime != null:
-		var active: ActiveGameplayEffect = runtime.handles.resolve(handle)
-		if active != null:
-			var span: GameplayIngressLedger.Span = ingress.begin(GameplayIngressLedger.Kind.TICK) if ingress != null else null
-			runtime.run_periodic_tick(active)
-			if ingress != null:
-				ingress.finish(span, true)
+	_run_scheduled_operation(handle, GameplayIngressLedger.Kind.TICK)
 
 
 func expire(handle: GameplayEffectHandle) -> void:
+	_run_scheduled_operation(handle, GameplayIngressLedger.Kind.EXPIRE)
+
+
+## The same handle resolution and causal boundary govern both scheduled operations.
+func _run_scheduled_operation(handle: GameplayEffectHandle, kind: GameplayIngressLedger.Kind) -> void:
 	var runtime: GameplayEffectRuntime = _target()
-	if runtime != null:
-		var active: ActiveGameplayEffect = runtime.handles.resolve(handle)
-		if active != null:
-			var span: GameplayIngressLedger.Span = ingress.begin(GameplayIngressLedger.Kind.EXPIRE) if ingress != null else null
+	if runtime == null:
+		return
+	var active: ActiveGameplayEffect = runtime.handles.resolve(handle)
+	if active == null:
+		return
+	var ledger: GameplayIngressLedger = ingress
+	var span: GameplayIngressLedger.Span = ledger.begin(kind) if ledger != null else null
+	match kind:
+		GameplayIngressLedger.Kind.TICK:
+			runtime.run_periodic_tick(active)
+		GameplayIngressLedger.Kind.EXPIRE:
 			runtime.expire(active)
-			if ingress != null:
-				ingress.finish(span, true)
+	if ledger != null:
+		ledger.finish(span, true)

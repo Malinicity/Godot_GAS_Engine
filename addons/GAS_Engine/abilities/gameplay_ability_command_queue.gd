@@ -64,6 +64,9 @@ class Receipt extends RefCounted:
 		set(_value):
 			pass
 
+	func is_succeeded() -> bool:
+		return _status == Status.SUCCEEDED
+
 	func epoch() -> int:
 		return _epoch
 
@@ -346,7 +349,7 @@ func close() -> void:
 
 func _record(receipt: Receipt) -> void:
 	receipt._settled_at = _clock
-	ingress.finish(receipt._causal, receipt.status == Status.SUCCEEDED, receipt.activation_id)
+	ingress.finish(receipt._causal, receipt.is_succeeded(), receipt.activation_id)
 	var entry: TraceEntry = TraceEntry.new()
 	entry.sequence = receipt.sequence
 	entry.kind = receipt.kind
