@@ -288,3 +288,100 @@ func test_refused_activation_receipt_captures_identity_without_a_scene() -> void
 	assert_eq(outcome.handle.id, handle.id)
 	handle.id = 1
 	assert_eq(outcome.handle.id, 999999)
+
+
+func test_ready_first_skips_future_head_but_preserves_ready_sequence() -> void:
+	var handle: GameplayAbilityHandle = asc.give_ability_script(ActorScript)
+	asc.command_queue.delivery_policy = GameplayAbilityCommandQueue.DeliveryPolicy.READY_FIRST
+	var delayed: GameplayAbilityCommandQueue.Receipt = asc.command_queue.enqueue_self_event(&"Event.Future", 1.0, 5.0)
+	var first: GameplayAbilityCommandQueue.Receipt = asc.command_queue.enqueue_activate(handle)
+	var second: GameplayAbilityCommandQueue.Receipt = asc.command_queue.enqueue_activate(handle)
+	assert_eq(asc.command_queue.flush(asc), 2)
+	assert_eq(first.status, GameplayAbilityCommandQueue.Status.SUCCEEDED)
+	assert_eq(second.status, GameplayAbilityCommandQueue.Status.SUCCEEDED)
+	assert_eq(delayed.status, GameplayAbilityCommandQueue.Status.QUEUED)
+	asc.command_queue.advance_time(5.0)
+	assert_eq(asc.command_queue.flush(asc), 1)
+	assert_eq(delayed.settled_at() - delayed.admitted_at(), 5.0)
+	assert_eq(asc.command_queue.recent_trace()[0].sequence, first.sequence)
+
+
+func test_scoped_cancel_cannot_abort_a_replacement_activation() -> void:
+	var ability: GameplayAbility = ExplicitLifecycleAbility.new()
+	ability.auto_end_on_activate_return = false
+	ability.retrigger_while_active = true
+	var spec: GameplayAbilitySpec = TestAbilityFactory.give(asc, ability)
+	var first: GameplayAbilityActivationResult = asc.try_activate_ability_handle(spec.handle)
+	var cancel: GameplayAbilityCommandQueue.Receipt = asc.command_queue.enqueue_cancel(spec.handle, first.activation_id)
+	var replacement: GameplayAbilityActivationResult = asc.try_activate_ability_handle(spec.handle)
+	assert_gt(replacement.activation_id, first.activation_id)
+	assert_eq(asc.command_queue.flush(asc), 1)
+	assert_eq(cancel.status, GameplayAbilityCommandQueue.Status.REFUSED)
+	assert_true(replacement.instance.is_active)
+	var current: GameplayAbilityCommandQueue.Receipt = asc.command_queue.enqueue_cancel(spec.handle, replacement.activation_id)
+	assert_eq(asc.command_queue.flush(asc), 1)
+	assert_eq(current.status, GameplayAbilityCommandQueue.Status.SUCCEEDED)
+
+
+func test_captured_event_is_not_rewritten_after_enqueue() -> void:
+	var seen: Array[float] = []
+	asc.gameplay_event_received.connect(func(event: GameplayEventData) -> void:
+		seen.append(event.magnitude)
+	)
+	var event: GameplayEventData = GameplayEventData.new()
+	event.event_tag = &"Event.Captured"
+	event.magnitude = 7.0
+	var receipt: GameplayAbilityCommandQueue.Receipt = asc.command_queue.enqueue_gameplay_event(event)
+	event.magnitude = 99.0
+	assert_eq(asc.command_queue.flush(asc), 1)
+	assert_eq(receipt.status, GameplayAbilityCommandQueue.Status.SUCCEEDED)
+	assert_eq(seen, [7.0] as Array[float])
+
+
+func test_global_frame_budget_rotates_among_more_queues_than_slots() -> void:
+	var allocator: GodotCommandFrameBudget = GodotCommandFrameBudget.new()
+	var queues: Array[GameplayAbilityCommandQueue] = []
+	for index: int in 260:
+		var queue: GameplayAbilityCommandQueue = GameplayAbilityCommandQueue.new()
+		queue.enqueue_self_event(&"Event.Pending")
+		queues.append(queue)
+		allocator.claim(queue, 0)
+	var total: int = 0
+	var served: int = 0
+	var seen: Dictionary[int, bool] = {}
+	for frame: int in [1, 2]:
+		total = 0
+		for index: int in queues.size():
+			var slots: int = allocator.claim(queues[index], frame)
+			total += slots
+			if slots > 0:
+				seen[index] = true
+		assert_eq(total, GodotCommandFrameBudget.GLOBAL_BUDGET)
+	served = seen.size()
+	assert_eq(served, queues.size())
+
+
+func test_queued_context_is_captured_before_delivery() -> void:
+	var handle: GameplayAbilityHandle = asc.give_ability_script(ActorScript)
+	var event: GameplayEventData = GameplayEventData.new()
+	event.event_tag = &"Event.Activation"
+	event.magnitude = 8.0
+	var context: GameplayAbilityActivationContext = GameplayAbilityActivationContext.from_gameplay_event(event)
+	var receipt: GameplayAbilityCommandQueue.Receipt = asc.command_queue.enqueue_activate_with(handle, context)
+	event.magnitude = 90.0
+	assert_eq(asc.command_queue.flush(asc), 1)
+	assert_eq(receipt.status, GameplayAbilityCommandQueue.Status.SUCCEEDED)
+	var instance: GameplayAbility = asc.get_ability_spec(handle).per_actor_instance
+	assert_eq(instance.get_activation_event().magnitude, 8.0)
+
+
+func test_target_data_receipt_cannot_address_an_ended_activation() -> void:
+	var ability: GameplayAbility = ExplicitLifecycleAbility.new()
+	ability.auto_end_on_activate_return = false
+	var spec: GameplayAbilitySpec = TestAbilityFactory.give(asc, ability)
+	var running: GameplayAbilityActivationResult = asc.try_activate_ability_handle(spec.handle)
+	var data: GameplayAbilityTargetData = GameplayAbilityTargetData.new()
+	var pending: GameplayAbilityCommandQueue.Receipt = asc.command_queue.enqueue_target_data(spec.handle, running.activation_id, data)
+	running.instance.end_ability()
+	assert_eq(asc.command_queue.flush(asc), 1)
+	assert_eq(pending.status, GameplayAbilityCommandQueue.Status.REFUSED)

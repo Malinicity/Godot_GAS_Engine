@@ -120,13 +120,18 @@ func _wire(owner: AbilitySystemComponent) -> void:
 	events.delivery = _event_delivery
 
 
-func advance_time(delta: float) -> void:
+func advance_time(delta: float, frame: int = -1) -> void:
 	if not _can_advance(_epoch) or _advancing:
 		return
 	_advancing = true
 	var epoch: int = _epoch
 	command_queue.advance_time(delta)
-	command_queue.flush_to(_command_target)
+	var budget: int = GameplayAbilityCommandQueue.FRAME_BUDGET
+	if command_queue.pending_count() > 0:
+		if frame >= 0:
+			budget = GodotCommandFrameBudget.take(command_queue, frame)
+		if budget > 0:
+			command_queue.flush_to(_command_target, budget)
 	if _can_advance(epoch):
 		scheduler.advance_time(delta)
 	if _can_advance(epoch):

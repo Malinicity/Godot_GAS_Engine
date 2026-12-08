@@ -35,7 +35,7 @@ func register(task: GameplayAbilityTask) -> GameplayAbilityTask:
 		push_error("GAS_Engine: an ability task cannot run on an ASC that does not own its ability.")
 		return null
 
-	if _cancelling_all or _cancelling_abilities.has(task.owner_ability) or task.owner_ability.is_ending_activation():
+	if _cancelling_all or _cancelling_abilities.has(task.owner_ability) or not task.can_start_for_owner():
 		return null
 	_tasks.append(task)
 	task.finished.connect(_on_task_finished)
@@ -77,6 +77,9 @@ func _dispatch(deliver: Callable, only_for: GameplayAbility = null) -> void:
 			continue
 		if only_for != null and task.owner_ability != only_for:
 			continue
+		if not task.belongs_to_current_activation():
+			task.cancel(GameplayAbilityTask.CancelReason.ABILITY_ENDED)
+			continue
 		deliver.call(task)
 
 
@@ -86,7 +89,9 @@ func cancel_for_ability(
 	if ability == null or _cancelling_abilities.has(ability):
 		return
 	_cancelling_abilities.append(ability)
-	_dispatch(func(task: GameplayAbilityTask) -> void: task.cancel(reason), ability)
+	for task: GameplayAbilityTask in _tasks.duplicate():
+		if task.owner_ability == ability and not task.is_finished():
+			task.cancel(reason)
 	_cancelling_abilities.erase(ability)
 
 
@@ -94,7 +99,9 @@ func cancel_all(reason: GameplayAbilityTask.CancelReason) -> void:
 	if _cancelling_all:
 		return
 	_cancelling_all = true
-	_dispatch(func(task: GameplayAbilityTask) -> void: task.cancel(reason))
+	for task: GameplayAbilityTask in _tasks.duplicate():
+		if not task.is_finished():
+			task.cancel(reason)
 	_cancelling_all = false
 
 
@@ -171,5 +178,11 @@ func gameplay_event(event: GameplayEventData) -> void:
 ## Target data is addressed to one ability: a second ability waiting for targets
 ## must not be answered by a request it never made.
 func target_data(ability: GameplayAbility, data: GameplayAbilityTargetData) -> void:
-	_dispatch(func(task: GameplayAbilityTask) -> void: task.handle_target_data(data), ability)
+	if data == null or not is_instance_valid(ability):
+		return
+	_dispatch(func(task: GameplayAbilityTask) -> void:
+		var captured: GameplayAbilityTargetData = data.copied()
+		if captured != null and not task.is_finished() and task.belongs_to_current_activation():
+			task.handle_target_data(captured)
+	, ability)
 #endregion

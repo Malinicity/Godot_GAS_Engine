@@ -125,7 +125,10 @@ func instance_for_activation(spec: GameplayAbilitySpec) -> GameplayAbility:
 	# activations of a NON_INSTANCED ability from seeing each other's state:
 	# there is no shared Node for them to see it on.
 	var instance: GameplayAbility = instantiate_ability(spec)
-	if instance == null:
+	if not is_instance_valid(instance):
+		return null
+	if not is_instance_valid(owner_asc) or not owner_asc.can_accept_gameplay() or owner_asc.get_ability_spec(spec.handle) != spec or spec.pending_remove:
+		retire_instance(instance)
 		return null
 	spec.active_instances.append(instance)
 	instance.ability_ended.connect(

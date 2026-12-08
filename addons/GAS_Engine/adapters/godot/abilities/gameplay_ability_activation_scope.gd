@@ -1,0 +1,161 @@
+## Native resources and terminal result of exactly one activation. A reused
+## PER_ACTOR Node never lends its next activation's authority to this scope.
+## @meta_addon: GAS_Engine
+## @meta_license: GAS_Engine Community Use License 1.0
+class_name GameplayAbilityActivationScope extends RefCounted
+
+signal settled
+
+var _identity: int = 0
+var _owner: WeakRef = null
+var _context: GameplayAbilityActivationContext = null
+var _retired: bool = false
+var _settled: bool = false
+var _success: bool = false
+var _reason: GameplayAbilityTask.CancelReason = GameplayAbilityTask.CancelReason.NONE
+var _providers: Dictionary[GameplayTargetProvider, Callable] = {}
+var _cues: Dictionary[int, GameplayCueParams] = {}
+
+
+func _init(ability: GameplayAbility, identity: int, context: GameplayAbilityActivationContext) -> void:
+	_owner = weakref(ability)
+	_identity = identity
+	_context = context
+
+
+func identity() -> int:
+	return _identity
+
+
+func context() -> GameplayAbilityActivationContext:
+	return _context
+
+
+func is_open() -> bool:
+	return not _retired
+
+
+func is_settled() -> bool:
+	return _settled
+
+
+func cancellation_reason() -> GameplayAbilityTask.CancelReason:
+	return _reason
+
+
+func completed() -> bool:
+	if not _settled:
+		await settled
+	return _success
+
+
+## A coroutine or external completion can retain this scope across await.
+## Its commands refuse once the activation has been replaced or retired.
+func _current_owner() -> GameplayAbility:
+	var ability: GameplayAbility = _owner.get_ref() as GameplayAbility
+	return ability if not _retired and is_instance_valid(ability) and ability.is_activation_current(_identity) else null
+
+
+func end_if_current(cancelled: bool = false, reason: GameplayAbilityTask.CancelReason = GameplayAbilityTask.CancelReason.ABILITY_ENDED) -> bool:
+	var ability: GameplayAbility = _current_owner()
+	if ability == null:
+		return false
+	ability.end_ability(cancelled, reason)
+	return true
+
+
+func commit_if_current() -> AbilityCommitResult:
+	var ability: GameplayAbility = _current_owner()
+	return ability.commit_ability() if ability != null else null
+
+
+func submit_if_current(data: GameplayAbilityTargetData) -> bool:
+	var ability: GameplayAbility = _current_owner()
+	if ability == null or data == null:
+		return false
+	ability.submit_target_data(data)
+	return true
+
+
+func aim(ability: GameplayAbility, provider: GameplayTargetProvider) -> void:
+	if _retired or provider == null or provider.state != GameplayTargetProvider.State.IDLE or _providers.has(provider):
+		return
+	var callback: Callable = _confirmed.bind(weakref(ability), provider)
+	_providers[provider] = callback
+	provider.confirmed.connect(callback)
+	provider.begin(ability)
+
+
+func _confirmed(data: GameplayAbilityTargetData, owner: WeakRef, provider: GameplayTargetProvider) -> void:
+	var ability: GameplayAbility = owner.get_ref() as GameplayAbility
+	if _retired or not is_instance_valid(ability) or not ability.is_activation_current(_identity) or not _providers.has(provider):
+		return
+	if not provider.is_choosing():
+		_disconnect(provider)
+	ability.submit_target_data(data)
+
+
+func _disconnect(provider: GameplayTargetProvider) -> void:
+	var callback: Callable = _providers.get(provider, Callable())
+	_providers.erase(provider)
+	if callback.is_valid() and provider.confirmed.is_connected(callback):
+		provider.confirmed.disconnect(callback)
+
+
+func providers() -> Array[GameplayTargetProvider]:
+	var result: Array[GameplayTargetProvider] = []
+	for provider: GameplayTargetProvider in _providers:
+		if provider.is_choosing():
+			result.append(provider)
+	return result
+
+
+func start_cue(owner: AbilitySystemComponent, told: GameplayCueParams) -> GameplayCueHandle:
+	if _retired or not is_instance_valid(owner):
+		return GameplayCueHandle.new()
+	var handle: GameplayCueHandle = owner.activate_persistent_cue(told)
+	if handle == null or not handle.is_valid():
+		return GameplayCueHandle.new()
+	if _retired:
+		if is_instance_valid(owner):
+			owner.deactivate_persistent_cue(handle, told)
+		return GameplayCueHandle.new()
+	_cues[handle.id] = told
+	return handle
+
+
+func stop_cue(owner: AbilitySystemComponent, handle: GameplayCueHandle) -> bool:
+	if handle == null or not _cues.has(handle.id) or not is_instance_valid(owner):
+		return false
+	var told: GameplayCueParams = _cues[handle.id]
+	_cues.erase(handle.id)
+	owner.deactivate_persistent_cue(handle, told)
+	return true
+
+
+## Revoke authority and detach ledgers before invoking any user callback.
+func retire(owner: AbilitySystemComponent) -> void:
+	if _retired:
+		return
+	_retired = true
+	for provider: GameplayTargetProvider in _providers.keys():
+		_disconnect(provider)
+		provider.cancel()
+	var cues: Dictionary[int, GameplayCueParams] = _cues
+	_cues = {}
+	for id: int in cues:
+		if not is_instance_valid(owner):
+			break
+		var handle: GameplayCueHandle = GameplayCueHandle.new()
+		handle.id = id
+		owner.deactivate_persistent_cue(handle, cues[id])
+
+
+func finish(success: bool, reason: GameplayAbilityTask.CancelReason) -> void:
+	if _settled:
+		return
+	_retired = true
+	_success = success
+	_reason = GameplayAbilityTask.CancelReason.NONE if success else reason
+	_settled = true
+	settled.emit()

@@ -273,13 +273,9 @@ var _ending: bool = false
 
 var _reported_drift: bool = false
 
-## Outcome read after the blocking activation door awaits ability_ended.
-var _last_activation_succeeded: bool = false
-
-
 ## Why the last activation happened. Replaced at the next start, including a
 ## direct activation with no event, so callers can inspect a completed run.
-var _activation_context: GameplayAbilityActivationContext = null
+var _scope: GameplayAbilityActivationScope = null
 
 
 #region What an ability is told
@@ -290,7 +286,8 @@ var _activation_context: GameplayAbilityActivationContext = null
 ## ability that reconstructed any of that from the world would be reading a
 ## world that has moved on since.
 func get_activation_event() -> GameplayEventData:
-	return _activation_context.gameplay_event if _activation_context != null else null
+	var activation: GameplayAbilityActivationContext = _scope.context() if _scope != null else null
+	return activation.gameplay_event if activation != null else null
 
 
 ## What this activation was aimed at, or null when it was aimed at nothing.
@@ -303,9 +300,8 @@ func get_activation_event() -> GameplayEventData:
 ## pressed has no middle, and was reduced to finding its own target in a world
 ## the caller had already decided about.
 func get_activation_target_data() -> GameplayAbilityTargetData:
-	if _activation_context == null or _activation_context.effect_context == null:
-		return null
-	return _activation_context.effect_context.target_data
+	var activation: GameplayAbilityActivationContext = _scope.context() if _scope != null else null
+	return activation.effect_context.target_data if activation != null and activation.effect_context != null else null
 
 
 
@@ -397,14 +393,14 @@ func try_activate(context: GameplayEffectContext = null) -> bool:
 	if not owner_asc.can_activate_ability(self, true):
 		return false
 	var captured: GameplayEffectContext = context.copied_for_activation() if context != null else null
-	if context != null and captured == null:
+	if (context != null and captured == null) or not is_instance_valid(owner_asc) or not owner_asc.can_accept_gameplay() or is_active or is_lifecycle_busy():
 		return false
 	_prepare_runtime_activation(captured, GameplayAbilityActivationContext.from_effect_context(captured))
-	var started: int = activation_id
+	var scope: GameplayAbilityActivationScope = _scope
 	_execute_runtime_activation()
-	if is_activation_current(started):
-		await ability_ended
-	return activation_id == started and _last_activation_succeeded
+	if scope == null:
+		return false
+	return await scope.completed()
 
 
 func is_lifecycle_busy() -> bool:
@@ -416,7 +412,15 @@ func is_ending_activation() -> bool:
 
 
 func is_activation_current(expected: int) -> bool:
-	return is_active and not _ending and activation_id == expected
+	return is_active and not _ending and activation_id == expected and (_scope == null or _scope.is_open())
+
+
+## Legacy manually-active instances get a local scope; granted activations
+## are stamped by the canonical coordinator.
+func activation_scope() -> GameplayAbilityActivationScope:
+	if is_active and not _ending and (_scope == null or _scope.identity() != activation_id or not _scope.is_open()):
+		_scope = GameplayAbilityActivationScope.new(self, activation_id, null)
+	return _scope
 
 
 ## Stamp identity and context before any tag or activation callback.
@@ -427,9 +431,9 @@ func _prepare_runtime_activation(
 		return
 	_starting = true
 	activation_id = owner_asc.ability_runtime.lifecycle.next_activation_id()
-	_last_activation_succeeded = false
 	current_context = context
-	_activation_context = activation
+	_scope = GameplayAbilityActivationScope.new(self, activation_id, activation)
+	_cancelability_override = -1
 	is_active = true
 	if current_spec != null:
 		current_spec.active_count += 1
@@ -480,7 +484,6 @@ func _finish_runtime_activation(execution: AbilityLifecycleRuntime.ActivationExe
 		return
 	_execution = null
 	var success: bool = outcome is bool and outcome
-	_last_activation_succeeded = success
 	if _ends_when_activation_returns():
 		end_ability(not success)
 
@@ -769,9 +772,9 @@ func abort_ability(
 ## result, and awaiting `ability_ended` then waits for what will not fire
 ## again. The counterpart of `GameplayAbilityTask.completed()`.
 func completed() -> void:
-	if not is_active:
-		return
-	await ability_ended
+	var scope: GameplayAbilityActivationScope = activation_scope()
+	if is_active and scope != null:
+		await scope.completed()
 
 
 func end_ability(
@@ -780,21 +783,15 @@ func end_ability(
 ) -> void:
 	if not is_active or _ending:
 		return
+	var scope: GameplayAbilityActivationScope = activation_scope()
 	_ending = true
 	is_active = false
 	if is_instance_valid(_execution):
 		_execution.retire()
 	_execution = null
-	_last_activation_succeeded = not was_cancelled
 	_committed = false
-	# Before anything else that ends: a provider still previewing is a preview on
-	# screen for an ability that is over, and whoever is waiting on it is waiting
-	# for an answer nobody will give.
-	_stop_aiming()
-	# And every cue this activation left running. An aura on a character
-	# whose stance ended is the same class of thing as a preview on screen
-	# for an ability that is over.
-	_stop_persistent_cues()
+	if scope != null:
+		scope.retire(owner_asc)
 	if current_spec != null:
 		current_spec.active_count = maxi(current_spec.active_count - 1, 0)
 		if current_spec.active_count == 0:
@@ -805,6 +802,8 @@ func end_ability(
 			GodotAbilityActivationPublication.ended(owner_asc, current_spec.handle, self, was_cancelled, reason)
 	current_context = null
 	ability_ended.emit(was_cancelled)
+	if scope != null:
+		scope.finish(not was_cancelled, reason)
 	_ending = false
 	if is_instance_valid(owner_asc):
 		owner_asc.ability_runtime.request_passive_reevaluation()
@@ -851,7 +850,7 @@ func execute_cue(tag: StringName) -> void:
 func activate_persistent_cue(
 	tag: StringName, params: GameplayCueParams = null
 ) -> GameplayCueHandle:
-	if owner_asc == null:
+	if owner_asc == null or not is_active or _ending:
 		return GameplayCueHandle.new()
 	var told: GameplayCueParams = params if params != null else GameplayCueParams.new()
 	told.cue_tag = tag
@@ -859,44 +858,14 @@ func activate_persistent_cue(
 		told.instigator = owner_asc.get_effect_target()
 	if told.target == null:
 		told.target = owner_asc.get_effect_target()
-	var handle: GameplayCueHandle = owner_asc.activate_persistent_cue(told)
-	if handle.is_valid():
-		_persistent_cues.append(handle)
-		_persistent_cue_params.append(told)
-	return handle
+	return activation_scope().start_cue(owner_asc, told)
 
 
 ## Stop one persistent cue this ability started. False for a handle it did
 ## not start, which is the case a shared handle makes real: one activation
 ## must never end another's cue.
 func deactivate_persistent_cue(handle: GameplayCueHandle) -> bool:
-	if handle == null or owner_asc == null:
-		return false
-	for index: int in _persistent_cues.size():
-		if _persistent_cues[index].id != handle.id:
-			continue
-		owner_asc.deactivate_persistent_cue(handle, _persistent_cue_params[index])
-		_persistent_cues.remove_at(index)
-		_persistent_cue_params.remove_at(index)
-		return true
-	return false
-
-
-## End every persistent cue this activation started, and nothing else.
-##
-## Called from the one place an ability stops, so a normal end, a cancel, an
-## abort and a grant being taken away all go through it. Paired by index with
-## the params each cue was started with, because a removal cue is played with
-## what the activation knew rather than with whatever the caller happens to
-## be holding.
-func _stop_persistent_cues() -> void:
-	if owner_asc != null:
-		for index: int in _persistent_cues.size():
-			owner_asc.deactivate_persistent_cue(
-				_persistent_cues[index], _persistent_cue_params[index]
-			)
-	_persistent_cues.clear()
-	_persistent_cue_params.clear()
+	return _scope != null and _scope.stop_cue(owner_asc, handle)
 
 
 ## Reads the frozen snapshot's target_required/blocked_query, immune to edits.
@@ -928,6 +897,8 @@ func apply_effect_to_targets(
 	context.target_data = target_data
 	context.ability_handle = get_ability_handle()
 	var spec: GameplayEffectSpec = GameplayEffectSpec.new(effect_res, context, get_ability_level())
+	var started: int = activation_id
+	var scoped: bool = is_active
 	var reached: Array[int] = []
 	var unreachable: Array[int] = []
 	# Only what the aim actually holds. An aim that is a place with nobody
@@ -935,6 +906,8 @@ func apply_effect_to_targets(
 	# somebody nearby on its own: an implicit overlap here would be an area
 	# effect nobody authored, with a radius nobody chose.
 	for target: Node in target_data.get_target_nodes():
+		if not is_instance_valid(owner_asc) or (scoped and not is_activation_current(started)):
+			break
 		if target == null:
 			continue
 		result.attempted_targets += 1
@@ -1095,27 +1068,6 @@ func wait_target_data() -> AbilityTaskWaitTargetData:
 	return _own(AbilityTaskWaitTargetData.create(self)) as AbilityTaskWaitTargetData
 
 
-## Answer this ability's own request for targets.
-## The providers this ability is aiming with, so it can call them off.
-##
-## A list rather than one: an ability that asks for a point and then a direction
-## is aiming twice, and the second would silently replace the first if there
-## were only room for one.
-var _aiming: Array[GameplayTargetProvider] = []
-
-## Persistent cues this activation started and has not stopped.
-##
-## Kept by the activation rather than by the component, because whose cue it
-## is is the question that matters: one activation ending must not take away
-## another's, and a component-wide list could not tell them apart.
-##
-## Two arrays paired by index rather than a dictionary, because a handle is a
-## RefCounted and a dictionary keyed by one is keyed by identity - a caller
-## holding an equal handle from the wire would not find its own entry.
-var _persistent_cues: Array[GameplayCueHandle] = []
-var _persistent_cue_params: Array[GameplayCueParams] = []
-
-
 func submit_target_data(data: GameplayAbilityTargetData) -> void:
 	if owner_asc != null:
 		owner_asc.submit_ability_target_data(self, data)
@@ -1135,9 +1087,7 @@ func submit_target_data(data: GameplayAbilityTargetData) -> void:
 func aim_with(provider: GameplayTargetProvider) -> void:
 	if provider == null or not is_active:
 		return
-	_aiming.append(provider)
-	provider.confirmed.connect(submit_target_data)
-	provider.begin(self)
+	activation_scope().aim(self, provider)
 
 
 ## Call off every provider this ability started that is still going.
@@ -1229,11 +1179,5 @@ func _finish_named(instance_name: StringName, successfully: bool) -> int:
 ## A copy: the component walks these to route a generic confirm, and
 ## confirming one can end the ability, which clears the list it is walking.
 func aiming_providers() -> Array[GameplayTargetProvider]:
-	return _aiming.duplicate()
-
-
-func _stop_aiming() -> void:
-	for provider: GameplayTargetProvider in _aiming:
-		provider.cancel()
-	_aiming.clear()
+	return _scope.providers() if _scope != null else []
 #endregion

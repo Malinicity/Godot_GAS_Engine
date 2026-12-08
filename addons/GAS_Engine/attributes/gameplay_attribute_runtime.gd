@@ -118,10 +118,11 @@ func find_by_ref(reference: GameplayAttributeRef) -> AttributeData:
 
 ## The attribute itself, or null when no set declares it.
 func find(attribute_name: StringName) -> AttributeData:
-	var attribute_set: AttributeSet = find_set(attribute_name)
-	if attribute_set == null:
-		return null
-	return attribute_set.attribute_named(attribute_name)
+	return _index.storage(attribute_name)
+
+
+func storage_snapshot() -> Dictionary[StringName, AttributeData]:
+	return _index.storage_snapshot()
 
 
 func has(attribute_name: StringName) -> bool:

@@ -112,6 +112,10 @@ func try_activate_with(
 		result.status = GameplayAbilityActivationResult.Status.ACTIVATION_FAILED
 		spec.last_activation_result = result.receipt()
 		return result
+	if registry == null or gate == null or instancing == null or registry.resolve(handle) != spec:
+		result.status = GameplayAbilityActivationResult.Status.SPEC_NOT_FOUND
+		result.capture_receipt()
+		return result
 	var context: GameplayEffectContext = captured.effect_context if captured != null else null
 	var error: GameplayAbilityActivationVerdict.Code = gate.activation_error(spec)
 	if error == GameplayAbilityActivationVerdict.Code.NONE and captured != null:
@@ -119,6 +123,10 @@ func try_activate_with(
 		# only after the ordinary gates have had their say - a spec that is on
 		# cooldown is on cooldown whoever asked.
 		error = gate.source_gate_error(spec, captured.gameplay_event)
+	if registry == null or registry.resolve(handle) != spec or instancing == null:
+		result.status = GameplayAbilityActivationResult.Status.SPEC_NOT_FOUND
+		result.capture_receipt()
+		return result
 	if error != GameplayAbilityActivationVerdict.Code.NONE:
 		result.status = _translate(error)
 		spec.last_activation_result = result.receipt()
@@ -148,7 +156,7 @@ func try_activate_with(
 			return result
 
 	var instance: GameplayAbility = instancing.instance_for_activation(spec)
-	if instance == null:
+	if not is_instance_valid(instance) or registry == null or registry.resolve(handle) != spec or instance.current_spec != spec or instance.is_lifecycle_busy() or instance.is_active:
 		result.status = GameplayAbilityActivationResult.Status.ACTIVATION_FAILED
 		spec.last_activation_result = result.receipt()
 		return result

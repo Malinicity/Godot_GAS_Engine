@@ -1,65 +1,55 @@
-## Storage and revision preimages for a pure hook or an explicit owned hook.
-## Detection is not arbitrary-code rollback: external writes remain external.
+## Storage and revision preimages for pure/owned hooks. Capture one native
+## storage projection per boundary; packed revisions avoid per-attribute
+## RefCounted allocations while preserving identity, ABA and sibling checks.
 ## @meta_addon: GAS_Engine
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayAttributeWriteFence extends RefCounted
 
-
-class Reading extends RefCounted:
-	var identity: AttributeData = null
-	var base_revision: int = -1
-	var current_revision: int = -1
-
-
-var _readings: Dictionary[StringName, Reading] = {}
+var _storage: Dictionary[StringName, AttributeData] = {}
+var _base: PackedInt64Array = PackedInt64Array()
+var _current: PackedInt64Array = PackedInt64Array()
 
 
 static func capture(runtime: GameplayAttributeRuntime) -> GameplayAttributeWriteFence:
 	var fence: GameplayAttributeWriteFence = GameplayAttributeWriteFence.new()
-	for name: StringName in runtime.all_attribute_names():
-		var storage: AttributeData = runtime.find(name)
-		if storage == null:
-			continue
-		var row: Reading = Reading.new()
-		row.identity = storage
-		row.base_revision = storage.base_revision()
-		row.current_revision = storage.current_revision()
-		fence._readings[name] = row
+	fence._storage = runtime.storage_snapshot()
+	for name: StringName in fence._storage:
+		var held: AttributeData = fence._storage[name]
+		fence._base.append(held.base_revision())
+		fence._current.append(held.current_revision())
 	return fence
 
 
 func unchanged(runtime: GameplayAttributeRuntime) -> bool:
-	if runtime == null or runtime.all_attribute_names().size() != _readings.size():
-		return false
-	for name: StringName in _readings:
-		var row: Reading = _readings[name]
-		if runtime.find(name) != row.identity or row.identity.base_revision() != row.base_revision or row.identity.current_revision() != row.current_revision:
-			return false
-	return true
+	return _check(runtime, true, &"", null)
 
 
-## A scalar prediction receipt cannot own an implicit sibling debit.
 func only_base_changed(runtime: GameplayAttributeRuntime, allowed: StringName) -> bool:
-	if runtime == null or runtime.all_attribute_names().size() != _readings.size():
-		return false
-	for name: StringName in _readings:
-		var row: Reading = _readings[name]
-		if runtime.find(name) != row.identity:
-			return false
-		if name != allowed and row.identity.base_revision() != row.base_revision:
-			return false
-	return true
+	return _check(runtime, false, allowed, null)
 
 
-## Derived currents can legitimately recompose; durable changes must belong
-## to the explicit journal, not merely have happened inside its callback.
 func owned_base_changes(runtime: GameplayAttributeRuntime, journal: GameplayAttributeWriteJournal) -> bool:
-	if runtime == null or runtime.all_attribute_names().size() != _readings.size():
+	return _check(runtime, false, &"", journal)
+
+
+func _check(
+	runtime: GameplayAttributeRuntime, exact: bool, allowed: StringName,
+	journal: GameplayAttributeWriteJournal
+) -> bool:
+	if runtime == null:
 		return false
-	for name: StringName in _readings:
-		var row: Reading = _readings[name]
-		if runtime.find(name) != row.identity:
+	var current: Dictionary[StringName, AttributeData] = runtime.storage_snapshot()
+	if current.size() != _storage.size():
+		return false
+	var index: int = 0
+	for name: StringName in _storage:
+		var held: AttributeData = _storage[name]
+		if current.get(name) != held:
 			return false
-		if row.identity.base_revision() != row.base_revision and not journal.owns_storage(name, row.identity):
+		if exact and held.current_revision() != _current[index]:
 			return false
+		if held.base_revision() != _base[index] and (exact or name != allowed):
+			if exact or journal == null or not journal.owns_storage(name, held):
+				return false
+		index += 1
 	return true

@@ -86,6 +86,28 @@ func declaring(attribute_name: StringName) -> AttributeSet:
 	return GameplayAttributeLookup.first_declaring(_sets, attribute_name)
 
 
+## One lookup per indexed name; still consult live storage, never a cached
+## AttributeData that a script may have replaced since registration.
+func storage(name: StringName) -> AttributeData:
+	var declared: AttributeSet = _declaring.get(name)
+	if declared == null:
+		return null
+	var found: AttributeData = declared.attribute_named(name)
+	if found != null:
+		return found
+	var fallback: AttributeSet = GameplayAttributeLookup.first_declaring(_sets, name)
+	return fallback.attribute_named(name) if fallback != null else null
+
+
+func storage_snapshot() -> Dictionary[StringName, AttributeData]:
+	var result: Dictionary[StringName, AttributeData] = {}
+	for name: StringName in _names:
+		var found: AttributeData = storage(name)
+		if found != null:
+			result[name] = found
+	return result
+
+
 ## Whether more than one set declares that attribute.
 ##
 ## Only a name met twice when the sets were read can mean two attributes now, so

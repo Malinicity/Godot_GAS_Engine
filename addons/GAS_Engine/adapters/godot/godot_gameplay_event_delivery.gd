@@ -105,13 +105,13 @@ func _publish_external_tasks(event: GameplayEventData) -> void:
 		if _external_tasks.get(identity) != entry:
 			continue
 		var task: GameplayAbilityTask = entry.get_ref() as GameplayAbilityTask
-		if task == null or task.is_finished():
+		if task == null or task.is_finished() or not task.belongs_to_current_activation():
 			_external_tasks.erase(identity)
 			continue
 		var reading: GameplayEventData = event.copied()
 		if (
 			reading != null and is_available()
-			and _external_tasks.get(identity) == entry and not task.is_finished()
+			and _external_tasks.get(identity) == entry and not task.is_finished() and task.belongs_to_current_activation()
 		):
 			task.handle_gameplay_event(reading)
 

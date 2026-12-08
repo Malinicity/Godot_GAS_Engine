@@ -9,7 +9,8 @@ const CAPACITY: int = 1024
 const FRAME_BUDGET: int = 64
 const TRACE_CAPACITY: int = 256
 
-enum Kind { ACTIVATE, REMOVE, SELF_EVENT }
+enum Kind { ACTIVATE, REMOVE, SELF_EVENT, CANCEL_ACTIVATION, CAPTURED_EVENT, TARGET_DATA }
+enum DeliveryPolicy { STRICT_FIFO, READY_FIRST }
 enum Status { QUEUED, SUCCEEDED, REFUSED, CANCELLED, FULL, CLOSED }
 
 ## Receipt is observational: the request owns an independent handle copy.
@@ -20,6 +21,10 @@ class Receipt extends RefCounted:
 	var _status: GameplayAbilityCommandQueue.Status = Status.QUEUED
 	var _activation: GameplayAbilityActivationReceipt = null
 	var _parent_sequence: int = 0
+	var _epoch: int = 0
+	var _admitted_at: float = 0.0
+	var _settled_at: float = -1.0
+	var _target_activation: int = 0
 
 	var sequence: int:
 		get:
@@ -48,9 +53,18 @@ class Receipt extends RefCounted:
 			pass
 	var activation_id: int:
 		get:
-			return _activation.activation_id if _activation != null else 0
+			return _activation.activation_id if _activation != null else _target_activation
 		set(_value):
 			pass
+
+	func epoch() -> int:
+		return _epoch
+
+	func admitted_at() -> float:
+		return _admitted_at
+
+	func settled_at() -> float:
+		return _settled_at
 
 	func _init(number: int = 0, command: GameplayAbilityCommandQueue.Kind = Kind.ACTIVATE, parent: int = 0) -> void:
 		_sequence = number
@@ -72,6 +86,10 @@ class Request extends RefCounted:
 	var event_tag: StringName = &""
 	var magnitude: float = 0.0
 	var due_at: float = 0.0
+	var target_activation: int = 0
+	var context: GameplayCommandExecutionPort.ActivationPayload = null
+	var event: GameplayCommandExecutionPort.EventPayload = null
+	var target_data: GameplayCommandExecutionPort.TargetPayload = null
 
 
 ## Terminal, value-only causal record; never retains the running Node.
@@ -81,7 +99,14 @@ class TraceEntry extends RefCounted:
 	var status: GameplayAbilityCommandQueue.Status = Status.QUEUED
 	var activation_id: int = 0
 	var parent_sequence: int = 0
+	var epoch: int = 0
+	var admitted_at: float = 0.0
+	var settled_at: float = 0.0
 
+
+## Strict FIFO is the compatibility default. READY_FIRST preserves sequence
+## among ready work without letting a scheduled future command block it.
+var delivery_policy: DeliveryPolicy = DeliveryPolicy.STRICT_FIFO
 
 var _waiting: Array[Request] = []
 var _trace: Array[TraceEntry] = []
@@ -105,6 +130,36 @@ func enqueue_remove(
 	return _enqueue(Kind.REMOVE, handle, policy)
 
 
+func enqueue_activate_with(handle: GameplayAbilityHandle, context: GameplayAbilityActivationContext) -> Receipt:
+	var request: Request = _request_for(Kind.ACTIVATE, handle)
+	var captured_epoch: int = _epoch
+	request.context = GodotAbilityCommandTarget.capture_activation(context)
+	return _admit(request, request.handle != null and request.context != null, captured_epoch)
+
+
+func enqueue_cancel(handle: GameplayAbilityHandle, identity: int) -> Receipt:
+	var request: Request = _request_for(Kind.CANCEL_ACTIVATION, handle)
+	request.target_activation = identity
+	return _admit(request, request.handle != null and identity > 0)
+
+
+func enqueue_gameplay_event(event: GameplayEventData, delay: float = 0.0) -> Receipt:
+	var request: Request = Request.new()
+	request.kind = Kind.CAPTURED_EVENT
+	request.due_at = _clock + delay
+	var captured_epoch: int = _epoch
+	request.event = GodotAbilityCommandTarget.capture_event(event)
+	return _admit(request, request.event != null and is_finite(delay) and delay >= 0.0 and is_finite(request.due_at), captured_epoch)
+
+
+func enqueue_target_data(handle: GameplayAbilityHandle, identity: int, data: GameplayAbilityTargetData) -> Receipt:
+	var request: Request = _request_for(Kind.TARGET_DATA, handle)
+	request.target_activation = identity
+	var captured_epoch: int = _epoch
+	request.target_data = GodotAbilityCommandTarget.capture_target(data)
+	return _admit(request, request.handle != null and identity > 0 and request.target_data != null, captured_epoch)
+
+
 ## Locally authored event. Resolve actor identity and tags at delivery.
 ## A delayed head intentionally preserves FIFO instead of being overtaken.
 func enqueue_self_event(tag: StringName, magnitude: float = 0.0, delay: float = 0.0) -> Receipt:
@@ -122,22 +177,32 @@ func advance_time(delta: float) -> void:
 
 
 func _enqueue(kind: GameplayAbilityCommandQueue.Kind, handle: GameplayAbilityHandle, policy: AbilityRuntime.AbilityRemovalPolicy) -> Receipt:
+	var request: Request = _request_for(kind, handle)
+	request.removal = policy
+	return _admit(request, request.handle != null)
+
+
+func _request_for(kind: GameplayAbilityCommandQueue.Kind, handle: GameplayAbilityHandle) -> Request:
 	var request: Request = Request.new()
 	request.kind = kind
-	request.removal = policy
 	request.due_at = _clock
 	if handle != null and handle.is_valid():
 		request.handle = GameplayAbilityHandle.new()
 		request.handle.owner_instance_id = handle.owner_instance_id
 		request.handle.id = handle.id
-	return _admit(request, request.handle != null)
+	return request
 
 
-func _admit(request: Request, valid: bool) -> Receipt:
+func _admit(request: Request, valid: bool, captured_epoch: int = -1) -> Receipt:
 	_sequence += 1
 	var receipt: Receipt = Receipt.new(_sequence, request.kind, _executing_sequence)
+	receipt._epoch = _epoch
+	receipt._admitted_at = _clock
+	receipt._target_activation = request.target_activation
 	if _closed:
 		receipt._settle(Status.CLOSED)
+	elif captured_epoch >= 0 and captured_epoch != _epoch:
+		receipt._settle(Status.CANCELLED)
 	elif not valid:
 		receipt._settle(Status.REFUSED)
 	elif _waiting.size() >= CAPACITY:
@@ -168,17 +233,22 @@ func flush_to(target: GameplayCommandExecutionPort, budget: int = FRAME_BUDGET) 
 	_owner_id = identity
 	_flushing = true
 	var epoch: int = _epoch
-	var count: int = mini(_waiting.size(), mini(budget, CAPACITY))
+	var count: int = mini(_waiting.size(), mini(budget, FRAME_BUDGET))
+	var cutoff: int = _sequence
 	var executed: int = 0
 	while executed < count and epoch == _epoch and not _waiting.is_empty():
 		if not target.is_available() or target.entity_identity() != _owner_id:
 			cancel_pending()
 			break
-		if _waiting[0].due_at > _clock:
+		var ready: int = _ready_index(cutoff)
+		if ready < 0:
 			break
-		var request: Request = _waiting.pop_front()
+		var request: Request = _waiting[ready]
+		_waiting.remove_at(ready)
 		_executing_sequence = request.receipt.sequence
 		_execute(request, target)
+		# Cleanup may cancel the queue while a callback is in flight. The
+		# executed operation keeps its actual outcome, not a forged rollback.
 		_record(request.receipt)
 		_executing_sequence = 0
 		executed += 1
@@ -186,11 +256,27 @@ func flush_to(target: GameplayCommandExecutionPort, budget: int = FRAME_BUDGET) 
 	return executed
 
 
+func _ready_index(cutoff: int) -> int:
+	for index: int in _waiting.size():
+		var request: Request = _waiting[index]
+		if request.receipt.sequence > cutoff:
+			break
+		if request.due_at <= _clock:
+			return index
+		if delivery_policy == DeliveryPolicy.STRICT_FIFO:
+			break
+	return -1
+
+
+func has_ready_work() -> bool:
+	return _ready_index(_sequence) >= 0
+
+
 static func _execute(request: Request, target: GameplayCommandExecutionPort) -> void:
 	var receipt: Receipt = request.receipt
 	match request.kind:
 		Kind.ACTIVATE:
-			var result: GameplayAbilityActivationReceipt = target.activate(request.handle)
+			var result: GameplayAbilityActivationReceipt = target.activate_captured(request.handle, request.context) if request.context != null else target.activate(request.handle)
 			if result == null:
 				receipt._settle(Status.REFUSED)
 				return
@@ -206,6 +292,12 @@ static func _execute(request: Request, target: GameplayCommandExecutionPort) -> 
 		Kind.SELF_EVENT:
 			var sent: bool = target.send_self_event(request.event_tag, request.magnitude)
 			receipt._settle(Status.SUCCEEDED if sent else Status.REFUSED)
+		Kind.CANCEL_ACTIVATION:
+			receipt._settle(Status.SUCCEEDED if target.cancel_activation(request.handle, request.target_activation) else Status.REFUSED)
+		Kind.CAPTURED_EVENT:
+			receipt._settle(Status.SUCCEEDED if target.send_event_captured(request.event) else Status.REFUSED)
+		Kind.TARGET_DATA:
+			receipt._settle(Status.SUCCEEDED if target.submit_target_captured(request.handle, request.target_activation, request.target_data) else Status.REFUSED)
 
 
 func pending_count() -> int:
@@ -226,12 +318,16 @@ func close() -> void:
 
 
 func _record(receipt: Receipt) -> void:
+	receipt._settled_at = _clock
 	var entry: TraceEntry = TraceEntry.new()
 	entry.sequence = receipt.sequence
 	entry.kind = receipt.kind
 	entry.status = receipt.status
 	entry.activation_id = receipt.activation_id
 	entry.parent_sequence = receipt.parent_sequence
+	entry.epoch = receipt.epoch()
+	entry.admitted_at = receipt.admitted_at()
+	entry.settled_at = receipt.settled_at()
 	_trace.append(entry)
 	if _trace.size() > TRACE_CAPACITY:
 		_trace.pop_front()
@@ -246,5 +342,8 @@ func recent_trace() -> Array[TraceEntry]:
 		copy.status = entry.status
 		copy.activation_id = entry.activation_id
 		copy.parent_sequence = entry.parent_sequence
+		copy.epoch = entry.epoch
+		copy.admitted_at = entry.admitted_at
+		copy.settled_at = entry.settled_at
 		result.append(copy)
 	return result

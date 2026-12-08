@@ -96,20 +96,15 @@ func cancel_with_tags(cancel_tags: Array[StringName]) -> void:
 ## next instance rather than being abandoned. A component being cleaned up does
 ## not come through here, and does not ask.
 func _abort_every_instance(spec: GameplayAbilitySpec) -> void:
-	var instance: GameplayAbility = spec.per_actor_instance
-	if (
-		instance != null
-		and is_instance_valid(instance)
-		and instance.is_active
-		and instance.is_cancellable()
-	):
-		instance.abort_ability(GameplayAbilityTask.CancelReason.CANCEL_TAG)
-	for execution: GameplayAbility in spec.active_instances.duplicate():
-		if (
-			is_instance_valid(execution)
-			and execution.is_active
-			and execution.is_cancellable()
-		):
+	var running: Array[GameplayAbility] = spec.active_instances.duplicate()
+	if is_instance_valid(spec.per_actor_instance):
+		running.append(spec.per_actor_instance)
+	var identities: Array[int] = []
+	for execution: GameplayAbility in running:
+		identities.append(execution.activation_id if is_instance_valid(execution) else -1)
+	for index: int in running.size():
+		var execution: GameplayAbility = running[index]
+		if is_instance_valid(execution) and execution.is_activation_current(identities[index]) and execution.is_cancellable() and is_instance_valid(execution) and execution.is_activation_current(identities[index]):
 			execution.abort_ability(GameplayAbilityTask.CancelReason.CANCEL_TAG)
 
 
@@ -146,10 +141,7 @@ func _rows_about(spec: GameplayAbilitySpec, blocking: bool) -> Array[GameplayTag
 func set_activation_owned_tags(spec: GameplayAbilitySpec, grant: bool) -> void:
 	if rules == null or spec == null or spec.definition == null:
 		return
-	# Reacquire the port after each change: publication can dispose the owner.
-	for tag: StringName in spec.definition.activation_owned_tags:
-		var port: GameplayOwnedTagPort = rules
-		if port == null or not port.is_available():
-			break
-		port.change_owned_tag(tag, grant)
+	var port: GameplayOwnedTagPort = rules
+	if port.is_available():
+		port.change_owned_tags(spec.definition.activation_owned_tags, grant)
 #endregion

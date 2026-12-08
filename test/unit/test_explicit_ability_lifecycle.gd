@@ -286,3 +286,50 @@ func test_two_non_instanced_activations_share_nothing() -> void:
 	assert_ne(first.instance, second.instance, "on Nodes of their own")
 	assert_null(spec.per_actor_instance, "and neither was adopted by the grant")
 #endregion
+
+
+func test_retrigger_keeps_independent_terminal_scope_and_resets_cancel_override() -> void:
+	var spec: GameplayAbilitySpec = _granted(func(ability: ExplicitLifecycleAbility) -> void:
+		ability.auto_end_on_activate_return = false
+		ability.retrigger_while_active = true
+	)
+	_activate(spec)
+	var instance: ExplicitLifecycleAbility = _instance(spec)
+	var first: GameplayAbilityActivationScope = instance.activation_scope()
+	instance.set_can_be_cancelled(false)
+	_activate(spec)
+	var second: GameplayAbilityActivationScope = instance.activation_scope()
+	assert_not_same(first, second)
+	assert_true(first.is_settled())
+	assert_true(await first.completed())
+	assert_false(first.is_open())
+	assert_true(second.is_open())
+	assert_false(first.end_if_current(true))
+	assert_null(first.commit_if_current())
+	assert_true(instance.is_active)
+	assert_true(instance.is_cancellable())
+	instance.abort_ability()
+	assert_false(await second.completed())
+	assert_eq(second.cancellation_reason(), GameplayAbilityTask.CancelReason.ABILITY_ABORTED)
+
+
+func test_cancel_during_first_owned_tag_publication_does_not_leak_sibling_tag() -> void:
+	var first: StringName = &"State.Scope.First"
+	var sibling: StringName = &"State.Scope.Second"
+	var spec: GameplayAbilitySpec = _granted(func(ability: ExplicitLifecycleAbility) -> void:
+		ability.auto_end_on_activate_return = false
+		ability.activation_owned_tags = [first, sibling] as Array[StringName]
+	)
+	var instance: ExplicitLifecycleAbility = _instance(spec)
+	var observed: Array[bool] = []
+	asc.tag_added.connect(func(tag: StringName) -> void:
+		if tag == first:
+			observed.append(asc.has_tag_exact(sibling))
+			instance.abort_ability()
+	)
+	_activate(spec)
+	assert_eq(observed, [true] as Array[bool])
+	assert_false(asc.has_tag_exact(first))
+	assert_false(asc.has_tag_exact(sibling))
+	assert_false(instance.is_active)
+	assert_eq(spec.active_count, 0)

@@ -290,3 +290,18 @@ func test_prediction_with_implicit_sibling_debit_demands_authoritative_recovery(
 	assert_true(outcome.requires_reconciliation())
 	assert_eq(planned.max_health.base_value, 30.0)
 	assert_eq(planned.health.base_value, 30.0)
+
+
+func test_compact_fence_detects_equal_value_aba_and_replaced_storage() -> void:
+	var runtime: GameplayAttributeRuntime = fixture.asc.attributes
+	var fence: GameplayAttributeWriteFence = GameplayAttributeWriteFence.capture(runtime)
+	assert_true(fence.unchanged(runtime))
+	var held: AttributeData = runtime.find(HEALTH)
+	held.base_value = held.base_value
+	assert_false(fence.unchanged(runtime))
+	assert_true(fence.only_base_changed(runtime, HEALTH))
+	fence = GameplayAttributeWriteFence.capture(runtime)
+	var declared: TestAttributeSet = runtime.find_set(HEALTH) as TestAttributeSet
+	declared.health = AttributeData.new(held.base_value)
+	assert_false(fence.unchanged(runtime))
+	assert_false(fence.only_base_changed(runtime, HEALTH))

@@ -41,3 +41,27 @@ func change_owned_tag(tag: StringName, grant: bool) -> void:
 		_owner.add_tag(tag)
 	else:
 		_owner.remove_tag(tag)
+
+
+## Native refcounts settle together, before any activation/tag listener can
+## cancel the grant. Suppress stale rows if a listener has already reversed it.
+func change_owned_tags(tags: Array[StringName], grant: bool) -> void:
+	if not is_available():
+		return
+	var owner: AbilitySystemComponent = _owner
+	var epoch: int = owner.effects.generation()
+	var receipts: Array[GameplayTagState.ChangeReceipt] = []
+	var expected: Dictionary[StringName, int] = {}
+	for tag: StringName in tags:
+		var receipt: GameplayTagState.ChangeReceipt = owner.tags.change_one(tag, grant)
+		receipts.append(receipt)
+		expected[receipt.tag] = receipt.count_after
+	var inhibition: GameplayEffectInhibitionRuntime = owner.effects.inhibition
+	inhibition.begin_state_mutation()
+	for receipt: GameplayTagState.ChangeReceipt in receipts:
+		if not is_instance_valid(owner) or owner._disposed or owner.effects.generation() != epoch:
+			break
+		if owner.tags.count_exact(receipt.tag) != expected[receipt.tag]:
+			continue
+		owner.emit_tag_change(receipt.tag, int(receipt.change) as GameplayTagRuntime.Change, receipt.count_after, receipt.ancestors)
+	inhibition.end_state_mutation()

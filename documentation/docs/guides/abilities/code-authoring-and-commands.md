@@ -1,6 +1,6 @@
 # Code authoring and queued ability commands
 
-> **Integration contract:** Use this queue only for supported activate/remove/self-event commands. Immediate and queued paths share gameplay semantics but a queue receipt is not a multi-command transaction. The normal frame drains work; manually driven games must not advance the same queue twice. Inspect status and activation receipt; cancellation or closure is terminal. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** The queue supports activation, contextual activation, removal, self and captured events, scoped cancellation and scoped target-data delivery. Immediate and queued paths share gameplay semantics but a queue receipt is not a multi-command transaction. The normal frame drains work; manually driven games must not advance the same queue twice. Inspect status and activation receipt; cancellation or closure is terminal. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
 
 
 A local ability can be a GDScript extending GameplayAbility. Declare its exported configuration in code (including in a zero-argument constructor). Grant it directly:
@@ -12,10 +12,25 @@ var result: GameplayAbilityActivationResult = asc.try_activate_ability_handle(ha
 
 No PackedScene or serialized scene is created. A single prepare/validate/commit path serves scenes and scripts; PER_ACTOR and PER_EXECUTION use the same grant/activation lifecycle. Options are applied before grant observers. Script lookup works for either source. Networked scripts require a stable resource path on every peer and a real local grant to resolve the frozen policy. Register `spec.definition.source_resource()` with the network registry. Existing scenes retain their adapter and wire schema. A script constructor must not require arguments.
 
-External controllers can instead submit typed commands through `asc.command_queue.enqueue_activate(handle)` or `enqueue_remove(handle, policy)`. Each returns a receipt with a monotonic local sequence, status and (for activation) the immutable GameplayAbilityActivationReceipt and activation id. The ASC drains up to 64 requests per process step; manually driven games can call `flush(asc, budget)`. The queue rejects overflow at 1024 requests, copies handles on admission, preserves FIFO order, and never drains newly submitted callback work in the same flush. Cleanup cancels outstanding receipts and disposal closes admission. A command is not an atomic transaction across gameplay callbacks; existing immediate methods and domain signal semantics remain unchanged.
+External controllers can instead submit typed commands through `asc.command_queue.enqueue_activate(handle)` or `enqueue_remove(handle, policy)`. Each returns a receipt with a monotonic local sequence, status and (for activation) the immutable GameplayAbilityActivationReceipt and activation id. Automatic ASC processing drains up to 64 requests per entity per frame within a rotating global budget of 256; manually driven games can call `flush(asc, budget)` with the local cap. The queue rejects overflow at 1024 requests, copies handles on admission, preserves strict FIFO by default, and never drains newly submitted callback work in the same flush. Cleanup cancels outstanding receipts and disposal closes admission. A command is not an atomic transaction across gameplay callbacks; existing immediate methods and domain signal semantics remain unchanged.
 
 ## Scope and verification
 
 The shared source adapter supports scenes and named scripts. Existing synchronous operations remain synchronous. Full immutable domain representations and migration of every event producer are separate work. No editor or graph work is included.
 
 The queue accepts `enqueue_self_event(tag, magnitude, delay)`. Delayed heads preserve FIFO; advance simulation time before flushing. Terminal receipts have a bounded value-only trace of 256 entries with parent command sequence and activation identity. `recent_trace()` returns independent copies. `GameplayAbilityTaskGroup.create(ability, members, mode)` composes already-started tasks of the same activation (ALL or ANY), and is registered with the same ASC runtime. Unfinished members are cancelled when the group settles.
+
+
+## Activation-scoped command admission
+
+```gdscript
+var scope: GameplayAbilityActivationScope = ability.activation_scope()
+var cancelled := asc.command_queue.enqueue_cancel(handle, scope.identity())
+var aim := asc.command_queue.enqueue_target_data(handle, scope.identity(), targets)
+var cast := asc.command_queue.enqueue_activate_with(handle, activation_context)
+var event := asc.command_queue.enqueue_gameplay_event(payload, 0.25)
+```
+
+Receipts distinguish request admission from successful delivery and report sequence, parent sequence, epoch, target/started activation ID, admission and settlement simulation times. Scoped cancellation and target delivery refuse retired or replacement activations. Context, event and target envelopes are copied before queue admission, with epoch checks around custom copy callbacks. The automatic global budget is allocated from ready queues known at the frame boundary; newly registered or newly ready work may wait until the next frame. Unused quotas are not reassigned mid-frame. Set `delivery_policy = GameplayAbilityCommandQueue.DeliveryPolicy.READY_FIRST` to permit later ready work to overtake a future-due command; default STRICT_FIFO retains existing ordering.
+
+Capture `activation_scope()` before a raw authored await and use `scope.end_if_current()`, `scope.commit_if_current()` and `scope.submit_if_current(data)` after it. An old scope cannot end or commit a replacement activation. An arbitrary GDScript coroutine that ignores the scope and directly mutates the reused ability/scene is not sandboxed. Task completion receipts preserve the terminal reason and activation identity; task payloads remain typed by the particular task subclass. Existing immediate operations preserve their synchronous result and are not charged against the deferred queue budget.

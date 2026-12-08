@@ -321,7 +321,7 @@ func _adopt_attribute_sets() -> void:
 
 
 func _process(delta: float) -> void:
-	_composition.advance_time(delta)
+	_composition.advance_time(delta, Engine.get_process_frames())
 	if network != null:
 		network.state.poll_recovery()
 

@@ -16,7 +16,7 @@ static func create(
 	ability: GameplayAbility, members: Array[GameplayAbilityTask],
 	composition: GameplayAbilityTaskGroup.Mode = Mode.ALL
 ) -> GameplayAbilityTaskGroup:
-	if not is_instance_valid(ability) or members.is_empty():
+	if not is_instance_valid(ability) or members.is_empty() or (composition != Mode.ALL and composition != Mode.ANY):
 		return null
 	var unique: Array[GameplayAbilityTask] = []
 	for member: GameplayAbilityTask in members:
@@ -53,12 +53,18 @@ func _on_start() -> void:
 	_evaluate()
 
 
-func _member_finished(_task: GameplayAbilityTask, _ok: bool, _reason: GameplayAbilityTask.CancelReason) -> void:
+func _member_finished(_task: GameplayAbilityTask, _ok: bool, reason: GameplayAbilityTask.CancelReason) -> void:
+	if _scoped and not belongs_to_current_activation():
+		cancel(reason if reason != CancelReason.NONE else CancelReason.ABILITY_ENDED)
+		return
 	_evaluate()
 
 
 func _evaluate() -> void:
 	if is_finished():
+		return
+	if _scoped and not belongs_to_current_activation():
+		cancel(CancelReason.ABILITY_ENDED)
 		return
 	var successes: int = 0
 	var pending: int = 0

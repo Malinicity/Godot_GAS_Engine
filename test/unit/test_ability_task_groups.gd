@@ -110,3 +110,41 @@ func test_cancel_all_rejects_new_registration_from_finished_callback() -> void:
 	fixture.asc.ability_runtime.tasks.cancel_all(GameplayAbilityTask.CancelReason.ASC_CLEANUP)
 	assert_eq(fixture.asc.ability_runtime.tasks.active_count(), 0)
 	assert_eq(attempted.state, GameplayAbilityTask.State.CREATED)
+
+
+func test_prepared_task_from_retired_activation_cannot_join_replacement() -> void:
+	var probe: ProbeAbility = ability as ProbeAbility
+	probe.channels = true
+	fixture.asc.try_activate_ability_handle(ability.get_ability_handle())
+	var prepared: AbilityTaskWaitDelay = AbilityTaskWaitDelay.create(ability, 1.0)
+	ability.end_ability()
+	probe.channel_gate.emit()
+	fixture.asc.try_activate_ability_handle(ability.get_ability_handle())
+	assert_null(fixture.asc.register_ability_task(prepared))
+	assert_eq(prepared.state, GameplayAbilityTask.State.CREATED)
+	ability.end_ability()
+	probe.channel_gate.emit()
+
+
+func test_terminal_task_result_survives_duplicate_cancellation() -> void:
+	var task: AbilityTaskWaitDelay = _delay(1.0)
+	task.cancel(GameplayAbilityTask.CancelReason.CANCEL_TAG)
+	var receipt: GameplayAbilityTask.TerminalResult = task.terminal_result()
+	assert_not_null(receipt)
+	task.cancel(GameplayAbilityTask.CancelReason.MANUAL)
+	task.succeed()
+	assert_same(task.terminal_result(), receipt)
+	assert_eq(receipt.status(), GameplayAbilityTask.State.CANCELLED)
+	assert_eq(receipt.reason(), GameplayAbilityTask.CancelReason.CANCEL_TAG)
+
+
+func test_scoped_task_churn_settles_every_receipt_and_releases_registry() -> void:
+	var probe: ProbeAbility = ability as ProbeAbility
+	probe.channels = true
+	for cycle: int in 100:
+		assert_true(fixture.asc.try_activate_ability_handle(ability.get_ability_handle()).is_ok())
+		var task: AbilityTaskWaitDelay = _delay(1.0)
+		ability.abort_ability()
+		probe.channel_gate.emit()
+		assert_eq(task.terminal_result().reason(), GameplayAbilityTask.CancelReason.ABILITY_ABORTED)
+		assert_eq(fixture.asc.ability_runtime.tasks.active_count(), 0)
