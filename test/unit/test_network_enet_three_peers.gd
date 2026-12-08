@@ -123,5 +123,9 @@ func test_authority_owner_and_late_observer_over_enet() -> void:
 	var final_watcher: GameplayNetState = _watcher_reads[_watcher_reads.size() - 1]
 	var final_owner: GameplayNetState = _owner_reads[_owner_reads.size() - 1]
 	assert_eq(final_watcher.effects.size(), 0)
-	assert_almost_eq(float(final_watcher.attributes.get(HEALTH, -1.0)), 70.0, 0.01)
-	assert_almost_eq(float(final_owner.attributes.get(HEALTH, -1.0)), 70.0, 0.01)
+	# Dictionary.get() returns Variant even on a typed dictionary. Index the
+	# typed values only when present, preserving the failing sentinel otherwise.
+	var watcher_health: float = final_watcher.attributes[HEALTH] if final_watcher.attributes.has(HEALTH) else -1.0
+	var owner_health: float = final_owner.attributes[HEALTH] if final_owner.attributes.has(HEALTH) else -1.0
+	assert_almost_eq(watcher_health, 70.0, 0.01)
+	assert_almost_eq(owner_health, 70.0, 0.01)
