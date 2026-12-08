@@ -22,6 +22,7 @@ import engine_evidence
 import project_invariants
 import seal_policy
 from _gatelib import VERIFY_SCRIPT, gate_io
+from lib.languages import UNKNOWN
 
 ROOT = Path(__file__).resolve().parent.parent
 RECEIPTS = ROOT / "artifacts/gates/full"
@@ -153,26 +154,20 @@ def log_faults(log: str, suite: bool) -> list[str]:
     return failures
 
 
-def _summarize_faults(log: str, limit: int = 80) -> list[str]:
-    """Extract failing test names, assertions, and engine errors for console output."""
-    markers = (
-        "[Failed]:", "failing tests ----", "SCRIPT ERROR:", "Parse Error:",
-        "ERROR: BUG:", "ObjectDB instances", "resources still in use",
-        "unfreed children", "GAS_ENGINE_GUT_RESULT:", "GAS_ENGINE_GUT_DETAIL:",
-    )
-    out: list[str] = []
-    last_test = ""
-    for line in log.splitlines():
-        stripped = line.strip()
-        if stripped.startswith("* test_"):
-            last_test = stripped
-            continue
-        if any(m in line for m in markers):
-            if last_test and "[Failed]:" in line:
-                out.append(last_test)
-                last_test = ""
-            out.append(line.rstrip())
-    return list(dict.fromkeys(out))[-limit:]
+def _merge_engine_output(console: str, engine: str) -> str:
+    """Preserve both diagnostic streams unless one already contains the other."""
+    if not engine.strip() or engine.strip() in console:
+        return console
+    if not console.strip() or console.strip() in engine:
+        return engine
+    return console + "\n" + engine
+
+
+def _print_failure(stage: str, log: str, faults: list[str]) -> None:
+    """Never truncate a failed process: include paths, test names and backtraces."""
+    print(f"--- {stage}: failure diagnostics ---", flush=True)
+    print("; ".join(faults), flush=True)
+    print(log.rstrip() or "(no process output)", flush=True)
 
 
 _VERBOSE_ENGINE: bool = False
@@ -210,7 +205,7 @@ def run_engine(godot: str, stage: str, args: list[str], config: bytes,
             atomic_write(PROJECT, config)
     log = console.read_text(encoding="utf-8", errors="replace")
     if engine_log.is_file():
-        log += "\n" + engine_log.read_text(encoding="utf-8", errors="replace")
+        log = _merge_engine_output(log, engine_log.read_text(encoding="utf-8", errors="replace"))
     faults = log_faults(log, stage == engine_evidence.GUT_SUITE)
     if interrupted:
         faults.append("execution interrupted by operator")
@@ -231,8 +226,7 @@ def run_engine(godot: str, stage: str, args: list[str], config: bytes,
         console.unlink(missing_ok=True)
         engine_log.unlink(missing_ok=True)
     else:
-        for summary_line in _summarize_faults(log):
-            print("  | " + summary_line, flush=True)
+        _print_failure(stage, log, faults)
         print("  | Full log:", console, flush=True)
     if interrupted:
         raise KeyboardInterrupt
@@ -247,7 +241,7 @@ def _parse_shard_counts(log: str) -> tuple[int, int, int, int]:
     if not counts:
         return -1, -1, -1, -1
     p, f, pending, orphans = counts.groups()
-    return int(p), int(f), int(pending), -1 if orphans == "unknown" else int(orphans)
+    return int(p), int(f), int(pending), int(orphans) if orphans.isdecimal() else -1
 
 
 def _run_gut_shard(godot: str, shard_idx: int, total: int,
@@ -264,13 +258,13 @@ def _run_gut_shard(godot: str, shard_idx: int, total: int,
         proc = subprocess.run(command, cwd=ROOT, capture_output=True, timeout=timeout)
         code = proc.returncode
         out_bytes = (proc.stdout or b"") + b"\n" + (proc.stderr or b"")
-    except subprocess.TimeoutExpired:
-        out_bytes = b"shard timed out\n"
+    except subprocess.TimeoutExpired as error:
+        out_bytes = (error.stdout or b"") + b"\n" + (error.stderr or b"") + b"\nshard timed out\n"
     log = out_bytes.decode("utf-8", errors="replace")
     if shard_log.is_file():
-        log += "\n" + shard_log.read_text(encoding="utf-8", errors="replace")
+        log = _merge_engine_output(log, shard_log.read_text(encoding="utf-8", errors="replace"))
     faults = log_faults(log, True)
-    if code != 0 and not faults:
+    if code != 0:
         faults.append(f"shard {shard_idx} exit code {code}")
     if faults or code != 0:
         shard_log.write_text(log, encoding="utf-8")
@@ -284,22 +278,22 @@ def _run_gut_parallel(godot: str, config: bytes, timeout: int) -> bool:
     print(f"{stage}: starting {batches} batches across {jobs} parallel workers; timeout {timeout}s", flush=True)
     before = engine_evidence.fingerprint()
     all_faults: list[str] = []
-    failed_logs: list[str] = []
+    failed_logs: list[tuple[int, str, list[str]]] = []
     totals = (0, 0, 0, 0)
     with ThreadPoolExecutor(max_workers=jobs) as pool:
-        futures = [pool.submit(_run_gut_shard, godot, idx, batches, timeout) for idx in range(batches)]
+        futures = {pool.submit(_run_gut_shard, godot, idx, batches, timeout): idx for idx in range(batches)}
         for fut in as_completed(futures):
             code, log, faults, (p, f, pend, orph) = fut.result()
             totals = tuple(a + b if a >= 0 and b >= 0 else -1 for a, b in zip(totals, (p, f, pend, orph)))
             if faults or code != 0:
                 all_faults.extend(faults or [f"exit code {code}"])
-                failed_logs.append(log)
+                failed_logs.append((futures[fut], log, faults))
     if PROJECT.read_bytes() != config:
         atomic_write(PROJECT, config)
     if before != engine_evidence.fingerprint():
         all_faults.append("covered sources changed during execution")
     passed = not all_faults and totals[0] > 0 and totals[1:] == (0, 0, 0)
-    counts = " ".join(f"{k}={v if v >= 0 else 'unknown'}" for k, v in zip(("passed", "failed", "pending", "orphans"), totals))
+    counts = " ".join(f"{k}={v if v >= 0 else UNKNOWN}" for k, v in zip(("passed", "failed", "pending", "orphans"), totals))
     verdict_line = (
         f"GAS_ENGINE_GUT_RESULT: {'PASS' if passed else 'FAIL'} " + counts
     )
@@ -307,9 +301,9 @@ def _run_gut_parallel(godot: str, config: bytes, timeout: int) -> bool:
     engine_evidence.record(RECEIPTS, stage, "PASS" if passed else "FAIL", detail)
     print(f"{stage}: {'PASS' if passed else 'FAIL'} ({round(time.perf_counter() - started, 2)}s) - {verdict_line}", flush=True)
     if not passed:
-        for log in failed_logs:
-            for summary_line in _summarize_faults(log):
-                print("  | " + summary_line, flush=True)
+        print(detail, flush=True)
+        for index, log, faults in sorted(failed_logs):
+            _print_failure(f"GUT shard {index}/{batches}", log, faults)
     return passed
 
 
@@ -335,7 +329,7 @@ def clear_engine_logs(stage: str) -> None:
 
 def verify_gates(skip_engine_stages: bool = False) -> bool:
     """One complete canonical gate run, including fresh engine evidence."""
-    command = ["pwsh", "-NoProfile", "-File", VERIFY_SCRIPT]
+    command = ["pwsh", "-NoProfile", "-File", VERIFY_SCRIPT, "-Compact"]
     if skip_engine_stages:
         command.append("-SkipEngineStages")
     return subprocess.run(command, cwd=ROOT).returncode == 0

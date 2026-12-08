@@ -22,7 +22,8 @@
 [CmdletBinding()]
 param(
     [string] $TaskId = 'full',
-    [switch] $SkipEngineStages
+    [switch] $SkipEngineStages,
+    [switch] $Compact
 )
 
 Set-StrictMode -Version Latest
@@ -139,8 +140,10 @@ function Invoke-CheckedProcess {
     $endedAt = Get-Date
     $duration = ($endedAt - $startedAt).TotalSeconds
 
-    if ($standardOutput) { Write-Host $standardOutput.TrimEnd() }
-    if ($standardError) { Write-Host $standardError.TrimEnd() }
+    if (-not $Compact -or $exitCode -ne 0) {
+        if ($standardOutput) { Write-Host $standardOutput.TrimEnd() }
+        if ($standardError) { Write-Host $standardError.TrimEnd() }
+    }
 
     $status = if ($timedOut) { 'TIMEOUT' } elseif ($exitCode -eq 0) { $PassWord } else { 'FAIL' }
     $log = @(
@@ -272,8 +275,10 @@ function Complete-StageProcess {
     $status = if ($timedOut) { 'TIMEOUT' } elseif ($exitCode -eq 0) { $PassWord } else { 'FAIL' }
 
     Write-Banner ($Handle.Stage + '  ->  ' + $Handle.CommandLine)
-    if ($standardOutput) { Write-Host $standardOutput.TrimEnd() }
-    if ($standardError) { Write-Host $standardError.TrimEnd() }
+    if (-not $Compact -or $exitCode -ne 0) {
+        if ($standardOutput) { Write-Host $standardOutput.TrimEnd() }
+        if ($standardError) { Write-Host $standardError.TrimEnd() }
+    }
 
     $log = @(
         ($ResultPrefix + ' ' + $status),

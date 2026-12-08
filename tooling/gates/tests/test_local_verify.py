@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Negative and positive contracts for the local verification driver."""
 import sys
+from contextlib import redirect_stdout
+from io import StringIO
 import unittest
 from unittest.mock import patch
 from tempfile import TemporaryDirectory
@@ -75,10 +77,22 @@ class ProcessEvidenceTests(unittest.TestCase):
         self.assertEqual(driver._parse_shard_counts("missing"), (-1, -1, -1, -1))
         self.assertTrue(driver.log_faults(line, True))
 
-    def test_summary_removes_identical_lines_but_keeps_faults(self):
-        lines = "SCRIPT ERROR: Parse Error: broken\n"
-        self.assertEqual(driver._summarize_faults(lines + lines), [lines.strip()])
-        self.assertTrue(driver.log_faults(lines + self.PASS, True))
+    def test_merge_preserves_distinct_engine_diagnostics_and_removes_mirror(self):
+        output = "SCRIPT ERROR: Parse Error: broken\n"
+        self.assertEqual(driver._merge_engine_output(output, output), output)
+        combined = driver._merge_engine_output(output, "at: res://test/unit/test_other.gd:99")
+        self.assertIn(output, combined)
+        self.assertIn("test_other.gd:99", combined)
+        self.assertTrue(driver.log_faults(combined + "\n" + self.PASS, True))
+
+    def test_failure_console_retains_every_error_and_context(self):
+        errors = "\n".join(f"res://test/unit/test_case_{i}.gd: [Failed]: check {i}" for i in range(120))
+        screen = StringIO()
+        with redirect_stdout(screen):
+            driver._print_failure("GUT shard 2/36", errors, ["failed assertions"])
+        self.assertIn("GUT shard 2/36", screen.getvalue())
+        self.assertIn("failed assertions", screen.getvalue())
+        self.assertIn(errors, screen.getvalue())
 
 
 class ImportBoundaryTests(unittest.TestCase):

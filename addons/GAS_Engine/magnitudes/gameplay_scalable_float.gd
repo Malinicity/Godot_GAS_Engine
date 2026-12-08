@@ -50,6 +50,14 @@ func freeze_definition() -> void:
 		_curve = _curve.duplicate(true) as Curve
 	_frozen = true
 
+## One native identity check for both comparison and detached capture.
+static func is_builtin_definition(candidate: GameplayScalableFloat) -> bool:
+	if candidate == null:
+		return false
+	var script: Script = candidate.get_script() as Script
+	return script != null and script.get_global_name() == &"GameplayScalableFloat"
+
+
 ## Compare captured built-in scalar definitions rather than detached identity.
 ## Custom scalar subclasses retain opaque identity.
 static func same_definition(left: GameplayScalableFloat, right: GameplayScalableFloat) -> bool:
@@ -57,7 +65,7 @@ static func same_definition(left: GameplayScalableFloat, right: GameplayScalable
 		return true
 	if left == null or right == null or left.get_script() != right.get_script():
 		return false
-	if left.get_script() != load("res://addons/GAS_Engine/magnitudes/gameplay_scalable_float.gd"):
+	if not is_builtin_definition(left):
 		return false
 	return left.value == right.value and _same_curve(left._curve, right._curve)
 

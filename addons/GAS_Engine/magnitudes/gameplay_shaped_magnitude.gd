@@ -5,8 +5,6 @@
 @abstract
 class_name GameplayShapedMagnitude extends GameplayMagnitude
 
-const ScalableFloatScript = preload("res://addons/GAS_Engine/magnitudes/gameplay_scalable_float.gd")
-
 @export var coefficient: GameplayScalableFloat = null:
 	set(next):
 		if not _definition_frozen:
@@ -32,7 +30,7 @@ func freeze_definition() -> void:
 
 
 static func detached_scalar(value: GameplayScalableFloat) -> GameplayScalableFloat:
-	if value == null or value.get_script() != ScalableFloatScript:
+	if not GameplayScalableFloat.is_builtin_definition(value):
 		return value
 	var reading: GameplayScalableFloat = value.duplicate(false) as GameplayScalableFloat
 	reading.freeze_definition()
