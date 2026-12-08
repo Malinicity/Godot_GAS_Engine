@@ -38,8 +38,8 @@ func remove_effect(handle: GameplayEffectHandle) -> bool:
 	return is_available() and _owner.remove_active_effect_by_handle(handle)
 
 
-func tag_storage_identity() -> int:
-	return _owner.tags.get_instance_id() if is_available() else 0
+func tag_storage_identity() -> GameplayTagState.ReceiptIdentity:
+	return _owner.tags.receipt_identity() if is_available() else null
 
 
 func tag_revision() -> int:

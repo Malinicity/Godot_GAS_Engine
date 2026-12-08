@@ -63,7 +63,7 @@ class Replica extends GameplayReplicationEntityPort:
 				if tag_count(tag) != desired[tag]:
 					return false
 		for name: StringName in names:
-			if not write_attribute(name, state.attributes.has(name), float(state.attributes.get(name, 0.0)), state.current_attributes.has(name), float(state.current_attributes.get(name, 0.0))):
+			if not write_attribute(name, state.attributes.has(name), state.attributes[name] if state.attributes.has(name) else 0.0, state.current_attributes.has(name), state.current_attributes[name] if state.current_attributes.has(name) else 0.0):
 				return false
 		for tag: StringName in desired:
 			if desired[tag] == 0:

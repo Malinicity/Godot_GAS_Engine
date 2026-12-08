@@ -22,8 +22,8 @@ func remove_effect(_handle: GameplayEffectHandle) -> bool:
 	return false
 
 
-func tag_storage_identity() -> int:
-	return 0
+func tag_storage_identity() -> GameplayTagState.ReceiptIdentity:
+	return null
 
 
 func tag_revision() -> int:

@@ -39,6 +39,10 @@ func clear_all() -> void:
 	_state.clear_all()
 
 
+func receipt_identity() -> GameplayTagState.ReceiptIdentity:
+	return _state.receipt_identity()
+
+
 func revision() -> int:
 	return _state.revision()
 

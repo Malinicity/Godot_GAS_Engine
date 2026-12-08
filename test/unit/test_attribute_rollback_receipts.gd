@@ -168,6 +168,12 @@ func test_guarded_tag_prediction_refuses_equal_authoritative_reading() -> void:
 
 func test_guarded_tag_prediction_reverses_owned_write_once() -> void:
 	var operation: GameplayPredictionOperation = _predict_tag()
+	var other: ASCFixture = Fixture.create("OtherRollback")
+	add_child_autofree(other.owner)
+	other.asc.add_tag(PREDICTED_TAG)
+	assert_eq(other.asc.tags.revision(), fixture.asc.tags.revision())
+	assert_false(operation.reverse(other.asc), "equal count and revision on foreign storage do not confer ownership")
+	assert_eq(other.asc.tags.count_exact(PREDICTED_TAG), 1)
 	assert_true(operation.reverse(fixture.asc))
 	assert_false(operation.reverse(fixture.asc))
 	assert_eq(fixture.asc.tags.count_exact(PREDICTED_TAG), 0)

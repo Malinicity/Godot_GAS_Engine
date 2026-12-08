@@ -23,6 +23,12 @@ enum Change { NONE, ADDED, INCREMENTED, DECREMENTED, REMOVED }
 
 const SEPARATOR: String = GameplayTagFamily.SEPARATOR
 
+## Opaque local receipt identity, never serialized and never tied to ObjectID.
+class ReceiptIdentity extends RefCounted:
+	pass
+
+
+var _receipt_identity: GameplayTagState.ReceiptIdentity = ReceiptIdentity.new()
 var _counts: Dictionary[StringName, int] = {}
 var _revision: int = 0
 
@@ -70,6 +76,10 @@ func clear_all() -> void:
 
 
 ## Global, monotonic ownership revision; conservative across unrelated tags.
+func receipt_identity() -> GameplayTagState.ReceiptIdentity:
+	return _receipt_identity
+
+
 func revision() -> int:
 	return _revision
 

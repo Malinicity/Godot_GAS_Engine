@@ -81,7 +81,7 @@ var cue_handle: GameplayCueHandle = null
 var changed_tag: StringName = &""
 var old_count: int = 0
 var new_count: int = 0
-var _tag_storage: int = 0
+var _tag_storage: GameplayTagState.ReceiptIdentity = null
 var _tag_revision: int = -1
 
 ## For ANIMATION: the claim taken on the surface when the playback started.
@@ -169,7 +169,7 @@ static func tag_write(
 	if storage == null or storage.count_exact(tag_name) != now:
 		return null
 	var made: GameplayPredictionOperation = tag(under, tag_name, was, now)
-	made._tag_storage = storage.get_instance_id()
+	made._tag_storage = storage.receipt_identity()
 	made._tag_revision = storage.revision()
 	return made
 
