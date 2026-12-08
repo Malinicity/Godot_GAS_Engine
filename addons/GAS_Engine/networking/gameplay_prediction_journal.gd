@@ -13,55 +13,114 @@
 ## The journal never travels. It is this machine's record of what it owes, and
 ## the only thing that comes back from the authority is which key was accepted
 ## or refused - the peer that predicted is the peer that knows what it did.
-##
 ## @meta_addon: GAS_Engine
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayPredictionJournal extends RefCounted
 
-## What was done, in the order it happened.
 var _written: Array[GameplayPredictionOperation] = []
 var _settling: bool = false
+const MAX_OPERATIONS: int = 4096
+const MAX_ENTITY_OPERATIONS: int = 256
+const MAX_WINDOWS: int = 128
+var strict_reservations: bool = false
+var _reserved: bool = false
+var _reservation_revoked: bool = false
+var _reserved_entity: int = 0
+var _counts: Dictionary[int, int] = {}
+var _routes: Dictionary[GameplayPredictionOperation, int] = {}
+signal reservation_unresolved(entity: GameplayNetEntityId)
 
-## This machine's own count of guesses, so two of them are never one.
+
+func is_mutating() -> bool:
+	return _reserved or _settling
+
+
+func abort_active() -> void:
+	if _reserved:
+		_reservation_revoked = true
+
+
+func _entity_count(entity: int) -> int:
+	return _counts.get(entity, 0)
+
+
+func _append(operation: GameplayPredictionOperation, entity: int) -> void:
+	_written.append(operation)
+	_routes[operation] = entity
+	_counts[entity] = _entity_count(entity) + 1
+
+
+func _release(operation: GameplayPredictionOperation) -> void:
+	if not _routes.has(operation):
+		return
+	var entity: int = _routes[operation]
+	_routes.erase(operation)
+	_written.erase(operation)
+	var remaining: int = _entity_count(entity) - 1
+	if remaining > 0:
+		_counts[entity] = remaining
+	else:
+		_counts.erase(entity)
+
+
+func has_capacity(entity: int = 0) -> bool:
+	return not is_mutating() and _written.size() < MAX_OPERATIONS and _entity_count(entity) < MAX_ENTITY_OPERATIONS
+
+
+func transact(key: GameplayPredictionKey, entity: GameplayNetEntityId, target: GameplayPredictionReversalPort, producer: Callable) -> GameplayPredictionOperation:
+	var selected: GameplayPredictionKey = key if key != null else current_window()
+	if selected == null or not selected.is_valid() or entity == null or not entity.is_valid() or target == null or not target.is_available() or not producer.is_valid():
+		return null
+	if not has_capacity(entity.value) or _entity_for(selected) != entity.value:
+		return null
+	var canonical: GameplayPredictionKey = null
+	for window: GameplayPredictionKey in _window_stack:
+		if window.same_as(selected):
+			canonical = window
+			break
+	if canonical == null:
+		return null
+	_reserved = true
+	_reservation_revoked = false
+	_reserved_entity = entity.value
+	var pinned: GameplayPredictionKey = _copy_key(canonical)
+	var operation: GameplayPredictionOperation = producer.call(_copy_key(pinned)) as GameplayPredictionOperation
+	var valid: bool = not _reservation_revoked and target.is_available()
+	if operation != null and _routes.has(operation):
+		operation = null
+	if operation != null:
+		operation.key = pinned
+		if valid:
+			_entity_by_key[_encode(pinned)] = _reserved_entity
+			_append(operation, _reserved_entity)
+		elif not operation.reverse_with(target) and not operation.needs_no_compensation():
+			reservation_unresolved.emit(GameplayNetEntityId.of(_reserved_entity))
+	_reserved = false
+	_reserved_entity = 0
+	_reservation_revoked = false
+	return operation if valid else null
+
+
+static func _copy_key(key: GameplayPredictionKey) -> GameplayPredictionKey:
+	var chain: Array[GameplayPredictionKey] = key.chain()
+	var copied: GameplayPredictionKey = null
+	for index: int in range(chain.size() - 1, -1, -1):
+		var value: GameplayPredictionKey = GameplayPredictionKey.of(chain[index].peer, chain[index].value)
+		value.parent = copied
+		copied = value
+	return copied
+
 var _counted: int = 0
 
-## The guesses anything recorded right now belongs to, nearest first.
-##
-## A window is the boundary a rejection unwinds. Everything between the open
-## and the close is one guess's doing, so a game that predicts five things
-## does not have to carry the key through five call sites - and what a
-## refusal has to take back is an unambiguous set, in the order it was
-## written and no other.
-##
-## A stack rather than one key: a guess predicted while an earlier one is
-## still waiting on its answer is a guess made because of that one, not a
-## second, unrelated boundary competing for the same slot. Nesting it - with
-## `next_key_in_window` supplying the parent - is what lets rejecting the
-## outer guess take the inner one's doing with it, the same way rejecting any
-## key already takes what stands on it; refusing the second open would only
-## have hidden that the two were ever related.
 var _window_stack: Array[GameplayPredictionKey] = []
 
-## Which entity a window was opened for, keyed by `_encode` - R7-03. An entity
-## id is reused the moment it is detached and re-attached to somebody else,
-## and a key on its own is a peer and a number: nothing about it says which
-## character predicted it, so a reject arriving for that id after the reuse
-## had nothing here to tell it from the new occupant's own debt. Recorded at
-## `open_window` rather than derived from the key's parent chain, because a
-## nested window's parent is whichever guess this peer happened to have open
-## when it started predicting the next one, not necessarily a guess about the
-## same entity - the chain is a rollback dependency, not an ownership one.
 var _entity_by_key: Dictionary[String, int] = {}
 
 
-## Two ints, the same shape `_fingerprint` elsewhere in this addon uses for
-## the same reason: a peer counts its own guesses from one, so the number
-## alone is not the guess.
 static func _encode(key: GameplayPredictionKey) -> String:
 	return "%d:%d" % [key.peer, key.value]
 
 
-## The next key for this peer, standing on `parent` when it stands on anything.
 func next_key(peer: int, parent: GameplayPredictionKey = null) -> GameplayPredictionKey:
 	_counted += 1
 	if parent != null:
@@ -69,17 +128,12 @@ func next_key(peer: int, parent: GameplayPredictionKey = null) -> GameplayPredic
 	return GameplayPredictionKey.of(peer, _counted)
 
 
-## The innermost open window, or null when none is.
 func current_window() -> GameplayPredictionKey:
-	return null if _window_stack.is_empty() else _window_stack[-1]
+	if _window_stack.is_empty():
+		return null
+	return _copy_key(_window_stack[-1]) if strict_reservations else _window_stack[-1]
 
 
-## The next key for `peer`, standing on whichever window is open right now -
-## or on nothing, when none is.
-##
-## The convenience `next_key` itself does not give: a caller nesting a guess
-## inside another one wants the window it is nesting under supplied for it,
-## not remembered and passed back in by hand at every call site that predicts
 ## while something else is still in flight.
 func next_key_in_window(peer: int) -> GameplayPredictionKey:
 	return next_key(peer, current_window())
@@ -100,8 +154,17 @@ func next_key_in_window(peer: int) -> GameplayPredictionKey:
 ## in particular) gets exactly today's behaviour: a window nothing will ever
 ## be asked to forget by id.
 func open_window(key: GameplayPredictionKey, entity: GameplayNetEntityId = null) -> bool:
-	if key == null or not key.is_valid():
+	if key == null or not key.is_valid() or is_mutating() or _window_stack.size() >= MAX_WINDOWS:
 		return false
+	if _entity_by_key.size() >= MAX_OPERATIONS + MAX_WINDOWS and not _entity_by_key.has(_encode(key)):
+		return false
+	if strict_reservations:
+		if entity == null or not entity.is_valid() or not has_capacity(entity.value) or _entity_by_key.has(_encode(key)):
+			return false
+		for window: GameplayPredictionKey in _window_stack:
+			if window.same_as(key):
+				return false
+		key = _copy_key(key)
 	_window_stack.append(key)
 	if entity != null and entity.is_valid():
 		_entity_by_key[_encode(key)] = entity.value
@@ -119,12 +182,12 @@ func open_window(key: GameplayPredictionKey, entity: GameplayNetEntityId = null)
 ## found at all, which is the one shape closing somebody else's window ever
 ## took.
 func close_window(key: GameplayPredictionKey) -> bool:
-	if key == null:
+	if key == null or _reserved:
 		return false
 	for index: int in range(_window_stack.size()):
 		if _window_stack[index].same_as(key):
 			_window_stack.remove_at(index)
-			if under(key).is_empty():
+			if strict_reservations or under(key).is_empty():
 				_entity_by_key.erase(_encode(key))
 			return true
 	return false
@@ -137,16 +200,20 @@ func close_window(key: GameplayPredictionKey) -> bool:
 ## operation deriving from a key inside somebody else's window is still that
 ## key's, and quietly re-parenting it would unwind it at the wrong time.
 func record(operation: GameplayPredictionOperation) -> void:
-	if operation == null:
+	if operation == null or strict_reservations or is_mutating() or _written.has(operation):
 		return
 	if operation.key == null or not operation.key.is_valid():
 		operation.key = current_window()
 	if operation.key == null or not operation.key.is_valid():
 		return
 	var entity: int = _entity_for(operation.key)
+	if not has_capacity(entity):
+		return
 	if entity > 0:
+		if _entity_by_key.size() >= MAX_OPERATIONS + MAX_WINDOWS and not _entity_by_key.has(_encode(operation.key)):
+			return
 		_entity_by_key[_encode(operation.key)] = entity
-	_written.append(operation)
+	_append(operation, entity)
 
 
 func _entity_for(key: GameplayPredictionKey) -> int:
@@ -181,7 +248,7 @@ func under(key: GameplayPredictionKey) -> Array[GameplayPredictionOperation]:
 ## them first means a rejection arriving afterwards - a duplicate, a reorder -
 ## cannot reverse what has already been agreed.
 func accept(key: GameplayPredictionKey) -> int:
-	if _settling:
+	if is_mutating():
 		return 0
 	var bound: Array[GameplayPredictionOperation] = under(key)
 	for operation: GameplayPredictionOperation in bound:
@@ -193,7 +260,7 @@ func accept(key: GameplayPredictionKey) -> int:
 ## Strict network leases answer independently. A parent confirmation cannot
 ## accept a child's independently outstanding speculative writes.
 func accept_separate(key: GameplayPredictionKey, leases: Dictionary[int, bool]) -> int:
-	if _settling or key == null:
+	if is_mutating() or key == null:
 		return 0
 	var accepted: Array[GameplayPredictionOperation] = []
 	for operation: GameplayPredictionOperation in under(key):
@@ -208,7 +275,7 @@ func accept_separate(key: GameplayPredictionKey, leases: Dictionary[int, bool]) 
 			operation.accepted = true
 			accepted.append(operation)
 	for operation: GameplayPredictionOperation in accepted:
-		_written.erase(operation)
+		_release(operation)
 		_entity_by_key.erase(_encode(operation.key))
 	close_window(key)
 	_entity_by_key.erase(_encode(key))
@@ -244,14 +311,14 @@ func reject_routed(key: GameplayPredictionKey, fallback: GameplayNetEntityId, ex
 
 func _settle(key: GameplayPredictionKey, default_target: GameplayPredictionReversalPort, fallback: GameplayNetEntityId, exchange: GameplayNetExchangePort) -> GameplayPredictionRejection:
 	var entities: Array[int] = []
-	if _settling:
+	if is_mutating():
 		if fallback != null:
 			entities.append(fallback.value)
 		return GameplayPredictionRejection.new(0, 0, 1, entities)
 	var owed: Array[GameplayPredictionOperation] = under(key)
 	var routes: Array[int] = []
 	for operation: GameplayPredictionOperation in owed:
-		var value: int = _entity_for(operation.key)
+		var value: int = _routes.get(operation, 0)
 		routes.append(value if value > 0 or fallback == null else fallback.value)
 	var destinations: Dictionary[int, GameplayPredictionReversalPort] = {}
 	if exchange != null:
@@ -313,7 +380,7 @@ func _forget(
 	operations: Array[GameplayPredictionOperation], key: GameplayPredictionKey
 ) -> void:
 	for operation: GameplayPredictionOperation in operations:
-		_written.erase(operation)
+		_release(operation)
 		_entity_by_key.erase(_encode(operation.key))
 	if key != null:
 		_entity_by_key.erase(_encode(key))
@@ -346,18 +413,15 @@ func _forget(
 func forget_entity(entity: GameplayNetEntityId) -> void:
 	if entity == null or not entity.is_valid():
 		return
+	if _reserved and _reserved_entity == entity.value:
+		abort_active()
 	var mine: Array[String] = []
 	for encoded: String in _entity_by_key:
 		if _entity_by_key[encoded] == entity.value:
 			mine.append(encoded)
-	if mine.is_empty():
-		return
-
-	var kept: Array[GameplayPredictionOperation] = []
-	for operation: GameplayPredictionOperation in _written:
-		if not mine.has(_encode(operation.key)):
-			kept.append(operation)
-	_written = kept
+	for operation: GameplayPredictionOperation in _written.duplicate():
+		if _routes.get(operation, 0) == entity.value or mine.has(_encode(operation.key)):
+			_release(operation)
 
 	for index: int in range(_window_stack.size() - 1, -1, -1):
 		if mine.has(_encode(_window_stack[index])):
@@ -377,6 +441,9 @@ func is_empty() -> bool:
 
 
 func clear() -> void:
+	abort_active()
 	_written.clear()
+	_routes.clear()
+	_counts.clear()
 	_window_stack.clear()
 	_entity_by_key.clear()

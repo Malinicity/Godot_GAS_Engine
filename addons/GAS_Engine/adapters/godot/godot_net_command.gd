@@ -70,7 +70,7 @@ func refuse(message: GameplayNetMessage, reason: StringName) -> void:
 
 func can_open_prediction() -> bool:
 	var runtime: GameplayNetworkRuntime = _target()
-	return runtime != null and runtime.pending_intents.has_capacity() and runtime.journal.size() < 4096
+	return runtime != null and runtime.pending_intents.has_capacity() and not runtime.journal.is_mutating() and runtime.journal.size() < GameplayPredictionJournal.MAX_OPERATIONS
 
 
 func discard_prediction(key: GameplayPredictionKey) -> void:
@@ -88,6 +88,11 @@ func open_prediction(key: GameplayPredictionKey, entity: GameplayNetEntityId) ->
 	var runtime: GameplayNetworkRuntime = _target()
 	if runtime != null:
 		runtime.journal.open_window(key, entity)
+
+
+func try_open_prediction(key: GameplayPredictionKey, entity: GameplayNetEntityId) -> bool:
+	var runtime: GameplayNetworkRuntime = _target()
+	return runtime != null and runtime.journal.open_window(key, entity)
 
 
 func notify_activation(

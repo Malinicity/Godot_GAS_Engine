@@ -145,7 +145,8 @@ func start(actor: GameplayNetActorPort, definition: Resource) -> GameplayNetAuth
 	# reject unwind the new occupant's own debt, or find none and do nothing
 	# where there was something to put back.
 	if decided == GameplayNetAuthority.Start.PREDICT_AND_ASK:
-		exchange.open_prediction(asking.prediction_key, id)
+		if not exchange.try_open_prediction(asking.prediction_key, id):
+			return GameplayNetAuthority.Start.REFUSED
 	var sent: bool = exchange.publish(asking)
 	if require_effective_grants and not sent:
 		exchange.discard_prediction(asking.prediction_key)

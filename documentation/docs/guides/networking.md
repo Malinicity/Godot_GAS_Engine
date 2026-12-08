@@ -239,3 +239,36 @@ The [Multiplayer across two processes](../tutorials/multiplayer-across-two-proce
 ### Protocol 3 delivery contract
 
 All packets use reliable delivery. The runtime assigns logical message sequences and keeps a bounded replay window per authenticated connection; retry the same message rather than minting a new one. A custom transport must emit `peer_departed` when a connection ends and must not deliver that connection's packets after departure. State deltas identify their exact baseline. With a bound transport, the sender promotes a baseline only on a matching receiver acknowledgement; subsequent replication ticks retry a full snapshot while the latest reading is unacknowledged. Direct in-process `message_ready`/`receive` use is a trusted synchronous path, not a lossy network adapter. Bind a transport for acknowledged replication. An input requires a unique real grant matching the named definition and slot and the grant's frozen direct-input/security policy; it is delivered only to that grant. Peers using schema 2 must upgrade together.
+
+## Strict authority and bounded prediction (S4)
+
+Enable strict authority on every peer before binding a transport or attaching an ASC:
+
+```gdscript
+if not network.enable_strict_authority():
+    return
+```
+
+Strict sessions use envelope version 2; upgrade all strict peers together. The session envelope isolates connection incarnations but is not encryption or account authentication. `activation_answered` reports admission, and `activation_terminal` reports actual successful completion or cancellation. A timeout is uncertainty, not proof of cancellation. Do not run the ability again on the authority's legacy activation-request callback in strict mode.
+
+A strict local prediction must have a live journal window (opened by a successful PREDICT_AND_ASK start). The native factories `predict_base`, `predict_cost` and `predict_tag` reserve capacity before the actual write, return null without mutating if admission is refused, and record their receipt automatically. For example:
+
+```gdscript
+var debit: GameplayPredictionOperation = GameplayPredictionOperation.predict_cost(
+    null, asc, &"mana", 12.0
+)
+if debit == null:
+    return # Do not execute speculative work that assumes the debit succeeded.
+```
+
+There is no second `record()` call in strict mode. Capacity is 4096 operations total, 256 per entity, and 128 open windows per journal. Custom synchronous producers of cooldown, cue and animation receipts must perform the owned mutation inside `journal.transact(key, entity, reversal_port, producer)`, not before calling it. The producer receives its reserved key, returns the exact receipt, and must return null only if nothing was changed. Reentrant admission is refused. Unresolved compensation triggers reconciliation. Do not use arbitrary ASC mutations, suspend a producer, or manufacture legacy post-mutation receipts as a substitute for reservation. Native authored code is not sandboxed.
+
+### Independent-process acceptance
+
+From the repository root, after successful local import and verification:
+
+```powershell
+python tooling/run_s4_multiplayer.py
+```
+
+The runner selects the installed Godot executable (or takes `--godot`), starts an authority, owner and observer in separate OS processes on an ephemeral loopback port, injects logical packet faults at the carrier boundary, and tests terminal correlation, reconnect/replay isolation and ownership projection convergence. A fresh receipt under `artifacts/gates/full/s4-*/receipt.json` records the exact SHA, distinct process IDs, exit codes, final readings and faults. Both the full local verifier and this separate harness must pass. The harness does not replace the existing two-process sample or any unit acceptance tests.

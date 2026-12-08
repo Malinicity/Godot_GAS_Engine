@@ -312,3 +312,101 @@ func test_old_visibility_ack_does_not_erase_projection_refresh() -> void:
 	assert_false(state.acknowledge(ack, 2), "duplicate stale ACK cannot replace the new pending reading")
 	ack.sequence = refreshed.sequence
 	assert_true(state.acknowledge(ack, 2))
+
+func test_native_prediction_reserves_before_write_and_refunds_at_capacity() -> void:
+	_runtime = GameplayNetworkRuntime.new()
+	_runtime.role = GameplayNetAuthority.Role.CLIENT
+	_runtime.peer = 2
+	assert_true(_runtime.enable_strict_authority())
+	var fixture: ASCFixture = Fixture.create("BoundedPrediction")
+	add_child_autofree(fixture.owner)
+	fixture.asc.set_process(false)
+	var id: GameplayNetEntityId = GameplayNetEntityId.of(51)
+	assert_true(_runtime.attach(fixture.asc, id, 2))
+	fixture.set_base(&"health", 70.0)
+	var journal: GameplayPredictionJournal = _runtime.journal
+	var key: GameplayPredictionKey = journal.next_key(2)
+	assert_true(journal.open_window(key, id))
+	for index: int in GameplayPredictionJournal.MAX_ENTITY_OPERATIONS:
+		var wanted: float = 69.0 if index % 2 == 0 else 70.0
+		var operation: GameplayPredictionOperation = GameplayPredictionOperation.predict_base(key, fixture.asc, &"health", wanted)
+		assert_not_null(operation)
+		journal.record(operation)
+	assert_eq(journal.size(), GameplayPredictionJournal.MAX_ENTITY_OPERATIONS)
+	assert_null(GameplayPredictionOperation.predict_base(key, fixture.asc, &"health", 55.0))
+	assert_null(GameplayPredictionOperation.predict_cost(key, fixture.asc, &"health", 5.0))
+	assert_almost_eq(fixture.base_of(&"health"), 70.0, 0.01)
+	assert_eq(journal.reject(key, fixture.asc), GameplayPredictionJournal.MAX_ENTITY_OPERATIONS)
+	assert_almost_eq(fixture.base_of(&"health"), 70.0, 0.01)
+	assert_true(journal.is_empty())
+	var next: GameplayPredictionKey = journal.next_key(2)
+	assert_true(journal.open_window(next, id))
+	assert_not_null(GameplayPredictionOperation.predict_cost(next, fixture.asc, &"health", 5.0))
+	assert_eq(journal.reject(next, fixture.asc), 1)
+	assert_almost_eq(fixture.base_of(&"health"), 70.0, 0.01)
+
+
+class BudgetTarget extends GameplayPredictionReversalPort:
+	func is_available() -> bool:
+		return true
+
+
+func _budget_receipt(key: GameplayPredictionKey) -> GameplayPredictionOperation:
+	return GameplayPredictionOperation.cost(key, &"health", 1.0)
+
+
+func test_global_prediction_capacity_and_deterministic_release() -> void:
+	var journal: GameplayPredictionJournal = GameplayPredictionJournal.new()
+	journal.strict_reservations = true
+	var target: BudgetTarget = BudgetTarget.new()
+	var keys: Array[GameplayPredictionKey] = []
+	var entities: int = ceili(float(GameplayPredictionJournal.MAX_OPERATIONS) / float(GameplayPredictionJournal.MAX_ENTITY_OPERATIONS))
+	for index: int in range(entities):
+		var id: GameplayNetEntityId = GameplayNetEntityId.of(index + 1)
+		var key: GameplayPredictionKey = journal.next_key(2)
+		keys.append(key)
+		assert_true(journal.open_window(key, id))
+		for _slot: int in GameplayPredictionJournal.MAX_ENTITY_OPERATIONS:
+			var receipt: GameplayPredictionOperation = journal.transact(key, id, target, _budget_receipt)
+			if receipt == null:
+				fail_test("capacity refused before the defined limit")
+				return
+	assert_eq(journal.size(), GameplayPredictionJournal.MAX_OPERATIONS)
+	var extra: GameplayNetEntityId = GameplayNetEntityId.of(entities + 1)
+	assert_false(journal.open_window(journal.next_key(2), extra))
+	assert_eq(journal.accept(keys[0]), GameplayPredictionJournal.MAX_ENTITY_OPERATIONS)
+	assert_true(journal.open_window(journal.next_key(2), extra))
+	journal.clear()
+	assert_true(journal.is_empty())
+	assert_true(journal.has_capacity(extra.value))
+
+
+func test_reservation_reentry_and_cancel_before_commit() -> void:
+	_runtime = GameplayNetworkRuntime.new()
+	_runtime.role = GameplayNetAuthority.Role.CLIENT
+	_runtime.peer = 2
+	assert_true(_runtime.enable_strict_authority())
+	var fixture: ASCFixture = Fixture.create("ReentrantPrediction")
+	add_child_autofree(fixture.owner)
+	fixture.asc.set_process(false)
+	var id: GameplayNetEntityId = GameplayNetEntityId.of(52)
+	assert_true(_runtime.attach(fixture.asc, id, 2))
+	fixture.set_base(&"health", 70.0)
+	var journal: GameplayPredictionJournal = _runtime.journal
+	var key: GameplayPredictionKey = journal.next_key(2)
+	assert_true(journal.open_window(key, id))
+	var result: GameplayPredictionOperation = journal.transact(key, id, GodotPredictionReversal.new(fixture.asc), func(reserved: GameplayPredictionKey) -> GameplayPredictionOperation:
+		assert_null(GameplayPredictionOperation.predict_cost(reserved, fixture.asc, &"health", 2.0))
+		assert_eq(journal.accept(reserved), 0)
+		assert_almost_eq(fixture.base_of(&"health"), 70.0, 0.01)
+		var receipt: GameplayPredictionOperation = GameplayPredictionOperation._predict_base(reserved, fixture.asc, &"health", 65.0, GameplayPredictionOperation.Kind.COST)
+		journal.abort_active()
+		return receipt
+	)
+	assert_null(result)
+	assert_true(journal.is_empty())
+	assert_false(journal.is_mutating())
+	assert_almost_eq(fixture.base_of(&"health"), 70.0, 0.01)
+	assert_not_null(GameplayPredictionOperation.predict_cost(key, fixture.asc, &"health", 5.0))
+	assert_eq(journal.reject(key, fixture.asc), 1)
+	assert_almost_eq(fixture.base_of(&"health"), 70.0, 0.01)

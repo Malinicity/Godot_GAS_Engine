@@ -147,6 +147,17 @@ static func predict_base(
 	under: GameplayPredictionKey, owner: AbilitySystemComponent, name: StringName,
 	requested: float, of_kind: GameplayPredictionOperation.Kind = Kind.ATTRIBUTE_DELTA
 ) -> GameplayPredictionOperation:
+	if is_instance_valid(owner) and owner.network != null and owner.network.activation.require_effective_grants:
+		return owner.network.journal.transact(under, owner.network.registry.entity_for(owner), GodotPredictionReversal.new(owner), func(reserved: GameplayPredictionKey) -> GameplayPredictionOperation:
+			return _predict_base(reserved, owner, name, requested, of_kind)
+		)
+	return _predict_base(under, owner, name, requested, of_kind)
+
+
+static func _predict_base(
+	under: GameplayPredictionKey, owner: AbilitySystemComponent, name: StringName,
+	requested: float, of_kind: GameplayPredictionOperation.Kind
+) -> GameplayPredictionOperation:
 	if not is_instance_valid(owner) or not owner.can_accept_gameplay() or not is_finite(requested):
 		return null
 	if of_kind != Kind.COST and of_kind != Kind.ATTRIBUTE_DELTA:
@@ -218,6 +229,16 @@ static func tag_write(
 
 ## Capture before and after one native atomic tag-count operation.
 static func predict_tag(
+	under: GameplayPredictionKey, owner: AbilitySystemComponent, name: StringName, wanted: int
+) -> GameplayPredictionOperation:
+	if is_instance_valid(owner) and owner.network != null and owner.network.activation.require_effective_grants:
+		return owner.network.journal.transact(under, owner.network.registry.entity_for(owner), GodotPredictionReversal.new(owner), func(reserved: GameplayPredictionKey) -> GameplayPredictionOperation:
+			return _predict_tag(reserved, owner, name, wanted)
+		)
+	return _predict_tag(under, owner, name, wanted)
+
+
+static func _predict_tag(
 	under: GameplayPredictionKey, owner: AbilitySystemComponent, name: StringName, wanted: int
 ) -> GameplayPredictionOperation:
 	if not is_instance_valid(owner) or not owner.can_accept_gameplay() or name == &"" or wanted < 0:

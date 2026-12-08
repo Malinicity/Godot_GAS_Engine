@@ -187,6 +187,7 @@ func enable_strict_authority() -> bool:
 	if registry.entity_count() != 0 or transport != null:
 		return false
 	activation.require_effective_grants = true
+	journal.strict_reservations = true
 	return true
 
 
@@ -310,6 +311,7 @@ func receive_packet(packet: PackedByteArray, from_peer: int) -> bool:
 func _init() -> void:
 	_publication = GodotNetPublication.new(self)
 	_prediction_settlement = GodotNetPredictionSettlement.new(self)
+	journal.reservation_unresolved.connect(_prediction_settlement.reservation_unresolved)
 	var command: GodotNetCommand = GodotNetCommand.new(self)
 	requests.exchange = command
 	var exchange: GodotNetExchange = GodotNetExchange.new(self)
@@ -524,7 +526,7 @@ func _receive(message: GameplayNetMessage, from_peer: int) -> bool:
 		return false
 
 	if message.is_state():
-		return state.apply(message)
+		return false if activation.require_effective_grants and journal.is_mutating() else state.apply(message)
 	if message.kind == GameplayNetMessage.Kind.STATE_ACK:
 		return state.acknowledge(message, from_peer)
 	if message.kind == GameplayNetMessage.Kind.STATE_RESYNC:

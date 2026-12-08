@@ -13,7 +13,7 @@ func _init(runtime: GameplayNetworkRuntime) -> void:
 
 func poll() -> void:
 	var runtime: GameplayNetworkRuntime = _runtime.get_ref() as GameplayNetworkRuntime
-	if runtime == null or _polling:
+	if runtime == null or _polling or runtime.journal.is_mutating():
 		return
 	_polling = true
 	if runtime.transport != null:
@@ -33,8 +33,12 @@ func abandon() -> void:
 	var runtime: GameplayNetworkRuntime = _runtime.get_ref() as GameplayNetworkRuntime
 	if runtime == null:
 		return
+	runtime.journal.abort_active()
 	for intent: GameplayNetPendingIntents.Intent in runtime.pending_intents.drain():
-		_expire(runtime, intent)
+		if runtime.journal.is_mutating():
+			_expire.call_deferred(runtime, intent)
+		else:
+			_expire(runtime, intent)
 
 
 func _expire(runtime: GameplayNetworkRuntime, intent: GameplayNetPendingIntents.Intent) -> void:
@@ -54,6 +58,8 @@ func settle(message: GameplayNetMessage, apply: bool) -> bool:
 	if runtime == null:
 		return false
 	if runtime.activation.require_effective_grants:
+		if runtime.journal.is_mutating():
+			return false
 		return _settle_strict(runtime, message, apply)
 	if message.kind == GameplayNetMessage.Kind.ACTIVATION_FINISHED or message.kind == GameplayNetMessage.Kind.ACTIVATION_CANCELLED:
 		return false
@@ -124,6 +130,12 @@ func reconnected(remote_peer: int) -> void:
 	runtime.peer = runtime.transport.local_peer()
 	for asc: AbilitySystemComponent in runtime.registry.registered_ascs():
 		runtime.state.request_reconciliation(runtime.registry.entity_for(asc))
+
+
+func reservation_unresolved(entity: GameplayNetEntityId) -> void:
+	var runtime: GameplayNetworkRuntime = _runtime.get_ref() as GameplayNetworkRuntime
+	if runtime != null:
+		runtime.state.request_reconciliation(entity)
 
 
 func attached(id: GameplayNetEntityId) -> void:

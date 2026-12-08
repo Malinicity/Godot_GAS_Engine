@@ -73,6 +73,11 @@ func open_prediction(_key: GameplayPredictionKey, _entity: GameplayNetEntityId) 
 	pass
 
 
+func try_open_prediction(key: GameplayPredictionKey, entity: GameplayNetEntityId) -> bool:
+	open_prediction(key, entity)
+	return true
+
+
 func notify_activation(
 	_entity: GameplayNetEntityId, _definition: Resource,
 	_key: GameplayPredictionKey, _assigned: GameplayNetActivationId
