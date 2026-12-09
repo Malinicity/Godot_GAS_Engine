@@ -111,7 +111,8 @@ func _exercise() -> void:
 	ok = _checkpoint("owned-disabled", not EditorInterface.is_plugin_enabled(GAS) and not ProjectSettings.has_setting(SETTING) and not _owned()) and ok
 	if not ProjectSettings.has_setting(SETTING):
 		add_autoload_singleton(SINGLETON, PATH)
-	ok = _checkpoint("manual-restored", ProjectSettings.get_setting(SETTING, "") == expected and not _owned()) and ok
+	var restored: String = ProjectSettings.get_setting(SETTING, "")
+	ok = _checkpoint("manual-restored", restored == expected and not _owned()) and ok
 	print("S5_PLUGIN_OK=", ok)
 	get_tree().quit(0 if ok else 1)
 
