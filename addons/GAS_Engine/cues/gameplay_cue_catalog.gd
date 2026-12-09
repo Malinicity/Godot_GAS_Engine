@@ -21,6 +21,10 @@ const CueHandler = preload("res://addons/GAS_Engine/cues/gameplay_cue_handler.gd
 const CueFlags = preload("res://addons/GAS_Engine/cues/gameplay_cue_flags.gd")
 const TagFamily = preload("res://addons/GAS_Engine/domain/tags/gameplay_tag_family.gd")
 
+# EditorInterface does not exist in export templates, even in a dead branch.
+const EDITOR_SINGLETON: StringName = &"EditorInterface"
+const PLUGIN_ENABLED_METHOD: StringName = &"is_plugin_enabled"
+
 const MISSING: String = "GAS_Engine: cue %s names a scene that will not load: %s"
 
 ## Said when the script loads and is simply not one of these.
@@ -140,8 +144,13 @@ func flags_for(tag: StringName) -> CueFlags:
 ## A missing registry is normal in a project that declares no cues, and noisy
 ## in one that meant to. Only the second case warrants a warning.
 func _warn_missing() -> void:
-	if Engine.is_editor_hint() and not EditorInterface.is_plugin_enabled(Settings.ADDON_NAME):
-		return
+	if Engine.is_editor_hint():
+		var editor: Object = Engine.get_singleton(EDITOR_SINGLETON)
+		if editor == null:
+			return
+		var enabled: bool = editor.call(PLUGIN_ENABLED_METHOD, Settings.ADDON_NAME)
+		if not enabled:
+			return
 	push_warning(
 		"GAS_Engine: No cue registry found at " + Settings.get_generated_cue_script_path()
 	)

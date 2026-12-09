@@ -243,3 +243,42 @@ func test_the_question_the_plugin_exposes_follows_the_same_decision() -> void:
 	_unowned()
 	assert_false(Plugin.would_add_cue_manager_autoload(), "something already does")
 #endregion
+
+## Godot 4.7.2 stores an editor-added autoload as a UID rather than a path.
+func test_uid_autoload_preserves_manual_and_owned_identity() -> void:
+	var uid: String = ResourceUID.path_to_uid(Plugin.CUE_MANAGER_PATH)
+	assert_true(uid.begins_with(Plugin.AUTOLOAD_UID_PREFIX), "real registered resource UID")
+	ProjectSettings.set_setting(Plugin.autoload_setting_name(), Plugin.AUTOLOAD_ENABLED_PREFIX + uid)
+	ProjectSettings.set_setting(MARKER, null)
+	assert_true(Plugin.declares_gas_engine_cue_manager())
+	var manual: Plugin.Plan = Plugin.plan_for_cue_manager()
+	assert_false(manual.adds)
+	assert_false(manual.owns)
+	assert_eq(manual.complaint, "")
+	ProjectSettings.set_setting(MARKER, true)
+	assert_true(Plugin.plan_for_cue_manager().owns)
+	ProjectSettings.set_setting(Plugin.autoload_setting_name(), uid)
+	assert_false(Plugin.declares_gas_engine_cue_manager())
+	var disabled: Plugin.Plan = Plugin.plan_for_cue_manager()
+	assert_false(disabled.adds)
+	assert_false(disabled.owns)
+	assert_eq(disabled.complaint, "")
+
+
+func test_uid_conflict_and_unknown_uid_are_not_claimed() -> void:
+	var uid: String = ResourceUID.path_to_uid(OTHER_PATH)
+	assert_true(uid.begins_with(Plugin.AUTOLOAD_UID_PREFIX))
+	ProjectSettings.set_setting(MARKER, true)
+	ProjectSettings.set_setting(Plugin.autoload_setting_name(), Plugin.AUTOLOAD_ENABLED_PREFIX + uid)
+	assert_false(Plugin.declares_gas_engine_cue_manager())
+	var conflicting: Plugin.Plan = Plugin.plan_for_cue_manager()
+	assert_false(conflicting.adds)
+	assert_false(conflicting.owns)
+	assert_ne(conflicting.complaint, "")
+	var unknown: String = ResourceUID.id_to_text(ResourceUID.create_id())
+	ProjectSettings.set_setting(Plugin.autoload_setting_name(), Plugin.AUTOLOAD_ENABLED_PREFIX + unknown)
+	assert_false(Plugin.declares_gas_engine_cue_manager())
+	var unresolved: Plugin.Plan = Plugin.plan_for_cue_manager()
+	assert_false(unresolved.adds)
+	assert_false(unresolved.owns)
+	assert_ne(unresolved.complaint, "")

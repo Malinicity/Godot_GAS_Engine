@@ -144,7 +144,7 @@ func _process(_delta: float) -> bool:
 #: `all_resources` is Godot's own default and ships the addon whole.
 #: `scenes` ships what the preset names and its scene dependencies - and a
 #: GDScript preload is not one of those on 4.7.2, measured, which is why a
-#: consumer on that mode has to name the addon's own scenes. Both are run
+#: consumer on that mode has to include the addon and authored scripts. Both are run
 #: rather than described, because a preset that does not export is a claim
 #: nobody checked.
 EXPORT_PRESETS = """\
@@ -182,7 +182,7 @@ dedicated_server=false
 custom_features=""
 export_filter="scenes"
 export_files=PackedStringArray("res://main.tscn")
-include_filter=""
+include_filter="addons/GAS_Engine/*, gas_engine/*, consumer_*.gd"
 exclude_filter=""
 export_path="exports/SelectedScenes.exe"
 encryption_include_filters=""

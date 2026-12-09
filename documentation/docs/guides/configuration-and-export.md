@@ -50,7 +50,7 @@ For example, `gas_engine/failure_tags/5` set to `UI.Refusal.NotEnoughMana`.
 
 Enabling the plugin registers the `GameplayCueManager` autoload, which loads the cue bindings and plays and pools every cue. Without it, gameplay works and no cue plays.
 
-If your project already declares an autoload with that name, the plugin leaves yours in place and warns. Disabling the plugin removes the autoload only if the plugin added it.
+If your project already declares the same cue manager, the plugin leaves it in place without a warning. A conflicting path is left alone and warned about. Both resource paths and registered Godot UIDs are recognized; disabling the plugin removes the autoload only if the plugin added it and its enabled resource identity still matches.
 
 ## After updating the engine
 
@@ -66,7 +66,7 @@ With **Selected scenes and dependencies**, add this to the export preset's inclu
 addons/GAS_Engine/*, gas_engine/*
 ```
 
-and select every scene a cue plays, the same way you select any other scene your game loads at runtime.
+and select every scene a cue plays, the same way you select any other scene your game loads at runtime. Also include any game-owned scripts and other resources reached only through GDScript (for example, code-first ability scripts). The S5 fixture explicitly includes its `consumer_*.gd` scripts; real projects should use their own paths. The acceptance runner verifies that an unrelated unselected scene remains absent from the selective package and present in the all-resources package.
 
 The reason is Godot's exporter: it keeps files by following resource dependencies, and a `preload()` in a GDScript file is not reported as one. Under the selective mode nothing reached only through GDScript is exported - including the registries and the scripts the cue manager preloads. A build missing them logs `No cue registry found at …` at startup.
 

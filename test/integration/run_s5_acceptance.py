@@ -53,6 +53,9 @@ func _exercise() -> void:
 	asc.remove_tag(&"Consumer.Live")
 	ok = ok and not asc.has_tag(&"Consumer.Live")
 	ok = ok and GameplayRaycastRequest2D.new() != null and GameplayRaycastRequest3D.new() != null
+	var manager: Node = get_node_or_null(^"/root/GameplayCueManager")
+	ok = ok and manager != null and manager.has_method(&"resolve_cue_tag")
+	print("S5_UNSELECTED_PRESENT=", ResourceLoader.exists("res://unselected_scene.tscn"))
 	print("S5_CONSUMER_OK=", ok)
 	asc.cleanup()
 	get_tree().quit(0 if ok else 1)
@@ -75,7 +78,9 @@ extends EditorPlugin
 const GAS: String = "GAS_Engine"
 const SINGLETON: String = "GameplayCueManager"
 const SETTING: String = "autoload/" + SINGLETON
-const MANUAL: String = "*res://addons/GAS_Engine/managers/gameplay_cue_manager.gd"
+const PATH: String = "res://addons/GAS_Engine/managers/gameplay_cue_manager.gd"
+const MANUAL: String = "*" + PATH
+const OWNER: String = GASEngineProjectSettings.PROJECT_SETTINGS_NAME_INTERNAL_CUE_MANAGER_OWNED
 
 func _enter_tree() -> void:
 	call_deferred("_exercise")
@@ -85,27 +90,44 @@ func _exercise() -> void:
 		await get_tree().process_frame
 	var count: int = _load_scripts("res://addons/" + GAS)
 	print("S5_STRICT_SCRIPTS=", count)
-	var ok: bool = count > 0 and ProjectSettings.get_setting(SETTING, "") == MANUAL
+	var expected: String = "*" + ResourceUID.path_to_uid(PATH)
+	var ok: bool = _checkpoint("manual-initial", count > 0 and _manual_identity(expected) and not _owned())
 	EditorInterface.set_plugin_enabled(GAS, true)
 	await get_tree().process_frame
-	ok = ok and EditorInterface.is_plugin_enabled(GAS)
+	ok = _checkpoint("manual-enabled", EditorInterface.is_plugin_enabled(GAS) and _manual_identity(expected) and not _owned()) and ok
 	EditorInterface.set_plugin_enabled(GAS, false)
 	await get_tree().process_frame
-	ok = ok and not EditorInterface.is_plugin_enabled(GAS)
-	ok = ok and ProjectSettings.get_setting(SETTING, "") == MANUAL
-	# The temporary consumer deliberately switches from a manual singleton
-	# to plugin ownership and exercises both enable/disable cycles.
+	ok = _checkpoint("manual-disabled", not EditorInterface.is_plugin_enabled(GAS) and _manual_identity(expected) and not _owned()) and ok
+	# Switch from a manual singleton to plugin ownership. Godot 4.7.2
+	# writes the canonical resource UID when it adds an autoload.
 	remove_autoload_singleton(SINGLETON)
+	ok = _checkpoint("manual-removed", not ProjectSettings.has_setting(SETTING)) and ok
 	EditorInterface.set_plugin_enabled(GAS, true)
 	await get_tree().process_frame
-	ok = ok and EditorInterface.is_plugin_enabled(GAS)
-	ok = ok and ProjectSettings.get_setting(SETTING, "") == MANUAL
+	var registered: String = ProjectSettings.get_setting(SETTING, "")
+	ok = _checkpoint("owned-enabled", EditorInterface.is_plugin_enabled(GAS) and registered == expected and _owned()) and ok
 	EditorInterface.set_plugin_enabled(GAS, false)
 	await get_tree().process_frame
-	ok = ok and not ProjectSettings.has_setting(SETTING)
-	add_autoload_singleton(SINGLETON, MANUAL.trim_prefix("*"))
+	ok = _checkpoint("owned-disabled", not EditorInterface.is_plugin_enabled(GAS) and not ProjectSettings.has_setting(SETTING) and not _owned()) and ok
+	if not ProjectSettings.has_setting(SETTING):
+		add_autoload_singleton(SINGLETON, PATH)
+	ok = _checkpoint("manual-restored", ProjectSettings.get_setting(SETTING, "") == expected and not _owned()) and ok
 	print("S5_PLUGIN_OK=", ok)
 	get_tree().quit(0 if ok else 1)
+
+func _manual_identity(expected: String) -> bool:
+	var configured: String = ProjectSettings.get_setting(SETTING, "")
+	return configured == MANUAL or configured == expected
+
+
+func _owned() -> bool:
+	return ProjectSettings.get_setting(OWNER, false)
+
+
+func _checkpoint(name: String, passed: bool) -> bool:
+	print("S5_PLUGIN_CHECK=", name, " pass=", passed, " autoload=", ProjectSettings.get_setting(SETTING, ""), " owned=", _owned())
+	return passed
+
 
 func _load_scripts(directory: String) -> int:
 	var folder: DirAccess = DirAccess.open(directory)
@@ -139,6 +161,7 @@ script="driver.gd"
 class StepPolicy:
     expected: str = ""
     timeout: int = 300
+    exact_markers: tuple[str, ...] = ()
 
 
 class Acceptance:
@@ -169,6 +192,9 @@ class Acceptance:
             faults.append("nonzero exit: " + str(code))
         if not content.strip() or (policy.expected and policy.expected not in content):
             faults.append("missing positive execution evidence")
+        for marker in policy.exact_markers:
+            if marker not in content.splitlines():
+                faults.append("missing exact execution marker: " + marker)
         if "no export template" in content.lower():
             faults.append("export templates missing; certification refused")
         if any(line.strip().startswith("ERROR:") for line in content.splitlines()):
@@ -203,7 +229,7 @@ def prepare_consumer(snapshot: Path, project: Path) -> str:
     config = config.replace(project_invariants.EXCLUDE_ADDONS_LINE,
                             "gdscript/warnings/exclude_addons=false")
     for name, source in (("consumer_main.gd", MAIN), ("consumer_ability.gd", ABILITY),
-                         ("main.tscn", SCENE)):
+                         ("main.tscn", SCENE), ("unselected_scene.tscn", distribution.MAIN_SCENE)):
         (project / name).write_text(source, encoding="utf-8")
     (project / "project.godot").write_text(config, encoding="utf-8")
     # The legacy scene-tree smoke is not the launched artifact's entry point.
@@ -242,8 +268,10 @@ def exports(check: Acceptance, project: Path) -> bool:
         files_ok = check.require("artifact-" + preset, exists, "executable or PCK absent/empty")
         launched = False
         if exported and files_ok:
+            expected = "S5_UNSELECTED_PRESENT=" + str(preset == "AllResources").lower()
             launched = check.execute("launch-" + preset, binary.parent,
-                                     [str(binary), "--headless"], StepPolicy("S5_CONSUMER_OK=true", 90))
+                                     [str(binary), "--headless"],
+                                     StepPolicy("S5_CONSUMER_OK=true", 90, (expected,)))
         good = good and exported and files_ok and launched
     return good
 

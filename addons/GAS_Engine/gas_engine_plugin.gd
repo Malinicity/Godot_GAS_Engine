@@ -57,6 +57,7 @@ const AUTOLOAD_SETTING_PREFIX: String = "autoload/"
 
 ## The star ProjectSettings puts in front of an autoload that is switched on.
 const AUTOLOAD_ENABLED_PREFIX: String = "*"
+const AUTOLOAD_UID_PREFIX: String = "uid://"
 
 ## What the project is only allowed to be told once: a name taken by something
 ## that is not this addon's cue manager.
@@ -83,7 +84,7 @@ static func autoload_setting_name() -> String:
 ## to say otherwise.
 static func declares_gas_engine_cue_manager() -> bool:
 	var configured: String = ProjectSettings.get_setting(autoload_setting_name(), "")
-	return configured == AUTOLOAD_ENABLED_PREFIX + CUE_MANAGER_PATH
+	return configured.begins_with(AUTOLOAD_ENABLED_PREFIX) and _autoload_names_gas_engine_file()
 
 
 ## Whether that setting names this addon's cue manager file at all, star or no
@@ -91,7 +92,13 @@ static func declares_gas_engine_cue_manager() -> bool:
 ## singleton off deliberately, not a collision, so it is left alone in silence.
 static func _autoload_names_gas_engine_file() -> bool:
 	var configured: String = ProjectSettings.get_setting(autoload_setting_name(), "")
-	return configured.trim_prefix(AUTOLOAD_ENABLED_PREFIX) == CUE_MANAGER_PATH
+	var path: String = configured.trim_prefix(AUTOLOAD_ENABLED_PREFIX)
+	if path.begins_with(AUTOLOAD_UID_PREFIX):
+		var id: int = ResourceUID.text_to_id(path)
+		if not ResourceUID.has_id(id):
+			return false
+		path = ResourceUID.get_id_path(id)
+	return path == CUE_MANAGER_PATH
 
 
 ## What enabling the plugin does about the cue manager autoload.
@@ -165,7 +172,11 @@ func _enable_plugin() -> void:
 		push_warning(plan.complaint)
 	if plan.adds:
 		add_autoload_singleton(CUE_MANAGER_NAME, CUE_MANAGER_PATH)
-		GASEngineProjectSettings.set_cue_manager_autoload_owned(true)
+		plan.owns = declares_gas_engine_cue_manager()
+		if plan.owns:
+			GASEngineProjectSettings.set_cue_manager_autoload_owned(true)
+		else:
+			push_error("GAS_Engine: cue manager registration did not establish the expected autoload.")
 	_owns_cue_manager_autoload = plan.owns
 
 
