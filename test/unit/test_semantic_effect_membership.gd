@@ -131,6 +131,94 @@ func test_membership_model_preserves_index_after_duplicate_and_restore_attempts(
 					expected.remove_at(at)
 					membership.restore(row, at)
 					expected.insert(at, row)
+		for candidate: GameplayEffectIndexedRow in pool:
+			assert_eq(membership.contains(candidate), expected.has(candidate), "membership at step %d" % step)
 		assert_eq(membership.rows_snapshot(), expected, "order at step %d" % step)
 		assert_eq(membership.index.filed_count(), expected.size())
 		assert_eq(membership.index.stack_rows("model").size(), expected.size())
+
+
+## Measure the previous linear predicate and the current identity index on
+## identical objects, in one process. Never fail on wall-clock variance.
+func test_membership_lookup_baseline_and_index_have_identical_answers() -> void:
+	var results: Array[Dictionary] = []
+	for scale: int in [10, 100, 1000, 10000]:
+		results.append(_membership_comparison(scale))
+	var directory: String = "res://artifacts/gates/full"
+	DirAccess.make_dir_recursive_absolute(directory)
+	var file: FileAccess = FileAccess.open(directory + "/s6-membership-comparison.json", FileAccess.WRITE)
+	assert_not_null(file)
+	if file == null:
+		return
+	var report: Dictionary = {
+		"godot": Engine.get_version_info(),
+		"processor": OS.get_processor_name(),
+		"runs_per_scale": 101,
+		"lookups_per_run": 32,
+		"results": results,
+	}
+	file.store_string(JSON.stringify(report, "\t"))
+	file.close()
+
+
+func _membership_comparison(scale: int) -> Dictionary:
+	var membership: GameplayEffectMembership = GameplayEffectMembership.new()
+	var absent: Row = Row.new()
+	var present: Row = null
+	for index: int in scale:
+		present = Row.new()
+		present.key = str(index)
+		membership.append(present)
+	var linear: Array[GameplayEffectIndexedRow] = membership.rows_snapshot()
+	assert_eq(membership.contains(present), linear.has(present))
+	assert_eq(membership.contains(absent), linear.has(absent))
+	var scan: Callable = func() -> void:
+		for _sample: int in 16:
+			linear.has(present)
+			linear.has(absent)
+	var indexed: Callable = func() -> void:
+		for _sample: int in 16:
+			membership.contains(present)
+			membership.contains(absent)
+	scan.call()
+	indexed.call()
+	var baseline: GameplayPerfProbe = GameplayPerfProbe.measure(scan, 101)
+	var candidate: GameplayPerfProbe = GameplayPerfProbe.measure(indexed, 101)
+	var result: Dictionary = {
+		"scale": scale,
+		"linear_us": baseline.samples,
+		"indexed_us": candidate.samples,
+		"linear_p99_us": baseline.at(99.0),
+		"indexed_p99_us": candidate.at(99.0),
+	}
+	membership.clear()
+	assert_false(membership.contains(present))
+	assert_eq(membership.index.filed_count(), 0)
+	return result
+
+
+func test_overlapping_requirement_buckets_keep_first_encounter_order() -> void:
+	var membership: GameplayEffectMembership = GameplayEffectMembership.new()
+	var shared: Row = Row.new()
+	shared.key = "shared"
+	shared.configured = true
+	shared.required = [&"State", &"State.Stunned"]
+	var unindexed: Row = Row.new()
+	unindexed.configured = true
+	var parent_only: Row = Row.new()
+	parent_only.configured = true
+	parent_only.required = [&"State"]
+	membership.append(shared)
+	membership.append(unindexed)
+	membership.append(parent_only)
+	var reading: Array[GameplayEffectIndexedRow] = membership.index.requirement_rows(&"State.Stunned")
+	assert_eq(reading.size(), 3)
+	assert_same(reading[0], unindexed)
+	assert_same(reading[1], shared)
+	assert_same(reading[2], parent_only)
+	reading.clear()
+	assert_eq(membership.index.requirement_rows(&"State.Stunned").size(), 3)
+	membership.erase(shared)
+	assert_eq(membership.index.requirement_rows(&"State.Stunned").size(), 2)
+	membership.clear()
+	assert_true(membership.index.requirement_rows(&"State.Stunned").is_empty())

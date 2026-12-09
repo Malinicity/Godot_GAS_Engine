@@ -21,7 +21,7 @@ const EffectFactory = preload("res://test/fixtures/test_effect_factory.gd")
 const AbilityFactory = preload("res://test/fixtures/test_ability_factory.gd")
 const Probe = preload("res://test/fixtures/probe_ability.gd")
 
-const RECEIPT: String = "res://artifacts/parity/PERFORMANCE_F6.md"
+const RECEIPT: String = "res://artifacts/gates/full/performance-indexed.md"
 
 ## The loads named below, at the sizes named for them.
 const EFFECT_SCALES: Array[int] = [100, 1000, 10000]
@@ -365,8 +365,8 @@ func _header() -> String:
 		+ "\n"
 		+ "## What each load cost\n"
 		+ "\n"
-		+ "| load | scale | runs | p50 us | p95 us | p99 us | objects left |\n"
-		+ "|---|---|---|---|---|---|---|\n"
+		+ "| load | scale | runs | p50 us | p95 us | p99 us | objects left | static delta bytes | sampled static peak delta bytes |\n"
+		+ "|---|---|---|---|---|---|---|---|---|\n"
 	)
 
 

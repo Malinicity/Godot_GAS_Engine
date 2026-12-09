@@ -322,3 +322,49 @@ func test_automatic_tick_budget_protects_previous_debt_across_entities() -> void
 		assert_eq(budget.claim(scheduler, 1), 0)
 		total += granted
 	assert_eq(total, GameplayEffectScheduler.FrameBudget.GLOBAL_TICK_BUDGET)
+
+
+func test_mixed_entity_load_conserves_ticks_and_commands_until_drained() -> void:
+	var entities: Array[ASCFixture] = []
+	var expected: Array[int] = []
+	var budget: GodotCommandFrameBudget = GodotCommandFrameBudget.new()
+	for index: int in 7:
+		var target: ASCFixture = Fixture.create("Mixed%d" % index)
+		add_child_autofree(target.owner)
+		target.asc.set_process(false)
+		target.asc.set_attribute_base(COUNTER, 0.0)
+		var effects: int = 1 if index == 6 else 5
+		for _effect: int in effects:
+			target.asc.apply_gameplay_effect(_bleed(1.0, 0.015625))
+		var commands: int = 1 if index == 6 else GameplayAbilityCommandQueue.FRAME_BUDGET
+		for _command: int in commands:
+			target.asc.command_queue.enqueue_self_event(BLED)
+		entities.append(target)
+		expected.append(effects * 64)
+	var frame_base: int = Engine.get_process_frames() + 10000
+	var expected_commands: int = 6 * GameplayAbilityCommandQueue.FRAME_BUDGET + 1
+	var total_commands: int = 0
+	for frame: int in 8:
+		var ticks: int = 0
+		var commands: int = 0
+		for index: int in entities.size():
+			var target: ASCFixture = entities[index]
+			var scheduler: GameplayEffectScheduler = target.asc.scheduler
+			scheduler.advance_time(1.0 if frame == 0 else 0.0, frame_base + frame)
+			ticks += scheduler.last_paid_ticks
+			assert_lte(scheduler.last_paid_ticks, GameplayEffectScheduler.TOTAL_CATCH_UP_BUDGET)
+			var paid: int = int(roundf(target.asc.get_attribute_base(COUNTER)))
+			assert_eq(paid + scheduler.last_tick_debt, expected[index])
+			var quota: int = budget.claim(target.asc.command_queue, frame)
+			commands += target.asc.command_queue.flush(target.asc, quota)
+		assert_lte(ticks, GameplayEffectScheduler.FrameBudget.GLOBAL_TICK_BUDGET)
+		assert_lte(commands, GodotCommandFrameBudget.GLOBAL_BUDGET)
+		total_commands += commands
+	assert_eq(total_commands, expected_commands)
+	for index: int in entities.size():
+		var target: ASCFixture = entities[index]
+		assert_eq(int(roundf(target.asc.get_attribute_base(COUNTER))), expected[index])
+		assert_eq(target.asc.effects.active_count(), 0)
+		assert_eq(target.asc.scheduler.last_tick_debt, 0)
+		assert_eq(target.asc.command_queue.pending_count(), 0)
+	assert_push_warning("ticks behind; the backlog will be paid over the following updates")

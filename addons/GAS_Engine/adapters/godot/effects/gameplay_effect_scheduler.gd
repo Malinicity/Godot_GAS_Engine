@@ -102,7 +102,7 @@ var commands: GameplayEffectLifecyclePort = null
 
 ## Effects that reported a backlog last update, so the diagnostic is emitted
 ## once per effect rather than once per frame for as long as it lasts.
-var _reported_backlog: Array[ActiveGameplayEffect] = []
+var _reported_backlog: Dictionary[ActiveGameplayEffect, bool] = {}
 var _advancing: bool = false
 var _suspended: bool = false
 var _epoch: int = 0
@@ -258,7 +258,7 @@ func _diagnose_backlog(active: ActiveGameplayEffect, backlog: int) -> void:
 		return
 	if _reported_backlog.has(active):
 		return
-	_reported_backlog.append(active)
+	_reported_backlog[active] = true
 	push_warning(
 		"GAS_Engine: periodic effect is " + str(backlog)
 		+ " ticks behind; the backlog will be paid over the following updates."
@@ -330,9 +330,9 @@ func _contains(active: ActiveGameplayEffect) -> bool:
 
 
 func _prune_backlog() -> void:
-	for index: int in range(_reported_backlog.size() - 1, -1, -1):
-		if not _contains(_reported_backlog[index]):
-			_reported_backlog.remove_at(index)
+	for active: ActiveGameplayEffect in _reported_backlog.keys():
+		if not _contains(active):
+			_reported_backlog.erase(active)
 
 
 func _can_advance() -> bool:

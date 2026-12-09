@@ -25,6 +25,9 @@ var samples: Array[float] = []
 
 var objects_before: int = 0
 var objects_after: int = 0
+var memory_before: int = 0
+var memory_after: int = 0
+var memory_sampled_peak: int = 0
 
 
 ## Run `work` `runs` times, timing each one. `cleanup` runs between them and is
@@ -32,15 +35,19 @@ var objects_after: int = 0
 static func measure(work: Callable, runs: int, cleanup: Callable = Callable()) -> GameplayPerfProbe:
 	var probe: GameplayPerfProbe = GameplayPerfProbe.new()
 	probe.objects_before = _objects()
+	probe.memory_before = OS.get_static_memory_usage()
+	probe.memory_sampled_peak = probe.memory_before
 
 	for _run: int in runs:
 		var started: int = Time.get_ticks_usec()
 		work.call()
 		probe.samples.append(float(Time.get_ticks_usec() - started))
+		probe.memory_sampled_peak = maxi(probe.memory_sampled_peak, OS.get_static_memory_usage())
 		if cleanup.is_valid():
 			cleanup.call()
 
 	probe.objects_after = _objects()
+	probe.memory_after = OS.get_static_memory_usage()
 	return probe
 
 
@@ -72,8 +79,9 @@ func runs() -> int:
 
 ## One row of the results table.
 func to_row(named: String, scale: int) -> String:
-	return "| %s | %d | %d | %.1f | %.1f | %.1f | %d |" % [
-		named, scale, runs(), at(50.0), at(95.0), at(99.0), object_delta()
+	return "| %s | %d | %d | %.1f | %.1f | %.1f | %d | %d | %d |" % [
+		named, scale, runs(), at(50.0), at(95.0), at(99.0), object_delta(),
+		memory_after - memory_before, memory_sampled_peak - memory_before
 	]
 
 

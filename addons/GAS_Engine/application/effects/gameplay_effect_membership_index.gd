@@ -182,13 +182,17 @@ static func _by_application_order(
 func requirement_rows(tag: StringName) -> Array[GameplayEffectIndexedRow]:
 	var found: Array[GameplayEffectIndexedRow] = []
 	found.append_array(_unindexed_requirements)
+	var seen: Dictionary[GameplayEffectIndexedRow, bool] = {}
+	for unindexed: GameplayEffectIndexedRow in _unindexed_requirements:
+		seen[unindexed] = true
 	for named: StringName in GameplayTagFamily.ancestors_of(tag):
 		if not _by_requirement_tag.has(named):
 			continue
-		var bucket: Array[GameplayEffectIndexedRow] = []
-		bucket.assign(_by_requirement_tag[named])
+		# Read-only traversal of the owned bucket; only found is returned.
+		var bucket: Array = _by_requirement_tag[named]
 		for active: GameplayEffectIndexedRow in bucket:
-			if not found.has(active):
+			if not seen.has(active):
+				seen[active] = true
 				found.append(active)
 	inhibition_effects_reevaluated += found.size()
 	return found

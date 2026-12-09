@@ -456,3 +456,54 @@ Track the missing UID with a stable, positive 63-bit identity encoded using the 
 Evidence at `b7efc51532d87504044312bfc7719ad2c8be72bc`: all static checks and import PASS; GUT 79,691 passed / 3 failed / 0 pending / 0 orphans. Both S4 scene-first and script-first three-process scenarios PASS with matching request and terminal identities, and expanded S5 acceptance PASS 11/11, including both tokenized release cue scenarios. Dependency report 433 scripts, 2003 edges, 0/64 lexical roots. GUT's three failures reduce to two distinct packets: `04004e02c3640092404001` and `04004e02c364c092404001`. Independent low-bit-first parsing confirms BATCH (kind 14), atomic, one member, member kind 8 or 11 (TARGET_DATA or GAMEPLAY_EVENT), entity 9, sequence 20, presence mask 0x08 (sequence only). The nested member is missing its required body. The old decoder checked top-level completeness but did not check members; the encoder rejects incomplete members. Fix at the batch reader before publishing any member, regardless of atomicity. Keep the original fuzz predicate and all previous cases. Add exact minimized packets and non-atomic counterparts as explicit refusal tests and positive complete-batch controls. No wire layout/version change, no gate alteration.
 
 Owner explicitly authorized GitHub Actions on the public repository, superseding the earlier no-CI constraint. Add a Windows standard hosted runner workflow for main pushes and manual dispatch, exact revision checkout, read-only permissions, official Godot 4.7.2 editor/templates pinned by release asset SHA256, Python 3.13, full local verifier (four workers, 600-second process timeout), S4 scene and code-first, S5 eleven-stage acceptance, dependency report and seven-day logs/receipts. The same sealed tools remain the authority; independent checks run after failures and nonzero exits fail the job. No deployments, secrets or paid larger runners. Official editor build is not the Steam build; record actual engine version in run log. Dynamic closure requires a successful exact-SHA run; configuring CI is not itself evidence of PASS.
+
+
+### S5 exact-SHA acceptance and S6 integrated quality implementation — 2026-12-09
+
+Hosted run [48346639676](https://github.com/Malinicity/Godot_GAS_Engine/actions/runs/48346639676)
+at `23548f0b91bd01f3deafba6ccbd88678d954b5c9` completed successfully:
+79,814 GUT assertions, zero failed/pending/orphans, both isolated S4 peer modes
+PASS, S5 11/11 mandatory stages PASS, three uploaded artifacts, 433 scripts /
+2,003 edges / 0 of 64 lexical roots reaching native boundaries. S5 may progress
+to S6 within this acceptance scope. GUT 259.25 s, full verifier 276.70 s,
+workflow wall duration 5m12s. The earlier console-wrapper PID failure is resolved.
+The owner removed the 15-minute commit interval; direct main, no branches,
+double review, and all mandatory CI jobs passing plus owner authorization
+before progression remain required.
+
+S6 implementation in this changeset:
+- FA-QUAL-01: independent canonical duplication extraction with the report cap
+  removed, every emitted pair routed by scope and kind, full exact-SHA tracked
+  tree and lexical low-reference inventory. The original sealed gate and its
+  matching thresholds are untouched. A report is not semantic equivalence:
+  each candidate requires disposition; no removal based on a lexical count.
+- FA-QUAL-02: preserve ordered effect membership and rollback positions while
+  indexing membership by row identity; deduplicate tag requirement candidates
+  with a local identity set rather than repeatedly scanning results; borrow
+  internal buckets for read-only iteration; index scheduler backlog diagnostics.
+  The ordered snapshots and actual removal/restore indices remain deliberate.
+  Retain all existing assertions and extend the ordered-array differential model.
+- FA-QUAL-03: mixed seven-entity workload with finite periodic debt, shared
+  tick cap, command allocation and sparse late arrival; compare paid ticks plus
+  remaining debt to independent fixed obligations and require all queues to drain.
+- FA-QUAL-04: same-process linear-scan versus indexed membership comparison,
+  101 samples at each of four scales, raw times and p99; existing ten-load and
+  21-load performance suites retain their workloads and runs, now recording
+  observed static-memory deltas and sampled peaks. Sampled Godot static memory
+  is not process peak RSS. No machine-dependent timing gates or claimed speedup
+  without the resulting evidence.
+- FA-QUAL-05: stop overwriting the historical tracked PERFORMANCE_F6 receipt;
+  publish fresh performance receipts with CI artifacts, record the pinned
+  official Godot distribution and Node24 action entrypoints, check tracked
+  notices and vendored GUT drift against the verified parent. Inventory UID
+  anomalies and low-reference classes without silently discarding them.
+
+New fourth independent standard Windows lane produces the uncapped S6 quality
+inventory; all original three lanes and every required validation remain.
+Action revisions are pinned to checkout v5.0.1, setup-python v6.0.0 and
+upload-artifact v6.0.0, verified from their official Node24 action manifests.
+No runtime version/wire layout/API change, no gate or seal alteration, no
+Graph/Compiler/Editor/UI work. New candidate requires exact-SHA hosted PASS.
+S6 is open until the uncapped candidate dispositions, observed benchmark
+comparison, memory/hot-path analysis and remaining tree/documentation findings
+are reviewed and accepted; S7/S8 remain blocked.

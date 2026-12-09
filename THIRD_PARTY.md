@@ -101,3 +101,14 @@ The repository intentionally separates two categories:
 The terms of a third-party dependency do not travel to GAS_Engine, and the GAS_Engine Community Use License does not travel to that dependency. Neither direction is a grant.
 
 See `COMMERCIAL-LICENSE.md` for the paid modification licensing model covering rights MaliciaInc owns or is legally entitled to license.
+
+
+## Hosted verification
+
+The repository also verifies the official Windows editor build
+`4.7.2.stable.official.ed1daf0bf` in GitHub Actions, with official Windows
+export templates. The editor and template archives are pinned by SHA256.
+This is verification tooling, not an additional shipped runtime dependency.
+The local Steam build remains supported. GitHub Actions are pinned to immutable
+release commits; the checkout, Python setup and artifact upload actions now
+declare Node.js 24. The vendored GUT tree and its license are unchanged.

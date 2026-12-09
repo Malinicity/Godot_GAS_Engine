@@ -19,7 +19,7 @@ extends GutTest
 const Fixture = preload("res://test/fixtures/asc_fixture.gd")
 const EffectFactory = preload("res://test/fixtures/test_effect_factory.gd")
 
-const RESULTS: String = "res://artifacts/parity/results"
+const RESULTS: String = "res://artifacts/gates/full"
 const RESULTS_FILE: String = RESULTS + "/performance.md"
 
 ## Enough runs for a percentile to mean something, few enough that the biggest
@@ -51,10 +51,10 @@ const HEADER: String = (
 	+ "asked every active effect whether it granted immunity, and almost none\n"
 	+ "of them do. What those cost is measured structurally rather than in\n"
 	+ "milliseconds by `test/unit/test_indexed_search_performance_certification.gd`, and\n"
-	+ "written to `artifacts/parity/PERFORMANCE_F6.md`.\n"
+	+ "written to `artifacts/gates/full/performance-indexed.md` (historical baseline: `artifacts/parity/PERFORMANCE_F6.md`).\n"
 	+ "\n"
-	+ "| workload | scale | runs | p50 us | p95 us | p99 us | objects left |\n"
-	+ "|---|---|---|---|---|---|---|\n"
+	+ "| workload | scale | runs | p50 us | p95 us | p99 us | objects left | static delta bytes | sampled static peak delta bytes |\n"
+	+ "|---|---|---|---|---|---|---|---|---|\n"
 )
 
 
@@ -257,6 +257,7 @@ func test_targets_are_reported_in_the_order_they_were_captured() -> void:
 func _write(rows: Array[String]) -> void:
 	DirAccess.make_dir_recursive_absolute(RESULTS)
 	var file: FileAccess = FileAccess.open(RESULTS_FILE, FileAccess.WRITE)
+	assert_not_null(file, "performance receipt opened")
 	if file == null:
 		return
 	file.store_string(HEADER + "\n".join(rows) + "\n")

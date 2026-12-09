@@ -10,6 +10,9 @@ var index: GameplayEffectMembershipIndex:
 	set(_value):
 		pass
 var _ordered: Array[GameplayEffectIndexedRow] = []
+## The ordered array is authoritative for traversal and rollback position;
+## this identity set answers the hot membership predicate without a scan.
+var _present: Dictionary[GameplayEffectIndexedRow, bool] = {}
 
 
 func _init(indexer: GameplayEffectMembershipIndex = null) -> void:
@@ -26,7 +29,7 @@ func rows_view() -> Array[GameplayEffectIndexedRow]:
 
 
 func contains(active: GameplayEffectIndexedRow) -> bool:
-	return active != null and _ordered.has(active)
+	return active != null and _present.has(active)
 
 
 func size() -> int:
@@ -37,13 +40,17 @@ func append(active: GameplayEffectIndexedRow) -> void:
 	if active == null or contains(active):
 		return
 	_ordered.append(active)
+	_present[active] = true
 	_index.add(active)
 
 
 func extract(active: GameplayEffectIndexedRow) -> int:
+	if not contains(active):
+		return -1
 	var at: int = _ordered.find(active)
 	if at >= 0:
 		_ordered.remove_at(at)
+		_present.erase(active)
 		_index.drop(active)
 	return at
 
@@ -52,6 +59,7 @@ func restore(active: GameplayEffectIndexedRow, at_index: int) -> void:
 	if active == null or contains(active):
 		return
 	_ordered.insert(clampi(at_index, 0, _ordered.size()), active)
+	_present[active] = true
 	_index.add(active)
 
 
@@ -61,4 +69,5 @@ func erase(active: GameplayEffectIndexedRow) -> void:
 
 func clear() -> void:
 	_ordered.clear()
+	_present.clear()
 	_index.clear()
