@@ -16,7 +16,7 @@ import distribution_check as distribution
 import project_invariants
 import seal_policy
 from engine_cli import EDITOR_FLAG, IMPORT_FLAG
-from s6_documentation import prepare_quickstart
+from s6_documentation import prepare_quickstart, prepare_damage
 
 ROOT = baseline.ROOT
 
@@ -387,16 +387,22 @@ def run(godot: str, directory: Path) -> dict:
                         if check.engine("lifecycle-import", lifecycle, [EDITOR_FLAG, IMPORT_FLAG], StepPolicy("Godot Engine")):
                             plugin_lifecycle(check, lifecycle, lifecycle_config)
                         exports(check, consumer)
-                        quickstart = workspace / "documented-quickstart"
-                        quickstart_config = prepare_consumer(snapshot, quickstart)
-                        prepare_quickstart(snapshot, quickstart, check.evidence)
-                        if check.engine("documented-quickstart-import", quickstart, [EDITOR_FLAG, IMPORT_FLAG], StepPolicy("Godot Engine")):
-                            (quickstart / "project.godot").write_text(quickstart_config, encoding="utf-8")
-                            check.engine("documented-quickstart-run", quickstart, [], StepPolicy("S6_QUICKSTART_OK=true", exact_markers=("S6_QUICKSTART_OK=true", "Activation: SUCCESS", "Targets applied: 1; rejected: 0")))
+                        documentation_cases = (
+                            ("documented-quickstart", prepare_quickstart, ("S6_QUICKSTART_OK=true", "Activation: SUCCESS", "Targets applied: 1; rejected: 0")),
+                            ("documented-damage", prepare_damage, ("S6_DOCUMENTED_DAMAGE_OK=true", "S6_DAMAGE_CRITICALS=4", "S6_DAMAGE_DEATHS=1")),
+                        )
+                        for name, prepare, markers in documentation_cases:
+                            documented = workspace / name
+                            authored_config = prepare_consumer(snapshot, documented)
+                            prepare(snapshot, documented, check.evidence)
+                            if check.engine(name + "-import", documented, [EDITOR_FLAG, IMPORT_FLAG], StepPolicy("Godot Engine")):
+                                (documented / "project.godot").write_text(authored_config, encoding="utf-8")
+                                check.engine(name + "-run", documented, [], StepPolicy(markers[0], exact_markers=markers))
         except (OSError, RuntimeError, ValueError, subprocess.SubprocessError, tarfile.TarError) as error:
             faults.append(str(error))
     required = {"strict-cold-import", "headless-consumer", "lifecycle-import", "plugin-lifecycle", "strict-script-coverage"}
-    required.update({"documented-quickstart-import", "documented-quickstart-run"})
+    required.update({"documented-quickstart-import", "documented-quickstart-run",
+                     "documented-damage-import", "documented-damage-run"})
     for preset in ("AllResources", "SelectedScenes"):
         required.update({prefix + preset for prefix in ("export-", "artifact-", "launch-")})
     completed = {step["name"] for step in check.steps if step["verdict"] == "PASS"}

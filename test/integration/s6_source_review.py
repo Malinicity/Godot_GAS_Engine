@@ -325,6 +325,21 @@ def exact_pair_disposition(left: dict, right: dict) -> tuple[str, str] | None:
     return None
 
 
+def read_source_unit(identity: str, cached: dict) -> dict:
+    match = LOCATION.fullmatch(identity)
+    if match is None:
+        raise ValueError("Unresolved code unit: " + identity)
+    path, start, end, member = match.groups()
+    if path not in cached:
+        cached[path] = (ROOT / path).read_text(encoding="utf-8").splitlines()
+    lines = cached[path]
+    if not 1 <= int(start) <= int(end) <= len(lines):
+        raise ValueError("Invalid unit range: " + identity)
+    source = "\n".join(lines[int(start) - 1:int(end)])
+    return {"path": path, "member": member, "source": source,
+            "sha256": hashlib.sha256(source.encode()).hexdigest()}
+
+
 def behavioral_packets(findings: list[dict], output: Path) -> dict:
     stable = stable_sources()
     run10_stable = run10_stable_sources()
@@ -338,18 +353,7 @@ def behavioral_packets(findings: list[dict], output: Path) -> dict:
             identity = finding[key]
             if identity in units:
                 continue
-            match = LOCATION.fullmatch(identity)
-            if match is None:
-                raise ValueError("Unresolved code unit: " + identity)
-            path, start, end, member = match.groups()
-            if path not in cached:
-                cached[path] = (ROOT / path).read_text(encoding="utf-8").splitlines()
-            lines = cached[path]
-            if not 1 <= int(start) <= int(end) <= len(lines):
-                raise ValueError("Invalid unit range: " + identity)
-            source = "\n".join(lines[int(start) - 1:int(end)])
-            units[identity] = {"path": path, "member": member, "source": source,
-                               "sha256": hashlib.sha256(source.encode()).hexdigest()}
+            units[identity] = read_source_unit(identity, cached)
         left, right = units[finding["left"]], units[finding["right"]]
         reviewed = exact_pair_disposition(left, right)
         status, reason = reviewed if reviewed is not None else disposition(left, right, stable, run10_stable)

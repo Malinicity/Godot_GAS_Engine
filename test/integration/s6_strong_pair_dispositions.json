@@ -1,0 +1,743 @@
+{
+  "baseline": "97d4bb2c37f368e1e912a32ef3e6d14191ce6850",
+  "records": [
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/ability_lifecycle_runtime.gd:219-238:_translate",
+      "right": "addons/GAS_Engine/effects/gameplay_effect_evaluation_stages.gd:89-104:_translate_magnitude_status",
+      "reason": "Activation admission verdict maps to activation receipt status, including blocked/missing tag and pending removal codes. Magnitude status maps to attribute evaluation status with invalid-magnitude fallback. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/ability_lifecycle_runtime.gd:219-238:_translate",
+      "right": "addons/GAS_Engine/magnitudes/gameplay_attribute_based_magnitude.gd:240-249:_translate",
+      "reason": "Activation admission verdict maps to activation receipt status, including blocked/missing tag and pending removal codes. Capture status maps to magnitude result with missing-capture fallback. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_root_motion.gd:36-44:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_state.gd:31-38:create",
+      "reason": "Root motion constructor binds AnimationTree, Node3D and duration. Polling state task binds callable condition and timeout. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_spawn_actor.gd:39-46:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_visualize_targeting.gd:37-48:create",
+      "reason": "Spawn constructor binds PackedScene and spawn parent. Preview constructor binds target provider, reticle scene and host. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_activated.gd:20-27:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_activated.gd:30-37:create_matching",
+      "reason": "Start observer binds exact ability handle and observed ASC. Start observer binds tag query and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_activated.gd:20-27:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_ended.gd:30-37:create_matching",
+      "reason": "Start observer binds exact ability handle and observed ASC. End observer binds tag query and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_activated.gd:20-27:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_attribute_change.gd:20-27:create",
+      "reason": "Start observer binds exact ability handle and observed ASC. Attribute observer binds attribute name and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_activated.gd:20-27:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_effect_removed.gd:30-37:create_matching",
+      "reason": "Start observer binds exact ability handle and observed ASC. Removal observer binds effect query and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_activated.gd:20-27:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_added.gd:19-26:create",
+      "reason": "Start observer binds exact ability handle and observed ASC. Tag-added observer binds watched tag and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_activated.gd:20-27:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_count_change.gd:23-30:create",
+      "reason": "Start observer binds exact ability handle and observed ASC. Tag-count observer binds watched tag and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_activated.gd:20-27:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_removed.gd:17-24:create",
+      "reason": "Start observer binds exact ability handle and observed ASC. Tag-removed observer binds watched tag and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_activated.gd:30-37:create_matching",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_ended.gd:20-27:create",
+      "reason": "Start observer binds tag query and observed ASC. End observer binds exact ability handle and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_activated.gd:30-37:create_matching",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_attribute_change.gd:20-27:create",
+      "reason": "Start observer binds tag query and observed ASC. Attribute observer binds attribute name and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_activated.gd:30-37:create_matching",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_effect_removed.gd:20-27:create",
+      "reason": "Start observer binds tag query and observed ASC. Removal observer binds effect handle and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_activated.gd:30-37:create_matching",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_effect_stack_change.gd:16-23:create",
+      "reason": "Start observer binds tag query and observed ASC. Stack observer binds effect handle and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_activated.gd:30-37:create_matching",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_added.gd:19-26:create",
+      "reason": "Start observer binds tag query and observed ASC. Tag-added observer binds watched tag and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_activated.gd:30-37:create_matching",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_count_change.gd:23-30:create",
+      "reason": "Start observer binds tag query and observed ASC. Tag-count observer binds watched tag and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_activated.gd:30-37:create_matching",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_removed.gd:17-24:create",
+      "reason": "Start observer binds tag query and observed ASC. Tag-removed observer binds watched tag and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_ended.gd:20-27:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_ended.gd:30-37:create_matching",
+      "reason": "End observer binds exact ability handle and observed ASC. End observer binds tag query and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_ended.gd:20-27:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_attribute_change.gd:20-27:create",
+      "reason": "End observer binds exact ability handle and observed ASC. Attribute observer binds attribute name and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_ended.gd:20-27:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_effect_removed.gd:30-37:create_matching",
+      "reason": "End observer binds exact ability handle and observed ASC. Removal observer binds effect query and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_ended.gd:20-27:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_added.gd:19-26:create",
+      "reason": "End observer binds exact ability handle and observed ASC. Tag-added observer binds watched tag and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_ended.gd:20-27:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_count_change.gd:23-30:create",
+      "reason": "End observer binds exact ability handle and observed ASC. Tag-count observer binds watched tag and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_ended.gd:20-27:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_removed.gd:17-24:create",
+      "reason": "End observer binds exact ability handle and observed ASC. Tag-removed observer binds watched tag and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_ended.gd:30-37:create_matching",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_attribute_change.gd:20-27:create",
+      "reason": "End observer binds tag query and observed ASC. Attribute observer binds attribute name and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_ended.gd:30-37:create_matching",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_effect_removed.gd:20-27:create",
+      "reason": "End observer binds tag query and observed ASC. Removal observer binds effect handle and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_ended.gd:30-37:create_matching",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_effect_stack_change.gd:16-23:create",
+      "reason": "End observer binds tag query and observed ASC. Stack observer binds effect handle and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_ended.gd:30-37:create_matching",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_added.gd:19-26:create",
+      "reason": "End observer binds tag query and observed ASC. Tag-added observer binds watched tag and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_ended.gd:30-37:create_matching",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_count_change.gd:23-30:create",
+      "reason": "End observer binds tag query and observed ASC. Tag-count observer binds watched tag and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_ended.gd:30-37:create_matching",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_removed.gd:17-24:create",
+      "reason": "End observer binds tag query and observed ASC. Tag-removed observer binds watched tag and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_attribute_change.gd:20-27:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_effect_removed.gd:20-27:create",
+      "reason": "Attribute observer binds attribute name and observed ASC. Removal observer binds effect handle and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_attribute_change.gd:20-27:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_effect_removed.gd:30-37:create_matching",
+      "reason": "Attribute observer binds attribute name and observed ASC. Removal observer binds effect query and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_attribute_change.gd:20-27:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_effect_stack_change.gd:16-23:create",
+      "reason": "Attribute observer binds attribute name and observed ASC. Stack observer binds effect handle and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_effect_removed.gd:20-27:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_effect_removed.gd:30-37:create_matching",
+      "reason": "Removal observer binds effect handle and observed ASC. Removal observer binds effect query and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_effect_removed.gd:20-27:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_added.gd:19-26:create",
+      "reason": "Removal observer binds effect handle and observed ASC. Tag-added observer binds watched tag and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_effect_removed.gd:20-27:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_count_change.gd:23-30:create",
+      "reason": "Removal observer binds effect handle and observed ASC. Tag-count observer binds watched tag and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_effect_removed.gd:20-27:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_removed.gd:17-24:create",
+      "reason": "Removal observer binds effect handle and observed ASC. Tag-removed observer binds watched tag and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_effect_removed.gd:30-37:create_matching",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_effect_stack_change.gd:16-23:create",
+      "reason": "Removal observer binds effect query and observed ASC. Stack observer binds effect handle and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_effect_removed.gd:30-37:create_matching",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_added.gd:19-26:create",
+      "reason": "Removal observer binds effect query and observed ASC. Tag-added observer binds watched tag and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_effect_removed.gd:30-37:create_matching",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_count_change.gd:23-30:create",
+      "reason": "Removal observer binds effect query and observed ASC. Tag-count observer binds watched tag and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_effect_removed.gd:30-37:create_matching",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_removed.gd:17-24:create",
+      "reason": "Removal observer binds effect query and observed ASC. Tag-removed observer binds watched tag and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_effect_stack_change.gd:16-23:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_added.gd:19-26:create",
+      "reason": "Stack observer binds effect handle and observed ASC. Tag-added observer binds watched tag and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_effect_stack_change.gd:16-23:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_count_change.gd:23-30:create",
+      "reason": "Stack observer binds effect handle and observed ASC. Tag-count observer binds watched tag and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_effect_stack_change.gd:16-23:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_removed.gd:17-24:create",
+      "reason": "Stack observer binds effect handle and observed ASC. Tag-removed observer binds watched tag and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/debug/gas_debug_channel.gd:156-164:_attributes_of",
+      "right": "addons/GAS_Engine/debug/gas_debug_channel.gd:171-179:_tags_of",
+      "reason": "Attribute debugger schema projects name, base and current. Tag debugger schema projects name, exact count and family count. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/debug/gas_debug_channel.gd:156-164:_attributes_of",
+      "right": "addons/GAS_Engine/debug/gas_debug_channel.gd:183-196:_abilities_of",
+      "reason": "Attribute debugger schema projects name, base and current. Ability debugger schema projects handle, level, active state, cooldown and outcome. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/debug/gas_debug_channel.gd:156-164:_attributes_of",
+      "right": "addons/GAS_Engine/debug/gas_debug_channel.gd:199-210:_effects_of",
+      "reason": "Attribute debugger schema projects name, base and current. Effect debugger schema projects handle, stacks, timing and inhibition. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/debug/gas_debug_channel.gd:171-179:_tags_of",
+      "right": "addons/GAS_Engine/debug/gas_debug_channel.gd:183-196:_abilities_of",
+      "reason": "Tag debugger schema projects name, exact count and family count. Ability debugger schema projects handle, level, active state, cooldown and outcome. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/debug/gas_debug_channel.gd:171-179:_tags_of",
+      "right": "addons/GAS_Engine/debug/gas_debug_channel.gd:199-210:_effects_of",
+      "reason": "Tag debugger schema projects name, exact count and family count. Effect debugger schema projects handle, stacks, timing and inhibition. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/debug/gas_debug_channel.gd:183-196:_abilities_of",
+      "right": "addons/GAS_Engine/debug/gas_debug_channel.gd:199-210:_effects_of",
+      "reason": "Ability debugger schema projects handle, level, active state, cooldown and outcome. Effect debugger schema projects handle, stacks, timing and inhibition. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_evaluation_stages.gd:89-104:_translate_magnitude_status",
+      "right": "addons/GAS_Engine/magnitudes/gameplay_attribute_based_magnitude.gd:240-249:_translate",
+      "reason": "Magnitude status maps to attribute evaluation status with invalid-magnitude fallback. Capture status maps to magnitude result with missing-capture fallback. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_component_runtime.gd:137-156:_notify_runtime",
+      "right": "addons/GAS_Engine/effects/gameplay_effect_component_runtime.gd:159-175:notify_removed",
+      "reason": "Ordinary component notification constructs runtime context and dispatches supplied callback. Terminal removal constructs removal-only context and invokes on_effect_removed. Preserve the separate typed or test contract. The removal context intentionally exposes a narrower terminal surface; a generic callback/context merger would weaken that boundary."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/networking/gameplay_cue_translator.gd:61-85:from_wire",
+      "right": "addons/GAS_Engine/networking/gameplay_event_translator.gd:29-44:to_wire",
+      "reason": "Cue decode resolves avatars and presentation parameters, magnitude, levels and placement. Event encode maps objects to entity/definition identities and copies captured tags. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/networking/gameplay_event_translator.gd:29-44:to_wire",
+      "right": "addons/GAS_Engine/networking/gameplay_event_translator.gd:52-70:from_wire",
+      "reason": "Event encode maps objects to entity/definition identities and copies captured tags. Event decode resolves avatars and definitions, marks even empty tag snapshots captured. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_activated.gd:20-27:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_query.gd:18-29:create",
+      "reason": "Start observer binds exact ability handle and observed ASC. Tag-query observer binds query, desired boolean and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_activated.gd:30-37:create_matching",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_query.gd:18-29:create",
+      "reason": "Start observer binds tag query and observed ASC. Tag-query observer binds query, desired boolean and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_ended.gd:20-27:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_query.gd:18-29:create",
+      "reason": "End observer binds exact ability handle and observed ASC. Tag-query observer binds query, desired boolean and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_ended.gd:30-37:create_matching",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_query.gd:18-29:create",
+      "reason": "End observer binds tag query and observed ASC. Tag-query observer binds query, desired boolean and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_attribute_change.gd:20-27:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_query.gd:18-29:create",
+      "reason": "Attribute observer binds attribute name and observed ASC. Tag-query observer binds query, desired boolean and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_effect_removed.gd:20-27:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_query.gd:18-29:create",
+      "reason": "Removal observer binds effect handle and observed ASC. Tag-query observer binds query, desired boolean and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_effect_removed.gd:30-37:create_matching",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_query.gd:18-29:create",
+      "reason": "Removal observer binds effect query and observed ASC. Tag-query observer binds query, desired boolean and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_effect_stack_change.gd:16-23:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_query.gd:18-29:create",
+      "reason": "Stack observer binds effect handle and observed ASC. Tag-query observer binds query, desired boolean and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_added.gd:19-26:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_query.gd:18-29:create",
+      "reason": "Tag-added observer binds watched tag and observed ASC. Tag-query observer binds query, desired boolean and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_count_change.gd:23-30:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_query.gd:18-29:create",
+      "reason": "Tag-count observer binds watched tag and observed ASC. Tag-query observer binds query, desired boolean and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_query.gd:18-29:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_removed.gd:17-24:create",
+      "reason": "Tag-query observer binds query, desired boolean and observed ASC. Tag-removed observer binds watched tag and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_activated.gd:20-27:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_commit.gd:23-32:create",
+      "reason": "Start observer binds exact ability handle and observed ASC. Commit observer binds optional ability handle and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_activated.gd:30-37:create_matching",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_commit.gd:23-32:create",
+      "reason": "Start observer binds tag query and observed ASC. Commit observer binds optional ability handle and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_commit.gd:23-32:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_ended.gd:20-27:create",
+      "reason": "Commit observer binds optional ability handle and observed ASC. End observer binds exact ability handle and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_commit.gd:23-32:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_ended.gd:30-37:create_matching",
+      "reason": "Commit observer binds optional ability handle and observed ASC. End observer binds tag query and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_commit.gd:23-32:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_attribute_change.gd:20-27:create",
+      "reason": "Commit observer binds optional ability handle and observed ASC. Attribute observer binds attribute name and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_commit.gd:23-32:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_effect_removed.gd:20-27:create",
+      "reason": "Commit observer binds optional ability handle and observed ASC. Removal observer binds effect handle and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_commit.gd:23-32:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_effect_removed.gd:30-37:create_matching",
+      "reason": "Commit observer binds optional ability handle and observed ASC. Removal observer binds effect query and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_commit.gd:23-32:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_effect_stack_change.gd:16-23:create",
+      "reason": "Commit observer binds optional ability handle and observed ASC. Stack observer binds effect handle and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_commit.gd:23-32:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_added.gd:19-26:create",
+      "reason": "Commit observer binds optional ability handle and observed ASC. Tag-added observer binds watched tag and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_commit.gd:23-32:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_count_change.gd:23-30:create",
+      "reason": "Commit observer binds optional ability handle and observed ASC. Tag-count observer binds watched tag and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_commit.gd:23-32:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_removed.gd:17-24:create",
+      "reason": "Commit observer binds optional ability handle and observed ASC. Tag-removed observer binds watched tag and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/targeting/gameplay_targeting_service.gd:58-79:overlap_2d",
+      "right": "addons/GAS_Engine/targeting/gameplay_targeting_service.gd:82-103:overlap_3d",
+      "reason": "CircleShape2D and Transform2D query then shared sweep projection. SphereShape3D and Transform3D query then shared sweep projection. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/networking/gameplay_cue_translator.gd:61-85:from_wire",
+      "right": "addons/GAS_Engine/networking/gameplay_event_translator.gd:52-70:from_wire",
+      "reason": "Cue decode resolves avatars and presentation parameters, magnitude, levels and placement. Event decode resolves avatars and definitions, marks even empty tag snapshots captured. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_root_motion.gd:36-44:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_velocity_change.gd:29-38:create",
+      "reason": "Root motion constructor binds AnimationTree, Node3D and duration. Velocity observer binds spatial direction and minimum magnitude. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_state.gd:31-38:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_velocity_change.gd:29-38:create",
+      "reason": "Polling state task binds callable condition and timeout. Velocity observer binds spatial direction and minimum magnitude. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_factory.gd:31-43:wait_attribute_threshold",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_factory.gd:207-215:play_animation_and_wait",
+      "reason": "Factory owns an attribute threshold task with comparison and immediate policy. Factory owns a playback task with AnimationMixer, animation and stop-on-cancel. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "structural",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_activated.gd:20-27:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_ended.gd:20-27:create",
+      "reason": "Start observer binds exact ability handle and observed ASC. End observer binds exact ability handle and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "structural",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_activated.gd:20-27:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_effect_removed.gd:20-27:create",
+      "reason": "Start observer binds exact ability handle and observed ASC. Removal observer binds effect handle and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "structural",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_activated.gd:20-27:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_effect_stack_change.gd:16-23:create",
+      "reason": "Start observer binds exact ability handle and observed ASC. Stack observer binds effect handle and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "structural",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_activated.gd:30-37:create_matching",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_ended.gd:30-37:create_matching",
+      "reason": "Start observer binds tag query and observed ASC. End observer binds tag query and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "structural",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_activated.gd:30-37:create_matching",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_effect_removed.gd:30-37:create_matching",
+      "reason": "Start observer binds tag query and observed ASC. Removal observer binds effect query and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "structural",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_ended.gd:20-27:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_effect_removed.gd:20-27:create",
+      "reason": "End observer binds exact ability handle and observed ASC. Removal observer binds effect handle and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "structural",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_ended.gd:20-27:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_effect_stack_change.gd:16-23:create",
+      "reason": "End observer binds exact ability handle and observed ASC. Stack observer binds effect handle and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "structural",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_ability_ended.gd:30-37:create_matching",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_effect_removed.gd:30-37:create_matching",
+      "reason": "End observer binds tag query and observed ASC. Removal observer binds effect query and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "structural",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_attribute_change.gd:20-27:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_added.gd:19-26:create",
+      "reason": "Attribute observer binds attribute name and observed ASC. Tag-added observer binds watched tag and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "structural",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_attribute_change.gd:20-27:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_count_change.gd:23-30:create",
+      "reason": "Attribute observer binds attribute name and observed ASC. Tag-count observer binds watched tag and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "structural",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_attribute_change.gd:20-27:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_removed.gd:17-24:create",
+      "reason": "Attribute observer binds attribute name and observed ASC. Tag-removed observer binds watched tag and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "structural",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_effect_removed.gd:20-27:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_effect_stack_change.gd:16-23:create",
+      "reason": "Removal observer binds effect handle and observed ASC. Stack observer binds effect handle and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "structural",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_added.gd:19-26:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_count_change.gd:23-30:create",
+      "reason": "Tag-added observer binds watched tag and observed ASC. Tag-count observer binds watched tag and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "structural",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_added.gd:19-26:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_removed.gd:17-24:create",
+      "reason": "Tag-added observer binds watched tag and observed ASC. Tag-removed observer binds watched tag and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "structural",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_count_change.gd:23-30:create",
+      "right": "addons/GAS_Engine/abilities/tasks/ability_task_wait_tag_removed.gd:17-24:create",
+      "reason": "Tag-count observer binds watched tag and observed ASC. Tag-removed observer binds watched tag and observed ASC. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "structural",
+      "left": "addons/GAS_Engine/targeting/gameplay_overlap_request_2d.gd:1-44:<file>",
+      "right": "addons/GAS_Engine/targeting/gameplay_overlap_request_3d.gd:1-42:<file>",
+      "reason": "Overlap request has Vector2 center and circle physics contract. Overlap request has Vector3 center and sphere physics contract. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "structural",
+      "left": "addons/GAS_Engine/targeting/gameplay_raycast_request_2d.gd:1-24:<file>",
+      "right": "addons/GAS_Engine/targeting/gameplay_raycast_request_3d.gd:1-24:<file>",
+      "reason": "Ray request has Vector2 endpoints and World2D contract. Ray request has Vector3 endpoints and World3D contract. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "structural",
+      "left": "addons/GAS_Engine/targeting/gameplay_target_reticle_2d.gd:44-52:follow",
+      "right": "addons/GAS_Engine/targeting/gameplay_target_reticle_3d.gd:43-51:follow",
+      "reason": "Canvas reticle selects first positioned TWO_D hit and assigns Vector2 global position. Spatial reticle selects first positioned THREE_D hit and assigns Vector3 global position. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "structural",
+      "left": "addons/GAS_Engine/targeting/gameplay_targeting_service.gd:22-36:raycast_2d",
+      "right": "addons/GAS_Engine/targeting/gameplay_targeting_service.gd:39-53:raycast_3d",
+      "reason": "World2D ray query uses PhysicsRayQueryParameters2D then shared hit projection. World3D ray query uses PhysicsRayQueryParameters3D then shared hit projection. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "structural",
+      "left": "addons/GAS_Engine/targeting/providers/gameplay_radius_provider_2d.gd:42-61:validate_authoritative",
+      "right": "addons/GAS_Engine/targeting/providers/gameplay_radius_provider_3d.gd:41-60:validate_authoritative",
+      "reason": "Radius admission checks configured range, filter and Node2D distance. Radius admission checks configured range, filter and Node3D distance. Preserve the separate typed or test contract. Native coordinate types differ; the existing non-spatial-node handling is not certified by this similarity review."
+    },
+    {
+      "kind": "masked",
+      "left": "test/unit/test_ability_task_library.gd:263-280:test_wait_ability_activated_matches_by_handle",
+      "right": "test/unit/test_ability_task_library.gd:305-319:test_wait_ability_ended_matches_by_handle",
+      "reason": "Start observer rejects unrelated handle then succeeds on watched start. End handle observer checks unrelated end and natural termination flag. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "test/unit/test_gameplay_effect_stacking.gd:243-254:_duration_policy_cases",
+      "right": "test/unit/test_gameplay_effect_stacking.gd:275-286:_period_policy_cases",
+      "reason": "Stack duration cases distinguish never and on-success refresh with expected seconds. Stack period cases distinguish never and on-success reset with expected delta. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "test/unit/test_attribute_captures.gd:72-81:SnapshotCase._init",
+      "right": "test/unit/test_gameplay_magnitudes.gd:76-85:SnapshotActorCase._init",
+      "reason": "Capture case records actor, capture value selector, expected number and label. Magnitude case records actor, attribute name, value and label. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "test/unit/test_gameplay_effect_stacking.gd:336-353:test_the_three_expiration_policies_govern_what_survives",
+      "right": "test/unit/test_gameplay_effect_stacking.gd:356-371:test_turn_based_expiration_uses_remaining_turns_not_seconds",
+      "reason": "Timed expiration oracle checks surviving stack count and restarted five seconds. Turn expiration oracle checks surviving stacks and three turns, not seconds. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "test/unit/test_targeting_2d.gd:259-268:test_a_sweep_is_not_capped_by_the_ceiling_nobody_wrote",
+      "right": "test/unit/test_targeting_3d.gd:242-251:test_a_sweep_is_not_capped_by_the_ceiling_nobody_wrote",
+      "reason": "2D crowd of 40 must not truncate at native default 32. 3D crowd of 40 must not truncate at native default 32. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "test/unit/test_smoke.gd:107-136:test_legacy_default_paths_migrate_to_gas_engine_defaults",
+      "right": "test/unit/test_smoke.gd:139-165:test_legacy_custom_path_is_preserved_during_namespace_migration",
+      "reason": "Migration test transforms legacy default generated script path and restores settings. Migration test preserves custom registry path and restores settings. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "test/unit/test_ability_task_library.gd:285-301:test_wait_ability_ended_matches_by_tag_query",
+      "right": "test/unit/test_ability_task_library.gd:323-339:test_wait_ability_activated_matches_by_tag_query",
+      "reason": "End query observer checks unrelated end and returns matching handle. Start query observer checks unrelated tag and returned instance identity. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "test/unit/test_gameplay_effect_inhibition.gd:216-232:_periodic_policy_cases",
+      "right": "test/unit/test_gameplay_effect_stacking.gd:243-254:_duration_policy_cases",
+      "reason": "Inhibition cases use three uninhibit policies and expected immediate tick count. Stack duration cases distinguish never and on-success refresh with expected seconds. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "test/unit/test_gameplay_effect_inhibition.gd:216-232:_periodic_policy_cases",
+      "right": "test/unit/test_gameplay_effect_stacking.gd:275-286:_period_policy_cases",
+      "reason": "Inhibition cases use three uninhibit policies and expected immediate tick count. Stack period cases distinguish never and on-success reset with expected delta. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "test/unit/test_ability_activation_policies.gd:109-117:test_passive_waits_for_its_required_tag",
+      "right": "test/unit/test_ability_activation_policies.gd:132-144:test_passive_restarts_once_conditions_are_satisfied_again",
+      "reason": "Checks grant remains idle until first required tag arrives. Checks required tag removal/readdition starts a second activation. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "test/unit/test_gameplay_live_magnitudes.gd:55-67:test_live_instant_resolves_fresh_each_time_without_a_binding",
+      "right": "test/unit/test_gameplay_live_magnitudes.gd:193-204:test_snapshot_persistent_contribution_does_not_change",
+      "reason": "Instant live capture reads 10 then 50, producing durable 15 then 65. Persistent snapshot remains 15 after source value changes. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/networking/gameplay_prediction_operation.gd:285-296:_of",
+      "right": "test/unit/test_refusal_statuses.gd:37-44:_cost",
+      "reason": "Prediction operation binds causal key, kind and applied delta for reversal. Cost fixture constructs authored cost mode, reference and scalable amount. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "test/unit/test_ability_tag_semantics.gd:101-113:test_activating_an_ability_cancels_others_matching_its_cancel_query",
+      "right": "test/unit/test_ability_tag_semantics.gd:189-202:test_a_cancel_ability_tags_effect_cancels_matching_active_abilities",
+      "reason": "Activation's cancel query must stop a matching other ability. Effect component application must stop matching active ability. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_spawn_actor.gd:39-46:create",
+      "right": "test/fixtures/test_effect_factory.gd:298-305:conditional_effect",
+      "reason": "Spawn task owns authored scene and parent. Test authoring fixture builds child effect plus source and target queries. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_visualize_targeting.gd:37-48:create",
+      "right": "test/fixtures/test_effect_factory.gd:298-305:conditional_effect",
+      "reason": "Visualization task owns provider, reticle scene and host. Test authoring fixture builds child effect plus source and target queries. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "test/parity/contracts/gameplay_parity_contracts.gd:43-60:_an_instant_effect_changes_the_base_and_leaves_nothing_running",
+      "right": "test/parity/contracts/gameplay_parity_contracts.gd:176-201:_a_multiplying_modifier_composes_after_the_additive_ones",
+      "reason": "Parity oracle checks instant base write to 70 and zero persistent handles. Parity oracle checks two lasting effects and multiplicative aggregation to 30. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "masked",
+      "left": "test/unit/test_ability_lifecycle.gd:130-139:test_cancel_immediately_aborts_a_running_instance_and_drops_the_spec",
+      "right": "test/unit/test_ability_lifecycle.gd:142-156:test_after_active_end_lets_a_running_instance_finish_first",
+      "reason": "Immediate removal must end instance and retire spec now. Deferred removal preserves execution and retires spec after completion. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "structural",
+      "left": "test/fixtures/test_effect_factory.gd:364-372:apply",
+      "right": "test/fixtures/test_effect_factory.gd:377-385:apply_result",
+      "reason": "Fixture calls legacy active-effect-returning application API. Fixture calls typed result API so refusal is observable. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "structural",
+      "left": "test/unit/test_targeting_2d.gd:110-117:_sweep",
+      "right": "test/unit/test_targeting_3d.gd:109-116:_sweep",
+      "reason": "Fixture constructs 2D circle sweep in native world. Fixture constructs 3D sphere sweep in native world. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "structural",
+      "left": "test/unit/test_targeting_2d.gd:151-159:test_a_trace_keeps_the_point_and_the_normal_physics_gave_it",
+      "right": "test/unit/test_targeting_3d.gd:149-157:test_a_trace_keeps_the_point_and_the_normal_physics_gave_it",
+      "reason": "2D trace oracle asserts 2D space, impact and normal. 3D trace oracle asserts 3D space, impact and normal. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "structural",
+      "left": "test/unit/test_targeting_2d.gd:179-186:test_a_sweep_stops_at_the_limit_it_was_given",
+      "right": "test/unit/test_targeting_3d.gd:177-184:test_a_sweep_stops_at_the_limit_it_was_given",
+      "reason": "Native 2D overlap must obey explicit target limit. Native 3D overlap must obey explicit target limit. Preserve the separate typed or test contract."
+    },
+    {
+      "kind": "structural",
+      "left": "test/unit/test_targeting_2d.gd:200-219:test_a_tag_rule_keeps_out_whoever_does_not_qualify",
+      "right": "test/unit/test_targeting_3d.gd:198-217:test_a_tag_rule_keeps_out_whoever_does_not_qualify",
+      "reason": "2D required/blocked tag filter must retain correct actor. 3D required/blocked tag filter must retain correct actor. Preserve the separate typed or test contract."
+    }
+  ]
+}

@@ -21,6 +21,8 @@ ability ──► Strike effect ──► StrikeDamageExecution ──► incomi
 
 ## Step 1: The attribute set
 
+**`res://damage_example/combat_attributes.gd`**
+
 ```gdscript
 class_name CombatAttributes extends AttributeSet
 
@@ -74,6 +76,8 @@ The execution reads three things and decides one number:
 | `attack` | The attacker | `SNAPSHOT` - as strong as the attacker was when the effect was made. |
 | `armor` | The defender | `LIVE` - the armor the defender has at the moment of the hit. |
 | `Status.Exposed` | The defender's tags | At the moment of the hit. |
+
+**`res://damage_example/strike_damage_execution.gd`**
 
 ```gdscript
 class_name StrikeDamageExecution extends GameplayExecutionCalculation
@@ -138,6 +142,8 @@ The execution **reads** and **returns**; it never writes an attribute, adds a ta
 
 The attribute set decides what incoming damage means, after the whole application has committed:
 
+**Append to `res://damage_example/combat_attributes.gd`**
+
 ```gdscript
 func post_gameplay_effect_execute(data: GameplayEffectExecuteData) -> void:
 	if data.attribute_name != INCOMING_DAMAGE:
@@ -163,6 +169,8 @@ func post_gameplay_effect_execute(data: GameplayEffectExecuteData) -> void:
 
 ## Step 4: The effect
 
+**`res://damage_example/combat_effects.gd`**
+
 ```gdscript
 class_name CombatEffects extends RefCounted
 
@@ -184,6 +192,8 @@ static func strike(power: float, armor_pierce: float) -> GameplayEffect:
 ```
 
 ## Step 5: The ability
+
+**`res://damage_example/strike_ability.gd`**
 
 ```gdscript
 extends GameplayAbility
@@ -214,7 +224,7 @@ With an attacker at `attack = 20` and a defender at `armor = 8`, `shield = 10`, 
 | Absorbed by shield | 10 | 10 |
 | Health afterwards | 100 − 14 = **86** | 100 − 38 = **62** |
 
-Write these as tests - see [Testing your gameplay](testing-your-gameplay.md).
+The documented-damage acceptance stages extract these four scripts and the appended attribute hook from the Markdown, then import and execute them in a standalone strict consumer. They check both table outcomes, shield absorption, meta reset, death-event uniqueness and the critical event. Only a passing receipt on the current revision certifies these results. See [Testing your gameplay](testing-your-gameplay.md).
 
 ## Step 7: React to criticals and deaths
 
