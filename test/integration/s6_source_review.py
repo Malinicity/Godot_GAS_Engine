@@ -14,9 +14,6 @@ from collections import Counter
 from functools import lru_cache
 from pathlib import Path
 
-from s6_review_run12 import BASELINE as RUN12_REVIEWED, REASONS as RUN12_REASONS
-from s6_review_run13 import BASELINE as RUN13_REVIEWED, REASONS as RUN13_REASONS
-
 ROOT = Path(__file__).resolve().parents[2]
 ADDON = "addons/GAS_Engine/"
 REVIEWED = "2d2518ce905888ea2315058256b255dd99af1a7a"
@@ -288,17 +285,38 @@ def disposition(left: dict, right: dict, stable: set[str], run10_stable: set[str
     return "requires_review", "No explicit source-reviewed disposition."
 
 
+@lru_cache(maxsize=1)
+def pair_review_batches() -> list[dict]:
+    path = Path(__file__).with_name("s6_pair_dispositions.json")
+    batches = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(batches, list) or not batches:
+        raise ValueError("Missing pair review batches")
+    revisions = set()
+    for batch in batches:
+        revision, reasons = batch["baseline"], batch["reasons"]
+        if not re.fullmatch(r"[a-f0-9]{40}", revision) or revision in revisions:
+            raise ValueError("Invalid or repeated review revision")
+        revisions.add(revision)
+        if not isinstance(reasons, dict) or not reasons or any(
+            not re.fullmatch(r"[a-f0-9]{24}", key) or not isinstance(reason, str) or not reason.strip()
+            for key, reason in reasons.items()
+        ):
+            raise ValueError("Invalid pair disposition data")
+    return batches
+
+
 @lru_cache(maxsize=None)
 def reviewed_source_unchanged(revision: str, path: str) -> bool:
     return (ROOT / path).read_text(encoding="utf-8") == source_at(revision, path)
 
 
-def run12_disposition(left: dict, right: dict) -> tuple[str, str] | None:
+def exact_pair_disposition(left: dict, right: dict) -> tuple[str, str] | None:
     identities = sorted(unit["path"] + ":" + unit["member"] + ":" + unit["sha256"]
                         for unit in (left, right))
     key = hashlib.sha256("\n".join(identities).encode()).hexdigest()[:24]
-    for revision, reasons in ((RUN13_REVIEWED, RUN13_REASONS), (RUN12_REVIEWED, RUN12_REASONS)):
-        reason = reasons.get(key)
+    for batch in reversed(pair_review_batches()):
+        revision = batch["baseline"]
+        reason = batch["reasons"].get(key)
         if reason is None or not all(reviewed_source_unchanged(revision, unit["path"]) for unit in (left, right)):
             continue
         if reason.startswith("INVESTIGATE:"):
@@ -333,12 +351,12 @@ def behavioral_packets(findings: list[dict], output: Path) -> dict:
             units[identity] = {"path": path, "member": member, "source": source,
                                "sha256": hashlib.sha256(source.encode()).hexdigest()}
         left, right = units[finding["left"]], units[finding["right"]]
-        reviewed = run12_disposition(left, right)
+        reviewed = exact_pair_disposition(left, right)
         status, reason = reviewed if reviewed is not None else disposition(left, right, stable, run10_stable)
         pairs.append({"left": finding["left"], "right": finding["right"],
                       "score": finding["score"], "disposition": status, "reason": reason})
     counts = dict(Counter(pair["disposition"] for pair in pairs))
-    output.write_text(json.dumps({"review_baseline": REVIEWED, "additional_review_baseline": RUN10_REVIEWED, "pair_review_baseline": RUN12_REVIEWED, "latest_pair_review_baseline": RUN13_REVIEWED, "units": units, "pairs": pairs,
+    output.write_text(json.dumps({"review_baseline": REVIEWED, "additional_review_baseline": RUN10_REVIEWED, "pair_review_baseline": pair_review_batches()[0]["baseline"], "latest_pair_review_baseline": pair_review_batches()[-1]["baseline"], "units": units, "pairs": pairs,
                                   "counts": counts}, indent=2) + "\n", encoding="utf-8")
     return {"pairs": len(pairs), "units": len(units), "counts": counts,
             "complete": all(pair["disposition"] == "retain_distinct_contract" for pair in pairs)}

@@ -369,7 +369,12 @@ func test_shared_filter_traversal_preserves_order_and_locations() -> void:
 		aimed.append_location(FAR, Vector3.UP)
 		tag_filter.invert = inverted
 		assert_same(tag_filter.execute(aimed, caster_asc), aimed)
-		var expected: Array[Node] = [other] if inverted else [first, last]
+		var expected: Array[Node] = []
+		if inverted:
+			expected.append(other)
+		else:
+			expected.append(first)
+			expected.append(last)
 		assert_eq(aimed.get_target_nodes(), expected)
 		assert_true(aimed.has_locations())
 	var unchanged: GameplayAbilityTargetData = GameplayAbilityTargetData.new()
