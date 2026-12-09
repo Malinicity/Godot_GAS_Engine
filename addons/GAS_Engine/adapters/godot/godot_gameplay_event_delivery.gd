@@ -110,7 +110,8 @@ func _publish_external_tasks(event: GameplayEventData) -> void:
 		var entry: WeakRef = subscriptions[identity]
 		if _external_tasks.get(identity) != entry:
 			continue
-		var task: GameplayAbilityTask = entry.get_ref() as GameplayAbilityTask
+		var reference: Object = entry.get_ref()
+		var task: GameplayAbilityTask = reference as GameplayAbilityTask
 		if task == null or task.is_finished() or not task.belongs_to_current_activation():
 			_external_tasks.erase(identity)
 			continue

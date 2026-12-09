@@ -52,7 +52,8 @@ func _begin_frame(frame: int) -> void:
 	var ready: Array[int] = []
 	var demand: Dictionary[int, int] = {}
 	for identity: int in _registered.keys():
-		var queue: GameplayAbilityCommandQueue = _registered[identity].get_ref() as GameplayAbilityCommandQueue
+		var reference: Object = _registered[identity].get_ref()
+		var queue: GameplayAbilityCommandQueue = reference as GameplayAbilityCommandQueue
 		if queue == null:
 			_registered.erase(identity)
 		else:

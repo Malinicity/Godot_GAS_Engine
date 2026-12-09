@@ -12,7 +12,8 @@ func bind(runtime: GameplayEffectRuntime) -> void:
 
 
 func _target() -> GameplayEffectRuntime:
-	return _runtime.get_ref() as GameplayEffectRuntime if _runtime != null else null
+	var reference: Object = _runtime.get_ref() if _runtime != null else null
+	return reference as GameplayEffectRuntime
 
 
 func remove_effect(

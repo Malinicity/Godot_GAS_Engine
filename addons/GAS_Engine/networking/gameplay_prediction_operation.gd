@@ -160,7 +160,11 @@ static func _predict(under: GameplayPredictionKey, owner: AbilitySystemComponent
 	var network: GameplayNetworkRuntime = owner.network
 	if network != null and network.activation.require_effective_grants:
 		return network.journal.transact(under, network.registry.entity_for(owner), GodotPredictionReversal.new(owner), producer)
-	return producer.call(under) as GameplayPredictionOperation
+	var produced: Variant = producer.call(under)
+	if produced is GameplayPredictionOperation:
+		var operation: GameplayPredictionOperation = produced
+		return operation
+	return null
 
 
 static func _predict_base(

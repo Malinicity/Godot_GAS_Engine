@@ -54,7 +54,7 @@ func freeze_definition() -> void:
 static func is_builtin_definition(candidate: GameplayScalableFloat) -> bool:
 	if candidate == null:
 		return false
-	var script: Script = candidate.get_script() as Script
+	var script: Script = candidate.get_script()
 	return script != null and script.get_global_name() == &"GameplayScalableFloat"
 
 

@@ -79,7 +79,8 @@ func completed() -> bool:
 ## A coroutine or external completion can retain this scope across await.
 ## Its commands refuse once the activation has been replaced or retired.
 func _current_owner() -> GameplayAbility:
-	var ability: GameplayAbility = _owner.get_ref() as GameplayAbility
+	var reference: Object = _owner.get_ref()
+	var ability: GameplayAbility = reference as GameplayAbility
 	return ability if not _retired and is_instance_valid(ability) and ability.is_activation_current(_identity) else null
 
 
@@ -115,7 +116,8 @@ func aim(ability: GameplayAbility, provider: GameplayTargetProvider) -> void:
 
 
 func _confirmed(data: GameplayAbilityTargetData, owner: WeakRef, provider: GameplayTargetProvider) -> void:
-	var ability: GameplayAbility = owner.get_ref() as GameplayAbility
+	var reference: Object = owner.get_ref()
+	var ability: GameplayAbility = reference as GameplayAbility
 	if _retired or not is_instance_valid(ability) or not ability.is_activation_current(_identity) or not _providers.has(provider):
 		return
 	if not provider.is_choosing():

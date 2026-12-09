@@ -94,7 +94,8 @@ func publish_purged_effect(row: GameplayEffectIndexedRow) -> void:
 	var active: ActiveGameplayEffect = row as ActiveGameplayEffect
 	if active == null:
 		return
-	var inhibition: GameplayEffectInhibitionRuntime = _inhibition_ref.get_ref() as GameplayEffectInhibitionRuntime if _inhibition_ref != null else null
+	var reference: Object = _inhibition_ref.get_ref() if _inhibition_ref != null else null
+	var inhibition: GameplayEffectInhibitionRuntime = reference as GameplayEffectInhibitionRuntime
 	if inhibition != null:
 		inhibition.finalize_purged(active)
 	component_removed(active)

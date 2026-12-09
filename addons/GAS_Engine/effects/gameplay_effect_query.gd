@@ -132,7 +132,7 @@ static func same_definition(left: GameplayEffectQuery, right: GameplayEffectQuer
 		return true
 	if left == null or right == null:
 		return false
-	var script: Script = left.get_script() as Script
+	var script: Script = left.get_script()
 	if script == null or script.get_global_name() != &"GameplayEffectQuery" or right.get_script() != script:
 		return false
 	return (

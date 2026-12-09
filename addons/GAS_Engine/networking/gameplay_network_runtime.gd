@@ -552,7 +552,8 @@ func _reserve(message: GameplayNetMessage, from_peer: int) -> bool:
 		return false
 	if not _is_fresh(message, from_peer):
 		return false
-	var highest: int = maxi(_highest.get(from_peer, 0), message.sequence)
+	var previous_highest: int = _highest.get(from_peer, 0)
+	var highest: int = maxi(previous_highest, message.sequence)
 	var seen: Dictionary = _seen.get(from_peer, {})
 	seen[message.sequence] = true
 	for number: int in seen.keys():

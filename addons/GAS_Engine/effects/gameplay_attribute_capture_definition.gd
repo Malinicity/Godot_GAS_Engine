@@ -70,7 +70,7 @@ func attribute_ref() -> GameplayAttributeRef:
 ## Native extension subclasses preserve their identity and behaviour.
 ## Built-in readings detach scalar fields and their attribute reference.
 func detached_reading() -> GameplayAttributeCaptureDefinition:
-	var script: Script = get_script() as Script
+	var script: Script = get_script()
 	if _definition_frozen or script == null or script.get_global_name() != &"GameplayAttributeCaptureDefinition":
 		return self
 	var reading: GameplayAttributeCaptureDefinition = GameplayAttributeCaptureDefinition.new()

@@ -35,7 +35,8 @@ func test_hierarchical_tag_counts_against_multiset() -> void:
 				for held: StringName in model:
 					if held == query or String(held).begins_with(String(query) + "."):
 						total += model[held]
-				assert_eq(runtime.count_exact(query), model.get(query, 0), "seed=%d step=%d exact=%s" % [seed, step, query])
+				var expected_exact: int = model.get(query, 0)
+				assert_eq(runtime.count_exact(query), expected_exact, "seed=%d step=%d exact=%s" % [seed, step, query])
 				assert_eq(runtime.count(query), total, "seed=%d step=%d family=%s" % [seed, step, query])
 
 

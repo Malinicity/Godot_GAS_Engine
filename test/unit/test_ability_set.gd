@@ -136,7 +136,7 @@ func test_a_kit_with_an_empty_entry_publishes_nothing() -> void:
 	kit.abilities.append(GameplayAbilitySetEntry.new())
 
 	var receipt: GameplayAbilitySetHandles = kit.grant(asc)
-	assert_push_error("an ability set entry names no scene.")
+	assert_push_error("an ability set entry must name exactly one ability source.")
 
 	assert_true(receipt.undo_steps.is_empty(), "nothing was published")
 	assert_true(asc.get_ability_specs().is_empty(), "and nothing is on")

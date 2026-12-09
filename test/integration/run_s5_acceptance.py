@@ -8,6 +8,7 @@ import subprocess
 import tarfile
 import tempfile
 import uuid
+from dataclasses import dataclass
 from pathlib import Path
 
 import run_s4_multiplayer as baseline
@@ -134,6 +135,12 @@ script="driver.gd"
 """
 
 
+@dataclass(frozen=True)
+class StepPolicy:
+    expected: str = ""
+    timeout: int = 300
+
+
 class Acceptance:
     def __init__(self, godot: str, evidence: Path) -> None:
         self.godot = godot
@@ -141,7 +148,7 @@ class Acceptance:
         self.steps: list[dict] = []
 
     def execute(self, name: str, cwd: Path, command: list[str],
-                expected: str = "", timeout: int = 300) -> bool:
+                policy: StepPolicy = StepPolicy()) -> bool:
         log = self.evidence / (name + ".log")
         engine_log = self.evidence / (name + ".engine.log")
         command = [*command, "--log-file", str(engine_log)]
@@ -150,7 +157,7 @@ class Acceptance:
         try:
             with log.open("wb") as output:
                 result = subprocess.run(command, cwd=cwd, stdout=output,
-                                        stderr=subprocess.STDOUT, timeout=timeout)
+                                        stderr=subprocess.STDOUT, timeout=policy.timeout)
             code = result.returncode
         except (OSError, subprocess.TimeoutExpired) as error:
             faults.append(str(error))
@@ -160,7 +167,7 @@ class Acceptance:
         faults.extend(baseline.log_faults(content, suite=False))
         if code != 0:
             faults.append("nonzero exit: " + str(code))
-        if not content.strip() or (expected and expected not in content):
+        if not content.strip() or (policy.expected and policy.expected not in content):
             faults.append("missing positive execution evidence")
         if "no export template" in content.lower():
             faults.append("export templates missing; certification refused")
@@ -174,9 +181,9 @@ class Acceptance:
         return not faults
 
     def engine(self, name: str, project: Path, flags: list[str],
-               expected: str = "", timeout: int = 300) -> bool:
+               policy: StepPolicy = StepPolicy()) -> bool:
         command = [self.godot, "--headless", "--path", str(project), *flags]
-        return self.execute(name, project, command, expected, timeout)
+        return self.execute(name, project, command, policy)
 
     def require(self, name: str, condition: bool, detail: str) -> bool:
         self.steps.append({"name": name, "verdict": "PASS" if condition else "FAIL",
@@ -211,7 +218,7 @@ def plugin_lifecycle(check: Acceptance, project: Path, config: str) -> bool:
     (driver / "driver.gd").write_text(DRIVER, encoding="utf-8")
     configured = config + '\n[editor_plugins]\n\nenabled=PackedStringArray("res://addons/s5_driver/plugin.cfg")\n'
     (project / "project.godot").write_text(configured, encoding="utf-8")
-    ran = check.engine("plugin-lifecycle", project, [EDITOR_FLAG], "S5_PLUGIN_OK=true")
+    ran = check.engine("plugin-lifecycle", project, [EDITOR_FLAG], StepPolicy("S5_PLUGIN_OK=true"))
     logs = [(check.evidence / ("plugin-lifecycle" + suffix))
             for suffix in (".log", ".engine.log")]
     count = sum(1 for path in (project / distribution.ADDON).rglob("*.gd"))
@@ -229,14 +236,14 @@ def exports(check: Acceptance, project: Path) -> bool:
     for preset in ("AllResources", "SelectedScenes"):
         binary = project / distribution.EXPORT_DIR / (preset + ".exe")
         exported = check.engine("export-" + preset, project,
-                                ["--export-release", preset, str(binary)], timeout=600)
+                                ["--export-release", preset, str(binary)], StepPolicy(timeout=600))
         pck = binary.with_suffix(".pck")
         exists = binary.is_file() and binary.stat().st_size > 0 and pck.is_file() and pck.stat().st_size > 0
         files_ok = check.require("artifact-" + preset, exists, "executable or PCK absent/empty")
         launched = False
         if exported and files_ok:
             launched = check.execute("launch-" + preset, binary.parent,
-                                     [str(binary), "--headless"], "S5_CONSUMER_OK=true", 90)
+                                     [str(binary), "--headless"], StepPolicy("S5_CONSUMER_OK=true", 90))
         good = good and exported and files_ok and launched
     return good
 
@@ -264,16 +271,16 @@ def run(godot: str, directory: Path) -> dict:
                 if not faults:
                     consumer = workspace / "consumer"
                     config = prepare_consumer(snapshot, consumer)
-                    if check.engine("strict-cold-import", consumer, [EDITOR_FLAG, IMPORT_FLAG], "Godot Engine"):
+                    if check.engine("strict-cold-import", consumer, [EDITOR_FLAG, IMPORT_FLAG], StepPolicy("Godot Engine")):
                         # Godot may normalize project settings on import. Keep
                         # the authored strict warning contract on the next run.
                         (consumer / "project.godot").write_text(config, encoding="utf-8")
-                        check.engine("headless-consumer", consumer, [], "S5_CONSUMER_OK=true")
+                        check.engine("headless-consumer", consumer, [], StepPolicy("S5_CONSUMER_OK=true"))
                         # Lifecycle is run in a separate scratch consumer, so
                         # the export artifacts cannot include the driver.
                         lifecycle = workspace / "lifecycle"
                         lifecycle_config = prepare_consumer(snapshot, lifecycle)
-                        if check.engine("lifecycle-import", lifecycle, [EDITOR_FLAG, IMPORT_FLAG], "Godot Engine"):
+                        if check.engine("lifecycle-import", lifecycle, [EDITOR_FLAG, IMPORT_FLAG], StepPolicy("Godot Engine")):
                             plugin_lifecycle(check, lifecycle, lifecycle_config)
                         exports(check, consumer)
         except (OSError, RuntimeError, ValueError, subprocess.SubprocessError, tarfile.TarError) as error:

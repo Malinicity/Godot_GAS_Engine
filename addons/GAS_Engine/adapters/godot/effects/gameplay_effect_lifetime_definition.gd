@@ -154,7 +154,7 @@ func _copy_modifier(authored: GameplayEffectModifier) -> GameplayEffectModifier:
 func _copy_magnitude(authored: GameplayMagnitude) -> GameplayMagnitude:
 	if authored == null:
 		return null
-	var kind: Script = authored.get_script() as Script
+	var kind: Script = authored.get_script()
 	if kind == ScalableScript:
 		var scalable: GameplayScalableMagnitude = authored.duplicate(false) as GameplayScalableMagnitude
 		scalable.value = GameplayShapedMagnitude.detached_scalar(scalable.value)
@@ -281,7 +281,7 @@ func component_slots() -> Array[GameplayEffectComponent]:
 static func _copy_component(component: GameplayEffectComponent) -> GameplayEffectComponent:
 	if component == null:
 		return null
-	var script: Script = component.get_script() as Script
+	var script: Script = component.get_script()
 	if script == null:
 		return component
 	match script.get_global_name():
@@ -310,7 +310,7 @@ static func _copy_grants(authored: Array[GameplayEffectAbilityGrant]) -> Array[G
 		if grant == null:
 			result.append(null)
 			continue
-		var script: Script = grant.get_script() as Script
+		var script: Script = grant.get_script()
 		if script == null or script.get_global_name() != &"GameplayEffectAbilityGrant":
 			result.append(grant)
 			continue

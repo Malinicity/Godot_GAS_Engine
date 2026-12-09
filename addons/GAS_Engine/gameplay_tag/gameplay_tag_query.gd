@@ -207,7 +207,7 @@ static func same_definition(left: GameplayTagQuery, right: GameplayTagQuery) -> 
 		return true
 	if left == null or right == null:
 		return false
-	var script: Script = left.get_script() as Script
+	var script: Script = left.get_script()
 	if script == null or script.get_global_name() != StringName(QUERY_CLASS) or right.get_script() != script:
 		return false
 	if not left.validate().is_ok() or not right.validate().is_ok():
