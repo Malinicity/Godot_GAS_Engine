@@ -1,0 +1,121 @@
+name: GAS Engine Verification
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-verification:
+    name: Windows / Godot 4.7.2 / full acceptance
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      GODOT_VERSION: '4.7.2'
+      GODOT_RELEASE: '4.7.2-stable'
+      PYTHONUTF8: '1'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - name: Checkout exact revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Setup Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.13'
+      - name: Install pinned Godot and Windows export templates
+        id: engine
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP 'gas-godot'
+          New-Item -ItemType Directory -Force -Path $root | Out-Null
+          $base = "https://github.com/godotengine/godot-builds/releases/download/$env:GODOT_RELEASE"
+          $editor = Join-Path $root "Godot_v$env:GODOT_RELEASE`_win64.exe.zip"
+          $templates = Join-Path $root "Godot_v$env:GODOT_RELEASE`_export_templates.tpz"
+          function Get-VerifiedAsset([string]$path, [string]$expected) {
+            $url = "$base/$(Split-Path $path -Leaf)"
+            curl.exe --fail --location --retry 3 --connect-timeout 30 --output $path $url
+            if ($LASTEXITCODE -ne 0) { throw "Download failed: $url" }
+            $actual = (Get-FileHash -Algorithm SHA256 -Path $path).Hash.ToLowerInvariant()
+            if ($actual -ne $expected) { throw "SHA256 mismatch: $path" }
+          }
+          Get-VerifiedAsset $editor '731980f9608d61333e5baf54a2ef17210acc7a538446c0cb9969f002aca1e953'
+          Get-VerifiedAsset $templates 'f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011'
+          Expand-Archive -LiteralPath $editor -DestinationPath $root -Force
+          $exe = Join-Path $root "Godot_v$env:GODOT_RELEASE`_win64_console.exe"
+          if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Console executable missing' }
+          $version = (& $exe --version | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0 -or -not $version.StartsWith("$env:GODOT_VERSION.stable.")) {
+            throw "Unexpected Godot version: $version"
+          }
+          $templateDir = Join-Path $env:APPDATA "Godot/export_templates/$env:GODOT_VERSION.stable"
+          New-Item -ItemType Directory -Force -Path $templateDir | Out-Null
+          # Install only the official matching Windows binaries, not unrelated
+          # platforms. The digest above covers the complete original archive.
+          @'
+          import pathlib
+          import shutil
+          import sys
+          import zipfile
+
+          target = pathlib.Path(sys.argv[2])
+          with zipfile.ZipFile(sys.argv[1]) as bundle:
+              for name in ("version.txt", "windows_debug_x86_64.exe", "windows_release_x86_64.exe"):
+                  with bundle.open("templates/" + name) as src, (target / name).open("wb") as dst:
+                      shutil.copyfileobj(src, dst)
+          '@ | python - $templates $templateDir
+          if ($LASTEXITCODE -ne 0) { throw 'Template installation failed' }
+          if ((Get-Content -LiteralPath (Join-Path $templateDir 'version.txt') -Raw).Trim() -ne "$env:GODOT_VERSION.stable") {
+            throw 'Export template version mismatch'
+          }
+          "GODOT_EXE=$exe" >> $env:GITHUB_ENV
+          Write-Host "Godot: $version"
+          python --version
+          pwsh --version
+          $actualHead = (git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $actualHead -ne $env:GITHUB_SHA) { throw 'Checkout SHA mismatch' }
+      - name: Full verifier (policy, static gates, import and GUT)
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        shell: pwsh
+        run: |
+          python tooling/local_verify.py --godot "$env:GODOT_EXE" --jobs 4 --timeout 600 --keep-logs
+          exit $LASTEXITCODE
+      - name: S4 real multiplayer / scene-first
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        shell: pwsh
+        run: |
+          python test/integration/run_s4_multiplayer.py --godot "$env:GODOT_EXE"
+          exit $LASTEXITCODE
+      - name: S4 real multiplayer / code-first
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        shell: pwsh
+        run: |
+          python test/integration/run_s4_multiplayer.py --godot "$env:GODOT_EXE" --code-first
+          exit $LASTEXITCODE
+      - name: S5 strict consumer, plugin lifecycle and release exports
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        shell: pwsh
+        run: |
+          python test/integration/run_s5_acceptance.py --godot "$env:GODOT_EXE"
+          exit $LASTEXITCODE
+      - name: Hexagonal dependency report
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        shell: pwsh
+        run: |
+          python tooling/gates/tests/hexagonal_dependency_report.py 2>&1 | Tee-Object -FilePath artifacts/gates/full/hexagonal-report.log
+          exit $LASTEXITCODE
+      - name: Preserve receipts and logs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: gas-verification-${{ github.sha }}-${{ github.run_attempt }}
+          path: artifacts/gates/full/
+          retention-days: 7
+          if-no-files-found: warn

@@ -300,7 +300,8 @@ static func _read_batch(reader: GameplayNetBitReader) -> GameplayNetBatch:
 		return made
 	for _member: int in count:
 		var member: GameplayNetMessage = read_message(reader, true)
-		if member == null:
+		# Validate each member before exposing a partially valid batch.
+		if member == null or not member.is_complete():
 			reader.fail()
 			return made
 		made.messages.append(member)

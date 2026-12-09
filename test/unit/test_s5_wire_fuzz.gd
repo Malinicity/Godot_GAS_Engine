@@ -205,3 +205,31 @@ func test_wire_allocation_boundaries_refuse_overflow_without_poisoning_next_pack
 	assert_true(GameplayNetCodec.encode(payload).is_empty())
 	payload.payload.clear()
 	assert_not_null(GameplayNetCodec.decode(GameplayNetCodec.encode(payload)))
+
+## Exact minimized S5 counterexamples: BATCH members with required bodies
+## missing. Reject the whole packet in both atomic and non-atomic modes.
+func test_incomplete_batch_members_are_refused_at_decode() -> void:
+	var packets: Array[String] = [
+		"04004e02c3640092404001", "04004e02c364c092404001",
+		"04004e02c3440092404001", "04004e02c344c092404001",
+	]
+	for sample: String in packets:
+		assert_null(GameplayNetCodec.decode(sample.hex_decode()), sample)
+		assert_eq(GameplayNetCodec.last_refusal, GameplayNetCodec.REASON_MALFORMED, sample)
+
+
+func test_complete_batch_members_still_round_trip_in_both_modes() -> void:
+	for atomic: bool in [true, false]:
+		var batch: GameplayNetMessage = _family_sample(GameplayNetMessage.Kind.BATCH, 19)
+		batch.batch.atomic = atomic
+		batch.batch.messages.append(_family_sample(GameplayNetMessage.Kind.TARGET_DATA, 21))
+		batch.batch.messages.append(_family_sample(GameplayNetMessage.Kind.GAMEPLAY_EVENT, 22))
+		var packet: PackedByteArray = GameplayNetCodec.encode(batch)
+		assert_false(packet.is_empty())
+		var decoded: GameplayNetMessage = GameplayNetCodec.decode(packet)
+		assert_not_null(decoded)
+		if decoded == null:
+			continue
+		assert_eq(decoded.batch.atomic, atomic)
+		assert_eq(decoded.batch.messages.size(), 3)
+		assert_eq(GameplayNetCodec.encode(decoded), packet)
