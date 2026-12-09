@@ -237,3 +237,38 @@ func test_the_attribute_curve_is_applied_to_the_finished_number() -> void:
 
 	var result: GameplayMagnitudeResult = _resolved(magnitude)
 	assert_almost_eq(result.value, 500.0, TOLERANCE, "bent after the arithmetic")
+
+
+## A semantic read port exposes whether a tag reading was actually performed.
+class QualificationReader extends GameplayEvaluationReadPort:
+	var available: bool = false
+	var tags_read: int = 0
+	var current_tags: Array[StringName] = []
+
+	func is_available() -> bool:
+		return available
+
+	func held_tags() -> Array[StringName]:
+		tags_read += 1
+		return current_tags.duplicate()
+
+
+func test_shared_qualification_uses_snapshot_and_live_port_without_unneeded_reads() -> void:
+	var query: GameplayTagQuery = Factory._all_tag_query([&"Status.Burning"] as Array[StringName])
+	var reader: QualificationReader = QualificationReader.new()
+	assert_true(GameplayMagnitudeContext.source_requirements_match(null, [] as Array[StringName]))
+	assert_false(GameplayMagnitudeContext.source_requirements_match(query, [] as Array[StringName]))
+	assert_true(GameplayMagnitudeContext.source_requirements_match(
+		query, [&"Status.Burning.Deep"] as Array[StringName]
+	))
+	assert_true(GameplayMagnitudeContext.target_requirements_match(null, reader))
+	assert_true(GameplayMagnitudeContext.target_requirements_match(GameplayTagQuery.new(), reader))
+	assert_false(GameplayMagnitudeContext.target_requirements_match(query, reader))
+	assert_eq(reader.tags_read, 0)
+	reader.available = true
+	assert_false(GameplayMagnitudeContext.target_requirements_match(query, reader))
+	reader.current_tags.append(&"Status.Burning")
+	assert_true(GameplayMagnitudeContext.target_requirements_match(query, reader))
+	reader.current_tags.clear()
+	assert_false(GameplayMagnitudeContext.target_requirements_match(query, reader))
+	assert_eq(reader.tags_read, 3)

@@ -52,3 +52,19 @@ func captured(definition: GameplayAttributeCaptureDefinition) -> AttributeCaptur
 
 func reader_for(actor: GameplayAttributeCaptureDefinition.Actor) -> GameplayEvaluationReadPort:
 	return source_reads() if actor == GameplayAttributeCaptureDefinition.Actor.SOURCE else target_reads()
+
+
+## Source gates read captured tags, never the current source's runtime.
+static func source_requirements_match(
+	query: GameplayTagQuery, captured_tags: Array[StringName]
+) -> bool:
+	return query == null or query.is_empty() or query.matches_tags(captured_tags)
+
+
+## Only a configured target query requires a live, available read port.
+static func target_requirements_match(
+	query: GameplayTagQuery, reader: GameplayEvaluationReadPort
+) -> bool:
+	if query == null or query.is_empty():
+		return true
+	return reader != null and reader.is_available() and query.matches_tags(reader.held_tags())

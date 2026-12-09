@@ -353,3 +353,33 @@ func test_trace_step_preserves_input_and_optional_impact_location() -> void:
 	)
 	assert_eq(without_location.get_target_nodes(), [target] as Array[Node])
 	assert_false(without_location.has_locations())
+
+
+## Inversion must preserve actor order and independent location hits; an
+## unconfigured filter is a no-op even when inverted.
+func test_shared_filter_traversal_preserves_order_and_locations() -> void:
+	var first: StaticBody3D = _enemy("FirstEnemy", NEAR)
+	var other: StaticBody3D = _actor("Other", FAR)
+	var last: StaticBody3D = _enemy("LastEnemy", OUTSIDE)
+	var original: Array[Node] = [first, other, last]
+	var tag_filter: TargetingFilterByTagQuery = _enemies_only()
+	for inverted: bool in [false, true] as Array[bool]:
+		var aimed: GameplayAbilityTargetData = GameplayAbilityTargetData.new()
+		aimed.append_overlap(original)
+		aimed.append_location(FAR, Vector3.UP)
+		tag_filter.invert = inverted
+		assert_same(tag_filter.execute(aimed, caster_asc), aimed)
+		var expected: Array[Node] = [other] if inverted else [first, last]
+		assert_eq(aimed.get_target_nodes(), expected)
+		assert_true(aimed.has_locations())
+	var unchanged: GameplayAbilityTargetData = GameplayAbilityTargetData.new()
+	unchanged.append_overlap(original)
+	unchanged.append_location(FAR, Vector3.UP)
+	tag_filter.query = GameplayTagQuery.new()
+	tag_filter.invert = true
+	assert_same(tag_filter.execute(unchanged, caster_asc), unchanged)
+	var class_filter: TargetingFilterByClass = TargetingFilterByClass.new()
+	class_filter.invert = true
+	assert_same(class_filter.execute(unchanged, caster_asc), unchanged)
+	assert_eq(unchanged.get_target_nodes(), original)
+	assert_true(unchanged.has_locations())

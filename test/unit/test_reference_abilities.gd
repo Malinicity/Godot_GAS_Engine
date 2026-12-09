@@ -263,3 +263,29 @@ func _cooldown() -> GameplayEffect:
 	var effect: GameplayEffect = Factory.duration([], COOLDOWN_SECONDS)
 	return Factory.granting(effect, [COOLDOWN_TAG] as Array[StringName])
 #endregion
+
+
+## The reference scripts intentionally demonstrate different termination
+## ownership after a cancelled wait. With auto-end disabled, only the
+## explicit abort ends the strike; instant damage leaves end to its caller.
+func test_reference_cancelled_aim_preserves_explicit_and_manual_end_policies() -> void:
+	for named: String in ["costly_strike", "instant_damage"] as Array[String]:
+		var ability: GameplayAbility = _instance(
+			named, {"damage": _damage(), "auto_end_on_activate_return": false}
+		)
+		ability.try_activate()
+		assert_true(ability.is_active)
+		var found: AbilityTaskWaitTargetData = null
+		for task: GameplayAbilityTask in caster.asc.ability_runtime.tasks.active_tasks():
+			if task.owner_ability == ability and task is AbilityTaskWaitTargetData:
+				found = task as AbilityTaskWaitTargetData
+				break
+		assert_not_null(found)
+		if found == null:
+			ability.abort_ability()
+			continue
+		found.cancel(GameplayAbilityTask.CancelReason.MANUAL)
+		await wait_process_frames(2)
+		assert_eq(ability.is_active, named == "instant_damage")
+		ability.abort_ability()
+		assert_false(ability.is_active)

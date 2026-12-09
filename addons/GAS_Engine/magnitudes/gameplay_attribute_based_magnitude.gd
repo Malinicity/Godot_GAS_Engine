@@ -136,14 +136,13 @@ func resolve(context: GameplayMagnitudeContext) -> GameplayMagnitudeResult:
 ## is read live, because the effect is landing on it now and there is no earlier
 ## moment to prefer.
 func _requirements_hold(context: GameplayMagnitudeContext) -> bool:
-	if source_requirements != null and not source_requirements.is_empty():
-		if not source_requirements.matches_tags(context.spec.source_tags_snapshot):
-			return false
-	if target_requirements != null and not target_requirements.is_empty():
-		var reader: GameplayEvaluationReadPort = context.target_reads()
-		if not reader.is_available() or not target_requirements.matches_tags(reader.held_tags()):
-			return false
-	return true
+	if not GameplayMagnitudeContext.source_requirements_match(
+		source_requirements, context.spec.source_tags_snapshot
+	):
+		return false
+	if target_requirements == null or target_requirements.is_empty():
+		return true
+	return GameplayMagnitudeContext.target_requirements_match(target_requirements, context.target_reads())
 
 
 ## The number this calculation is about.

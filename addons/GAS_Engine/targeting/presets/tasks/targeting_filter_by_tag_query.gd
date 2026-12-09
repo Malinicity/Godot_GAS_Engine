@@ -19,13 +19,10 @@ func execute(
 ) -> GameplayAbilityTargetData:
 	if query == null or query.is_empty():
 		return input
-	for node: Node in input.get_target_nodes():
-		if _matches(node) == invert:
-			input.force_remove_target(node)
-	return input
+	return _filter_nodes(input, invert)
 
 
-func _matches(node: Node) -> bool:
+func _matches_filter_node(node: Node) -> bool:
 	var asc: AbilitySystemComponent = AbilitySystemLocator.find_for_node(node)
 	if asc == null:
 		return false

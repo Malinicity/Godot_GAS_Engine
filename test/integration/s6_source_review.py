@@ -15,6 +15,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from s6_review_run12 import BASELINE as RUN12_REVIEWED, REASONS as RUN12_REASONS
+from s6_review_run13 import BASELINE as RUN13_REVIEWED, REASONS as RUN13_REASONS
 
 ROOT = Path(__file__).resolve().parents[2]
 ADDON = "addons/GAS_Engine/"
@@ -288,20 +289,22 @@ def disposition(left: dict, right: dict, stable: set[str], run10_stable: set[str
 
 
 @lru_cache(maxsize=None)
-def run12_source_unchanged(path: str) -> bool:
-    return (ROOT / path).read_text(encoding="utf-8") == source_at(RUN12_REVIEWED, path)
+def reviewed_source_unchanged(revision: str, path: str) -> bool:
+    return (ROOT / path).read_text(encoding="utf-8") == source_at(revision, path)
 
 
 def run12_disposition(left: dict, right: dict) -> tuple[str, str] | None:
     identities = sorted(unit["path"] + ":" + unit["member"] + ":" + unit["sha256"]
                         for unit in (left, right))
     key = hashlib.sha256("\n".join(identities).encode()).hexdigest()[:24]
-    reason = RUN12_REASONS.get(key)
-    if reason is None or not all(run12_source_unchanged(unit["path"]) for unit in (left, right)):
-        return None
-    if reason.startswith("INVESTIGATE:"):
-        return "investigate_shared_contract", reason
-    return "retain_distinct_contract", reason
+    for revision, reasons in ((RUN13_REVIEWED, RUN13_REASONS), (RUN12_REVIEWED, RUN12_REASONS)):
+        reason = reasons.get(key)
+        if reason is None or not all(reviewed_source_unchanged(revision, unit["path"]) for unit in (left, right)):
+            continue
+        if reason.startswith("INVESTIGATE:"):
+            return "investigate_shared_contract", reason
+        return "retain_distinct_contract", reason
+    return None
 
 
 def behavioral_packets(findings: list[dict], output: Path) -> dict:
@@ -335,7 +338,7 @@ def behavioral_packets(findings: list[dict], output: Path) -> dict:
         pairs.append({"left": finding["left"], "right": finding["right"],
                       "score": finding["score"], "disposition": status, "reason": reason})
     counts = dict(Counter(pair["disposition"] for pair in pairs))
-    output.write_text(json.dumps({"review_baseline": REVIEWED, "additional_review_baseline": RUN10_REVIEWED, "pair_review_baseline": RUN12_REVIEWED, "units": units, "pairs": pairs,
+    output.write_text(json.dumps({"review_baseline": REVIEWED, "additional_review_baseline": RUN10_REVIEWED, "pair_review_baseline": RUN12_REVIEWED, "latest_pair_review_baseline": RUN13_REVIEWED, "units": units, "pairs": pairs,
                                   "counts": counts}, indent=2) + "\n", encoding="utf-8")
     return {"pairs": len(pairs), "units": len(units), "counts": counts,
             "complete": all(pair["disposition"] == "retain_distinct_contract" for pair in pairs)}

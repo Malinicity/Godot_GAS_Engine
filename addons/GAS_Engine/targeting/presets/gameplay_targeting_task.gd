@@ -25,3 +25,18 @@ func execute(
 	input: GameplayAbilityTargetData, _source_asc: AbilitySystemComponent
 ) -> GameplayAbilityTargetData:
 	return input
+
+
+## Shared filter traversal over a detached node list. Standalone locations
+## and the order of surviving hits are not touched.
+func _filter_nodes(input: GameplayAbilityTargetData, inverted: bool) -> GameplayAbilityTargetData:
+	for node: Node in input.get_target_nodes():
+		if _matches_filter_node(node) == inverted:
+			input.force_remove_target(node)
+	return input
+
+
+## Configured filters override the typed predicate; selecting/sorting steps
+## never call the filter traversal.
+func _matches_filter_node(_node: Node) -> bool:
+	return true

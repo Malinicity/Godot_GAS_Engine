@@ -83,15 +83,12 @@ static func _scope_qualifies(
 ) -> bool:
 	if modifier == null:
 		return false
-	var wanted_source: GameplayTagQuery = modifier.source_requirements
-	if wanted_source != null and not wanted_source.is_empty():
-		if not wanted_source.matches_tags(spec.source_tags_snapshot):
-			return false
-	var wanted_target: GameplayTagQuery = modifier.target_requirements
-	if wanted_target != null and not wanted_target.is_empty():
-		if not target.is_available() or not wanted_target.matches_tags(target.held_tags()):
-			return false
-	return true
+	return (
+		GameplayMagnitudeContext.source_requirements_match(
+			modifier.source_requirements, spec.source_tags_snapshot
+		)
+		and GameplayMagnitudeContext.target_requirements_match(modifier.target_requirements, target)
+	)
 
 
 ## The first write this entity has no attribute for, or null when all of them

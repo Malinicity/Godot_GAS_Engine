@@ -20,14 +20,11 @@ func execute(
 ) -> GameplayAbilityTargetData:
 	if required_script == null:
 		return input
-	for node: Node in input.get_target_nodes():
-		if _is_the_kind(node) == invert:
-			input.force_remove_target(node)
-	return input
+	return _filter_nodes(input, invert)
 
 
 ## Whether this node carries the named script, or something that extends it.
-func _is_the_kind(node: Node) -> bool:
+func _matches_filter_node(node: Node) -> bool:
 	# Assigned rather than cast: `get_script()` answers a Variant, and a cast
 	# from Variant is unchecked where the assignment is checked.
 	var carried: Script = node.get_script()
