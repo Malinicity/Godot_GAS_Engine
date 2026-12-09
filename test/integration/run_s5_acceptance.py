@@ -217,10 +217,25 @@ class Acceptance:
         return condition
 
 
+def configure_selected_export(project: Path) -> None:
+    """Adapt only the scratch consumer; the sealed distribution tool stays unchanged."""
+    presets = project / "export_presets.cfg"
+    source = presets.read_text(encoding="utf-8")
+    selected = ('export_filter="scenes"\n'
+                'export_files=PackedStringArray("res://main.tscn")\n'
+                'include_filter=""')
+    if source.count(selected) != 1:
+        raise ValueError("S5 selected export preset does not match the sealed baseline")
+    configured = selected.replace('include_filter=""',
+                                  'include_filter="addons/GAS_Engine/*, gas_engine/*, consumer_*.gd"')
+    presets.write_text(source.replace(selected, configured, 1), encoding="utf-8", newline="\n")
+
+
 def prepare_consumer(snapshot: Path, project: Path) -> str:
     distribution.ROOT = snapshot
     project.mkdir()
     distribution.consumer_project(project)
+    configure_selected_export(project)
     config = distribution.PROJECT_GODOT.replace(
         'config/name="GAS_Engine consumer"',
         'config/name="GAS_Engine consumer"\nrun/main_scene="res://main.tscn"',
