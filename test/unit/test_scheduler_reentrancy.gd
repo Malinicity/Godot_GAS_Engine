@@ -34,6 +34,7 @@ const COUNTER: StringName = &"attack"
 
 ## One point per tick.
 const PER_TICK: float = 1.0
+const BACKLOG_WARNING: String = "64 ticks behind; the backlog will be paid over the following updates"
 
 const BLEED_CUE: StringName = &"Cue.Bleed"
 const BLED: StringName = &"Event.Bled"
@@ -302,7 +303,7 @@ func test_entity_tick_budget_retains_debt_for_every_effect() -> void:
 	assert_eq(_ticks(), 320)
 	assert_eq(asc.scheduler.last_tick_debt, 0)
 	assert_eq(asc.effects.active_count(), 0)
-	assert_push_warning("64 ticks behind; the backlog will be paid over the following updates")
+	assert_push_warning(BACKLOG_WARNING)
 
 
 func test_automatic_tick_budget_protects_previous_debt_across_entities() -> void:
@@ -367,4 +368,9 @@ func test_mixed_entity_load_conserves_ticks_and_commands_until_drained() -> void
 		assert_eq(target.asc.effects.active_count(), 0)
 		assert_eq(target.asc.scheduler.last_tick_debt, 0)
 		assert_eq(target.asc.command_queue.pending_count(), 0)
-	assert_push_warning("ticks behind; the backlog will be paid over the following updates")
+	# All 31 effects owe 64 ticks on the first frame. The shared cap pays
+	# exactly 16 effects; each of the remaining 15 emits one diagnostic.
+	# GUT consumes exactly one matching diagnostic per assertion.
+	var expected_warnings: int = 31 - 16
+	for _warning: int in expected_warnings:
+		assert_push_warning(BACKLOG_WARNING)

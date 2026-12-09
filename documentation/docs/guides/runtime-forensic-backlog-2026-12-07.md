@@ -460,7 +460,7 @@ Owner explicitly authorized GitHub Actions on the public repository, superseding
 
 ### S5 exact-SHA acceptance and S6 integrated quality implementation — 2026-12-09
 
-Hosted run [48346639676](https://github.com/Malinicity/Godot_GAS_Engine/actions/runs/48346639676)
+Hosted GitHub Actions run #2 (ID `48346639676`)
 at `23548f0b91bd01f3deafba6ccbd88678d954b5c9` completed successfully:
 79,814 GUT assertions, zero failed/pending/orphans, both isolated S4 peer modes
 PASS, S5 11/11 mandatory stages PASS, three uploaded artifacts, 433 scripts /
@@ -507,3 +507,5 @@ Graph/Compiler/Editor/UI work. New candidate requires exact-SHA hosted PASS.
 S6 is open until the uncapped candidate dispositions, observed benchmark
 comparison, memory/hot-path analysis and remaining tree/documentation findings
 are reviewed and accepted; S7/S8 remain blocked.
+
+S6 initial hosted run #3 (ID `48350013495`, SHA `ac239de5994eed8c8a0e40612651d0e73aa2d0e9`): multiplayer, distribution and uncapped quality inventory PASS; full verifier FAIL on one forbidden product identity in the documentation link and one GUT diagnostic-tracking failure. Import and remaining reported static gates PASS; 81,021 passing assertions, one failure, zero pending/orphans. The mixed-load test generated exactly fifteen expected 64-tick backlog warnings; its single assertion consumed only one. Assert each of the fifteen independently derived warnings, keeping every existing load/causality/debt assertion and strict unhandled diagnostic checks. The uncapped report found 25,226 behavioral pairs with no suppressed findings and no blocking duplication; semantic review is still outstanding. No progression to S7; require a fresh four-lane PASS.
