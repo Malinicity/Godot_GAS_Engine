@@ -343,16 +343,16 @@ func apply(message: GameplayNetMessage, commit: bool = true) -> bool:
 		return false
 	if not commit:
 		return true
-	var staged: GameplayNetState = _merge(_received.get(message.entity.value), message.state)
+	var before: GameplayNetState = _received.get(message.entity.value)
+	var staged: GameplayNetState = _merge(before, message.state)
 	if staged == null or not staged.fits_limits():
 		if exchange.requires_ack():
 			request_reconciliation(message.entity)
 		return false
 	return _commit(message, staged, entity)
 
-## Atomic multi-message state batches have one target. Stage every member
-## against the preceding staged sequence, and commit one consolidated reading.
-## Commands, multiple targets and arbitrary callbacks are not transactions.
+## Atomic state batches stage one target against the preceding sequence,
+## then commit one reading. Commands, multiple targets and arbitrary callbacks are not transactions.
 func apply_atomic(messages: Array[GameplayNetMessage]) -> bool:
 	if messages.is_empty() or messages.size() > GameplayNetBatch.MAX_MESSAGES or _applying:
 		return false

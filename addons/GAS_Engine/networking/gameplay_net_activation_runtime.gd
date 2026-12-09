@@ -230,7 +230,7 @@ func _honour_effective(message: GameplayNetMessage, peer: int, definition: Resou
 	asked.definition = GameplayNetDefinitionId.from_wire(entry.definition)
 	asked.prediction_key = GameplayPredictionKey.of(sender, key)
 	entry.accepted = refusal == &"" and actor != null and definition != null and actor.effective_start_allowed(definition) and actor.start_effective(definition, GameplayNetActivationId.of(asked.entity, entry.assigned), entry.outcome)
-	if _intents.get(sender, {}).get(key) != entry:
+	if not _current_intent(sender, key, entry):
 		return false
 	entry.settled = true
 	var accepted: bool = entry.accepted and exchange.is_owned_by(asked.entity, sender)
@@ -240,6 +240,14 @@ func _honour_effective(message: GameplayNetMessage, peer: int, definition: Resou
 	return accepted
 
 
+## Re-read the live ledger after authored callbacks; the original row may
+## have been retired or replaced, even if its key is unchanged.
+func _current_intent(sender: int, key: int, expected: IntentResult) -> bool:
+	var remembered: Dictionary = _intents.get(sender, {})
+	var current: IntentResult = remembered.get(key)
+	return current == expected
+
+
 ## Confirmation is admission, never a terminal success. Repeated requests
 ## retrieve the same admission and the actual completion, when available.
 func _publish_result(asked: GameplayNetMessage, sender: int, entry: IntentResult, accepted: bool) -> void:
@@ -247,7 +255,7 @@ func _publish_result(asked: GameplayNetMessage, sender: int, entry: IntentResult
 	var key: int = asked.prediction_key.value
 	var definition: int = asked.definition.value
 	_publish_answer(asked, sender, entry.assigned, accepted)
-	if not accepted or _intents.get(sender, {}).get(key) != entry or not exchange.is_owned_by(GameplayNetEntityId.of(entity), sender):
+	if not accepted or not _current_intent(sender, key, entry) or not exchange.is_owned_by(GameplayNetEntityId.of(entity), sender):
 		return
 	var status: GameplayNetActorPort.RunOutcome.Status = entry.outcome.status()
 	if status == GameplayNetActorPort.RunOutcome.Status.RUNNING:

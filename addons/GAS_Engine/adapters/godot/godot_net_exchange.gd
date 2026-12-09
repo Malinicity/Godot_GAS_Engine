@@ -11,7 +11,8 @@ func _init(runtime: GameplayNetworkRuntime) -> void:
 
 
 func _target() -> GameplayNetworkRuntime:
-	return _runtime.get_ref() as GameplayNetworkRuntime if _runtime != null else null
+	var reference: Object = _runtime.get_ref() if _runtime != null else null
+	return reference as GameplayNetworkRuntime
 
 
 func is_authority() -> bool:

@@ -11,8 +11,13 @@ func _init(runtime: GameplayNetworkRuntime) -> void:
 	_runtime = weakref(runtime)
 
 
+func _target() -> GameplayNetworkRuntime:
+	var reference: Object = _runtime.get_ref() if _runtime != null else null
+	return reference as GameplayNetworkRuntime
+
+
 func poll() -> void:
-	var runtime: GameplayNetworkRuntime = _runtime.get_ref() as GameplayNetworkRuntime
+	var runtime: GameplayNetworkRuntime = _target()
 	if runtime == null or _polling or runtime.journal.is_mutating():
 		return
 	_polling = true
@@ -30,7 +35,7 @@ func poll() -> void:
 
 
 func abandon() -> void:
-	var runtime: GameplayNetworkRuntime = _runtime.get_ref() as GameplayNetworkRuntime
+	var runtime: GameplayNetworkRuntime = _target()
 	if runtime == null:
 		return
 	runtime.journal.abort_active()
@@ -54,7 +59,7 @@ func _expire(runtime: GameplayNetworkRuntime, intent: GameplayNetPendingIntents.
 
 
 func settle(message: GameplayNetMessage, apply: bool) -> bool:
-	var runtime: GameplayNetworkRuntime = _runtime.get_ref() as GameplayNetworkRuntime
+	var runtime: GameplayNetworkRuntime = _target()
 	if runtime == null:
 		return false
 	if runtime.activation.require_effective_grants:
@@ -122,7 +127,7 @@ static func _reject(runtime: GameplayNetworkRuntime, key: GameplayPredictionKey,
 
 
 func reconnected(remote_peer: int) -> void:
-	var runtime: GameplayNetworkRuntime = _runtime.get_ref() as GameplayNetworkRuntime
+	var runtime: GameplayNetworkRuntime = _target()
 	if runtime == null or runtime.is_authority() or remote_peer != 1 or runtime.transport == null:
 		return
 	if not runtime.activation.require_effective_grants:
@@ -133,12 +138,12 @@ func reconnected(remote_peer: int) -> void:
 
 
 func reservation_unresolved(entity: GameplayNetEntityId) -> void:
-	var runtime: GameplayNetworkRuntime = _runtime.get_ref() as GameplayNetworkRuntime
+	var runtime: GameplayNetworkRuntime = _target()
 	if runtime != null:
 		runtime.state.request_reconciliation(entity)
 
 
 func attached(id: GameplayNetEntityId) -> void:
-	var runtime: GameplayNetworkRuntime = _runtime.get_ref() as GameplayNetworkRuntime
+	var runtime: GameplayNetworkRuntime = _target()
 	if runtime != null and not runtime.is_authority() and runtime.activation.require_effective_grants and runtime.transport != null and runtime.transport.session_ready(1):
 		runtime.state.request_reconciliation(id)

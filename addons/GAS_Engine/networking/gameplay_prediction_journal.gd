@@ -10,9 +10,8 @@
 ## So a key is a place in a chain and the journal unwinds by that chain, newest
 ## first. Rejecting a guess rejects everything that stood on it.
 ##
-## The journal never travels. It is this machine's record of what it owes, and
-## the only thing that comes back from the authority is which key was accepted
-## or refused - the peer that predicted is the peer that knows what it did.
+## The journal is local; the authority only returns which key was accepted
+## or refused. The predicting peer knows what it did.
 ## @meta_addon: GAS_Engine
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayPredictionJournal extends RefCounted
@@ -84,7 +83,8 @@ func transact(key: GameplayPredictionKey, entity: GameplayNetEntityId, target: G
 	_reservation_revoked = false
 	_reserved_entity = entity.value
 	var pinned: GameplayPredictionKey = _copy_key(canonical)
-	var operation: GameplayPredictionOperation = producer.call(_copy_key(pinned)) as GameplayPredictionOperation
+	var produced: Variant = producer.call(_copy_key(pinned))
+	var operation: GameplayPredictionOperation = GameplayPredictionOperation._read_producer_result(produced)
 	var valid: bool = not _reservation_revoked and target.is_available()
 	if operation != null and _routes.has(operation):
 		operation = null
@@ -349,7 +349,7 @@ func _settle(key: GameplayPredictionKey, default_target: GameplayPredictionRever
 		else:
 			unresolved += 1
 			if routes[index] > 0 and not entities.has(routes[index]):
-				if exchange == null or _still_routed(destinations.get(routes[index]), exchange, routes[index]):
+				if exchange == null or _still_routed(destinations[routes[index]], exchange, routes[index]):
 					entities.append(routes[index])
 	_settling = false
 	if entities.is_empty():

@@ -410,3 +410,29 @@ func test_reservation_reentry_and_cancel_before_commit() -> void:
 	assert_not_null(GameplayPredictionOperation.predict_cost(key, fixture.asc, &"health", 5.0))
 	assert_eq(journal.reject(key, fixture.asc), 1)
 	assert_almost_eq(fixture.base_of(&"health"), 70.0, 0.01)
+
+
+## A malformed producer which made no mutation cannot strand the reservation.
+func test_invalid_producer_result_releases_reservation() -> void:
+	var journal: GameplayPredictionJournal = GameplayPredictionJournal.new()
+	journal.strict_reservations = true
+	var target: BudgetTarget = BudgetTarget.new()
+	var id: GameplayNetEntityId = GameplayNetEntityId.of(1)
+	var key: GameplayPredictionKey = journal.next_key(2)
+	assert_true(journal.open_window(key, id))
+	var scalar: GameplayPredictionOperation = journal.transact(key, id, target, func(_reserved: GameplayPredictionKey) -> int:
+		return 7
+	)
+	assert_null(scalar)
+	assert_false(journal.is_mutating())
+	assert_true(journal.is_empty())
+	var unrelated: GameplayPredictionOperation = journal.transact(key, id, target, func(_reserved: GameplayPredictionKey) -> RefCounted:
+		return RefCounted.new()
+	)
+	assert_null(unrelated)
+	assert_false(journal.is_mutating())
+	assert_true(journal.is_empty())
+	assert_not_null(journal.transact(key, id, target, _budget_receipt))
+	assert_eq(journal.size(), 1)
+	assert_eq(journal.accept(key), 1)
+	assert_true(journal.has_capacity(id.value))

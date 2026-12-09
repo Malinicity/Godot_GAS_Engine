@@ -118,7 +118,9 @@ static func apply_to(state: GameplayNetState, entity: GameplayReplicationEntityP
 	for name: StringName in names:
 		if not entity.accepts_attribute(name):
 			return false
-		if not is_finite(state.attributes.get(name, 0.0)) or not is_finite(state.current_attributes.get(name, 0.0)):
+		var base: float = state.attributes.get(name, 0.0)
+		var current: float = state.current_attributes.get(name, 0.0)
+		if not is_finite(base) or not is_finite(current):
 			return false
 	return entity.apply_atomic(state, names, desired)
 

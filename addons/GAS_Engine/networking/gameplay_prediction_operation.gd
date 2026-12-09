@@ -161,10 +161,14 @@ static func _predict(under: GameplayPredictionKey, owner: AbilitySystemComponent
 	if network != null and network.activation.require_effective_grants:
 		return network.journal.transact(under, network.registry.entity_for(owner), GodotPredictionReversal.new(owner), producer)
 	var produced: Variant = producer.call(under)
-	if produced is GameplayPredictionOperation:
-		var operation: GameplayPredictionOperation = produced
-		return operation
-	return null
+	return _read_producer_result(produced)
+
+
+## A Callable is an untyped extension boundary. Preserve null and reject
+## non-operation results without casting a dynamic value to a script class.
+static func _read_producer_result(produced: Variant) -> GameplayPredictionOperation:
+	var reference: Object = produced if produced is Object else null
+	return reference as GameplayPredictionOperation
 
 
 static func _predict_base(

@@ -24,8 +24,13 @@ class StateFence extends RefCounted:
 		return runtime.registry.routing_epoch() == routing_epoch and is_instance_valid(asc) and asc.get_instance_id() == local_identity and asc.effects.generation() == generation and runtime.state.exchange.visibility_for(id, recipient) == visibility
 
 
+func _target() -> GameplayNetworkRuntime:
+	var reference: Object = _runtime.get_ref() if _runtime != null else null
+	return reference as GameplayNetworkRuntime
+
+
 func can_publish(message: GameplayNetMessage) -> bool:
-	var runtime: GameplayNetworkRuntime = _runtime.get_ref() as GameplayNetworkRuntime
+	var runtime: GameplayNetworkRuntime = _target()
 	if runtime == null or message == null or not runtime.batching.route_is_safe(message):
 		return false
 	if runtime.activation.require_effective_grants and not _strict_route(runtime, message):
@@ -34,7 +39,7 @@ func can_publish(message: GameplayNetMessage) -> bool:
 
 
 func publish(message: GameplayNetMessage) -> bool:
-	var runtime: GameplayNetworkRuntime = _runtime.get_ref() as GameplayNetworkRuntime
+	var runtime: GameplayNetworkRuntime = _target()
 	if runtime == null or message == null:
 		return false
 	message.ensure_sequence()

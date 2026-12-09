@@ -10,7 +10,8 @@ class Binding extends RefCounted:
 	var scene: WeakRef = null
 
 	func owner() -> AbilitySystemComponent:
-		return scene.get_ref() as AbilitySystemComponent if scene != null else null
+		var reference: Object = scene.get_ref() if scene != null else null
+		return reference as AbilitySystemComponent
 
 
 var _by_entity: Dictionary[int, Binding] = {}
