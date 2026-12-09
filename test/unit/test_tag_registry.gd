@@ -304,6 +304,10 @@ func test_generated_metadata_ignores_longer_declaration_names() -> void:
 		setting, lines, GameplayTagGenerator.comments_in_file
 	)
 	assert_eq(redirects.size(), 1)
-	assert_eq(redirects.get(&"State.Old"), &"State.New")
+	assert_true(redirects.has(&"State.Old"))
+	var redirected: StringName = redirects.get(&"State.Old", &"")
+	assert_eq(redirected, &"State.New")
 	assert_eq(comments.size(), 1)
-	assert_eq(comments.get(&"State.New"), "active")
+	assert_true(comments.has(&"State.New"))
+	var comment: String = comments.get(&"State.New", "")
+	assert_eq(comment, "active")
