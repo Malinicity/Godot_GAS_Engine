@@ -31,6 +31,8 @@ One rule decided every design question: **a number is never written, it is contr
 
 ## Step 1: Attributes
 
+**`res://rpg_example/battler_attributes.gd`**
+
 ```gdscript
 @tool
 class_name BattlerAttributes extends AttributeSet
@@ -114,6 +116,8 @@ Each species has its numbers in a `.tres` of this set - `bear_attributes.tres`, 
 
 A battler is a position, a look and a component. It owns no stats and no action list.
 
+**`res://rpg_example/battler.gd`**
+
 ```gdscript
 class_name Battler extends Node2D
 
@@ -186,6 +190,8 @@ Every combat action shares one shape - pay, move, land something on the targets,
 
 Designers set `energy_cost`, `cooldown_tag` and `cooldown_turns` on each ability scene. The engine freezes an ability's definition right after the scene is instantiated, before `_ready()`, so the costs and cooldown are built **in the setters**, which run while the scene is being instantiated:
 
+**`res://rpg_example/battler_ability.gd`**
+
 ```gdscript
 @abstract
 class_name BattlerAbility extends GameplayAbility
@@ -246,6 +252,8 @@ Both cooldown setters rebuild the effect because a scene assigns properties in f
 
 ### The activation
 
+**Append to `res://rpg_example/battler_ability.gd`**
+
 ```gdscript
 func _activate_ability() -> bool:
 	if targets.is_empty():
@@ -293,6 +301,8 @@ The choreography moves the battler with tweens and pauses with `_pause()`. Captu
 ### Payloads
 
 Each subclass only says what it moves and what it lands. Damage reads the caster's attack **through a capture**, so a buff to attack is felt on the next hit:
+
+**`res://rpg_example/damage_ability.gd`**
 
 ```gdscript
 @abstract
@@ -388,6 +398,8 @@ The next battler to act is the fastest one still holding an intention, read live
 
 The arena hands a battler the grant to use and its targets. The battler activates it and waits for it to finish:
 
+**Append to `res://rpg_example/battler.gd`**
+
 ```gdscript
 func act(handle: GameplayAbilityHandle, at: Array[Battler]) -> void:
 	if is_downed():
@@ -452,6 +464,8 @@ func _on_attribute_changed(
 ```
 
 ## Step 8: Prove it in the game
+
+The documented RPG acceptance runner assembles the four named scripts and the two append fragments without changing their code. A separate consumer driver provides a concrete damage choreography and exercises `Battler.act()`, scene and script grants, insufficient energy, damage, turn-based cooldowns, downed state, and attribute isolation. The game-specific round roster and UI fragments remain contextual examples. A passing exact-revision receipt is required for this evidence.
 
 The sandbox holds the engine to its word with headless probes that drive the same `Battler.act()` seam the arena uses: damage and overkill, a downed target refused, healing and its ceiling, a cost refused and a cost paid, a cooldown counted in turns, energy bounds, buffs stacking and withdrawn to exactly base, a maximum dropping under its pool, and a swing cancelled in its wind-up and in the air. [Testing your gameplay](testing-your-gameplay.md) shows how to write probes like these.
 

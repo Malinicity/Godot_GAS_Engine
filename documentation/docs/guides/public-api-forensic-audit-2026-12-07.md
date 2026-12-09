@@ -107,3 +107,6 @@ Run #15 at `ebc117c1843b5de227337b6631dadba087ac1892` passed 291 method header a
 
 
 Run #16 at `97d4bb2c37f368e1e912a32ef3e6d14191ce6850` passed the four exact Quickstart scripts in strict standalone consumer import and execution, plus the dynamic GameplayAbility reflection probe and all previous distribution stages. The next candidate adds the exact documented custom damage execution (four files, five source fragments) and independent runtime assertions for its two arithmetic outcomes, meta reset and event delivery. Other contextual fragments remain inventoried rather than individually executed.
+
+
+Run #17 at `98d1388f48af13398b71c070577a76be5cc85c57` passed exact documented custom damage import/run with the expected health sequence and event counts. The next candidate assembles the RPG tutorial's four scripts and two appended fragments and drives the actual Battler.act seam in an isolated consumer. A concrete test choreography is supplied separately. This checks the named scene/script grant, cost, damage, turn cooldown, tag and attribute contracts, not every contextual round or UI fragment. Require the current CI result before certification.

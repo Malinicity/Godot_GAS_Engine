@@ -1,0 +1,551 @@
+{
+  "baseline": "98d1388f48af13398b71c070577a76be5cc85c57",
+  "records": [
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/gameplay_tag/gameplay_tag_inspector_plugin.gd:89-97:_matches_one",
+      "right": "examples/action_sample/scripts/sample_loadout.gd:90-99:_template",
+      "reason": "Matches editor property name by prefix, suffix or substring. Dispatches sample names to concrete ability builders. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/magnitudes/gameplay_attribute_based_magnitude.gd:149-160:_reading",
+      "right": "examples/action_sample/scripts/sample_loadout.gd:90-99:_template",
+      "reason": "Chooses base, bonus, channel or captured magnitude reading. Dispatches sample names to concrete ability builders. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_basic_attack.gd:29-42:build",
+      "right": "examples/action_sample/abilities/sample_ground_slam.gd:37-51:build",
+      "reason": "Authors predicted instant attack with specific cooldown and auto-end policy. Authors manual-end predicted slam with blocked stagger query. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/effects/sample_effects.gd:41-50:stagger",
+      "right": "examples/action_sample/effects/sample_effects.gd:65-74:strike_cooldown",
+      "reason": "Both author a duration and tag component. The example deliberately exposes separate, self-contained recipes for an enemy debuff and a cooldown; the runtime attachment/clock algorithm is already shared. A parameterized private example factory is possible but would only remove the small authored construction recipe, not a duplicated runtime behavior."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/client_main.gd:80-96:_stand",
+      "right": "examples/action_sample/network/server_main.gd:76-91:_stand",
+      "reason": "The client and authority use the same session abstraction; the remaining subscriptions, role checks and connection/listen operations are role-specific."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/reference/instant_damage.gd:14-25:_activate_ability",
+      "right": "examples/action_sample/abilities/sample_channel.gd:60-72:_activate_ability",
+      "reason": "Pays, waits for target, returns false on missing data and applies damage. Pays, installs ongoing drain and activation-owned persistent cue. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/gas_engine_plugin.gd:267-274:_create_effect_at",
+      "right": "examples/action_sample/network/client_main.gd:214-229:_after_aim",
+      "reason": "Creates effect asset, handles refusal and opens resource in editor. Client handles accepted aim, claims activation and transmits a spatial target before refusal probe. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_network_sync_point.gd:56-67:create",
+      "right": "examples/action_sample/effects/sample_effects.gd:89-99:_taking",
+      "reason": "Sync task binds party, timeout and prediction key. Authors negative scalable ADD modifier for one sample attribute. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/adapters/godot/godot_gameplay_event_delivery.gd:197-206:open_dispatch",
+      "right": "examples/action_sample/abilities/sample_basic_attack.gd:29-42:build",
+      "reason": "Captures event delivery generation, specs and task inclusion. Authors predicted instant attack with specific cooldown and auto-end policy. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/adapters/godot/godot_gameplay_event_delivery.gd:197-206:open_dispatch",
+      "right": "examples/action_sample/abilities/sample_ground_slam.gd:37-51:build",
+      "reason": "Captures event delivery generation, specs and task inclusion. Authors manual-end predicted slam with blocked stagger query. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_application_result.gd:53-64:failure",
+      "right": "examples/action_sample/effects/sample_effects.gd:89-99:_taking",
+      "reason": "Constructs typed application refusal, spec and evaluation error attribute. Authors negative scalable ADD modifier for one sample attribute. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/gameplay_ability_event_trigger.gd:46-54:for_tag",
+      "right": "examples/action_sample/targeting/sample_targeting.gd:23-33:slam_preset",
+      "reason": "Event trigger builds an ANY expression and a gameplay-event source trigger. Authors AOE selection followed by distance sorting. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_play_animation_and_wait.gd:70-81:create",
+      "right": "examples/action_sample/cues/sample_cues.gd:103-110:loop",
+      "reason": "Animation task binds owner, mixer, animation and cancellation policy. Authors looping cue scene with application, recurring and removal effect sets. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_root_motion.gd:36-44:create",
+      "right": "examples/action_sample/cues/sample_cues.gd:103-110:loop",
+      "reason": "Root motion task binds tree, driven node and duration. Authors looping cue scene with application, recurring and removal effect sets. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_visualize_targeting.gd:37-48:create",
+      "right": "examples/action_sample/cues/sample_cues.gd:103-110:loop",
+      "reason": "Preview task binds provider, reticle scene and host. Authors looping cue scene with application, recurring and removal effect sets. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_velocity_change.gd:29-38:create",
+      "right": "examples/action_sample/cues/sample_cues.gd:103-110:loop",
+      "reason": "Velocity task binds direction and threshold. Authors looping cue scene with application, recurring and removal effect sets. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/cues/sample_cues.gd:103-110:loop",
+      "right": "examples/action_sample/targeting/sample_targeting.gd:23-33:slam_preset",
+      "reason": "Authors looping cue scene with application, recurring and removal effect sets. Authors AOE selection followed by distance sorting. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/effects/sample_effects.gd:41-50:stagger",
+      "right": "examples/action_sample/targeting/sample_targeting.gd:23-33:slam_preset",
+      "reason": "Authors timed stagger debuff with the sample's fixed duration and stagger tag. Authors AOE selection followed by distance sorting. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/effects/sample_effects.gd:65-74:strike_cooldown",
+      "right": "examples/action_sample/targeting/sample_targeting.gd:23-33:slam_preset",
+      "reason": "Authors timed strike cooldown marker with caller-selected duration and cooldown tag. Authors AOE selection followed by distance sorting. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/client_main.gd:246-254:_settle",
+      "right": "examples/action_sample/scripts/sample_loadout.gd:41-50:built",
+      "reason": "Sends sample settled event and advances closing-reading state. Authors sample loadout with attributes and three distinct abilities. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "tooling/project_invariants.py:228-243:orphaned_uid_files",
+      "right": "tooling/project_invariants.py:246-263:scripts_without_uid",
+      "reason": "Both checks use the same tracked inventory but detect opposite missing relationships. Retain their distinct diagnostics and independent directions: one catches orphan sidecars, the other missing sidecars."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/adapters/godot/effects/gameplay_effect_mutations.gd:85-99:update_set_by_caller",
+      "right": "examples/action_sample/abilities/sample_channel.gd:60-72:_activate_ability",
+      "reason": "Resolves active handle, validates caller value and recomposes. Pays, installs ongoing drain and activation-owned persistent cue. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/costs/gameplay_ability_cost_transaction.gd:108-117:finish",
+      "right": "examples/action_sample/network/server_main.gd:151-158:_on_event",
+      "reason": "Cost settlement clears prepared/committed resources and releases journal ownership. Authority accepts settled event once and sends final recipient snapshot. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_event.gd:55-68:create",
+      "right": "examples/action_sample/effects/sample_effects.gd:89-99:_taking",
+      "reason": "Event task binds tag, exact/once flags and optional observed ASC. Authors negative scalable ADD modifier for one sample attribute. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/components/ability_runtime_grants.gd:128-138:give_ability",
+      "right": "examples/action_sample/effects/sample_effects.gd:89-99:_taking",
+      "reason": "Grant facade constructs typed options and delegates scene grant. Authors negative scalable ADD modifier for one sample attribute. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/client_main.gd:142-149:_strike",
+      "right": "examples/action_sample/network/client_main.gd:171-182:_guess_wrong",
+      "reason": "Client starts predicted strike, locally strikes dummy and waits for authority answer. Client deliberately predicts unauthorized channel and journals exact debit for reversal probe. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/adapters/godot/effects/gameplay_effect_inhibition_runtime.gd:180-187:_apply_removal_if_due",
+      "right": "examples/action_sample/abilities/sample_channel.gd:60-72:_activate_ability",
+      "reason": "Checks removal query and issues active-effect removal. Pays, installs ongoing drain and activation-owned persistent cue. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/reference/costly_strike.gd:18-31:_activate_ability",
+      "right": "examples/action_sample/abilities/sample_channel.gd:60-72:_activate_ability",
+      "reason": "Pays, waits for target, explicitly aborts cancelled wait and applies damage. Pays, installs ongoing drain and activation-owned persistent cue. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/gameplay_ability_event_trigger.gd:46-54:for_tag",
+      "right": "examples/action_sample/abilities/sample_basic_attack.gd:29-42:build",
+      "reason": "Event trigger builds an ANY expression and a gameplay-event source trigger. Authors predicted instant attack with specific cooldown and auto-end policy. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/gameplay_ability_event_trigger.gd:46-54:for_tag",
+      "right": "examples/action_sample/abilities/sample_ground_slam.gd:37-51:build",
+      "reason": "Event trigger builds an ANY expression and a gameplay-event source trigger. Authors manual-end predicted slam with blocked stagger query. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/gameplay_ability_event_trigger.gd:46-54:for_tag",
+      "right": "examples/action_sample/effects/sample_effects.gd:89-99:_taking",
+      "reason": "Event trigger builds an ANY expression and a gameplay-event source trigger. Authors negative scalable ADD modifier for one sample attribute. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_repeat.gd:28-35:create",
+      "right": "examples/action_sample/abilities/sample_basic_attack.gd:29-42:build",
+      "reason": "Repeat task clamps interval and repetition count. Authors predicted instant attack with specific cooldown and auto-end policy. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_repeat.gd:28-35:create",
+      "right": "examples/action_sample/abilities/sample_ground_slam.gd:37-51:build",
+      "reason": "Repeat task clamps interval and repetition count. Authors manual-end predicted slam with blocked stagger query. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/domain/tags/gameplay_tag_logic.gd:10-18:combine",
+      "right": "examples/action_sample/scripts/sample_loadout.gd:90-99:_template",
+      "reason": "Reduces boolean query results with ALL, ANY and NONE. Dispatches sample names to concrete ability builders. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/reference/cued_dash.gd:24-37:_activate_ability",
+      "right": "examples/action_sample/abilities/sample_basic_attack.gd:50-66:_activate_ability",
+      "reason": "Pays, emits launch cue, applies haste, waits travel and emits landing cue. Pays, consumes admitted target data, applies strike and impact cue. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_basic_attack.gd:29-42:build",
+      "right": "examples/action_sample/effects/sample_effects.gd:41-50:stagger",
+      "reason": "Authors predicted instant attack with specific cooldown and auto-end policy. Authors timed stagger debuff with the sample's fixed duration and stagger tag. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_basic_attack.gd:29-42:build",
+      "right": "examples/action_sample/effects/sample_effects.gd:65-74:strike_cooldown",
+      "reason": "Authors predicted instant attack with specific cooldown and auto-end policy. Authors timed strike cooldown marker with caller-selected duration and cooldown tag. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_ground_slam.gd:37-51:build",
+      "right": "examples/action_sample/effects/sample_effects.gd:41-50:stagger",
+      "reason": "Authors manual-end predicted slam with blocked stagger query. Authors timed stagger debuff with the sample's fixed duration and stagger tag. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_ground_slam.gd:37-51:build",
+      "right": "examples/action_sample/effects/sample_effects.gd:65-74:strike_cooldown",
+      "reason": "Authors manual-end predicted slam with blocked stagger query. Authors timed strike cooldown marker with caller-selected duration and cooldown tag. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/tests/sample_probe.gd:70-81:_strike",
+      "right": "examples/action_sample/tests/sample_probe.gd:140-153:_failure_is_visible",
+      "reason": "Probe checks activation admission and observed dummy health loss. Probe verifies refused staggered slam and human-visible failure tag. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/gameplay_ability_event_trigger.gd:46-54:for_tag",
+      "right": "examples/action_sample/cues/sample_cues.gd:103-110:loop",
+      "reason": "Event trigger builds an ANY expression and a gameplay-event source trigger. Authors looping cue scene with application, recurring and removal effect sets. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/gameplay_ability_event_trigger.gd:46-54:for_tag",
+      "right": "examples/action_sample/effects/sample_effects.gd:41-50:stagger",
+      "reason": "Event trigger builds an ANY expression and a gameplay-event source trigger. Authors timed stagger debuff with the sample's fixed duration and stagger tag. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/gameplay_ability_event_trigger.gd:46-54:for_tag",
+      "right": "examples/action_sample/effects/sample_effects.gd:65-74:strike_cooldown",
+      "reason": "Event trigger builds an ANY expression and a gameplay-event source trigger. Authors timed strike cooldown marker with caller-selected duration and cooldown tag. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_velocity_change.gd:41-49:advance_time",
+      "right": "examples/action_sample/abilities/sample_channel.gd:60-72:_activate_ability",
+      "reason": "Velocity poll observes movement and completes task only when threshold passes. Pays, installs ongoing drain and activation-owned persistent cue. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/components/ability_system_component/ability_system_component.gd:305-319:input_confirm",
+      "right": "examples/action_sample/abilities/sample_ground_slam.gd:96-115:_land",
+      "reason": "Records confirm ingress and dispatches task/provider confirmation under epoch guard. Resolves spatial aim, merges targets, lands damage/stagger and ends activation. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_component_runtime.gd:86-95:PreparationSession.prepare_at",
+      "right": "examples/action_sample/abilities/sample_channel.gd:60-72:_activate_ability",
+      "reason": "Prepares one component slot and records state or refusal. Pays, installs ongoing drain and activation-owned persistent cue. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_runtime/gameplay_effect_runtime.gd:20-32:remove",
+      "right": "examples/action_sample/network/client_main.gd:214-229:_after_aim",
+      "reason": "Retires effect membership/identity, detaches and publishes removal lifecycle. Client handles accepted aim, claims activation and transmits a spatial target before refusal probe. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/cues/sample_cues.gd:103-110:loop",
+      "right": "examples/action_sample/effects/sample_effects.gd:41-50:stagger",
+      "reason": "Authors looping cue scene with application, recurring and removal effect sets. Authors timed stagger debuff with the sample's fixed duration and stagger tag. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/editor/effects/gameplay_effect_document.gd:125-136:add_modifier",
+      "right": "examples/action_sample/scripts/sample_hero.gd:89-101:_activate",
+      "reason": "Adds authored modifier with attribute reference and emits document change. Resolves sample ability by tag and constructs optional aim activation context. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/components/gameplay_effect_grant_abilities_component.gd:107-121:_unwind_finalization_failure",
+      "right": "examples/action_sample/abilities/sample_ground_slam.gd:123-132:_joined",
+      "reason": "Compensates committed grants, discards uncommitted preparations and retires failed effect. Unions aimed and selected node targets into a new target data object. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/networking/gameplay_target_data_translator.gd:53-63:_hit_to_aim",
+      "right": "examples/action_sample/abilities/sample_channel.gd:32-52:build",
+      "reason": "Encodes dimensional hit and registered entity identity for wire. Authors manual-end predicted channel with server-only execution, replication and remote cancel. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_spawn_actor.gd:39-46:create",
+      "right": "examples/action_sample/cues/sample_cues.gd:103-110:loop",
+      "reason": "Spawn task binds scene and optional host. Authors looping cue scene with application, recurring and removal effect sets. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_state.gd:31-38:create",
+      "right": "examples/action_sample/cues/sample_cues.gd:103-110:loop",
+      "reason": "State polling task binds callable and timeout. Authors looping cue scene with application, recurring and removal effect sets. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/cues/gameplay_cue_params.gd:123-131:for_target",
+      "right": "examples/action_sample/effects/sample_effects.gd:41-50:stagger",
+      "reason": "Creates presentation parameters with tag, instigator, target and magnitude. Authors timed stagger debuff with the sample's fixed duration and stagger tag. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/cues/gameplay_cue_params.gd:123-131:for_target",
+      "right": "examples/action_sample/effects/sample_effects.gd:65-74:strike_cooldown",
+      "reason": "Creates presentation parameters with tag, instigator, target and magnitude. Authors timed strike cooldown marker with caller-selected duration and cooldown tag. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_purge_transaction.gd:75-84:open",
+      "right": "examples/action_sample/cues/sample_cues.gd:103-110:loop",
+      "reason": "Creates purge transaction over membership, handles, tags and attributes. Authors looping cue scene with application, recurring and removal effect sets. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/networking/gameplay_prediction_operation.gd:285-296:_of",
+      "right": "examples/action_sample/cues/sample_cues.gd:103-110:loop",
+      "reason": "Creates typed causal prediction operation with attribute and delta. Authors looping cue scene with application, recurring and removal effect sets. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_basic_attack.gd:50-66:_activate_ability",
+      "right": "examples/action_sample/network/server_main.gd:76-91:_stand",
+      "reason": "Pays, consumes admitted target data, applies strike and impact cue. Authority session validates role, listens for peers/events and accepted requests. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "tooling/product_identity.py:166-178:main",
+      "right": "tooling/project_invariants.py:351-362:main",
+      "reason": "The CLI envelopes run different sealed validators, with their own diagnostics and success criteria. Keep independent entrypoints."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/application/networking/gameplay_replication_use_case.gd:149-156:_attribute_names_in",
+      "right": "examples/action_sample/abilities/sample_ground_slam.gd:123-132:_joined",
+      "reason": "Projects ordered union of replicated base and current attribute names. Unions aimed and selected node targets into a new target data object. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/attributes/gameplay_attribute_runtime.gd:248-259:_stage_clamped",
+      "right": "examples/action_sample/abilities/sample_channel.gd:32-52:build",
+      "reason": "Stages requested attribute write, captures storage revision and clamps. Authors manual-end predicted channel with server-only execution, replication and remote cancel. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/attributes/gameplay_attribute_runtime.gd:93-100:recompose",
+      "right": "examples/action_sample/scripts/sample_hero.gd:89-101:_activate",
+      "reason": "Resolves declaring set and returns recomposition mutation result. Resolves sample ability by tag and constructs optional aim activation context. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/target_data/gameplay_target_hit.gd:113-122:copied",
+      "right": "examples/action_sample/abilities/sample_channel.gd:32-52:build",
+      "reason": "Copies hit collider and positional fields in both dimensions. Authors manual-end predicted channel with server-only execution, replication and remote cancel. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "tooling/engine_evidence.py:111-120:check",
+      "right": "tooling/local_verify.py:338-346:preflight",
+      "reason": "Evidence validity/fingerprint checks and pre-launch policy/configuration admission are different stages; neither can replace the other."
+    },
+    {
+      "kind": "behavioral",
+      "left": "tooling/engine_evidence.py:50-60:covered_files",
+      "right": "tooling/local_verify.py:338-346:preflight",
+      "reason": "Enumerates tracked and unignored untracked inputs for engine fingerprint. Checks policy seal and project invariants before launching Godot. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "tooling/product_identity.py:112-121:path_problems",
+      "right": "tooling/seal_policy.py:80-92:line_ending_problems",
+      "reason": "Checks tracked filenames against forbidden product identity tokens. Checks sealed on-disk bytes for CRLF drift. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/networking/gameplay_net_activation_runtime.gd:72-83:_author",
+      "right": "examples/action_sample/abilities/sample_channel.gd:60-72:_activate_ability",
+      "reason": "Validates authority and definition, publishes authored network grant/revoke. Pays, installs ongoing drain and activation-owned persistent cue. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/components/ability_runtime_grants.gd:223-248:_retire",
+      "right": "examples/action_sample/abilities/sample_ground_slam.gd:96-115:_land",
+      "reason": "Marks pending removal, aborts/cancels instances, drops grant and requests reevaluation. Resolves spatial aim, merges targets, lands damage/stagger and ends activation. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/costs/gameplay_ability_cost_transaction.gd:108-117:finish",
+      "right": "examples/action_sample/scripts/sample_hero.gd:28-37:equip",
+      "reason": "Cost settlement clears prepared/committed resources and releases journal ownership. Creates one ASC, shares attributes and grants authored loadout. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/gameplay_ability.gd:13-20:execute_cue",
+      "right": "examples/action_sample/scripts/sample_hero.gd:28-37:equip",
+      "reason": "Ability facade emits a cue targeting its own avatar. Creates one ASC, shares attributes and grants authored loadout. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/gameplay_ability_execution_api.gd:84-91:_execute_runtime_activation",
+      "right": "examples/action_sample/network/server_main.gd:151-158:_on_event",
+      "reason": "Starts the generation-bound execution child of an active ability. Authority accepts settled event once and sends final recipient snapshot. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/adapters/godot/godot_effect_operations.gd:16-26:evaluate_spec",
+      "right": "examples/action_sample/effects/sample_effects.gd:89-99:_taking",
+      "reason": "Builds typed evaluation request and delegates evaluation. Authors negative scalable ADD modifier for one sample attribute. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/adapters/godot/godot_gameplay_event_delivery.gd:70-77:deliver_waiting_tasks",
+      "right": "examples/action_sample/abilities/sample_channel.gd:60-72:_activate_ability",
+      "reason": "Dispatches waiting tasks and returns grants only if generation remains valid. Pays, installs ongoing drain and activation-owned persistent cue. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/components/ability_system_component/effect_api.gd:64-73:apply_gameplay_effect_result",
+      "right": "examples/action_sample/scripts/sample_hero.gd:89-101:_activate",
+      "reason": "Creates effect spec with source context and applies with typed receipt. Resolves sample ability by tag and constructs optional aim activation context. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/integrations/gloot/gloot_gas_bridge.gd:110-123:refresh_from_slot",
+      "right": "examples/action_sample/abilities/sample_basic_attack.gd:50-66:_activate_ability",
+      "reason": "Withdraws prior equipment grant and applies new valid catalog grant. Pays, consumes admitted target data, applies strike and impact cue. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/target_data/gameplay_effect_context.gd:189-199:copied_for_activation",
+      "right": "examples/action_sample/scripts/sample_hero.gd:89-101:_activate",
+      "reason": "Copies effect context, detached target data and ability identity. Resolves sample ability by tag and constructs optional aim activation context. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/utilities/gdscript_source.gd:66-78:_store",
+      "right": "examples/action_sample/scripts/sample_loadout.gd:66-83:_scene_of",
+      "reason": "Writes staged source, validates file error and discards failed stage. Packs and frees ability template, caches named scene and takes over resource path. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_basic_attack.gd:29-42:build",
+      "right": "examples/action_sample/abilities/sample_channel.gd:32-52:build",
+      "reason": "Authors predicted instant attack with specific cooldown and auto-end policy. Authors manual-end predicted channel with server-only execution, replication and remote cancel. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_basic_attack.gd:50-66:_activate_ability",
+      "right": "examples/action_sample/abilities/sample_ground_slam.gd:69-88:_activate_ability",
+      "reason": "Pays, consumes admitted target data, applies strike and impact cue. Pays, attaches reticle, waits for provider-confirmed aim and lands. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_channel.gd:32-52:build",
+      "right": "examples/action_sample/abilities/sample_ground_slam.gd:37-51:build",
+      "reason": "Authors manual-end predicted channel with server-only execution, replication and remote cancel. Authors manual-end predicted slam with blocked stagger query. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/server_main.gd:151-158:_on_event",
+      "right": "examples/action_sample/scripts/sample_hero.gd:28-37:equip",
+      "reason": "Authority accepts settled event once and sends final recipient snapshot. Creates one ASC, shares attributes and grants authored loadout. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/reference/cued_dash.gd:24-37:_activate_ability",
+      "right": "examples/action_sample/abilities/sample_ground_slam.gd:69-88:_activate_ability",
+      "reason": "Pays, emits launch cue, applies haste, waits travel and emits landing cue. Pays, attaches reticle, waits for provider-confirmed aim and lands. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "tooling/local_verify.py:178-233:run_engine",
+      "right": "tooling/local_verify.py:385-436:main",
+      "reason": "Executes one Godot stage, restores config, checks diagnostics/fingerprint and records receipt. Parses CLI, manages receipts and config, invokes full verification and handles failures. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_velocity_change.gd:41-49:advance_time",
+      "right": "examples/action_sample/network/client_main.gd:233-242:_after_refusal",
+      "reason": "Velocity poll observes movement and completes task only when threshold passes. Checks authority rejected channel and exact mana restored, then settles sample. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/application/effects/gameplay_effect_membership.gd:47-55:extract",
+      "right": "examples/action_sample/network/client_main.gd:233-242:_after_refusal",
+      "reason": "Removes an indexed active row and returns prior position. Checks authority rejected channel and exact mana restored, then settles sample. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/gameplay_ability_event_trigger.gd:46-54:for_tag",
+      "right": "examples/action_sample/abilities/sample_channel.gd:32-52:build",
+      "reason": "Event trigger builds an ANY expression and a gameplay-event source trigger. Authors manual-end predicted channel with server-only execution, replication and remote cancel. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_confirm_cancel.gd:24-31:create",
+      "right": "examples/action_sample/effects/sample_effects.gd:89-99:_taking",
+      "reason": "Confirmation task binds two input IDs. Authors negative scalable ADD modifier for one sample attribute. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/components/ability_system_component/state_api.gd:10-25:emit_tag_change",
+      "right": "examples/action_sample/network/server_main.gd:126-143:_on_request_accepted",
+      "reason": "Publishes exact and hierarchical tag changes and requests runtime reevaluation. Authority dispatches accepted sample strike or slam by definition tag. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_basic_attack.gd:50-66:_activate_ability",
+      "right": "examples/action_sample/network/client_main.gd:80-96:_stand",
+      "reason": "Pays, consumes admitted target data, applies strike and impact cue. Client session validates role, connects server and subscribes client answers/grants/state. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_channel.gd:32-52:build",
+      "right": "examples/action_sample/effects/sample_effects.gd:41-50:stagger",
+      "reason": "Authors manual-end predicted channel with server-only execution, replication and remote cancel. Authors timed stagger debuff with the sample's fixed duration and stagger tag. Retain distinct contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_channel.gd:32-52:build",
+      "right": "examples/action_sample/effects/sample_effects.gd:65-74:strike_cooldown",
+      "reason": "Authors manual-end predicted channel with server-only execution, replication and remote cancel. Authors timed strike cooldown marker with caller-selected duration and cooldown tag. Retain distinct contracts."
+    }
+  ]
+}

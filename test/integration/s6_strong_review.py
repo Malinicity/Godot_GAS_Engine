@@ -1,4 +1,4 @@
-"""Source-bound structural/masked pair adjudication, independent of similarity score."""
+"""Source-bound pair adjudication, independent of similarity score."""
 from __future__ import annotations
 
 import json
@@ -12,20 +12,20 @@ def pair_identity(row: dict) -> tuple[str, str, str]:
     return row["kind"], left, right
 
 
-def strong_review(findings: list[dict], output: Path) -> dict:
-    manifest = json.loads(Path(__file__).with_name("s6_strong_pair_dispositions.json").read_text(encoding="utf-8"))
+def review_pairs(findings: list[dict], output: Path, manifest_name: str, kinds: tuple[str, ...]) -> dict:
+    manifest = json.loads(Path(__file__).with_name(manifest_name).read_text(encoding="utf-8"))
     revision = manifest["baseline"]
     reviewed = {}
     for row in manifest["records"]:
         identity = pair_identity(row)
-        if identity in reviewed or identity[0] not in ("masked", "structural") or not row["reason"].strip():
-            raise ValueError("Invalid or duplicate strong-pair disposition")
+        if identity in reviewed or identity[0] not in kinds or not row["reason"].strip():
+            raise ValueError("Invalid or duplicate pair disposition")
         reviewed[identity] = row["reason"]
     rows = []
     units = {}
     cached = {}
     for finding in findings:
-        if finding["kind"] not in ("masked", "structural"):
+        if finding["kind"] not in kinds:
             continue
         identity = pair_identity(finding)
         for location in identity[1:]:
@@ -46,3 +46,7 @@ def strong_review(findings: list[dict], output: Path) -> dict:
     output.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     return {"pairs": len(rows), "units": len(units), "retained": retained,
             "pending": len(rows) - retained, "complete": bool(rows) and retained == len(rows)}
+
+
+def strong_review(findings: list[dict], output: Path) -> dict:
+    return review_pairs(findings, output, "s6_strong_pair_dispositions.json", ("masked", "structural"))

@@ -16,7 +16,7 @@ import distribution_check as distribution
 import project_invariants
 import seal_policy
 from engine_cli import EDITOR_FLAG, IMPORT_FLAG
-from s6_documentation import prepare_quickstart, prepare_damage
+from s6_documentation import prepare_quickstart, prepare_damage, prepare_rpg
 
 ROOT = baseline.ROOT
 
@@ -390,6 +390,7 @@ def run(godot: str, directory: Path) -> dict:
                         documentation_cases = (
                             ("documented-quickstart", prepare_quickstart, ("S6_QUICKSTART_OK=true", "Activation: SUCCESS", "Targets applied: 1; rejected: 0")),
                             ("documented-damage", prepare_damage, ("S6_DOCUMENTED_DAMAGE_OK=true", "S6_DAMAGE_CRITICALS=4", "S6_DAMAGE_DEATHS=1")),
+                            ("documented-rpg", prepare_rpg, ("S6_DOCUMENTED_RPG_OK=true", "S6_RPG_DOWNS=1", "S6_RPG_TURNS=3")),
                         )
                         for name, prepare, markers in documentation_cases:
                             documented = workspace / name
@@ -402,7 +403,8 @@ def run(godot: str, directory: Path) -> dict:
             faults.append(str(error))
     required = {"strict-cold-import", "headless-consumer", "lifecycle-import", "plugin-lifecycle", "strict-script-coverage"}
     required.update({"documented-quickstart-import", "documented-quickstart-run",
-                     "documented-damage-import", "documented-damage-run"})
+                     "documented-damage-import", "documented-damage-run",
+                     "documented-rpg-import", "documented-rpg-run"})
     for preset in ("AllResources", "SelectedScenes"):
         required.update({prefix + preset for prefix in ("export-", "artifact-", "launch-")})
     completed = {step["name"] for step in check.steps if step["verdict"] == "PASS"}

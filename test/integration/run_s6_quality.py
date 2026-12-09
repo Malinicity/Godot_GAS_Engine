@@ -26,7 +26,7 @@ from run_gate import BY_NAME, invocation  # noqa: E402
 from lib.gdscript_lexing import mask_source  # noqa: E402
 from s6_source_review import behavioral_packets, facade_inventory  # noqa: E402
 from s6_documentation import documentation_examples  # noqa: E402
-from s6_strong_review import strong_review  # noqa: E402
+from s6_strong_review import review_pairs, strong_review  # noqa: E402
 
 SOURCE_SUFFIXES = frozenset({".gd", ".tscn", ".tres", ".godot", ".py", ".cfg", ".json", ".yml", ".yaml"})
 OWN_ADDON = "addons/GAS_Engine/"
@@ -262,6 +262,23 @@ def main() -> int:
     duplicates = duplication_inventory()
     review = behavioral_packets(duplicates["findings"], OUT / "behavioral-review.json")
     strong = strong_review(duplicates["findings"], OUT / "strong-pair-review.json")
+    external_findings = [row for row in duplicates["findings"] if row["scope"] in ("other/other", "other/runtime")]
+    external = review_pairs(external_findings, OUT / "external-behavioral-review.json",
+                            "s6_external_pair_dispositions.json", ("behavioral",))
+    pending = collections.Counter()
+    pending_files = collections.Counter()
+    for row in duplicates["findings"]:
+        if row["kind"] != "behavioral" or row["scope"] in ("runtime/runtime", "other/other", "other/runtime"):
+            continue
+        pending[row["scope"]] += 1
+        files = tuple(sorted(location.split(":", 1)[0] for location in (row["left"], row["right"])))
+        pending_files[files] += 1
+    (OUT / "remaining-behavioral-inventory.json").write_text(json.dumps({
+        "scope_counts": dict(pending), "total": sum(pending.values()),
+        "file_pairs": [{"left": left, "right": right, "pairs": count}
+                       for (left, right), count in sorted(pending_files.items())],
+        "disposition": "requires_review; file grouping is not semantic adjudication"
+    }, indent=2) + "\n", encoding="utf-8")
     facades = facade_inventory()
     examples = documentation_examples(ROOT, paths)
     (OUT / "documentation-examples.json").write_text(json.dumps(examples, indent=2) + "\n", encoding="utf-8")
@@ -270,6 +287,8 @@ def main() -> int:
         faults.append("runtime behavioral pair review has unresolved dispositions")
     if not strong["complete"]:
         faults.append("structural or masked pair review has unresolved dispositions")
+    if not external["complete"]:
+        faults.append("non-test external behavioral review has unresolved dispositions")
     if facades["faults"]:
         faults.append("public facade identity or declaration regression")
     if duplicates["scan_issues"] or not duplicates["units"]:
@@ -292,6 +311,8 @@ def main() -> int:
                "runtime_behavioral_review_complete": review["complete"],
                "strong_pair_review": strong,
                "strong_pair_review_complete": strong["complete"],
+               "external_behavioral_review": external,
+               "remaining_behavioral_scope_counts": dict(pending),
                "documentation_examples": {key: value for key, value in examples.items() if key != "entries"},
                "semantic_review_complete": False}
     (OUT / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
@@ -309,6 +330,8 @@ def main() -> int:
         "runtime_behavioral_review_complete": review["complete"],
         "strong_pair_review": strong,
         "strong_pair_review_complete": strong["complete"],
+        "external_behavioral_review": external,
+        "remaining_behavioral_scope_counts": dict(pending),
         "documentation_examples": {key: value for key, value in examples.items() if key != "entries"},
         "facades": facades,
         "faults": faults,

@@ -8,6 +8,9 @@ from pathlib import Path
 
 QUICKSTART = "documentation/docs/quickstart.md"
 DAMAGE_TUTORIAL = "documentation/docs/tutorials/custom-damage-execution.md"
+RPG_TUTORIAL = "documentation/docs/tutorials/integrate-gas-into-a-turn-based-rpg.md"
+RPG_FILES = {"rpg_example/battler_attributes.gd": 1, "rpg_example/battler.gd": 2,
+             "rpg_example/battler_ability.gd": 2, "rpg_example/damage_ability.gd": 1}
 DAMAGE_FILES = {"damage_example/combat_attributes.gd", "damage_example/strike_damage_execution.gd",
                 "damage_example/combat_effects.gd", "damage_example/strike_ability.gd"}
 QUICKSTART_FILES = {
@@ -17,6 +20,7 @@ QUICKSTART_FILES = {
 FENCE = re.compile(r"^[ \t]*(\x60{3,}|~{3,})(.*)$")
 FILE_LABEL = re.compile(r"^\*\*\x60res://(quickstart/[a-z_]+\.gd)\x60\*\*$")
 DAMAGE_LABEL = re.compile(r"^\*\*(Append to )?\x60res://(damage_example/[a-z_]+\.gd)\x60\*\*$")
+RPG_LABEL = re.compile(r"^\*\*(Append to )?\x60res://(rpg_example/[a-z_]+\.gd)\x60\*\*$")
 RESOURCE_PATH = re.compile(r"res://([A-Za-z0-9_./-]+)")
 SCRIPT_DECL = re.compile(r"(?m)^(?:class_name\s+\w+\s+)?extends\s+\S+|^class_name\s+\w+")
 
@@ -77,23 +81,33 @@ def quickstart_sources(source: str) -> dict[str, dict]:
     return found
 
 
-def damage_sources(source: str) -> dict[str, list[dict]]:
+def grouped_sources(source: str, pattern: re.Pattern, expected: dict[str, int]) -> dict[str, list[dict]]:
     found: dict[str, list[dict]] = {}
-    for label, block in labeled_blocks(source, DAMAGE_LABEL):
+    for label, block in labeled_blocks(source, pattern):
         append, filename = label.groups()
-        if not block["closed"] or block["language"] != "gdscript":
-            raise ValueError("Invalid damage tutorial source block: " + filename)
+        if filename not in expected or not block["closed"] or block["language"] != "gdscript":
+            raise ValueError("Invalid documented source block: " + filename)
         if append:
-            if filename != "damage_example/combat_attributes.gd" or len(found.get(filename, [])) != 1:
-                raise ValueError("Unexpected damage tutorial append block: " + filename)
+            if not 0 < len(found.get(filename, [])) < expected[filename]:
+                raise ValueError("Unexpected documented append block: " + filename)
             found[filename].append(block)
         else:
             if filename in found:
-                raise ValueError("Repeated damage tutorial source: " + filename)
+                raise ValueError("Repeated documented source: " + filename)
             found[filename] = [block]
-    if set(found) != DAMAGE_FILES or sum(map(len, found.values())) != 5:
-        raise ValueError("Documented damage script set differs from acceptance contract")
+    if {name: len(blocks) for name, blocks in found.items()} != expected:
+        raise ValueError("Documented script set differs from acceptance contract")
     return found
+
+
+def damage_sources(source: str) -> dict[str, list[dict]]:
+    expected = dict.fromkeys(DAMAGE_FILES, 1)
+    expected["damage_example/combat_attributes.gd"] = 2
+    return grouped_sources(source, DAMAGE_LABEL, expected)
+
+
+def rpg_sources(source: str) -> dict[str, list[dict]]:
+    return grouped_sources(source, RPG_LABEL, RPG_FILES)
 
 
 def documentation_examples(root: Path, paths: list[str]) -> dict:
@@ -104,6 +118,8 @@ def documentation_examples(root: Path, paths: list[str]) -> dict:
     quick_lines = {block["opening_line"]: name for name, block in quick.items()}
     damage = damage_sources((root / DAMAGE_TUTORIAL).read_text(encoding="utf-8"))
     damage_lines = {block["opening_line"]: name for name, blocks in damage.items() for block in blocks}
+    rpg = rpg_sources((root / RPG_TUTORIAL).read_text(encoding="utf-8"))
+    rpg_lines = {block["opening_line"]: name for name, blocks in rpg.items() for block in blocks}
     for path in paths:
         if path not in ("README.md", "llms.md") and not (
             path.endswith(".md") and path.startswith(("documentation/docs/", "examples/"))
@@ -116,8 +132,10 @@ def documentation_examples(root: Path, paths: list[str]) -> dict:
             language = block["language"]
             filename = quick_lines.get(block["opening_line"]) if path == QUICKSTART else None
             damage_filename = damage_lines.get(block["opening_line"]) if path == DAMAGE_TUTORIAL else None
+            rpg_filename = rpg_lines.get(block["opening_line"]) if path == RPG_TUTORIAL else None
             execution = ("S5 documented quickstart" if filename else
-                         "S5 documented damage" if damage_filename else "not independently executed")
+                         "S5 documented damage" if damage_filename else
+                         "S5 documented RPG" if rpg_filename else "not independently executed")
             kind = "non_gdscript"
             if language in ("gdscript", "gd"):
                 kind = "script_shaped" if SCRIPT_DECL.search(code) else "contextual_fragment"
@@ -128,11 +146,13 @@ def documentation_examples(root: Path, paths: list[str]) -> dict:
                          "tracked_resource_paths": [ref for ref in refs if ref in tracked],
                          "project_owned_or_unresolved_paths": [ref for ref in refs if ref not in tracked],
                          "execution_contract": execution,
-                         "quickstart_filename": filename, "damage_filename": damage_filename})
+                         "quickstart_filename": filename, "damage_filename": damage_filename,
+                         "rpg_filename": rpg_filename})
     return {"documents": len(documents), "fences": len(rows),
             "quickstart_files": len(quick), "damage_files": len(damage),
-            "damage_fragments": len(damage_lines), "entries": rows,
-            "scope": "source inventory; the named quickstart and assembled damage scripts have execution contracts; other fragments and external paths are not certified"}
+            "damage_fragments": len(damage_lines), "rpg_files": len(rpg),
+            "rpg_fragments": len(rpg_lines), "entries": rows,
+            "scope": "source inventory; named quickstart, damage and RPG scripts have execution contracts; other fragments and external paths are not certified"}
 
 
 QUICKSTART_DRIVER = """extends Node
@@ -195,13 +215,22 @@ def materialize_documented_files(project: Path, grouped: dict[str, list[dict]]) 
     return receipts
 
 
+def prepare_documented_project(project: Path, evidence: Path, document: str,
+                               grouped: dict[str, list[dict]], driver: str) -> None:
+    stem = {QUICKSTART: "quickstart", DAMAGE_TUTORIAL: "damage", RPG_TUTORIAL: "rpg"}[document]
+    receipts = materialize_documented_files(project, grouped)
+    (project / (stem + "_driver.gd")).write_text(driver, encoding="utf-8")
+    (project / "main.tscn").write_text(QUICKSTART_SCENE.replace(
+        "quickstart_driver.gd", stem + "_driver.gd").replace("DocumentedQuickstart", "Documented" + stem.title()),
+        encoding="utf-8")
+    (evidence / ("documented-" + stem + "-source.json")).write_text(
+        json.dumps({"document": document, "scripts": receipts}, indent=2) + "\n", encoding="utf-8")
+
+
 def prepare_quickstart(snapshot: Path, project: Path, evidence: Path) -> None:
     blocks = quickstart_sources((snapshot / QUICKSTART).read_text(encoding="utf-8"))
-    records = materialize_documented_files(project, {name: [block] for name, block in blocks.items()})
-    (project / "quickstart_driver.gd").write_text(QUICKSTART_DRIVER, encoding="utf-8")
-    (project / "main.tscn").write_text(QUICKSTART_SCENE, encoding="utf-8")
-    (evidence / "documented-quickstart-source.json").write_text(
-        json.dumps({"document": QUICKSTART, "scripts": records}, indent=2) + "\n", encoding="utf-8")
+    prepare_documented_project(project, evidence, QUICKSTART,
+                               {name: [block] for name, block in blocks.items()}, QUICKSTART_DRIVER)
 
 
 DAMAGE_DRIVER = """extends Node
@@ -290,11 +319,109 @@ func _run_damage() -> void:
 
 def prepare_damage(snapshot: Path, project: Path, evidence: Path) -> None:
     grouped = damage_sources((snapshot / DAMAGE_TUTORIAL).read_text(encoding="utf-8"))
-    receipts = materialize_documented_files(project, grouped)
-    (project / "damage_driver.gd").write_text(DAMAGE_DRIVER, encoding="utf-8")
-    (project / "main.tscn").write_text(QUICKSTART_SCENE.replace(
-        "quickstart_driver.gd", "damage_driver.gd").replace("DocumentedQuickstart", "DocumentedDamage"),
-        encoding="utf-8")
-    (evidence / "documented-damage-source.json").write_text(
-        json.dumps({"document": DAMAGE_TUTORIAL, "scripts": receipts}, indent=2) + "\n",
-        encoding="utf-8")
+    prepare_documented_project(project, evidence, DAMAGE_TUTORIAL, grouped, DAMAGE_DRIVER)
+
+
+RPG_STRIKE = """extends DamageAbility
+
+func _perform() -> void:
+	_land()
+"""
+
+
+RPG_DRIVER = """extends Node
+
+const Strike = preload("res://rpg_example/strike.gd")
+const HEALTH: StringName = &"health"
+const ENERGY: StringName = &"energy"
+const MAX_ENERGY: StringName = &"max_energy"
+const COOLDOWN: StringName = &"Cooldown.DocumentedStrike"
+var downs: int = 0
+var turns: int = 0
+
+func _ready() -> void:
+	call_deferred("_run_rpg")
+
+func _count_down() -> void:
+	downs += 1
+
+func _count_turn() -> void:
+	turns += 1
+
+func _battler(named: String, shared: BattlerAttributes, scene: PackedScene = null) -> Battler:
+	var battler: Battler = Battler.new()
+	battler.name = named
+	battler.attributes = shared
+	if scene != null:
+		battler.ability_scenes.append(scene)
+	add_child(battler)
+	return battler
+
+func _strike_scene() -> PackedScene:
+	var authored: DamageAbility = Strike.new()
+	authored.energy_cost = 3.0
+	authored.cooldown_tag = COOLDOWN
+	authored.cooldown_turns = 2
+	var scene: PackedScene = PackedScene.new()
+	var packed: Error = scene.pack(authored)
+	authored.free()
+	return scene if packed == OK else null
+
+func _run_rpg() -> void:
+	var shared: BattlerAttributes = BattlerAttributes.new()
+	var scene: PackedScene = _strike_scene()
+	var hero: Battler = _battler("Hero", shared, scene)
+	var enemy: Battler = _battler("Enemy", shared)
+	var valid: bool = hero.granted.size() == 1
+	if not valid:
+		hero.asc.cleanup()
+		enemy.asc.cleanup()
+		get_tree().quit(1)
+		return
+	var handle: GameplayAbilityHandle = hero.granted[0]
+	var script_grant: GameplayAbilityHandle = enemy.asc.give_ability_script(Strike)
+	valid = script_grant.is_valid() and valid
+	var aim: Array[Battler] = [enemy]
+	enemy.downed.connect(_count_down)
+	hero.turn_finished.connect(_count_turn)
+	valid = not hero.asc.can_activate_ability_handle(handle) and valid
+	await hero.act(handle, aim)
+	valid = is_equal_approx(enemy.attribute(HEALTH), 100.0) and valid
+	hero.asc.set_attribute_base(ENERGY, 10.0)
+	valid = is_equal_approx(hero.attribute(ENERGY), 6.0) and valid
+	valid = is_zero_approx(enemy.attribute(ENERGY)) and valid
+	valid = hero.asc.can_activate_ability_handle(handle) and valid
+	await hero.act(handle, aim)
+	valid = is_equal_approx(enemy.attribute(HEALTH), 40.0) and valid
+	valid = is_equal_approx(hero.attribute(ENERGY), 3.0) and valid
+	valid = hero.asc.has_tag_exact(COOLDOWN) and valid
+	valid = not hero.asc.can_activate_ability_handle(handle) and valid
+	hero.asc.advance_turn()
+	enemy.asc.advance_turn()
+	valid = not hero.asc.can_activate_ability_handle(handle) and valid
+	hero.asc.advance_turn()
+	enemy.asc.advance_turn()
+	valid = not hero.asc.has_tag_exact(COOLDOWN) and valid
+	valid = hero.asc.can_activate_ability_handle(handle) and valid
+	await hero.act(handle, aim)
+	valid = is_zero_approx(enemy.attribute(HEALTH)) and enemy.is_downed() and valid
+	valid = downs == 1 and turns == 3 and is_zero_approx(hero.attribute(ENERGY)) and valid
+	valid = is_equal_approx(hero.attribute(HEALTH), 100.0) and valid
+	hero.asc.set_attribute_base(ENERGY, 6.0)
+	hero.asc.set_attribute_base(MAX_ENERGY, 2.0)
+	valid = is_equal_approx(hero.asc.get_attribute_base(ENERGY), 2.0) and valid
+	hero.asc.cleanup()
+	enemy.asc.cleanup()
+	valid = hero.asc.get_ability_specs().is_empty() and enemy.asc.get_ability_specs().is_empty() and valid
+	valid = hero.asc.get_active_effects().is_empty() and enemy.asc.get_active_effects().is_empty() and valid
+	print("S6_RPG_DOWNS=", downs)
+	print("S6_RPG_TURNS=", turns)
+	print("S6_DOCUMENTED_RPG_OK=", valid)
+	get_tree().quit(0 if valid else 1)
+"""
+
+
+def prepare_rpg(snapshot: Path, project: Path, evidence: Path) -> None:
+    grouped = rpg_sources((snapshot / RPG_TUTORIAL).read_text(encoding="utf-8"))
+    prepare_documented_project(project, evidence, RPG_TUTORIAL, grouped, RPG_DRIVER)
+    (project / "rpg_example" / "strike.gd").write_text(RPG_STRIKE, encoding="utf-8")
