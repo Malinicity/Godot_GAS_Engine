@@ -21,6 +21,7 @@ ROOT = baseline.ROOT
 
 MAIN = """extends Node
 
+const CueManager = preload("res://addons/GAS_Engine/managers/gameplay_cue_manager.gd")
 var asc: AbilitySystemComponent = null
 
 func _ready() -> void:
@@ -53,12 +54,29 @@ func _exercise() -> void:
 	asc.remove_tag(&"Consumer.Live")
 	ok = ok and not asc.has_tag(&"Consumer.Live")
 	ok = ok and GameplayRaycastRequest2D.new() != null and GameplayRaycastRequest3D.new() != null
-	var manager: Node = get_node_or_null(^"/root/GameplayCueManager")
-	ok = ok and manager != null and manager.has_method(&"resolve_cue_tag")
+	var manager: CueManager = get_node_or_null(^"/root/GameplayCueManager") as CueManager
+	var cues_ok: bool = _exercise_cues(manager)
+	print("S5_CUES_OK=", cues_ok)
+	print("S5_CUE_REGISTRY_SOURCE=", FileAccess.file_exists("res://gas_engine/gameplay_cues.gd"))
+	ok = ok and cues_ok
 	print("S5_UNSELECTED_PRESENT=", ResourceLoader.exists("res://unselected_scene.tscn"))
 	print("S5_CONSUMER_OK=", ok)
 	asc.cleanup()
 	get_tree().quit(0 if ok else 1)
+
+
+func _exercise_cues(manager: CueManager) -> bool:
+	if manager == null:
+		return false
+	var handler: GameplayCueParams = GameplayCueParams.for_target(&"Cue.Consumer.Handler.Child", self, self, 7.0)
+	var scene: GameplayCueParams = GameplayCueParams.for_target(&"Cue.Consumer.Scene", self, self, 9.0)
+	var blocked: GameplayCueParams = GameplayCueParams.for_target(&"Cue.Consumer.Handler.Blocked.Child", self, self, 1.0)
+	manager.execute_cue(handler)
+	manager.execute_cue(scene)
+	manager.execute_cue(blocked)
+	var handler_hits: int = get_meta(&"handler_hits", 0)
+	var scene_hits: int = get_meta(&"scene_hits", 0)
+	return handler_hits == 1 and scene_hits == 1 and handler.matched_cue_tag == &"Cue.Consumer.Handler" and scene.matched_cue_tag == &"Cue.Consumer.Scene" and blocked.matched_cue_tag == &""
 """
 ABILITY = """extends GameplayAbility
 
@@ -71,6 +89,39 @@ SCENE = """[gd_scene load_steps=2 format=3]
 
 [node name="Consumer" type="Node"]
 script = ExtResource("1")
+"""
+CUE_HANDLER = """extends GameplayCueHandler
+
+func on_execute(params: GameplayCueParams) -> void:
+	var count: int = params.target.get_meta(&"handler_hits", 0)
+	params.target.set_meta(&"handler_hits", count + 1)
+"""
+CUE_SCENE_SCRIPT = """extends GameplayCueNotify
+
+func executed(params: GameplayCueParams) -> void:
+	var count: int = params.target.get_meta(&"scene_hits", 0)
+	params.target.set_meta(&"scene_hits", count + 1)
+"""
+CUE_SCENE = """[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://consumer_cue_scene.gd" id="1"]
+
+[node name="ConsumerCue" type="Node"]
+script = ExtResource("1")
+auto_destroy = false
+"""
+CUE_REGISTRY = """@tool
+class_name GameplayCues
+
+const BINDINGS: Dictionary[StringName, PackedScene] = {
+	&"Cue.Consumer.Scene": preload("res://consumer_cue_scene.tscn"),
+}
+const HANDLERS: Dictionary[StringName, Script] = {
+	&"Cue.Consumer.Handler": preload("res://consumer_cue_handler.gd"),
+}
+const OVERRIDE_PARENT: Array[StringName] = [
+	&"Cue.Consumer.Handler.Blocked",
+]
 """
 DRIVER = """@tool
 extends EditorPlugin
@@ -229,6 +280,8 @@ def configure_selected_export(project: Path) -> None:
         raise ValueError("S5 selected export preset does not match the sealed baseline")
     configured = selected.replace('include_filter=""',
                                   'include_filter="addons/GAS_Engine/*, gas_engine/*, consumer_*.gd"')
+    configured = configured.replace('PackedStringArray("res://main.tscn")',
+                                    'PackedStringArray("res://main.tscn", "res://consumer_cue_scene.tscn")')
     presets.write_text(source.replace(selected, configured, 1), encoding="utf-8", newline="\n")
 
 
@@ -246,6 +299,12 @@ def prepare_consumer(snapshot: Path, project: Path) -> str:
                             "gdscript/warnings/exclude_addons=false")
     for name, source in (("consumer_main.gd", MAIN), ("consumer_ability.gd", ABILITY),
                          ("main.tscn", SCENE), ("unselected_scene.tscn", distribution.MAIN_SCENE)):
+        (project / name).write_text(source, encoding="utf-8")
+    (project / "gas_engine").mkdir()
+    (project / "gas_engine" / "gameplay_cues.gd").write_text(CUE_REGISTRY, encoding="utf-8")
+    for name, source in (("consumer_cue_handler.gd", CUE_HANDLER),
+                         ("consumer_cue_scene.gd", CUE_SCENE_SCRIPT),
+                         ("consumer_cue_scene.tscn", CUE_SCENE)):
         (project / name).write_text(source, encoding="utf-8")
     (project / "project.godot").write_text(config, encoding="utf-8")
     # The legacy scene-tree smoke is not the launched artifact's entry point.
@@ -287,7 +346,7 @@ def exports(check: Acceptance, project: Path) -> bool:
             expected = "S5_UNSELECTED_PRESENT=" + str(preset == "AllResources").lower()
             launched = check.execute("launch-" + preset, binary.parent,
                                      [str(binary), "--headless"],
-                                     StepPolicy("S5_CONSUMER_OK=true", 90, (expected,)))
+                                     StepPolicy("S5_CONSUMER_OK=true", 90, (expected, "S5_CUES_OK=true", "S5_CUE_REGISTRY_SOURCE=false")))
         good = good and exported and files_ok and launched
     return good
 
@@ -319,7 +378,7 @@ def run(godot: str, directory: Path) -> dict:
                         # Godot may normalize project settings on import. Keep
                         # the authored strict warning contract on the next run.
                         (consumer / "project.godot").write_text(config, encoding="utf-8")
-                        check.engine("headless-consumer", consumer, [], StepPolicy("S5_CONSUMER_OK=true"))
+                        check.engine("headless-consumer", consumer, [], StepPolicy("S5_CONSUMER_OK=true", exact_markers=("S5_CUES_OK=true", "S5_CUE_REGISTRY_SOURCE=true")))
                         # Lifecycle is run in a separate scratch consumer, so
                         # the export artifacts cannot include the driver.
                         lifecycle = workspace / "lifecycle"

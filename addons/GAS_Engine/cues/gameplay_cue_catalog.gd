@@ -25,6 +25,10 @@ const TagFamily = preload("res://addons/GAS_Engine/domain/tags/gameplay_tag_fami
 const EDITOR_SINGLETON: StringName = &"EditorInterface"
 const PLUGIN_ENABLED_METHOD: StringName = &"is_plugin_enabled"
 
+const COMPILED_BINDINGS: StringName = &"BINDINGS"
+const COMPILED_HANDLERS: StringName = &"HANDLERS"
+const COMPILED_OVERRIDES: StringName = &"OVERRIDE_PARENT"
+const INVALID_REGISTRY: String = "GAS_Engine: invalid compiled cue registry: "
 const MISSING: String = "GAS_Engine: cue %s names a scene that will not load: %s"
 
 ## Said when the script loads and is simply not one of these.
@@ -52,7 +56,10 @@ var flags: Dictionary[StringName, CueFlags] = {}
 ## False when there is no registry file, which is normal in a project that
 ## declares no cues and worth a warning only in one that meant to.
 func load_from_project() -> bool:
-	if not FileAccess.file_exists(Settings.get_generated_cue_script_path()):
+	var path: String = Settings.get_generated_cue_script_path()
+	if not FileAccess.file_exists(path):
+		if ResourceLoader.exists(path):
+			return _load_compiled_registry(path)
 		_warn_missing()
 		return false
 
@@ -74,16 +81,64 @@ func load_from_project() -> bool:
 		# answers, which is a Variant: a cast from Variant is unchecked, and
 		# the thing being checked here is exactly whether a project pointed
 		# this tag at a script that is a handler at all.
-		var made: Object = handler_script.new()
-		var handler: CueHandler = made as CueHandler
-		if handler == null:
-			push_error(NOT_A_HANDLER % [String(tag), handler_paths[tag]])
-			continue
-		handlers[tag] = handler
+		_register_handler(tag, handler_script)
 
 	for tag: StringName in CueGenerator.overrides_in_file():
 		overrides[tag] = true
 	return true
+
+
+## Release exports can remap .gd to tokenized .gdc with no readable source.
+## Read the actual compiled constants, never try to parse token bytes as text.
+func _load_compiled_registry(path: String) -> bool:
+	var registry: GDScript = ResourceLoader.load(path) as GDScript
+	if registry == null:
+		push_error(INVALID_REGISTRY + path)
+		return false
+	var constants: Dictionary = registry.get_script_constant_map()
+	var bound: Variant = constants.get(COMPILED_BINDINGS)
+	var scripted: Variant = constants.get(COMPILED_HANDLERS)
+	var stopped: Variant = constants.get(COMPILED_OVERRIDES)
+	if not bound is Dictionary or not scripted is Dictionary or not stopped is Array:
+		push_error(INVALID_REGISTRY + path)
+		return false
+	var bindings: Dictionary = bound
+	var scripts: Dictionary = scripted
+	var stops: Array = stopped
+	for key: Variant in bindings:
+		var value: Variant = bindings[key]
+		if not key is StringName or not value is PackedScene:
+			push_error(INVALID_REGISTRY + path)
+			return false
+	for key: Variant in scripts:
+		var value: Variant = scripts[key]
+		if not key is StringName or not value is GDScript:
+			push_error(INVALID_REGISTRY + path)
+			return false
+	for key: Variant in stops:
+		if not key is StringName:
+			push_error(INVALID_REGISTRY + path)
+			return false
+	for key: StringName in bindings:
+		var scene: PackedScene = bindings[key]
+		scenes[key] = scene
+	for key: StringName in scripts:
+		var script: GDScript = scripts[key]
+		_register_handler(key, script)
+	for key: StringName in stops:
+		overrides[key] = true
+	return true
+
+
+func _register_handler(tag: StringName, script: GDScript) -> void:
+	var made: Object = script.new()
+	var handler: CueHandler = made as CueHandler
+	if handler == null:
+		if made is Node:
+			made.free()
+		push_error(NOT_A_HANDLER % [String(tag), script.resource_path])
+		return
+	handlers[tag] = handler
 
 
 ## Which tag actually answers a request.

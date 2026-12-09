@@ -54,7 +54,7 @@ var api: SceneMultiplayer = null
 var carrier: FaultCarrier = null
 var runtime: GameplayNetworkRuntime = null
 var fixture: ASCFixture = null
-var scene: PackedScene = null
+var source: Resource = null
 var probe: ProbeAbility = null
 var latest: GameplayNetState = null
 var admissions: int = 0
@@ -69,7 +69,6 @@ var started: bool = false
 var stopped: bool = false
 var entity: GameplayNetEntityId = GameplayNetEntityId.of(ENTITY)
 
-
 func _initialize() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	if args.size() == 2:
@@ -77,14 +76,11 @@ func _initialize() -> void:
 		work = args[1]
 	deadline = Time.get_ticks_msec() + DEADLINE_MSEC
 
-
 func _path(name: String) -> String:
 	return work.path_join(name + ".txt")
 
-
 func _read(name: String) -> String:
 	return FileAccess.get_file_as_string(_path(name)).strip_edges() if FileAccess.file_exists(_path(name)) else ""
-
 
 func _mark(name: String, value: String = "1") -> void:
 	var temp: String = _path(name) + ".tmp"
@@ -97,7 +93,6 @@ func _mark(name: String, value: String = "1") -> void:
 	if DirAccess.rename_absolute(temp, _path(name)) != OK:
 		_fail("cannot publish marker " + name)
 
-
 func _fail(reason: String) -> void:
 	if stopped:
 		return
@@ -105,14 +100,12 @@ func _fail(reason: String) -> void:
 	printerr("S4_FAIL ", role, ": ", reason)
 	quit(1)
 
-
 func _finish() -> void:
 	if stopped:
 		return
 	stopped = true
 	print("S4_PASS ", role, " pid=", OS.get_process_id())
 	quit(0)
-
 
 func _process(_delta: float) -> bool:
 	if stopped:
@@ -138,7 +131,6 @@ func _process(_delta: float) -> bool:
 		"owner": _owner()
 		"observer": _observer()
 	return stopped
-
 
 func _open() -> bool:
 	socket = ENetMultiplayerPeer.new()
@@ -170,42 +162,44 @@ func _open() -> bool:
 		_mark("port", str(socket.get_host().get_local_port()))
 	return true
 
-
 func _attach(owns: int) -> bool:
 	fixture = Fixture.create(role)
 	root.add_child(fixture.owner)
 	fixture.asc.set_process(false)
 	if not runtime.attach(fixture.asc, entity, owns):
 		return false
-	scene = AbilityFactory.net_ability(GameplayAbility.NetExecutionPolicy.LOCAL_PREDICTED, "res://test_only/s4_process_probe.tscn")
-	runtime.registry.register_definition(scene)
-	var handle: GameplayAbilityHandle = fixture.asc.give_ability(scene)
+	var handle: GameplayAbilityHandle
+	if _read("source_mode") == "script":
+		var code: GDScript = preload("res://test/fixtures/s5_predicted_ability.gd")
+		source = code
+		runtime.registry.register_definition(code)
+		handle = fixture.asc.give_ability_script(code)
+	else:
+		var scene: PackedScene = AbilityFactory.net_ability(GameplayAbility.NetExecutionPolicy.LOCAL_PREDICTED, "res://test_only/s4_process_probe.tscn")
+		source = scene
+		runtime.registry.register_definition(scene)
+		handle = fixture.asc.give_ability(scene)
 	var spec: GameplayAbilitySpec = fixture.asc.get_ability_spec(handle)
 	probe = spec.per_actor_instance as ProbeAbility if spec != null else null
 	return probe != null
 
-
 func _state(_id: GameplayNetEntityId, reading: GameplayNetState) -> void:
 	latest = reading
-
 
 func _admitted(_key: GameplayPredictionKey, _run: GameplayNetActivationId, accepted: bool) -> void:
 	if not accepted:
 		_fail("activation rejected")
 	admissions += 1
 
-
 func _terminal(_key: GameplayPredictionKey, _run: GameplayNetActivationId, success: bool) -> void:
 	terminals += 1
 	terminal_success = success
-
 
 func _matches(health: float, private_effects: bool) -> bool:
 	if latest == null or not latest.attributes.has(HEALTH) or fixture == null or not is_instance_valid(fixture.asc):
 		return false
 	var reading: float = latest.attributes[HEALTH]
 	return is_equal_approx(reading, health) and is_equal_approx(fixture.base_of(HEALTH), health) and (not latest.effects.is_empty()) == private_effects
-
 
 func _authority() -> void:
 	match stage:
@@ -230,6 +224,9 @@ func _authority() -> void:
 				return
 			if probe.activations != 1 or carrier.reordered != 1 or carrier.duplicated != 1:
 				_fail("authority execution or fault counts")
+				return
+			if not _record_activation_trace(false):
+				_fail("authority activation trace missing")
 				return
 			_mark("disconnect_observer")
 			socket.disconnect_peer(previous_observer)
@@ -261,7 +258,6 @@ func _authority() -> void:
 			_mark("authority_final", "63|1|2|1|1|1")
 			_finish()
 
-
 func _owner() -> void:
 	match stage:
 		0:
@@ -282,7 +278,7 @@ func _owner() -> void:
 				return
 			_mark("owner_initial")
 			carrier.drop_request = true
-			var decision: GameplayNetAuthority.Start = runtime.start(fixture.asc, scene)
+			var decision: GameplayNetAuthority.Start = runtime.start(fixture.asc, source)
 			if decision != GameplayNetAuthority.Start.PREDICT_AND_ASK:
 				_fail("owner activation was not admitted locally")
 				return
@@ -292,6 +288,9 @@ func _owner() -> void:
 				return
 			if admissions != 1 or terminals != 1 or not terminal_success or carrier.dropped != 2 or runtime.pending_intents.size() != 0:
 				_fail("terminal correlation or deliberate loss")
+				return
+			if not _record_activation_trace(true):
+				_fail("owner activation trace missing")
 				return
 			_mark("owner_terminal", "1|1|2")
 			stage = 4
@@ -306,7 +305,6 @@ func _owner() -> void:
 		5:
 			if not _read("authority_final").is_empty():
 				_finish()
-
 
 func _observer() -> void:
 	match stage:
@@ -371,16 +369,36 @@ func _observer() -> void:
 				_finish()
 
 
+## Compare wire identity, not process-local span IDs or epochs.
+func _record_activation_trace(is_owner: bool) -> bool:
+	var request_kind: GameplayIngressLedger.Kind = GameplayIngressLedger.Kind.NETWORK_PUBLISH if is_owner else GameplayIngressLedger.Kind.NETWORK_RECEIVE
+	var terminal_kind: GameplayIngressLedger.Kind = GameplayIngressLedger.Kind.NETWORK_RECEIVE if is_owner else GameplayIngressLedger.Kind.NETWORK_PUBLISH
+	var request: String = ""
+	var terminal: String = ""
+	for span: GameplayIngressLedger.Span in runtime.causal_trace.recent():
+		if not span.accepted or span.network_entity != ENTITY or span.prediction_peer <= 0 or span.prediction_value <= 0 or span.packet_sequence <= 0:
+			continue
+		if span.kind == request_kind and span.subject_id == GameplayNetMessage.Kind.ACTIVATION_REQUEST:
+			request = _wire_identity(span)
+		if span.kind == terminal_kind and span.subject_id == GameplayNetMessage.Kind.ACTIVATION_FINISHED:
+			terminal = _wire_identity(span)
+	if request.is_empty() or terminal.is_empty():
+		return false
+	_mark(role + "_trace_request", request)
+	_mark(role + "_trace_terminal", terminal)
+	return true
+
+func _wire_identity(span: GameplayIngressLedger.Span) -> String:
+	return "%d|%d|%d|%d|%d|%d" % [span.network_entity, span.packet_sequence, span.network_definition, span.prediction_peer, span.prediction_value, span.network_run]
+
 func _raw_packet(_peer: int, packet: PackedByteArray) -> void:
 	var offset: int = GameplayNetSessionEnvelope.HEADER_BYTES + GameplayNetSessionEnvelope.TOKEN_BYTES
 	if packet.size() <= offset or packet[2] != GameplayNetSessionEnvelope.Kind.DATA:
 		return
 	_adjudicate_probe(packet.slice(offset), false)
 
-
 func _admitted_packet(packet: PackedByteArray, _peer: int) -> void:
 	_adjudicate_probe(packet, true)
-
 
 func _adjudicate_probe(packet: PackedByteArray, admitted: bool) -> void:
 	var message: GameplayNetMessage = GameplayNetCodec.decode(packet, runtime.names)
@@ -390,7 +408,6 @@ func _adjudicate_probe(packet: PackedByteArray, admitted: bool) -> void:
 		admitted_probes += 1
 	else:
 		raw_probes += 1
-
 
 func _close() -> void:
 	if runtime != null:
@@ -411,7 +428,6 @@ func _close() -> void:
 	carrier = null
 	api = null
 	socket = null
-
 
 func _finalize() -> void:
 	_close()

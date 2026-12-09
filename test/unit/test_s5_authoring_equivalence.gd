@@ -150,3 +150,82 @@ func test_scene_and_code_network_admission_and_prediction_equivalence() -> void:
 	var scene: PackedScene = AbilityFactory.net_ability(GameplayAbility.NetExecutionPolicy.LOCAL_PREDICTED, "res://test_only/s5_predicted_scene.tscn")
 	_exercise_network_source(scene)
 	_exercise_network_source(PredictedScript)
+
+func test_persisted_loadout_round_trips_both_authoring_sources() -> void:
+	for code: bool in [false, true]:
+		var original: GameplayAbilitySet = GameplayAbilitySet.new()
+		original.abilities.append(_entry(code))
+		var path: String = "user://s5_loadout_%s_%d.tres" % [str(code), OS.get_process_id()]
+		assert_eq(ResourceSaver.save(original, path), OK)
+		var loaded: GameplayAbilitySet = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as GameplayAbilitySet
+		DirAccess.remove_absolute(path)
+		assert_not_null(loaded)
+		if loaded == null:
+			continue
+		assert_eq(loaded.abilities.size(), 1)
+		if loaded.abilities.size() != 1:
+			continue
+		assert_eq(loaded.abilities[0].ability_script != null, code)
+		assert_eq(loaded.abilities[0].ability_scene != null, not code)
+		var fixture: ASCFixture = _fixture("PersistedLoadout")
+		var before: Dictionary = fixture.snapshot()
+		var receipt: GameplayAbilitySetHandles = loaded.grant(fixture.asc)
+		_verify_grant(fixture)
+		assert_true(receipt.take_back())
+		assert_eq(fixture.snapshot(), before)
+
+
+func test_persisted_effect_grants_all_removal_policies() -> void:
+	for code: bool in [false, true]:
+		for raw: int in GameplayEffectAbilityGrant.RemovalPolicy.values():
+			_verify_persisted_policy(code, raw as GameplayEffectAbilityGrant.RemovalPolicy)
+
+
+func _verify_persisted_policy(code: bool, policy: GameplayEffectAbilityGrant.RemovalPolicy) -> void:
+	var entry: GameplayAbilitySetEntry = _entry(code)
+	var grant: GameplayEffectAbilityGrant = GameplayEffectAbilityGrant.new()
+	grant.ability_scene = entry.ability_scene
+	grant.ability_script = entry.ability_script
+	grant.input_id = entry.input_id
+	grant.removal_policy = policy
+	var component: GameplayEffectGrantAbilitiesComponent = GameplayEffectGrantAbilitiesComponent.new()
+	component.grants.append(grant)
+	var effect: GameplayEffect = EffectFactory.infinite([])
+	effect.components.append(component)
+	var path: String = "user://s5_effect_%s_%d_%d.tres" % [str(code), int(policy), OS.get_process_id()]
+	assert_eq(ResourceSaver.save(effect, path), OK)
+	var loaded: GameplayEffect = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as GameplayEffect
+	DirAccess.remove_absolute(path)
+	assert_not_null(loaded)
+	if loaded == null:
+		return
+	var fixture: ASCFixture = _fixture("PersistedGrant")
+	var active: ActiveGameplayEffect = fixture.asc.apply_gameplay_effect(loaded, fixture.asc, 2.0)
+	assert_not_null(active)
+	if active == null or active.granted_ability_handles.size() != 1:
+		fail_test("persisted grant not published")
+		return
+	var handle: GameplayAbilityHandle = active.granted_ability_handles[0]
+	var spec: GameplayAbilitySpec = fixture.asc.get_ability_spec(handle)
+	assert_not_null(spec)
+	if spec == null:
+		return
+	var probe: ProbeAbility = spec.per_actor_instance as ProbeAbility
+	assert_not_null(probe)
+	if probe == null:
+		return
+	probe.channels = true
+	assert_true(fixture.asc.try_activate_ability_handle(handle).is_ok())
+	assert_true(probe.is_active)
+	fixture.asc.effects.remove(active)
+	match policy:
+		GameplayEffectAbilityGrant.RemovalPolicy.CANCEL_AND_REMOVE_ON_EFFECT_END:
+			assert_null(fixture.asc.get_ability_spec(handle))
+		GameplayEffectAbilityGrant.RemovalPolicy.REMOVE_ON_ACTIVE_END:
+			assert_not_null(fixture.asc.get_ability_spec(handle))
+			probe.channel_gate.emit()
+			assert_null(fixture.asc.get_ability_spec(handle))
+		GameplayEffectAbilityGrant.RemovalPolicy.KEEP_AFTER_EFFECT_END:
+			assert_not_null(fixture.asc.get_ability_spec(handle))
+			probe.channel_gate.emit()
+			assert_not_null(fixture.asc.get_ability_spec(handle))

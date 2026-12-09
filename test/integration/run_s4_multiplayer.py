@@ -195,6 +195,13 @@ def scenario(godot: str, project: Path, directory: Path, head: str, timeout: int
     for name, expected in EXPECTED.items():
         if checks[name] != expected:
             faults.append("missing or incorrect checkpoint: " + name)
+    for name in ("request", "terminal"):
+        owner = marker(directory, "owner_trace_" + name)
+        authority = marker(directory, "authority_trace_" + name)
+        checks["owner_trace_" + name] = owner
+        checks["authority_trace_" + name] = authority
+        if not owner or owner != authority:
+            faults.append("cross-process causal correlation mismatch: " + name)
     if subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=project, text=True).strip() != head:
         faults.append("isolated HEAD changed during execution")
     dirty = checkout_status(project)
@@ -208,13 +215,17 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--godot")
     parser.add_argument("--timeout", type=int, default=60)
+    parser.add_argument("--code-first", action="store_true", help="use a script grant in all three real peers")
     args = parser.parse_args()
     if args.timeout <= 0:
         parser.error("timeout must be positive")
     godot = find_godot(args.godot)
     directory = ROOT / "artifacts" / "gates" / "full" / ("s4-" + uuid.uuid4().hex)
     directory.mkdir(parents=True)
+    if args.code_first:
+        (directory / "source_mode.txt").write_text("script", encoding="utf-8")
     receipt = run(godot, directory, args.timeout)
+    receipt["source_mode"] = "script" if args.code_first else "scene"
     (directory / "receipt.json").write_text(json.dumps(receipt, indent=2), encoding="utf-8")
     print(json.dumps(receipt, indent=2), flush=True)
     if receipt["verdict"] == "FAIL":
