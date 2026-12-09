@@ -83,7 +83,7 @@ class FrameBudget extends RefCounted:
 		for offset: int in count:
 			var id: int = debt[(start + offset) % count]
 			var reference: Object = _known[id].get_ref()
-		var scheduler: GameplayEffectScheduler = reference as GameplayEffectScheduler
+			var scheduler: GameplayEffectScheduler = reference as GameplayEffectScheduler
 			if scheduler == null:
 				continue
 			var quota: int = mini(_available, mini(share, mini(scheduler.last_tick_debt, GameplayEffectScheduler.TOTAL_CATCH_UP_BUDGET)))
