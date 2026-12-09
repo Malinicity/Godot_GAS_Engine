@@ -323,7 +323,8 @@ func test_repeated_grant_revoke_and_effect_churn_releases_owned_state() -> void:
 		assert_eq(subject.asc.effects.index.filed_count(), 0)
 		await wait_process_frames(2)
 		for reference: WeakRef in retired:
-			assert_null(reference.get_ref(), "retired ability Node must be freed")
+			var remaining: Object = reference.get_ref()
+			assert_null(remaining, "retired ability Node must be freed")
 		assert_eq(subject.asc.get_child_count(), baseline_children)
 		memory_rows.append("%d,%d,%d,%d,%d" % [
 			round_index, admitted_us, revoked_us, OS.get_static_memory_usage(),
@@ -333,7 +334,8 @@ func test_repeated_grant_revoke_and_effect_churn_releases_owned_state() -> void:
 	var owner_identity: WeakRef = weakref(subject.owner)
 	subject.destroy()
 	await wait_process_frames(2)
-	assert_null(owner_identity.get_ref())
+	var remaining_owner: Object = owner_identity.get_ref()
+	assert_null(remaining_owner)
 	DirAccess.make_dir_recursive_absolute(RESULTS)
 	var file: FileAccess = FileAccess.open(RESULTS + "/s6-lifecycle-churn.csv", FileAccess.WRITE)
 	assert_not_null(file)

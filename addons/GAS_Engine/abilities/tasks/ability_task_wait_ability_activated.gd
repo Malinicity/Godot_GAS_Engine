@@ -56,4 +56,5 @@ func _on_activated(handle: GameplayAbilityHandle, instance: GameplayAbility) -> 
 
 
 func _matches(handle: GameplayAbilityHandle) -> bool:
-	return AbilityTagSemanticsRuntime.matches_observed_grant(target_asc, handle, watched_handle, query)
+	var spec: GameplayAbilitySpec = target_asc.ability_runtime.get_spec(handle) if query != null else null
+	return AbilityTagSemanticsRuntime.matches_observed_grant(spec, handle, watched_handle, query)
