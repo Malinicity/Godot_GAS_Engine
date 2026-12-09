@@ -110,3 +110,6 @@ Run #16 at `97d4bb2c37f368e1e912a32ef3e6d14191ce6850` passed the four exact Quic
 
 
 Run #17 at `98d1388f48af13398b71c070577a76be5cc85c57` passed exact documented custom damage import/run with the expected health sequence and event counts. The next candidate assembles the RPG tutorial's four scripts and two appended fragments and drives the actual Battler.act seam in an isolated consumer. A concrete test choreography is supplied separately. This checks the named scene/script grant, cost, damage, turn cooldown, tag and attribute contracts, not every contextual round or UI fragment. Require the current CI result before certification.
+
+
+Run #18 at `1d6a56ef6ee326218fbda020d2c7862010f68809` passed exact documented RPG import/run, with the full 17-stage distribution lane. The candidate adds six original standalone classes from the attributes, ability tasks, effect components, executions/context and magnitude guides to a strict isolated consumer. The source receipt binds each class to its document, opening line and fragment hash; the driver checks the authored resource, predicate, magnitude, payload, capture and task-construction contracts. This is not a claim that every guide fragment or the full custom execution/task lifecycle was exercised. New stages require the candidate CI.

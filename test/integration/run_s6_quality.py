@@ -27,6 +27,7 @@ from lib.gdscript_lexing import mask_source  # noqa: E402
 from s6_source_review import behavioral_packets, facade_inventory  # noqa: E402
 from s6_documentation import documentation_examples  # noqa: E402
 from s6_strong_review import review_pairs, strong_review  # noqa: E402
+from s6_guide_acceptance import mark_guide_inventory  # noqa: E402
 
 SOURCE_SUFFIXES = frozenset({".gd", ".tscn", ".tres", ".godot", ".py", ".cfg", ".json", ".yml", ".yaml"})
 OWN_ADDON = "addons/GAS_Engine/"
@@ -248,6 +249,22 @@ def inventory(paths: list[str]) -> dict:
     }
 
 
+RUNTIME_TEST_REVIEWED_FILES = frozenset({
+    "test/fixtures/test_effect_factory.gd",
+    "test/fixtures/loopback_transport.gd",
+    "test/unit/test_attribute_evaluation.gd",
+    "test/unit/test_attribute_reference.gd",
+    "test/unit/test_entity_composition.gd",
+    "test/unit/test_typed_execution_output.gd",
+})
+
+
+def selected_runtime_test_pair(row: dict) -> bool:
+    return row["kind"] == "behavioral" and row["scope"] == "runtime/test" and any(
+        row[side].split(":", 1)[0] in RUNTIME_TEST_REVIEWED_FILES for side in ("left", "right")
+    )
+
+
 def main() -> int:
     os.chdir(ROOT)
     head = git("rev-parse", "HEAD").strip()
@@ -265,10 +282,15 @@ def main() -> int:
     external_findings = [row for row in duplicates["findings"] if row["scope"] in ("other/other", "other/runtime")]
     external = review_pairs(external_findings, OUT / "external-behavioral-review.json",
                             "s6_external_pair_dispositions.json", ("behavioral",))
+    runtime_tests = review_pairs(
+        [row for row in duplicates["findings"] if selected_runtime_test_pair(row)],
+        OUT / "runtime-test-review.json", "s6_runtime_test_dispositions.json", ("behavioral",))
     pending = collections.Counter()
     pending_files = collections.Counter()
     for row in duplicates["findings"]:
         if row["kind"] != "behavioral" or row["scope"] in ("runtime/runtime", "other/other", "other/runtime"):
+            continue
+        if runtime_tests["complete"] and selected_runtime_test_pair(row):
             continue
         pending[row["scope"]] += 1
         files = tuple(sorted(location.split(":", 1)[0] for location in (row["left"], row["right"])))
@@ -281,6 +303,7 @@ def main() -> int:
     }, indent=2) + "\n", encoding="utf-8")
     facades = facade_inventory()
     examples = documentation_examples(ROOT, paths)
+    mark_guide_inventory(ROOT, examples)
     (OUT / "documentation-examples.json").write_text(json.dumps(examples, indent=2) + "\n", encoding="utf-8")
     faults = []
     if not review["complete"]:
@@ -289,6 +312,12 @@ def main() -> int:
         faults.append("structural or masked pair review has unresolved dispositions")
     if not external["complete"]:
         faults.append("non-test external behavioral review has unresolved dispositions")
+    if not runtime_tests["complete"]:
+        faults.append("reviewed runtime/test file cohort has unresolved dispositions")
+    if any(not entry["closed"] for entry in examples["entries"]):
+        faults.append("unclosed documentation code fence")
+    if tree["documentation"]["unresolved_relative_link_candidates"] or tree["documentation"]["missing_import_source_candidates"]:
+        faults.append("unresolved documentation relative link or missing import source")
     if facades["faults"]:
         faults.append("public facade identity or declaration regression")
     if duplicates["scan_issues"] or not duplicates["units"]:
@@ -312,6 +341,7 @@ def main() -> int:
                "strong_pair_review": strong,
                "strong_pair_review_complete": strong["complete"],
                "external_behavioral_review": external,
+               "runtime_test_cohort_review": runtime_tests,
                "remaining_behavioral_scope_counts": dict(pending),
                "documentation_examples": {key: value for key, value in examples.items() if key != "entries"},
                "semantic_review_complete": False}
@@ -331,6 +361,7 @@ def main() -> int:
         "strong_pair_review": strong,
         "strong_pair_review_complete": strong["complete"],
         "external_behavioral_review": external,
+        "runtime_test_cohort_review": runtime_tests,
         "remaining_behavioral_scope_counts": dict(pending),
         "documentation_examples": {key: value for key, value in examples.items() if key != "entries"},
         "facades": facades,

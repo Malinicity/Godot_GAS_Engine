@@ -1,0 +1,1199 @@
+{
+  "baseline": "1d6a56ef6ee326218fbda020d2c7862010f68809",
+  "records": [
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/gameplay_ability_event_trigger.gd:46-54:for_tag",
+      "right": "test/fixtures/test_effect_factory.gd:392-403:capture_definition",
+      "reason": "Runtime: Builds an ANY tag expression and a gameplay-event activation trigger. Test: Fixture authors capture actor, attribute, value selector and snapshot/live policy. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_play_animation_and_wait.gd:70-81:create",
+      "right": "test/fixtures/test_effect_factory.gd:298-305:conditional_effect",
+      "reason": "Runtime: Binds a playback task to ability, mixer, animation and cancel policy. Test: Fixture constructs authored child effect with optional source/target queries. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_play_animation_and_wait.gd:70-81:create",
+      "right": "test/fixtures/test_effect_factory.gd:96-104:turn_based",
+      "reason": "Runtime: Binds a playback task to ability, mixer, animation and cancel policy. Test: Fixture authors turn-based effect with turn count, period and modifiers. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_root_motion.gd:36-44:create",
+      "right": "test/fixtures/test_effect_factory.gd:298-305:conditional_effect",
+      "reason": "Runtime: Binds root motion to ability, AnimationTree, driven body and duration. Test: Fixture constructs authored child effect with optional source/target queries. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_root_motion.gd:36-44:create",
+      "right": "test/fixtures/test_effect_factory.gd:96-104:turn_based",
+      "reason": "Runtime: Binds root motion to ability, AnimationTree, driven body and duration. Test: Fixture authors turn-based effect with turn count, period and modifiers. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_spawn_actor.gd:39-46:create",
+      "right": "test/fixtures/test_effect_factory.gd:257-266:stacked",
+      "reason": "Runtime: Binds spawn task to ability, scene and optional parent. Test: Fixture sets stacking policy, count limit and count factor on an effect under test. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_spawn_actor.gd:39-46:create",
+      "right": "test/fixtures/test_effect_factory.gd:269-278:with_overflow_effects",
+      "reason": "Runtime: Binds spawn task to ability, scene and optional parent. Test: Fixture configures overflow effects and denial/clear behavior. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_visualize_targeting.gd:37-48:create",
+      "right": "test/fixtures/test_effect_factory.gd:96-104:turn_based",
+      "reason": "Runtime: Binds preview task to ability, provider, reticle and host. Test: Fixture authors turn-based effect with turn count, period and modifiers. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_state.gd:31-38:create",
+      "right": "test/fixtures/test_effect_factory.gd:257-266:stacked",
+      "reason": "Runtime: Binds state polling task to ability, predicate and timeout. Test: Fixture sets stacking policy, count limit and count factor on an effect under test. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_state.gd:31-38:create",
+      "right": "test/fixtures/test_effect_factory.gd:269-278:with_overflow_effects",
+      "reason": "Runtime: Binds state polling task to ability, predicate and timeout. Test: Fixture configures overflow effects and denial/clear behavior. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_velocity_change.gd:29-38:create",
+      "right": "test/fixtures/test_effect_factory.gd:298-305:conditional_effect",
+      "reason": "Runtime: Binds movement observer to ability, direction and threshold. Test: Fixture constructs authored child effect with optional source/target queries. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_velocity_change.gd:29-38:create",
+      "right": "test/fixtures/test_effect_factory.gd:96-104:turn_based",
+      "reason": "Runtime: Binds movement observer to ability, direction and threshold. Test: Fixture authors turn-based effect with turn count, period and modifiers. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/cues/gameplay_cue_params.gd:123-131:for_target",
+      "right": "test/fixtures/test_effect_factory.gd:15-22:modifier",
+      "reason": "Runtime: Constructs cue presentation params with instigator, target and magnitude. Test: Fixture authors one modifier with attribute, operation and scalable magnitude. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/debug/gas_debug_page.gd:59-66:row_of",
+      "right": "test/fixtures/test_effect_factory.gd:15-22:modifier",
+      "reason": "Runtime: Constructs display row from packed text cells and emphasis flag. Test: Fixture authors one modifier with attribute, operation and scalable magnitude. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/components/gameplay_effect_component_validation_result.gd:28-35:invalid",
+      "right": "test/fixtures/test_effect_factory.gd:288-295:with_stack_clock_policies",
+      "reason": "Runtime: Returns typed invalid-component status with authored component and reason. Test: Fixture configures authored refresh/reset policies for stack timing. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/components/gameplay_effect_component_validation_result.gd:28-35:invalid",
+      "right": "test/fixtures/test_effect_factory.gd:61-68:duration",
+      "reason": "Runtime: Returns typed invalid-component status with authored component and reason. Test: Fixture authors duration effect with explicit seconds and modifiers. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_purge_transaction.gd:75-84:open",
+      "right": "test/fixtures/test_effect_factory.gd:257-266:stacked",
+      "reason": "Runtime: Binds membership, handles, tags and attributes for a purge transaction. Test: Fixture sets stacking policy, count limit and count factor on an effect under test. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_purge_transaction.gd:75-84:open",
+      "right": "test/fixtures/test_effect_factory.gd:269-278:with_overflow_effects",
+      "reason": "Runtime: Binds membership, handles, tags and attributes for a purge transaction. Test: Fixture configures overflow effects and denial/clear behavior. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/networking/gameplay_prediction_operation.gd:285-296:_of",
+      "right": "test/fixtures/test_effect_factory.gd:257-266:stacked",
+      "reason": "Runtime: Creates typed causal prediction operation with kind, key, attribute and delta. Test: Fixture sets stacking policy, count limit and count factor on an effect under test. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/networking/gameplay_prediction_operation.gd:285-296:_of",
+      "right": "test/fixtures/test_effect_factory.gd:269-278:with_overflow_effects",
+      "reason": "Runtime: Creates typed causal prediction operation with kind, key, attribute and delta. Test: Fixture configures overflow effects and denial/clear behavior. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_network_sync_point.gd:56-67:create",
+      "right": "test/fixtures/test_effect_factory.gd:392-403:capture_definition",
+      "reason": "Runtime: Binds a network synchronization task to ability, party, timeout and prediction key. Test: Fixture authors capture actor, attribute, value selector and snapshot/live policy. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_application_result.gd:53-64:failure",
+      "right": "test/fixtures/test_effect_factory.gd:392-403:capture_definition",
+      "reason": "Runtime: Returns typed application failure including spec, evaluation status and attribute. Test: Fixture authors capture actor, attribute, value selector and snapshot/live policy. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/gameplay_ability_event_trigger.gd:46-54:for_tag",
+      "right": "test/fixtures/test_effect_factory.gd:298-305:conditional_effect",
+      "reason": "Runtime: Builds an ANY tag expression and a gameplay-event activation trigger. Test: Fixture constructs authored child effect with optional source/target queries. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/gameplay_ability_event_trigger.gd:46-54:for_tag",
+      "right": "test/fixtures/test_effect_factory.gd:96-104:turn_based",
+      "reason": "Runtime: Builds an ANY tag expression and a gameplay-event activation trigger. Test: Fixture authors turn-based effect with turn count, period and modifiers. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_play_animation_and_wait.gd:70-81:create",
+      "right": "test/fixtures/test_effect_factory.gd:392-403:capture_definition",
+      "reason": "Runtime: Binds a playback task to ability, mixer, animation and cancel policy. Test: Fixture authors capture actor, attribute, value selector and snapshot/live policy. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_root_motion.gd:36-44:create",
+      "right": "test/fixtures/test_effect_factory.gd:392-403:capture_definition",
+      "reason": "Runtime: Binds root motion to ability, AnimationTree, driven body and duration. Test: Fixture authors capture actor, attribute, value selector and snapshot/live policy. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_visualize_targeting.gd:37-48:create",
+      "right": "test/fixtures/test_effect_factory.gd:392-403:capture_definition",
+      "reason": "Runtime: Binds preview task to ability, provider, reticle and host. Test: Fixture authors capture actor, attribute, value selector and snapshot/live policy. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_velocity_change.gd:29-38:create",
+      "right": "test/fixtures/test_effect_factory.gd:392-403:capture_definition",
+      "reason": "Runtime: Binds movement observer to ability, direction and threshold. Test: Fixture authors capture actor, attribute, value selector and snapshot/live policy. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_play_animation_and_wait.gd:70-81:create",
+      "right": "test/fixtures/test_effect_factory.gd:257-266:stacked",
+      "reason": "Runtime: Binds a playback task to ability, mixer, animation and cancel policy. Test: Fixture sets stacking policy, count limit and count factor on an effect under test. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_play_animation_and_wait.gd:70-81:create",
+      "right": "test/fixtures/test_effect_factory.gd:269-278:with_overflow_effects",
+      "reason": "Runtime: Binds a playback task to ability, mixer, animation and cancel policy. Test: Fixture configures overflow effects and denial/clear behavior. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_root_motion.gd:36-44:create",
+      "right": "test/fixtures/test_effect_factory.gd:257-266:stacked",
+      "reason": "Runtime: Binds root motion to ability, AnimationTree, driven body and duration. Test: Fixture sets stacking policy, count limit and count factor on an effect under test. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_root_motion.gd:36-44:create",
+      "right": "test/fixtures/test_effect_factory.gd:269-278:with_overflow_effects",
+      "reason": "Runtime: Binds root motion to ability, AnimationTree, driven body and duration. Test: Fixture configures overflow effects and denial/clear behavior. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_spawn_actor.gd:39-46:create",
+      "right": "test/fixtures/test_effect_factory.gd:96-104:turn_based",
+      "reason": "Runtime: Binds spawn task to ability, scene and optional parent. Test: Fixture authors turn-based effect with turn count, period and modifiers. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_visualize_targeting.gd:37-48:create",
+      "right": "test/fixtures/test_effect_factory.gd:257-266:stacked",
+      "reason": "Runtime: Binds preview task to ability, provider, reticle and host. Test: Fixture sets stacking policy, count limit and count factor on an effect under test. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_visualize_targeting.gd:37-48:create",
+      "right": "test/fixtures/test_effect_factory.gd:269-278:with_overflow_effects",
+      "reason": "Runtime: Binds preview task to ability, provider, reticle and host. Test: Fixture configures overflow effects and denial/clear behavior. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_state.gd:31-38:create",
+      "right": "test/fixtures/test_effect_factory.gd:298-305:conditional_effect",
+      "reason": "Runtime: Binds state polling task to ability, predicate and timeout. Test: Fixture constructs authored child effect with optional source/target queries. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_state.gd:31-38:create",
+      "right": "test/fixtures/test_effect_factory.gd:96-104:turn_based",
+      "reason": "Runtime: Binds state polling task to ability, predicate and timeout. Test: Fixture authors turn-based effect with turn count, period and modifiers. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_velocity_change.gd:29-38:create",
+      "right": "test/fixtures/test_effect_factory.gd:257-266:stacked",
+      "reason": "Runtime: Binds movement observer to ability, direction and threshold. Test: Fixture sets stacking policy, count limit and count factor on an effect under test. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_velocity_change.gd:29-38:create",
+      "right": "test/fixtures/test_effect_factory.gd:269-278:with_overflow_effects",
+      "reason": "Runtime: Binds movement observer to ability, direction and threshold. Test: Fixture configures overflow effects and denial/clear behavior. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_purge_transaction.gd:75-84:open",
+      "right": "test/fixtures/test_effect_factory.gd:298-305:conditional_effect",
+      "reason": "Runtime: Binds membership, handles, tags and attributes for a purge transaction. Test: Fixture constructs authored child effect with optional source/target queries. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_purge_transaction.gd:75-84:open",
+      "right": "test/fixtures/test_effect_factory.gd:96-104:turn_based",
+      "reason": "Runtime: Binds membership, handles, tags and attributes for a purge transaction. Test: Fixture authors turn-based effect with turn count, period and modifiers. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/networking/gameplay_prediction_operation.gd:285-296:_of",
+      "right": "test/fixtures/test_effect_factory.gd:298-305:conditional_effect",
+      "reason": "Runtime: Creates typed causal prediction operation with kind, key, attribute and delta. Test: Fixture constructs authored child effect with optional source/target queries. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/networking/gameplay_prediction_operation.gd:285-296:_of",
+      "right": "test/fixtures/test_effect_factory.gd:96-104:turn_based",
+      "reason": "Runtime: Creates typed causal prediction operation with kind, key, attribute and delta. Test: Fixture authors turn-based effect with turn count, period and modifiers. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_spawn_actor.gd:39-46:create",
+      "right": "test/fixtures/test_effect_factory.gd:288-295:with_stack_clock_policies",
+      "reason": "Runtime: Binds spawn task to ability, scene and optional parent. Test: Fixture configures authored refresh/reset policies for stack timing. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_spawn_actor.gd:39-46:create",
+      "right": "test/fixtures/test_effect_factory.gd:61-68:duration",
+      "reason": "Runtime: Binds spawn task to ability, scene and optional parent. Test: Fixture authors duration effect with explicit seconds and modifiers. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_state.gd:31-38:create",
+      "right": "test/fixtures/test_effect_factory.gd:288-295:with_stack_clock_policies",
+      "reason": "Runtime: Binds state polling task to ability, predicate and timeout. Test: Fixture configures authored refresh/reset policies for stack timing. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_state.gd:31-38:create",
+      "right": "test/fixtures/test_effect_factory.gd:61-68:duration",
+      "reason": "Runtime: Binds state polling task to ability, predicate and timeout. Test: Fixture authors duration effect with explicit seconds and modifiers. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/adapters/godot/effects/gameplay_effect_component_context_port.gd:7-14:request_for",
+      "right": "test/fixtures/test_effect_factory.gd:15-22:modifier",
+      "reason": "Runtime: Constructs component admission request from current spec, RNG and bound ports. Test: Fixture authors one modifier with attribute, operation and scalable magnitude. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/debug/gas_debug_page.gd:59-66:row_of",
+      "right": "test/fixtures/test_effect_factory.gd:288-295:with_stack_clock_policies",
+      "reason": "Runtime: Constructs display row from packed text cells and emphasis flag. Test: Fixture configures authored refresh/reset policies for stack timing. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/debug/gas_debug_page.gd:59-66:row_of",
+      "right": "test/fixtures/test_effect_factory.gd:61-68:duration",
+      "reason": "Runtime: Constructs display row from packed text cells and emphasis flag. Test: Fixture authors duration effect with explicit seconds and modifiers. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/components/gameplay_effect_component_validation_result.gd:28-35:invalid",
+      "right": "test/fixtures/test_effect_factory.gd:257-266:stacked",
+      "reason": "Runtime: Returns typed invalid-component status with authored component and reason. Test: Fixture sets stacking policy, count limit and count factor on an effect under test. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/components/gameplay_effect_component_validation_result.gd:28-35:invalid",
+      "right": "test/fixtures/test_effect_factory.gd:269-278:with_overflow_effects",
+      "reason": "Runtime: Returns typed invalid-component status with authored component and reason. Test: Fixture configures overflow effects and denial/clear behavior. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_purge_transaction.gd:75-84:open",
+      "right": "test/fixtures/test_effect_factory.gd:288-295:with_stack_clock_policies",
+      "reason": "Runtime: Binds membership, handles, tags and attributes for a purge transaction. Test: Fixture configures authored refresh/reset policies for stack timing. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_purge_transaction.gd:75-84:open",
+      "right": "test/fixtures/test_effect_factory.gd:61-68:duration",
+      "reason": "Runtime: Binds membership, handles, tags and attributes for a purge transaction. Test: Fixture authors duration effect with explicit seconds and modifiers. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/networking/gameplay_prediction_operation.gd:223-230:tag",
+      "right": "test/fixtures/test_effect_factory.gd:288-295:with_stack_clock_policies",
+      "reason": "Runtime: Creates a tag operation and records before/after counts for reversal. Test: Fixture configures authored refresh/reset policies for stack timing. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/networking/gameplay_prediction_operation.gd:223-230:tag",
+      "right": "test/fixtures/test_effect_factory.gd:61-68:duration",
+      "reason": "Runtime: Creates a tag operation and records before/after counts for reversal. Test: Fixture authors duration effect with explicit seconds and modifiers. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/networking/gameplay_prediction_operation.gd:285-296:_of",
+      "right": "test/fixtures/test_effect_factory.gd:288-295:with_stack_clock_policies",
+      "reason": "Runtime: Creates typed causal prediction operation with kind, key, attribute and delta. Test: Fixture configures authored refresh/reset policies for stack timing. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/networking/gameplay_prediction_operation.gd:285-296:_of",
+      "right": "test/fixtures/test_effect_factory.gd:61-68:duration",
+      "reason": "Runtime: Creates typed causal prediction operation with kind, key, attribute and delta. Test: Fixture authors duration effect with explicit seconds and modifiers. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/networking/gameplay_network_runtime.gd:148-158:_init",
+      "right": "test/fixtures/test_effect_factory.gd:131-142:removing_effects_with_tags",
+      "reason": "Runtime: Composes network publication, prediction settlement, command and exchange adapters. Test: Fixture authors an ANY granted-tag query on a remove-other-effects component for test inputs. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/gameplay_ability_event_trigger.gd:46-54:for_tag",
+      "right": "test/fixtures/test_effect_factory.gd:131-142:removing_effects_with_tags",
+      "reason": "Runtime: Builds an ANY tag expression and a gameplay-event activation trigger. Test: Fixture authors an ANY granted-tag query on a remove-other-effects component for test inputs. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_event.gd:55-68:create",
+      "right": "test/fixtures/test_effect_factory.gd:392-403:capture_definition",
+      "reason": "Runtime: Binds event task to ability, watched tag, repeat/exact flags and observed ASC. Test: Fixture authors capture actor, attribute, value selector and snapshot/live policy. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/components/ability_runtime_grants.gd:128-138:give_ability",
+      "right": "test/fixtures/test_effect_factory.gd:392-403:capture_definition",
+      "reason": "Runtime: Builds scene grant options with level, slot and source and delegates admission. Test: Fixture authors capture actor, attribute, value selector and snapshot/live policy. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/gameplay_effect.gd:251-258:get_remove_other_effects_query",
+      "right": "test/fixtures/test_effect_factory.gd:191-200:_target_tag_requirements",
+      "reason": "The production accessor reads a remove-other-effects query without mutating a definition. The fixture creates or finds a different target-tag-requirements component, intentionally mutating an authored test input. Different component types and read/write contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_network_sync_point.gd:56-67:create",
+      "right": "test/fixtures/test_effect_factory.gd:298-305:conditional_effect",
+      "reason": "Runtime: Binds a network synchronization task to ability, party, timeout and prediction key. Test: Fixture constructs authored child effect with optional source/target queries. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_network_sync_point.gd:56-67:create",
+      "right": "test/fixtures/test_effect_factory.gd:96-104:turn_based",
+      "reason": "Runtime: Binds a network synchronization task to ability, party, timeout and prediction key. Test: Fixture authors turn-based effect with turn count, period and modifiers. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_confirm_cancel.gd:24-31:create",
+      "right": "test/fixtures/test_effect_factory.gd:298-305:conditional_effect",
+      "reason": "Runtime: Binds confirmation task to ability and input IDs. Test: Fixture constructs authored child effect with optional source/target queries. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_confirm_cancel.gd:24-31:create",
+      "right": "test/fixtures/test_effect_factory.gd:96-104:turn_based",
+      "reason": "Runtime: Binds confirmation task to ability and input IDs. Test: Fixture authors turn-based effect with turn count, period and modifiers. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/adapters/godot/godot_gameplay_event_delivery.gd:197-206:open_dispatch",
+      "right": "test/fixtures/test_effect_factory.gd:298-305:conditional_effect",
+      "reason": "Runtime: Captures live dispatch generation, event, listener snapshot and task-delivery policy. Test: Fixture constructs authored child effect with optional source/target queries. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/adapters/godot/godot_gameplay_event_delivery.gd:197-206:open_dispatch",
+      "right": "test/fixtures/test_effect_factory.gd:96-104:turn_based",
+      "reason": "Runtime: Captures live dispatch generation, event, listener snapshot and task-delivery policy. Test: Fixture authors turn-based effect with turn count, period and modifiers. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/domain/effects/gameplay_effect_clock_rules.gd:15-23:_init",
+      "right": "test/fixtures/test_effect_factory.gd:392-403:capture_definition",
+      "reason": "Runtime: Initializes timing, turn start and inhibition rules of a clock contract. Test: Fixture authors capture actor, attribute, value selector and snapshot/live policy. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_application_result.gd:53-64:failure",
+      "right": "test/fixtures/test_effect_factory.gd:298-305:conditional_effect",
+      "reason": "Runtime: Returns typed application failure including spec, evaluation status and attribute. Test: Fixture constructs authored child effect with optional source/target queries. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_application_result.gd:53-64:failure",
+      "right": "test/fixtures/test_effect_factory.gd:96-104:turn_based",
+      "reason": "Runtime: Returns typed application failure including spec, evaluation status and attribute. Test: Fixture authors turn-based effect with turn count, period and modifiers. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/gameplay_ability_event_trigger.gd:46-54:for_tag",
+      "right": "test/fixtures/test_effect_factory.gd:257-266:stacked",
+      "reason": "Runtime: Builds an ANY tag expression and a gameplay-event activation trigger. Test: Fixture sets stacking policy, count limit and count factor on an effect under test. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/gameplay_ability_event_trigger.gd:46-54:for_tag",
+      "right": "test/fixtures/test_effect_factory.gd:269-278:with_overflow_effects",
+      "reason": "Runtime: Builds an ANY tag expression and a gameplay-event activation trigger. Test: Fixture configures overflow effects and denial/clear behavior. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_repeat.gd:28-35:create",
+      "right": "test/fixtures/test_effect_factory.gd:15-22:modifier",
+      "reason": "Runtime: Binds a repeat task to ability and clamps interval and repetitions. Test: Fixture authors one modifier with attribute, operation and scalable magnitude. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_repeat.gd:28-35:create",
+      "right": "test/fixtures/test_effect_factory.gd:257-266:stacked",
+      "reason": "Runtime: Binds a repeat task to ability and clamps interval and repetitions. Test: Fixture sets stacking policy, count limit and count factor on an effect under test. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_repeat.gd:28-35:create",
+      "right": "test/fixtures/test_effect_factory.gd:269-278:with_overflow_effects",
+      "reason": "Runtime: Binds a repeat task to ability and clamps interval and repetitions. Test: Fixture configures overflow effects and denial/clear behavior. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_spawn_actor.gd:39-46:create",
+      "right": "test/fixtures/test_effect_factory.gd:392-403:capture_definition",
+      "reason": "Runtime: Binds spawn task to ability, scene and optional parent. Test: Fixture authors capture actor, attribute, value selector and snapshot/live policy. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_state.gd:31-38:create",
+      "right": "test/fixtures/test_effect_factory.gd:392-403:capture_definition",
+      "reason": "Runtime: Binds state polling task to ability, predicate and timeout. Test: Fixture authors capture actor, attribute, value selector and snapshot/live policy. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_purge_transaction.gd:75-84:open",
+      "right": "test/fixtures/test_effect_factory.gd:392-403:capture_definition",
+      "reason": "Runtime: Binds membership, handles, tags and attributes for a purge transaction. Test: Fixture authors capture actor, attribute, value selector and snapshot/live policy. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/networking/gameplay_prediction_operation.gd:285-296:_of",
+      "right": "test/fixtures/test_effect_factory.gd:392-403:capture_definition",
+      "reason": "Runtime: Creates typed causal prediction operation with kind, key, attribute and delta. Test: Fixture authors capture actor, attribute, value selector and snapshot/live policy. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/gameplay_ability_spec.gd:39-47:snapshot_from",
+      "right": "test/fixtures/test_effect_factory.gd:191-200:_target_tag_requirements",
+      "reason": "Runtime: Projects detached ordered grant-state rows into actual ability specs. Test: Fixture finds or creates a target-tag-requirements component on an authored effect. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_play_animation_and_wait.gd:70-81:create",
+      "right": "test/fixtures/test_effect_factory.gd:288-295:with_stack_clock_policies",
+      "reason": "Runtime: Binds a playback task to ability, mixer, animation and cancel policy. Test: Fixture configures authored refresh/reset policies for stack timing. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_play_animation_and_wait.gd:70-81:create",
+      "right": "test/fixtures/test_effect_factory.gd:61-68:duration",
+      "reason": "Runtime: Binds a playback task to ability, mixer, animation and cancel policy. Test: Fixture authors duration effect with explicit seconds and modifiers. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_root_motion.gd:36-44:create",
+      "right": "test/fixtures/test_effect_factory.gd:288-295:with_stack_clock_policies",
+      "reason": "Runtime: Binds root motion to ability, AnimationTree, driven body and duration. Test: Fixture configures authored refresh/reset policies for stack timing. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_root_motion.gd:36-44:create",
+      "right": "test/fixtures/test_effect_factory.gd:61-68:duration",
+      "reason": "Runtime: Binds root motion to ability, AnimationTree, driven body and duration. Test: Fixture authors duration effect with explicit seconds and modifiers. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_visualize_targeting.gd:37-48:create",
+      "right": "test/fixtures/test_effect_factory.gd:288-295:with_stack_clock_policies",
+      "reason": "Runtime: Binds preview task to ability, provider, reticle and host. Test: Fixture configures authored refresh/reset policies for stack timing. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_visualize_targeting.gd:37-48:create",
+      "right": "test/fixtures/test_effect_factory.gd:61-68:duration",
+      "reason": "Runtime: Binds preview task to ability, provider, reticle and host. Test: Fixture authors duration effect with explicit seconds and modifiers. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_velocity_change.gd:29-38:create",
+      "right": "test/fixtures/test_effect_factory.gd:288-295:with_stack_clock_policies",
+      "reason": "Runtime: Binds movement observer to ability, direction and threshold. Test: Fixture configures authored refresh/reset policies for stack timing. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_velocity_change.gd:29-38:create",
+      "right": "test/fixtures/test_effect_factory.gd:61-68:duration",
+      "reason": "Runtime: Binds movement observer to ability, direction and threshold. Test: Fixture authors duration effect with explicit seconds and modifiers. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/debug/gas_debug_page.gd:59-66:row_of",
+      "right": "test/fixtures/test_effect_factory.gd:257-266:stacked",
+      "reason": "Runtime: Constructs display row from packed text cells and emphasis flag. Test: Fixture sets stacking policy, count limit and count factor on an effect under test. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/debug/gas_debug_page.gd:59-66:row_of",
+      "right": "test/fixtures/test_effect_factory.gd:269-278:with_overflow_effects",
+      "reason": "Runtime: Constructs display row from packed text cells and emphasis flag. Test: Fixture configures overflow effects and denial/clear behavior. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/components/gameplay_effect_component_validation_result.gd:28-35:invalid",
+      "right": "test/fixtures/test_effect_factory.gd:298-305:conditional_effect",
+      "reason": "Runtime: Returns typed invalid-component status with authored component and reason. Test: Fixture constructs authored child effect with optional source/target queries. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/components/gameplay_effect_component_validation_result.gd:28-35:invalid",
+      "right": "test/fixtures/test_effect_factory.gd:96-104:turn_based",
+      "reason": "Runtime: Returns typed invalid-component status with authored component and reason. Test: Fixture authors turn-based effect with turn count, period and modifiers. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/networking/gameplay_prediction_operation.gd:223-230:tag",
+      "right": "test/fixtures/test_effect_factory.gd:257-266:stacked",
+      "reason": "Runtime: Creates a tag operation and records before/after counts for reversal. Test: Fixture sets stacking policy, count limit and count factor on an effect under test. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/networking/gameplay_prediction_operation.gd:223-230:tag",
+      "right": "test/fixtures/test_effect_factory.gd:269-278:with_overflow_effects",
+      "reason": "Runtime: Creates a tag operation and records before/after counts for reversal. Test: Fixture configures overflow effects and denial/clear behavior. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/networking/gameplay_prediction_operation.gd:285-296:_of",
+      "right": "test/fixtures/test_effect_factory.gd:15-22:modifier",
+      "reason": "Runtime: Creates typed causal prediction operation with kind, key, attribute and delta. Test: Fixture authors one modifier with attribute, operation and scalable magnitude. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/adapters/godot/godot_effect_operations.gd:16-26:evaluate_spec",
+      "right": "test/fixtures/test_effect_factory.gd:392-403:capture_definition",
+      "reason": "Production evaluates a spec with real environment and effect identity. Fixture authors capture definition parameters; it must remain independent of the production evaluator's selection of environment/mode."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/adapters/godot/godot_gameplay_event_delivery.gd:197-206:open_dispatch",
+      "right": "test/fixtures/test_effect_factory.gd:131-142:removing_effects_with_tags",
+      "reason": "Runtime: Captures live dispatch generation, event, listener snapshot and task-delivery policy. Test: Fixture authors an ANY granted-tag query on a remove-other-effects component for test inputs. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/magnitudes/gameplay_magnitude_context.gd:27-37:of",
+      "right": "test/fixtures/test_effect_factory.gd:364-372:apply",
+      "reason": "The runtime magnitude context binds spec/source/target/level for calculation. The fixture constructs an effect context and calls legacy apply_effect_spec, observing only the active effect. Separate evaluation context and test application entrypoint."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/magnitudes/gameplay_magnitude_context.gd:27-37:of",
+      "right": "test/fixtures/test_effect_factory.gd:377-385:apply_result",
+      "reason": "The runtime magnitude context binds spec/source/target/level for calculation. The fixture calls apply_effect_spec_result to assert typed refusals and success; merging would hide the public application seam."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/gameplay_ability_event_trigger.gd:46-54:for_tag",
+      "right": "test/unit/test_typed_execution_output.gd:80-92:_write",
+      "reason": "Runtime: Builds an ANY tag expression and gameplay-event trigger. Test: Fixture builds typed execution modifier output with qualified attribute, operation and numeric value. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_play_animation_and_wait.gd:70-81:create",
+      "right": "test/fixtures/loopback_transport.gd:49-57:pair",
+      "reason": "Runtime: Binds playback task to owner, mixer, animation and cancel policy. Test: Constructs in-memory paired transport endpoints with authority/client IDs for a controlled wire fixture. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_play_animation_and_wait.gd:70-81:create",
+      "right": "test/unit/test_attribute_evaluation.gd:59-66:_request",
+      "reason": "Runtime: Binds playback task to owner, mixer, animation and cancel policy. Test: Fixture explicitly chooses evaluator mode, order zero, owner ASC and authored spec for test. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_root_motion.gd:36-44:create",
+      "right": "test/fixtures/loopback_transport.gd:49-57:pair",
+      "reason": "Runtime: Binds root motion to ability, tree, body and duration. Test: Constructs in-memory paired transport endpoints with authority/client IDs for a controlled wire fixture. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_root_motion.gd:36-44:create",
+      "right": "test/unit/test_attribute_evaluation.gd:59-66:_request",
+      "reason": "Runtime: Binds root motion to ability, tree, body and duration. Test: Fixture explicitly chooses evaluator mode, order zero, owner ASC and authored spec for test. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_visualize_targeting.gd:37-48:create",
+      "right": "test/fixtures/loopback_transport.gd:49-57:pair",
+      "reason": "Runtime: Binds preview task to ability, provider, reticle scene and host. Test: Constructs in-memory paired transport endpoints with authority/client IDs for a controlled wire fixture. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_visualize_targeting.gd:37-48:create",
+      "right": "test/unit/test_attribute_evaluation.gd:59-66:_request",
+      "reason": "Runtime: Binds preview task to ability, provider, reticle scene and host. Test: Fixture explicitly chooses evaluator mode, order zero, owner ASC and authored spec for test. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_velocity_change.gd:29-38:create",
+      "right": "test/fixtures/loopback_transport.gd:49-57:pair",
+      "reason": "Runtime: Binds velocity observer to direction and threshold. Test: Constructs in-memory paired transport endpoints with authority/client IDs for a controlled wire fixture. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_velocity_change.gd:29-38:create",
+      "right": "test/unit/test_attribute_evaluation.gd:59-66:_request",
+      "reason": "Runtime: Binds velocity observer to direction and threshold. Test: Fixture explicitly chooses evaluator mode, order zero, owner ASC and authored spec for test. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/executions/gameplay_execution_context.gd:125-132:for_reading",
+      "right": "test/unit/test_attribute_evaluation.gd:59-66:_request",
+      "reason": "Production execution context projects already-resolved magnitude readers; the test constructs an evaluator request from an authored effect and fixture owner. These are different evaluation layers."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/components/ability_runtime_grants.gd:128-138:give_ability",
+      "right": "test/unit/test_attribute_reference.gd:243-251:_priced_against",
+      "reason": "Runtime: Builds scene grant options and delegates real grant admission. Test: Fixture builds percent-of-current mana cost against a supplied typed reference. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/components/ability_runtime_grants.gd:128-138:give_ability",
+      "right": "test/unit/test_entity_composition.gd:181-189:_event_listener",
+      "reason": "Runtime: Builds scene grant options and delegates real grant admission. Test: Fixture builds an authored event listener spec with explicit owner and handle identity. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/gameplay_ability_event_trigger.gd:46-54:for_tag",
+      "right": "test/unit/test_attribute_reference.gd:243-251:_priced_against",
+      "reason": "Runtime: Builds an ANY tag expression and gameplay-event trigger. Test: Fixture builds percent-of-current mana cost against a supplied typed reference. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/gameplay_ability_event_trigger.gd:46-54:for_tag",
+      "right": "test/unit/test_entity_composition.gd:181-189:_event_listener",
+      "reason": "Runtime: Builds an ANY tag expression and gameplay-event trigger. Test: Fixture builds an authored event listener spec with explicit owner and handle identity. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_network_sync_point.gd:56-67:create",
+      "right": "test/unit/test_typed_execution_output.gd:80-92:_write",
+      "reason": "Runtime: Binds network synchronization task to ability, party, timeout and prediction key. Test: Fixture builds typed execution modifier output with qualified attribute, operation and numeric value. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/adapters/godot/godot_gameplay_event_delivery.gd:197-206:open_dispatch",
+      "right": "test/unit/test_typed_execution_output.gd:132-139:_evaluate",
+      "reason": "Runtime: Captures dispatch generation and listener snapshot for real event delivery. Test: Fixture constructs explicit evaluator request and invokes evaluator to inspect typed result. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_application_result.gd:53-64:failure",
+      "right": "test/unit/test_typed_execution_output.gd:80-92:_write",
+      "reason": "Runtime: Constructs typed application refusal with spec and evaluation error. Test: Fixture builds typed execution modifier output with qualified attribute, operation and numeric value. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/gameplay_ability_event_trigger.gd:46-54:for_tag",
+      "right": "test/fixtures/loopback_transport.gd:49-57:pair",
+      "reason": "Runtime: Builds an ANY tag expression and gameplay-event trigger. Test: Constructs in-memory paired transport endpoints with authority/client IDs for a controlled wire fixture. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/gameplay_ability_event_trigger.gd:46-54:for_tag",
+      "right": "test/unit/test_attribute_evaluation.gd:59-66:_request",
+      "reason": "Runtime: Builds an ANY tag expression and gameplay-event trigger. Test: Fixture explicitly chooses evaluator mode, order zero, owner ASC and authored spec for test. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_play_animation_and_wait.gd:70-81:create",
+      "right": "test/unit/test_typed_execution_output.gd:132-139:_evaluate",
+      "reason": "Runtime: Binds playback task to owner, mixer, animation and cancel policy. Test: Fixture constructs explicit evaluator request and invokes evaluator to inspect typed result. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_play_animation_and_wait.gd:70-81:create",
+      "right": "test/unit/test_typed_execution_output.gd:80-92:_write",
+      "reason": "Runtime: Binds playback task to owner, mixer, animation and cancel policy. Test: Fixture builds typed execution modifier output with qualified attribute, operation and numeric value. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_root_motion.gd:36-44:create",
+      "right": "test/unit/test_typed_execution_output.gd:132-139:_evaluate",
+      "reason": "Runtime: Binds root motion to ability, tree, body and duration. Test: Fixture constructs explicit evaluator request and invokes evaluator to inspect typed result. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_root_motion.gd:36-44:create",
+      "right": "test/unit/test_typed_execution_output.gd:80-92:_write",
+      "reason": "Runtime: Binds root motion to ability, tree, body and duration. Test: Fixture builds typed execution modifier output with qualified attribute, operation and numeric value. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_visualize_targeting.gd:37-48:create",
+      "right": "test/unit/test_typed_execution_output.gd:132-139:_evaluate",
+      "reason": "Runtime: Binds preview task to ability, provider, reticle scene and host. Test: Fixture constructs explicit evaluator request and invokes evaluator to inspect typed result. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_visualize_targeting.gd:37-48:create",
+      "right": "test/unit/test_typed_execution_output.gd:80-92:_write",
+      "reason": "Runtime: Binds preview task to ability, provider, reticle scene and host. Test: Fixture builds typed execution modifier output with qualified attribute, operation and numeric value. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_velocity_change.gd:29-38:create",
+      "right": "test/unit/test_typed_execution_output.gd:132-139:_evaluate",
+      "reason": "Runtime: Binds velocity observer to direction and threshold. Test: Fixture constructs explicit evaluator request and invokes evaluator to inspect typed result. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_velocity_change.gd:29-38:create",
+      "right": "test/unit/test_typed_execution_output.gd:80-92:_write",
+      "reason": "Runtime: Binds velocity observer to direction and threshold. Test: Fixture builds typed execution modifier output with qualified attribute, operation and numeric value. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/executions/gameplay_execution_context.gd:125-132:for_reading",
+      "right": "test/unit/test_typed_execution_output.gd:132-139:_evaluate",
+      "reason": "Production execution context projects magnitude readers; the test independently constructs a top-level evaluator request and inspects the result. Different contracts and independent test entrypoint."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_spawn_actor.gd:39-46:create",
+      "right": "test/fixtures/loopback_transport.gd:49-57:pair",
+      "reason": "Runtime: Binds actor spawning to ability, scene and parent. Test: Constructs in-memory paired transport endpoints with authority/client IDs for a controlled wire fixture. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_spawn_actor.gd:39-46:create",
+      "right": "test/unit/test_attribute_evaluation.gd:59-66:_request",
+      "reason": "Runtime: Binds actor spawning to ability, scene and parent. Test: Fixture explicitly chooses evaluator mode, order zero, owner ASC and authored spec for test. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_state.gd:31-38:create",
+      "right": "test/fixtures/loopback_transport.gd:49-57:pair",
+      "reason": "Runtime: Binds state polling task to callable and timeout. Test: Constructs in-memory paired transport endpoints with authority/client IDs for a controlled wire fixture. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_state.gd:31-38:create",
+      "right": "test/unit/test_attribute_evaluation.gd:59-66:_request",
+      "reason": "Runtime: Binds state polling task to callable and timeout. Test: Fixture explicitly chooses evaluator mode, order zero, owner ASC and authored spec for test. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_purge_transaction.gd:75-84:open",
+      "right": "test/fixtures/loopback_transport.gd:49-57:pair",
+      "reason": "Runtime: Binds membership, handles, tags and attributes for purge transaction. Test: Constructs in-memory paired transport endpoints with authority/client IDs for a controlled wire fixture. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_purge_transaction.gd:75-84:open",
+      "right": "test/unit/test_attribute_evaluation.gd:59-66:_request",
+      "reason": "Runtime: Binds membership, handles, tags and attributes for purge transaction. Test: Fixture explicitly chooses evaluator mode, order zero, owner ASC and authored spec for test. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/networking/gameplay_prediction_operation.gd:285-296:_of",
+      "right": "test/fixtures/loopback_transport.gd:49-57:pair",
+      "reason": "Runtime: Creates causal prediction operation with kind, key, attribute and delta. Test: Constructs in-memory paired transport endpoints with authority/client IDs for a controlled wire fixture. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/networking/gameplay_prediction_operation.gd:285-296:_of",
+      "right": "test/unit/test_attribute_evaluation.gd:59-66:_request",
+      "reason": "Runtime: Creates causal prediction operation with kind, key, attribute and delta. Test: Fixture explicitly chooses evaluator mode, order zero, owner ASC and authored spec for test. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/networking/gameplay_net_replication.gd:45-52:snapshot_from",
+      "right": "test/unit/test_attribute_reference.gd:232-240:_captured",
+      "reason": "Runtime: Delegates recipient-specific state projection through replication port. Test: Fixture constructs live target capture with explicit reference and invokes capture resolver. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/gas_engine_plugin.gd:183-208:_enter_tree",
+      "right": "test/unit/test_attribute_reference.gd:188-203:test_every_shape_that_names_an_attribute_can_carry_a_reference",
+      "reason": "Runtime: Initializes project settings and source ownership, registers editor/debugger plugins. Test: Oracle asserts modifier/capture/cost target and reference support valid set-qualified attribute references. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/adapters/godot/godot_effect_operations.gd:16-26:evaluate_spec",
+      "right": "test/unit/test_attribute_reference.gd:243-251:_priced_against",
+      "reason": "Runtime: Builds production evaluation request with environment, application order, mode and handle. Test: Fixture builds percent-of-current mana cost against a supplied typed reference. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/adapters/godot/godot_effect_operations.gd:16-26:evaluate_spec",
+      "right": "test/unit/test_entity_composition.gd:181-189:_event_listener",
+      "reason": "Runtime: Builds production evaluation request with environment, application order, mode and handle. Test: Fixture builds an authored event listener spec with explicit owner and handle identity. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_purge_transaction.gd:242-252:_release",
+      "right": "test/unit/test_typed_execution_output.gd:61-68:before_each",
+      "reason": "Runtime: Releases transaction registry references and staged mutation records. Test: Creates and owns a fresh test actor, disables automatic ticks, seeds attack and installs cue observation. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_network_sync_point.gd:56-67:create",
+      "right": "test/unit/test_attribute_reference.gd:243-251:_priced_against",
+      "reason": "Runtime: Binds network synchronization task to ability, party, timeout and prediction key. Test: Fixture builds percent-of-current mana cost against a supplied typed reference. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_network_sync_point.gd:56-67:create",
+      "right": "test/unit/test_entity_composition.gd:181-189:_event_listener",
+      "reason": "Runtime: Binds network synchronization task to ability, party, timeout and prediction key. Test: Fixture builds an authored event listener spec with explicit owner and handle identity. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_event.gd:55-68:create",
+      "right": "test/unit/test_typed_execution_output.gd:80-92:_write",
+      "reason": "Runtime: Binds event task to owner, tag, exact/once flags and observed ASC. Test: Fixture builds typed execution modifier output with qualified attribute, operation and numeric value. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/adapters/godot/godot_gameplay_event_delivery.gd:197-206:open_dispatch",
+      "right": "test/unit/test_attribute_reference.gd:243-251:_priced_against",
+      "reason": "Runtime: Captures dispatch generation and listener snapshot for real event delivery. Test: Fixture builds percent-of-current mana cost against a supplied typed reference. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/adapters/godot/godot_gameplay_event_delivery.gd:197-206:open_dispatch",
+      "right": "test/unit/test_entity_composition.gd:181-189:_event_listener",
+      "reason": "Runtime: Captures dispatch generation and listener snapshot for real event delivery. Test: Fixture builds an authored event listener spec with explicit owner and handle identity. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/components/ability_runtime_grants.gd:128-138:give_ability",
+      "right": "test/unit/test_typed_execution_output.gd:132-139:_evaluate",
+      "reason": "Runtime: Builds scene grant options and delegates real grant admission. Test: Fixture constructs explicit evaluator request and invokes evaluator to inspect typed result. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/components/ability_runtime_grants.gd:128-138:give_ability",
+      "right": "test/unit/test_typed_execution_output.gd:80-92:_write",
+      "reason": "Runtime: Builds scene grant options and delegates real grant admission. Test: Fixture builds typed execution modifier output with qualified attribute, operation and numeric value. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/editor/effects/gameplay_effect_document.gd:161-169:set_modifier_operation",
+      "right": "test/fixtures/loopback_transport.gd:60-72:send",
+      "reason": "Runtime: Updates authored modifier operation and emits change. Test: Records outgoing packet and optionally delivers to opposite fixture's signal; deliberately simulates refusal. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_application_result.gd:53-64:failure",
+      "right": "test/unit/test_attribute_reference.gd:243-251:_priced_against",
+      "reason": "Runtime: Constructs typed application refusal with spec and evaluation error. Test: Fixture builds percent-of-current mana cost against a supplied typed reference. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_application_result.gd:53-64:failure",
+      "right": "test/unit/test_entity_composition.gd:181-189:_event_listener",
+      "reason": "Runtime: Constructs typed application refusal with spec and evaluation error. Test: Fixture builds an authored event listener spec with explicit owner and handle identity. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/targeting/providers/gameplay_placement_provider_3d.gd:28-37:_aim",
+      "right": "test/fixtures/loopback_transport.gd:60-72:send",
+      "reason": "Runtime: Returns position-only hit when aim is within range, otherwise empty aim. Test: Records outgoing packet and optionally delivers to opposite fixture's signal; deliberately simulates refusal. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/gameplay_ability_event_trigger.gd:46-54:for_tag",
+      "right": "test/unit/test_typed_execution_output.gd:132-139:_evaluate",
+      "reason": "Runtime: Builds an ANY tag expression and gameplay-event trigger. Test: Fixture constructs explicit evaluator request and invokes evaluator to inspect typed result. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_network_sync_point.gd:56-67:create",
+      "right": "test/fixtures/loopback_transport.gd:49-57:pair",
+      "reason": "Runtime: Binds network synchronization task to ability, party, timeout and prediction key. Test: Constructs in-memory paired transport endpoints with authority/client IDs for a controlled wire fixture. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_network_sync_point.gd:56-67:create",
+      "right": "test/unit/test_attribute_evaluation.gd:59-66:_request",
+      "reason": "Runtime: Binds network synchronization task to ability, party, timeout and prediction key. Test: Fixture explicitly chooses evaluator mode, order zero, owner ASC and authored spec for test. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_play_animation_and_wait.gd:70-81:create",
+      "right": "test/unit/test_attribute_reference.gd:243-251:_priced_against",
+      "reason": "Runtime: Binds playback task to owner, mixer, animation and cancel policy. Test: Fixture builds percent-of-current mana cost against a supplied typed reference. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_play_animation_and_wait.gd:70-81:create",
+      "right": "test/unit/test_entity_composition.gd:181-189:_event_listener",
+      "reason": "Runtime: Binds playback task to owner, mixer, animation and cancel policy. Test: Fixture builds an authored event listener spec with explicit owner and handle identity. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_root_motion.gd:36-44:create",
+      "right": "test/unit/test_attribute_reference.gd:243-251:_priced_against",
+      "reason": "Runtime: Binds root motion to ability, tree, body and duration. Test: Fixture builds percent-of-current mana cost against a supplied typed reference. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_root_motion.gd:36-44:create",
+      "right": "test/unit/test_entity_composition.gd:181-189:_event_listener",
+      "reason": "Runtime: Binds root motion to ability, tree, body and duration. Test: Fixture builds an authored event listener spec with explicit owner and handle identity. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_visualize_targeting.gd:37-48:create",
+      "right": "test/unit/test_attribute_reference.gd:243-251:_priced_against",
+      "reason": "Runtime: Binds preview task to ability, provider, reticle scene and host. Test: Fixture builds percent-of-current mana cost against a supplied typed reference. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_visualize_targeting.gd:37-48:create",
+      "right": "test/unit/test_entity_composition.gd:181-189:_event_listener",
+      "reason": "Runtime: Binds preview task to ability, provider, reticle scene and host. Test: Fixture builds an authored event listener spec with explicit owner and handle identity. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_confirm_cancel.gd:24-31:create",
+      "right": "test/fixtures/loopback_transport.gd:49-57:pair",
+      "reason": "Runtime: Binds confirmation task to owner and input IDs. Test: Constructs in-memory paired transport endpoints with authority/client IDs for a controlled wire fixture. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_confirm_cancel.gd:24-31:create",
+      "right": "test/unit/test_attribute_evaluation.gd:59-66:_request",
+      "reason": "Runtime: Binds confirmation task to owner and input IDs. Test: Fixture explicitly chooses evaluator mode, order zero, owner ASC and authored spec for test. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_velocity_change.gd:29-38:create",
+      "right": "test/unit/test_attribute_reference.gd:243-251:_priced_against",
+      "reason": "Runtime: Binds velocity observer to direction and threshold. Test: Fixture builds percent-of-current mana cost against a supplied typed reference. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_velocity_change.gd:29-38:create",
+      "right": "test/unit/test_entity_composition.gd:181-189:_event_listener",
+      "reason": "Runtime: Binds velocity observer to direction and threshold. Test: Fixture builds an authored event listener spec with explicit owner and handle identity. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/adapters/godot/godot_gameplay_event_delivery.gd:197-206:open_dispatch",
+      "right": "test/fixtures/loopback_transport.gd:49-57:pair",
+      "reason": "Runtime: Captures dispatch generation and listener snapshot for real event delivery. Test: Constructs in-memory paired transport endpoints with authority/client IDs for a controlled wire fixture. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/adapters/godot/godot_gameplay_event_delivery.gd:197-206:open_dispatch",
+      "right": "test/unit/test_attribute_evaluation.gd:59-66:_request",
+      "reason": "Runtime: Captures dispatch generation and listener snapshot for real event delivery. Test: Fixture explicitly chooses evaluator mode, order zero, owner ASC and authored spec for test. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/domain/effects/gameplay_effect_clock_rules.gd:15-23:_init",
+      "right": "test/unit/test_typed_execution_output.gd:80-92:_write",
+      "reason": "Runtime: Initializes timing/turn/inhibition clock policy. Test: Fixture builds typed execution modifier output with qualified attribute, operation and numeric value. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/editor/effects/gameplay_effect_document.gd:248-255:set_stacking",
+      "right": "test/unit/test_typed_execution_output.gd:114-123:_effect",
+      "reason": "Runtime: Updates authored stack type and nonnegative limit and emits change. Test: Fixture authors instant or lasting effect and assigns explicit calculations for typed output tests. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_application_result.gd:53-64:failure",
+      "right": "test/fixtures/loopback_transport.gd:49-57:pair",
+      "reason": "Runtime: Constructs typed application refusal with spec and evaluation error. Test: Constructs in-memory paired transport endpoints with authority/client IDs for a controlled wire fixture. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_application_result.gd:53-64:failure",
+      "right": "test/unit/test_attribute_evaluation.gd:59-66:_request",
+      "reason": "Runtime: Constructs typed application refusal with spec and evaluation error. Test: Fixture explicitly chooses evaluator mode, order zero, owner ASC and authored spec for test. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_spawn_actor.gd:39-46:create",
+      "right": "test/unit/test_typed_execution_output.gd:132-139:_evaluate",
+      "reason": "Runtime: Binds actor spawning to ability, scene and parent. Test: Fixture constructs explicit evaluator request and invokes evaluator to inspect typed result. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_spawn_actor.gd:39-46:create",
+      "right": "test/unit/test_typed_execution_output.gd:80-92:_write",
+      "reason": "Runtime: Binds actor spawning to ability, scene and parent. Test: Fixture builds typed execution modifier output with qualified attribute, operation and numeric value. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_state.gd:31-38:create",
+      "right": "test/unit/test_typed_execution_output.gd:132-139:_evaluate",
+      "reason": "Runtime: Binds state polling task to callable and timeout. Test: Fixture constructs explicit evaluator request and invokes evaluator to inspect typed result. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_state.gd:31-38:create",
+      "right": "test/unit/test_typed_execution_output.gd:80-92:_write",
+      "reason": "Runtime: Binds state polling task to callable and timeout. Test: Fixture builds typed execution modifier output with qualified attribute, operation and numeric value. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/debug/gas_debug_channel.gd:298-305:_on_effect_removed",
+      "right": "test/unit/test_attribute_reference.gd:207-215:test_two_references_to_one_attribute_are_equal",
+      "reason": "Runtime: Publishes debugger removal trace containing authored resource name and removal reason. Test: Oracle asserts same set/name equality and inequality with an unqualified name. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/debug/gas_debug_channel.gd:298-305:_on_effect_removed",
+      "right": "test/unit/test_typed_execution_output.gd:216-224:test_two_writes_from_one_calculation_both_land",
+      "reason": "Removal debugger callback produces a trace; test independently asserts arithmetic execution ordering through a durable attribute base value. Distinct side effects and oracle."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/debug/gas_debug_page.gd:59-66:row_of",
+      "right": "test/unit/test_typed_execution_output.gd:132-139:_evaluate",
+      "reason": "Runtime: Constructs presentation row from packed text cells and emphasis flag. Test: Fixture constructs explicit evaluator request and invokes evaluator to inspect typed result. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_purge_transaction.gd:75-84:open",
+      "right": "test/unit/test_typed_execution_output.gd:132-139:_evaluate",
+      "reason": "Runtime: Binds membership, handles, tags and attributes for purge transaction. Test: Fixture constructs explicit evaluator request and invokes evaluator to inspect typed result. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_purge_transaction.gd:75-84:open",
+      "right": "test/unit/test_typed_execution_output.gd:80-92:_write",
+      "reason": "Runtime: Binds membership, handles, tags and attributes for purge transaction. Test: Fixture builds typed execution modifier output with qualified attribute, operation and numeric value. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/networking/gameplay_prediction_operation.gd:223-230:tag",
+      "right": "test/unit/test_typed_execution_output.gd:132-139:_evaluate",
+      "reason": "Runtime: Creates tag operation with exact old/new counts. Test: Fixture constructs explicit evaluator request and invokes evaluator to inspect typed result. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/networking/gameplay_prediction_operation.gd:285-296:_of",
+      "right": "test/unit/test_typed_execution_output.gd:132-139:_evaluate",
+      "reason": "Runtime: Creates causal prediction operation with kind, key, attribute and delta. Test: Fixture constructs explicit evaluator request and invokes evaluator to inspect typed result. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/networking/gameplay_prediction_operation.gd:285-296:_of",
+      "right": "test/unit/test_typed_execution_output.gd:80-92:_write",
+      "reason": "Runtime: Creates causal prediction operation with kind, key, attribute and delta. Test: Fixture builds typed execution modifier output with qualified attribute, operation and numeric value. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/debug/gas_debug_overlay.gd:134-143:watch",
+      "right": "test/fixtures/loopback_transport.gd:60-72:send",
+      "reason": "Runtime: Replaces observed ASC, resets history and refreshes overlay. Test: Records outgoing packet and optionally delivers to opposite fixture's signal; deliberately simulates refusal. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/editor/effects/gameplay_effect_editor.gd:217-226:_removable",
+      "right": "test/unit/test_entity_composition.gd:209-218:test_event_dispatch_stops_if_the_port_is_retired_by_publication",
+      "reason": "Runtime: Builds editor row with label and bound removal action. Test: Oracle uses recording delivery to assert publication retires dispatch before activation. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/gameplay_ability_command_queue.gd:350-366:_record",
+      "right": "test/unit/test_entity_composition.gd:292-313:test_effect_chain_uses_port_and_stops_after_retirement",
+      "reason": "Command queue settles and records command identity with bounded trace retention. Test chain oracle observes effect delivery and verifies child identity, depth and snapshot propagation. Different causal surfaces."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/adapters/godot/effects/gameplay_effect_refusal_log.gd:22-30:record",
+      "right": "test/fixtures/loopback_transport.gd:60-72:send",
+      "reason": "Runtime: Appends ordered refusal receipt and trims capacity. Test: Records outgoing packet and optionally delivers to opposite fixture's signal; deliberately simulates refusal. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/editor/effects/gameplay_effect_document.gd:148-158:set_modifier_attribute",
+      "right": "test/fixtures/loopback_transport.gd:60-72:send",
+      "reason": "Runtime: Updates authored modifier reference and matching legacy name, emits change. Test: Records outgoing packet and optionally delivers to opposite fixture's signal; deliberately simulates refusal. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/editor/effects/gameplay_effect_editor.gd:59-106:_build",
+      "right": "test/unit/test_entity_composition.gd:232-262:test_grant_registry_owns_identity_order_and_terminal_state",
+      "reason": "Editor builds UI controls and connects callbacks; the registry oracle asserts ownership, ordering, detachment and terminal behavior independently. Neither implements the other."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/components/gameplay_effect_component_validation_result.gd:28-35:invalid",
+      "right": "test/fixtures/loopback_transport.gd:49-57:pair",
+      "reason": "Runtime: Constructs typed invalid component status, component and reason. Test: Constructs in-memory paired transport endpoints with authority/client IDs for a controlled wire fixture. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/components/gameplay_effect_component_validation_result.gd:28-35:invalid",
+      "right": "test/unit/test_attribute_evaluation.gd:59-66:_request",
+      "reason": "Runtime: Constructs typed invalid component status, component and reason. Test: Fixture explicitly chooses evaluator mode, order zero, owner ASC and authored spec for test. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/target_data/gameplay_target_hit.gd:113-122:copied",
+      "right": "test/unit/test_attribute_reference.gd:243-251:_priced_against",
+      "reason": "Runtime: Copies valid collider and both dimensional coordinate representations. Test: Fixture builds percent-of-current mana cost against a supplied typed reference. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/target_data/gameplay_target_hit.gd:113-122:copied",
+      "right": "test/unit/test_entity_composition.gd:181-189:_event_listener",
+      "reason": "Runtime: Copies valid collider and both dimensional coordinate representations. Test: Fixture builds an authored event listener spec with explicit owner and handle identity. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_event.gd:55-68:create",
+      "right": "test/unit/test_attribute_reference.gd:243-251:_priced_against",
+      "reason": "Runtime: Binds event task to owner, tag, exact/once flags and observed ASC. Test: Fixture builds percent-of-current mana cost against a supplied typed reference. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_wait_gameplay_event.gd:55-68:create",
+      "right": "test/unit/test_entity_composition.gd:181-189:_event_listener",
+      "reason": "Runtime: Binds event task to owner, tag, exact/once flags and observed ASC. Test: Fixture builds an authored event listener spec with explicit owner and handle identity. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/adapters/godot/godot_effect_operations.gd:16-26:evaluate_spec",
+      "right": "test/unit/test_typed_execution_output.gd:132-139:_evaluate",
+      "reason": "Production evaluator adapter sets source/target environment, order, mode and effect handle. The test explicitly constructs a request using the fixture ASC and a supplied mode, then invokes the evaluator. Retaining this independent setup is important: using the production adapter here would mask request construction defects."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/adapters/godot/godot_effect_operations.gd:16-26:evaluate_spec",
+      "right": "test/unit/test_typed_execution_output.gd:80-92:_write",
+      "reason": "Runtime: Builds production evaluation request with environment, application order, mode and handle. Test: Fixture builds typed execution modifier output with qualified attribute, operation and numeric value. Preserve the separately typed runtime and test responsibilities."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/networking/gameplay_network_runtime.gd:148-158:_init",
+      "right": "test/unit/test_attribute_reference.gd:243-251:_priced_against",
+      "reason": "Runtime: Composes network adapters and connects settlement signals. Test: Fixture builds percent-of-current mana cost against a supplied typed reference. Preserve the separately typed runtime and test responsibilities."
+    }
+  ]
+}

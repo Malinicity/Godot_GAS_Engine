@@ -209,15 +209,17 @@ def materialize_documented_files(project: Path, grouped: dict[str, list[dict]]) 
         if destination.read_bytes() != assembled.encode("utf-8"):
             raise ValueError("Documented source materialization changed bytes: " + filename)
         record = {"path": filename, "line": fragments[0]["opening_line"], "sha256": digest(assembled),
-                  "fragments": [{"line": block["opening_line"], "sha256": digest(block["source"])}
+                  "fragments": [{"line": block["opening_line"], "sha256": digest(block["source"]),
+                                 **({"document": block["document"]} if "document" in block else {})}
                                 for block in fragments]}
         receipts.append(record)
     return receipts
 
 
 def prepare_documented_project(project: Path, evidence: Path, document: str,
-                               grouped: dict[str, list[dict]], driver: str) -> None:
-    stem = {QUICKSTART: "quickstart", DAMAGE_TUTORIAL: "damage", RPG_TUTORIAL: "rpg"}[document]
+                               grouped: dict[str, list[dict]], driver: str, *, stem: str | None = None) -> None:
+    if stem is None:
+        stem = {QUICKSTART: "quickstart", DAMAGE_TUTORIAL: "damage", RPG_TUTORIAL: "rpg"}[document]
     receipts = materialize_documented_files(project, grouped)
     (project / (stem + "_driver.gd")).write_text(driver, encoding="utf-8")
     (project / "main.tscn").write_text(QUICKSTART_SCENE.replace(
