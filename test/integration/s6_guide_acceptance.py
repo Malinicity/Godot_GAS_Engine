@@ -3,9 +3,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from s6_documentation import digest, fenced_blocks, prepare_documented_project
+from s6_documentation import GUIDES, digest, fenced_blocks, prepare_documented_project
 
-GUIDES = "documentation/docs/guides/"
 SAMPLES = (
     ("attributes.md", "CharacterAttributes", "character_attributes"),
     ("abilities/ability-tasks.md", "AbilityTaskWaitLanded", "ability_task_wait_landed"),
@@ -116,4 +115,4 @@ func _run_guides() -> void:
 
 
 def prepare_guides(snapshot: Path, project: Path, evidence: Path) -> None:
-    prepare_documented_project(project, evidence, GUIDES, guide_sources(snapshot), GUIDE_DRIVER, stem="guides")
+    prepare_documented_project(project, evidence, GUIDES, guide_sources(snapshot), GUIDE_DRIVER)

@@ -9,6 +9,9 @@ from pathlib import Path
 QUICKSTART = "documentation/docs/quickstart.md"
 DAMAGE_TUTORIAL = "documentation/docs/tutorials/custom-damage-execution.md"
 RPG_TUTORIAL = "documentation/docs/tutorials/integrate-gas-into-a-turn-based-rpg.md"
+GUIDES = "documentation/docs/guides/"
+DOCUMENT_STEMS = {QUICKSTART: "quickstart", DAMAGE_TUTORIAL: "damage",
+                  RPG_TUTORIAL: "rpg", GUIDES: "guides"}
 RPG_FILES = {"rpg_example/battler_attributes.gd": 1, "rpg_example/battler.gd": 2,
              "rpg_example/battler_ability.gd": 2, "rpg_example/damage_ability.gd": 1}
 DAMAGE_FILES = {"damage_example/combat_attributes.gd", "damage_example/strike_damage_execution.gd",
@@ -217,9 +220,8 @@ def materialize_documented_files(project: Path, grouped: dict[str, list[dict]]) 
 
 
 def prepare_documented_project(project: Path, evidence: Path, document: str,
-                               grouped: dict[str, list[dict]], driver: str, *, stem: str | None = None) -> None:
-    if stem is None:
-        stem = {QUICKSTART: "quickstart", DAMAGE_TUTORIAL: "damage", RPG_TUTORIAL: "rpg"}[document]
+                               grouped: dict[str, list[dict]], driver: str) -> None:
+    stem = DOCUMENT_STEMS[document]
     receipts = materialize_documented_files(project, grouped)
     (project / (stem + "_driver.gd")).write_text(driver, encoding="utf-8")
     (project / "main.tscn").write_text(QUICKSTART_SCENE.replace(
