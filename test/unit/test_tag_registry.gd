@@ -276,3 +276,34 @@ func test_failed_staging_does_not_publish_add_or_remove_and_retry_commits() -> v
 	GameplayTagRedirects.forget()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH_SCRIPT))
 #endregion
+
+
+## The shared declaration scanner must not mistake a prefix, a doc example,
+## or the following declaration for the live redirect/comment dictionary.
+func test_generated_metadata_ignores_longer_declaration_names() -> void:
+	var lines: Array[String] = [
+		"const REDIRECTS_BACKUP = {",
+		'  &"State.Wrong": &"State.Old",',
+		"}",
+		"# const REDIRECTS = {",
+		"const REDIRECTS: Dictionary[StringName, StringName] = {",
+		'  &"State.Old": &"State.New",',
+		"}",
+		"const COMMENTS_BACKUP = {",
+		'  &"State.Wrong": "backup",',
+		"}",
+		"const COMMENTS = {",
+		'  &"State.New": "active",',
+		"}",
+	]
+	var setting: String = GASEngineProjectSettings.PROJECT_SETTINGS_NAME_RESOURCES_TAGS_GENERATED_SCRIPT
+	var redirects: Dictionary[StringName, StringName] = HandEditedSource.read(
+		setting, lines, GameplayTagGenerator.redirects_in_file
+	)
+	var comments: Dictionary[StringName, String] = HandEditedSource.read(
+		setting, lines, GameplayTagGenerator.comments_in_file
+	)
+	assert_eq(redirects.size(), 1)
+	assert_eq(redirects.get(&"State.Old"), &"State.New")
+	assert_eq(comments.size(), 1)
+	assert_eq(comments.get(&"State.New"), "active")

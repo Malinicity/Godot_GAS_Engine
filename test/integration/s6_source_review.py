@@ -126,6 +126,109 @@ CROSS_GROUPS = (
     ), "Event delivery ledger, indexed attribute storage fallback, and effect definition query dependencies are different contracts."),
 )
 
+RUN10_REVIEWED = "33097207cf20f9f070e40618629c2bea145ad634"
+RUN10_GROUPS = (
+    ((
+        ("abilities/tasks/ability_task_network_sync_point.gd", "create"),
+        ("effects/gameplay_effect_application_result.gd", "failure"),
+        ("abilities/tasks/ability_task_wait_gameplay_event.gd", "create"),
+        ("abilities/gameplay_ability_event_trigger.gd", "for_tag"),
+        ("domain/effects/gameplay_effect_clock_rules.gd", "_init"),
+    ), "Prediction sync, event subscription, event-query construction, effect failure and clock-policy initialization have different typed fields and lifetimes."),
+    ((
+        ("abilities/tasks/ability_task_spawn_actor.gd", "create"),
+        ("abilities/tasks/ability_task_wait_state.gd", "create"),
+        ("abilities/tasks/ability_task_play_animation_and_wait.gd", "create"),
+        ("abilities/tasks/ability_task_root_motion.gd", "create"),
+        ("abilities/tasks/ability_task_visualize_targeting.gd", "create"),
+        ("abilities/tasks/ability_task_wait_velocity_change.gd", "create"),
+        ("effects/gameplay_effect_purge_transaction.gd", "open"),
+        ("networking/gameplay_prediction_operation.gd", "_of"),
+        ("effects/components/gameplay_effect_component_validation_result.gd", "invalid"),
+    ), "Task construction binds scenes, callables, animation, motion or targeting; purge owns reversible registries, prediction owns operation identity and delta, validation owns component refusal."),
+    ((
+        ("abilities/tasks/ability_task_wait_gameplay_effect_applied.gd", "create"),
+        ("abilities/tasks/ability_task_wait_tag_query.gd", "create"),
+        ("abilities/tasks/ability_task_wait_ability_commit.gd", "create"),
+        ("attributes/gameplay_attribute_dependency_plan.gd", "_write_for"),
+    ), "Typed task queries/handles select notifications; staged attribute mutation carries storage revision, committed/requested base and execute data."),
+    ((
+        ("debug/gas_debug_page_effects.gd", "rows"),
+        ("debug/gas_debug_page_tags.gd", "rows"),
+    ), "Effect rows show stacks, seconds, turns and inhibition; tag rows show direct/family counts; common row builder already shared."),
+    ((
+        ("adapters/godot/abilities/ability_query_runtime.gd", "blocked_externally"),
+        ("adapters/godot/abilities/ability_query_runtime.gd", "specs_matching"),
+        ("integrations/gloot/gloot_gas_equipment_catalog.gd", "is_valid"),
+        ("networking/gameplay_prediction_key.gd", "depends_on"),
+    ), "External block and spec projection query effective tags, equipment catalog validates unique prototypes, prediction dependency inspects causal keys."),
+    ((
+        ("abilities/tasks/ability_task_wait_attribute_threshold.gd", "create"),
+        ("application/abilities/gameplay_ingress_ledger.gd", "reserve"),
+    ), "Threshold task binds an attribute and comparison; ledger allocates causal identity, parent and entity."),
+    ((
+        ("adapters/godot/godot_ability_command_target.gd", "send_self_event"),
+        ("attributes/gameplay_attribute_evaluation.gd", "_compose_from"),
+        ("adapters/godot/godot_prediction_reversal.gd", "restore_attribute"),
+    ), "Command dispatch constructs gameplay event; evaluation folds attribute contributions; reversal restores guarded attribute state."),
+    ((
+        ("editor/effects/gameplay_effect_document.gd", "add_modifier"),
+        ("editor/effects/gameplay_effect_document.gd", "add_cue"),
+        ("networking/gameplay_net_request_runtime.gd", "target_data"),
+        ("networking/gameplay_net_request_runtime.gd", "gameplay_event"),
+        ("adapters/godot/attributes/gameplay_attribute_rollback.gd", "capture_storage"),
+    ), "Editor mutates authored resources and signals changes; requests publish encoded aim or event; rollback captures storage identity and revisions."),
+    ((
+        ("editor/debugger/gas_runtime_debugger_panel.gd", "_build"),
+        ("gameplay_tag/gameplay_tag_editor_property.gd", "_build_body"),
+        ("editor/tags/gameplay_tag_query_editor_property.gd", "_build_body"),
+        ("gameplay_tag/gameplay_tag_editor_property.gd", "_init"),
+    ), "Debugger entity selection, tag search and editable query tree have distinct widget hierarchy and signal wiring."),
+    ((
+        ("components/ability_system_component/ability_system_component.gd", "give_ability_and_activate_once"),
+        ("effects/gameplay_effect_evaluation_stages.gd", "_composed_execution_base"),
+    ), "Grant/activate facade checks entity admission; execution fold stages arithmetic and errors."),
+    ((
+        ("networking/gameplay_prediction_journal.gd", "accept"),
+        ("networking/wire/gameplay_net_bit_reader.gd", "read_names"),
+    ), "Journal accepts and retires predicted operations; bit reader decodes a bounded list and clears on failure."),
+    ((
+        ("adapters/godot/godot_net_exchange.gd", "refuse_state"),
+        ("editor/tags/gameplay_tag_query_editor_property.gd", "_on_row_button"),
+    ), "Network refusal dispatches protocol reasons, editor callback dispatches row mutations."),
+    ((
+        ("abilities/tasks/ability_task_repeat.gd", "create"),
+        ("adapters/godot/godot_gameplay_event_delivery.gd", "open_dispatch"),
+    ), "Repeat configures interval and repetition; dispatch session owns delivery generation, event and grant snapshot."),
+    ((
+        ("application/abilities/gameplay_ability_activation_receipt.gd", "_init"),
+        ("domain/networking/gameplay_remote_input_grant.gd", "_init"),
+    ), "Activation receipt carries status and execution identity; remote input grant captures slot and security flags."),
+    ((
+        ("abilities/ability_commit_preflight.gd", "as_commit_status"),
+        ("effects/gameplay_effect_evaluation_stages.gd", "_translate_magnitude_status"),
+        ("magnitudes/gameplay_attribute_based_magnitude.gd", "_translate"),
+    ), "Different source/destination enums and failure fallbacks; a single untyped translator would erase semantic contracts."),
+    ((
+        ("abilities/gameplay_ability.gd", "wait_gameplay_events"),
+        ("abilities/tasks/ability_task_factory.gd", "play_animation_and_wait"),
+        ("networking/gameplay_net_replication.gd", "snapshot_from"),
+    ), "Typed wait registration shares task ownership, replication delegates recipient projection, return contracts differ."),
+    ((
+        ("abilities/tasks/ability_task_wait_effect_applied_to_target.gd", "_on_applied"),
+        ("abilities/tasks/ability_task_wait_overlap.gd", "_on_entered"),
+        ("abilities/tasks/gameplay_ability_task.gd", "succeed"),
+    ), "Effect and overlap handlers filter different event payloads; succeed enforces activation scope and terminal publication."),
+    ((
+        ("editor/authoring/gameplay_effect_asset.gd", "missing_fields"),
+        ("gameplay_tag/gameplay_tag_generator.gd", "comments_in_file"),
+    ), "Property reflection validates authored fields; comment parser maps tag to authored text."),
+    ((
+        ("adapters/godot/abilities/ability_instancing_runtime.gd", "instance_for_activation"),
+        ("gameplay_tag/gameplay_tag_query.gd", "same_definition"),
+    ), "Instance creation and adoption checks native lifecycle; query equivalence validates and compares expression trees."),
+)
+
 FACADES = {
     "abilities/gameplay_ability.gd": ("abilities/gameplay_ability_contract.gd",
         "abilities/gameplay_ability_commit_api.gd", "abilities/gameplay_ability_execution_api.gd"),
@@ -152,7 +255,18 @@ def stable_sources() -> set[str]:
             if (ROOT / path).read_text(encoding="utf-8") == source_at(REVIEWED, path)}
 
 
-def disposition(left: dict, right: dict, stable: set[str]) -> tuple[str, str]:
+def run10_stable_sources() -> set[str]:
+    candidates = {ADDON + path for members, _ in RUN10_GROUPS for path, _ in members}
+    return {path for path in candidates
+            if (ROOT / path).read_text(encoding="utf-8") == source_at(RUN10_REVIEWED, path)}
+
+
+def disposition(left: dict, right: dict, stable: set[str], run10_stable: set[str]) -> tuple[str, str]:
+    if left["path"] in run10_stable and right["path"] in run10_stable:
+        for members, reason in RUN10_GROUPS:
+            identities = {(ADDON + path, member) for path, member in members}
+            if {(left["path"], left["member"]), (right["path"], right["member"])} <= identities:
+                return "retain_distinct_contract", reason
     if left["path"] not in stable or right["path"] not in stable:
         return "requires_review", "Source family not adjudicated at this exact revision."
     for path, names, reason in FAMILIES:
@@ -172,6 +286,7 @@ def disposition(left: dict, right: dict, stable: set[str]) -> tuple[str, str]:
 
 def behavioral_packets(findings: list[dict], output: Path) -> dict:
     stable = stable_sources()
+    run10_stable = run10_stable_sources()
     units = {}
     pairs = []
     cached = {}
@@ -194,11 +309,11 @@ def behavioral_packets(findings: list[dict], output: Path) -> dict:
             source = "\n".join(lines[int(start) - 1:int(end)])
             units[identity] = {"path": path, "member": member, "source": source,
                                "sha256": hashlib.sha256(source.encode()).hexdigest()}
-        status, reason = disposition(units[finding["left"]], units[finding["right"]], stable)
+        status, reason = disposition(units[finding["left"]], units[finding["right"]], stable, run10_stable)
         pairs.append({"left": finding["left"], "right": finding["right"],
                       "score": finding["score"], "disposition": status, "reason": reason})
     counts = dict(Counter(pair["disposition"] for pair in pairs))
-    output.write_text(json.dumps({"review_baseline": REVIEWED, "units": units, "pairs": pairs,
+    output.write_text(json.dumps({"review_baseline": REVIEWED, "additional_review_baseline": RUN10_REVIEWED, "units": units, "pairs": pairs,
                                   "counts": counts}, indent=2) + "\n", encoding="utf-8")
     return {"pairs": len(pairs), "units": len(units), "counts": counts,
             "complete": all(pair["disposition"] == "retain_distinct_contract" for pair in pairs)}

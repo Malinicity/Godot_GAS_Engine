@@ -103,3 +103,48 @@ static func _swap_in(path: String, staged: String) -> bool:
 static func _discard(staged: String) -> void:
 	if FileAccess.file_exists(staged):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(staged))
+
+
+## Read the entries of exactly one generated declaration, never a comment
+## or a longer identifier that merely starts with its name.
+static func declaration_entries(
+	path: String, declaration_name: String, closing: String, entry_prefix: String
+) -> Array[String]:
+	var entries: Array[String] = []
+	if not FileAccess.file_exists(path):
+		return entries
+	var inside: bool = false
+	for line: String in FileAccess.get_file_as_string(path).split(NEWLINE):
+		var trimmed: String = line.strip_edges()
+		if not inside:
+			inside = declares(trimmed, declaration_name)
+			continue
+		if trimmed.begins_with(closing):
+			break
+		if trimmed.begins_with(entry_prefix):
+			entries.append(trimmed)
+	return entries
+
+
+## Type hints, whitespace and assignment may follow a declaration name.
+const DECLARATION_BOUNDARY: String = ": =\t"
+
+
+static func declares(line: String, declaration_name: String) -> bool:
+	if not line.begins_with(declaration_name):
+		return false
+	if line.length() == declaration_name.length():
+		return true
+	return DECLARATION_BOUNDARY.contains(line[declaration_name.length()])
+
+
+## Missing or empty delimiters produce an empty field.
+static func delimited_field(line: String, opens: String, closes: String) -> String:
+	var start: int = line.find(opens)
+	if start < 0:
+		return ""
+	start += opens.length()
+	var end: int = line.find(closes, start)
+	if end <= start:
+		return ""
+	return line.substr(start, end - start)

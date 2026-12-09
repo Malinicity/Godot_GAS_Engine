@@ -82,3 +82,34 @@ func test_removal_reason_ordinals_are_unchanged() -> void:
 	assert_eq(int(ActiveGameplayEffect.RemovalReason.STACK_OVERFLOW), 4)
 	assert_eq(int(ActiveGameplayEffect.RemovalReason.ASC_CLEANUP), 5)
 	assert_eq(int(ActiveGameplayEffect.RemovalReason.GRANT_FINALIZATION_FAILED), 6)
+
+
+## Independent ordered array oracle for interleaved grant, remove and regrant.
+func test_grant_registry_order_survives_middle_removals_and_reinsertions() -> void:
+	var registry: GameplayAbilityGrantRegistry = GameplayAbilityGrantRegistry.new()
+	registry.bind_owner(19)
+	var expected: Array[GameplayAbilityGrantState] = []
+	for index: int in 128:
+		var row: GameplayAbilityGrantState = GameplayAbilityGrantState.new()
+		row.handle = registry.issue_handle()
+		assert_true(registry.register(row))
+		expected.append(row)
+		if index % 3 == 0 and expected.size() > 2:
+			var removed: GameplayAbilityGrantState = expected.pop_at(1)
+			registry.forget(removed)
+			assert_false(registry.contains(removed))
+			var retired: GameplayAbilityHandle = removed.handle
+			assert_null(registry.resolve(retired))
+			removed.handle = registry.issue_handle()
+			assert_true(registry.register(removed))
+			assert_null(registry.resolve(retired))
+			expected.append(removed)
+		assert_eq(registry.snapshot(), expected)
+		var detached: Array[GameplayAbilityGrantState] = registry.snapshot()
+		detached.clear()
+		assert_eq(registry.snapshot(), expected)
+	registry.clear()
+	assert_true(registry.snapshot().is_empty())
+	for row: GameplayAbilityGrantState in expected:
+		assert_false(registry.contains(row))
+		assert_null(registry.resolve(row.handle))

@@ -5,7 +5,9 @@
 class_name GameplayAbilityGrantRegistry extends RefCounted
 
 var _identities: GameplayEntityIdentitySequence = GameplayEntityIdentitySequence.new()
-var _ordered: Array[GameplayAbilityGrantState] = []
+## Dictionary keys preserve insertion order; identity membership and retirement
+## no longer shift or scan the ordered array.
+var _ordered: Dictionary[GameplayAbilityGrantState, bool] = {}
 var _by_id: Dictionary[int, GameplayAbilityGrantState] = {}
 
 
@@ -25,9 +27,9 @@ func _owns(handle: GameplayAbilityHandle) -> bool:
 
 
 func register(spec: GameplayAbilityGrantState) -> bool:
-	if spec == null or not _owns(spec.handle) or _by_id.has(spec.handle.id):
+	if spec == null or not _owns(spec.handle) or _by_id.has(spec.handle.id) or _ordered.has(spec):
 		return false
-	_ordered.append(spec)
+	_ordered[spec] = true
 	_by_id[spec.handle.id] = spec
 	return true
 
@@ -47,7 +49,9 @@ func contains(spec: GameplayAbilityGrantState) -> bool:
 
 
 func snapshot() -> Array[GameplayAbilityGrantState]:
-	return _ordered.duplicate()
+	var detached: Array[GameplayAbilityGrantState] = []
+	detached.assign(_ordered.keys())
+	return detached
 
 
 ## Reset membership without recycling any identity.

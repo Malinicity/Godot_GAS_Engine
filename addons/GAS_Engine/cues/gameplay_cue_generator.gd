@@ -52,7 +52,7 @@ const BINDINGS_DECLARATION: String = (
 ##
 ## A type hint opens with a colon, an untyped constant with an equals sign, and
 ## either may be spaced away from the name. What may NOT follow it is more name.
-const AFTER_THE_NAME: String = ": =\t"
+const AFTER_THE_NAME: String = Source.DECLARATION_BOUNDARY
 
 ## The lines above the bindings.
 ##
@@ -208,51 +208,12 @@ static func overrides_in_file() -> Array[StringName]:
 ## anywhere holding the same quotes, which is what a commented-out entry, a
 ## doc-comment example and a second dictionary further down all are.
 static func _body_of(declaration_name: String, closing: String) -> Array[String]:
-	var body: Array[String] = []
-	var path: String = Settings.get_generated_cue_script_path()
-	if not FileAccess.file_exists(path):
-		return body
-
-	var inside: bool = false
-	for line: String in FileAccess.get_file_as_string(path).split(LINE_BREAK):
-		var trimmed: String = line.strip_edges()
-		if not inside:
-			inside = _declares(trimmed, declaration_name)
-			continue
-		if trimmed.begins_with(closing):
-			break
-		if trimmed.begins_with(OPEN_TAG):
-			body.append(trimmed)
-	return body
+	return Source.declaration_entries(Settings.get_generated_cue_script_path(), declaration_name, closing, OPEN_TAG)
 
 
-## Whether this line declares the bindings, and not something else.
-##
-## Matched on the name rather than the whole declaration, so that adjusting the
-## type hint by hand does not stop it being a declaration - but on the WHOLE
-## name. `const BINDINGS_BACKUP = {` begins with `const BINDINGS` too, and a
-## reader that took a prefix would read somebody's backup copy as the real
-## thing, stop at its closing brace, and never reach the one GDScript uses. The
-## same disagreement as a commented-out binding, arrived at by another road, so
-## what follows the name has to be something that can follow a name.
-static func _declares(trimmed: String, name: String) -> bool:
-	if not trimmed.begins_with(name):
-		return false
-	if trimmed.length() == name.length():
-		return true
-	return AFTER_THE_NAME.contains(trimmed[name.length()])
-
-
-## What one line holds between two markers, or nothing when it holds neither.
+## What one line holds between two markers, or nothing.
 static func _between(line: String, opens: String, closes: String) -> String:
-	var from: int = line.find(opens)
-	if from < 0:
-		return ""
-	from += opens.length()
-	var to: int = line.find(closes, from)
-	if to < from:
-		return ""
-	return line.substr(from, to - from)
+	return Source.delimited_field(line, opens, closes)
 
 
 ## Write the cues file for these bindings.
