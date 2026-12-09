@@ -352,3 +352,54 @@ func test_repeated_grant_revoke_and_effect_churn_releases_owned_state() -> void:
 	if file != null:
 		file.store_string("round,admit_us,revoke_us,static_bytes,objects,causal_records\n" + "\n".join(memory_rows) + "\n")
 		file.close()
+
+
+## Independent measurement without per-operation GUT assertion allocation or
+## a growing CSV string. The existing assertion-rich churn remains unchanged.
+func test_churn_without_assertion_log_growth_observes_post_saturation_residual() -> void:
+	var subject: ASCFixture = Fixture.create("QuietChurn")
+	add_child_autofree(subject.owner)
+	subject.asc.set_process(false)
+	var baseline_children: int = subject.asc.get_child_count()
+	var static_bytes: PackedInt64Array = []
+	var object_counts: PackedInt64Array = []
+	static_bytes.resize(CHURN_ROUNDS)
+	object_counts.resize(CHURN_ROUNDS)
+	var faults: int = 0
+	for round_index: int in CHURN_ROUNDS:
+		var identities: PackedInt64Array = []
+		for _entry: int in CHURN_SIZE:
+			var spec: GameplayAbilitySpec = AbilityFactory.give(subject.asc, Probe.build(&"Ability.Churn"))
+			if spec == null:
+				faults += 1
+				continue
+			identities.append(spec.get_instance_id())
+			identities.append(spec.per_actor_instance.get_instance_id())
+			if not subject.asc.remove_ability_handle(spec.handle):
+				faults += 1
+			var active: ActiveGameplayEffect = EffectFactory.apply(
+				subject.asc, EffectFactory.infinite([] as Array[GameplayEffectModifier])
+			)
+			if active == null:
+				faults += 1
+				continue
+			identities.append(active.get_instance_id())
+			subject.asc.remove_active_effect(active)
+		await wait_process_frames(2)
+		for identity: int in identities:
+			if is_instance_id_valid(identity):
+				faults += 1
+		if subject.asc.get_child_count() != baseline_children or subject.asc.get_ability_specs().size() != 0 or subject.asc.effects.active_count() != 0:
+			faults += 1
+		static_bytes[round_index] = OS.get_static_memory_usage()
+		object_counts[round_index] = GameplayPerfProbe._objects()
+	subject.destroy()
+	assert_eq(faults, 0, "all independently measured churn identities and registries released")
+	var file: FileAccess = FileAccess.open(RESULTS + "/s6-quiet-churn.csv", FileAccess.WRITE)
+	assert_not_null(file)
+	if file == null:
+		return
+	file.store_line("round,static_bytes,objects")
+	for index: int in CHURN_ROUNDS:
+		file.store_line("%d,%d,%d" % [index, static_bytes[index], object_counts[index]])
+	file.close()

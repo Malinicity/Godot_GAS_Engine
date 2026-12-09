@@ -23,6 +23,7 @@ GATES = ROOT / "tooling" / "gates"
 sys.path.insert(0, str(GATES))
 
 from run_gate import BY_NAME, invocation  # noqa: E402
+from lib.gdscript_lexing import mask_source  # noqa: E402
 
 SOURCE_SUFFIXES = frozenset({".gd", ".tscn", ".tres", ".godot", ".py", ".cfg", ".json", ".yml", ".yaml"})
 OWN_ADDON = "addons/GAS_Engine/"
@@ -143,6 +144,53 @@ def loc_inventory(paths: list[str]) -> list[dict]:
     return records
 
 
+def split_boundary_inventory(paths: list[str]) -> dict:
+    # Preserve the exact lexical rules of the sealed tests on the new facets.
+    # The old entrypoints still receive their original checks.
+    families = {
+        "ability": ("abilities/gameplay_ability_contract.gd",
+                    "abilities/gameplay_ability_commit_api.gd",
+                    "abilities/gameplay_ability_execution_api.gd"),
+        "coordinator": ("components/ability_runtime_grants.gd",
+                        "attributes/gameplay_attribute_evaluation.gd"),
+        "evaluation": ("effects/gameplay_effect_evaluation_stages.gd",),
+    }
+    direct = re.compile(r"\bowner_asc\s*\.\s*\w+\s*\.\s*emit\s*\(")
+    coordinator_forbidden = {
+        "AbilitySystemComponent", "owner_asc", "GodotEffectOperations",
+        "GodotEffectPublication", "GodotAttributePublication",
+        "GodotAbilityActivationPublication", "AbilityInstancingRuntime",
+    }
+    pure_forbidden = {"AbilitySystemComponent", "owner_asc", "source_asc", "GodotEffectEvaluation"}
+    faults = []
+    reviewed = []
+    for family, names in families.items():
+        for name in names:
+            path = OWN_ADDON + name
+            if path not in paths:
+                faults.append("missing split facet: " + path)
+                continue
+            source = (ROOT / path).read_text(encoding="utf-8")
+            masked = mask_source(source)
+            if family == "ability" or name.startswith("components/"):
+                if direct.search(masked):
+                    faults.append("direct scene signal publication: " + path)
+            if family == "coordinator" and TOKEN.findall(masked):
+                found = coordinator_forbidden.intersection(TOKEN.findall(masked))
+                if found:
+                    faults.append("coordinator boundary: " + path + ": " + str(sorted(found)))
+            if family == "evaluation":
+                marker = "static func _resolve_authored_magnitudes("
+                if marker not in masked:
+                    faults.append("missing pure evaluation stages: " + path)
+                else:
+                    found = pure_forbidden.intersection(TOKEN.findall(masked.split(marker, 1)[1]))
+                    if found:
+                        faults.append("evaluation boundary: " + path + ": " + str(sorted(found)))
+            reviewed.append(path)
+    return {"checked_facets": reviewed, "faults": faults}
+
+
 def inventory(paths: list[str]) -> dict:
     tracked = set(paths)
     symbols: dict[str, str] = {}
@@ -175,6 +223,7 @@ def inventory(paths: list[str]) -> dict:
         "low_reference_candidates": candidates,
         "documentation": documentation_inventory(paths),
         "historical_loc_exceptions": loc_inventory(paths),
+        "split_boundaries": split_boundary_inventory(paths),
         "candidate_limit": "lexical only; dynamic construction, reflection and public APIs prevent automatic deletion",
     }
 
@@ -200,6 +249,10 @@ def main() -> int:
         faults.append("required notice missing or vendored GUT changed")
     if tree["scripts_missing_tracked_uid"] or tree["orphan_script_uids"]:
         faults.append("runtime script/UID pairing is incomplete")
+    for item in tree["historical_loc_exceptions"]:
+        if item["excess_over_standard"] > 0:
+            faults.append("historical LOC exception still needed: " + item["path"])
+    faults.extend(tree["split_boundaries"]["faults"])
     if git("rev-parse", "HEAD").strip() != head or git("status", "--porcelain", "--untracked-files=no").strip():
         faults.append("source checkout changed during inventory")
     receipt = {"head": head, "baseline": BASELINE, "faults": faults,
@@ -215,6 +268,7 @@ def main() -> int:
                           for key, value in tree["documentation"].items()},
         "historical_loc_exceptions": [{key: value for key, value in item.items() if key != "reason"}
                                       for item in tree["historical_loc_exceptions"]],
+        "split_boundaries": tree["split_boundaries"],
         "faults": faults,
     }, indent=2))
     print("S6_QUALITY_INVENTORY_" + ("FAIL" if faults else "PASS"))

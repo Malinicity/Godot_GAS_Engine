@@ -602,3 +602,45 @@ S6 remains open pending exact-SHA CI, post-saturation memory results,
 remaining behavioral dispositions, current LOC exception remediation,
 broader documentation findings and high-load profiling. No S7 or graph
 work until evidence supports closure.
+
+
+### S6 LOC remediation and independent churn measurement — 2026-12-09
+
+Hosted run #7 (ID `48356768200`) at `c61d33eb96a79a2fe458bfa1d065586b58b94a2b`:
+4/4 lanes PASS, 109,701 assertions, zero failed/pending/orphans; GUT 94.16 s,
+full verifier 111.10 s, both S4 modes and S5 11/11 PASS, 433 scripts /
+2,004 edges / 0 of 64 lexical roots. Audit examined 231 relative links,
+zero unresolved link or import-source candidates, no missing script UIDs,
+no orphan UIDs, no suppressed or blocking duplication. 25,141 total similarity
+pairs, 749 addon/addon (648 behavioral). Behavioral dispositions remain open.
+
+Run #7 churn artifact proves that object count remains exactly 3,062 from
+round index 15 to 100 inclusive (86 observations), with 256 causal records.
+All 1,616 ability Nodes, 1,616 specs and 1,616 active-effect identities were
+released. Static allocator bytes still grew from 109,700,898 to 114,387,958
+after saturation (+4,687,060 bytes); the harness retains assertion text
+and CSV rows, so object-count stability alone is not memory certification.
+An additional quiet churn profile uses preallocated numeric samples and no
+per-operation GUT assertions, checks every identity and registry, and writes
+its CSV after measurement. Original churn assertions and workload remain.
+
+All seven historical over-length runtime files are now split into typed
+facets at the existing paths, retaining the consumer-visible class names,
+constructor, method, field, signal and enum declarations. Ability separates
+authoring/activation state, commit transaction, execution and public helpers;
+spec separates application state/caches from capture and copy; grant runtime
+separates registry/teardown from activation/input; evaluator separates
+calculation stages from admission; attributes separate evaluation from writes;
+cue autoload separates catalogue/pooling from playback using a cold-load-safe
+script path; networking separates receive admission/dispatch from transport
+and wiring. New scripts carry tracked UID sidecars. Each file is under 450
+lines; the existing sealed policy is unchanged. The independent quality lane
+now rejects any nonzero excess in the historical LOC inventory and repeats
+the sealed lexical boundary checks over the new facets. Existing gates are
+not removed or relaxed. The public facade script paths and UIDs are retained.
+
+This is a candidate: only exact-SHA import, runtime tests, multiplayer, export
+and quality lane can establish that inherited declarations and public behavior
+remain compatible. Do not declare S6 closed until those pass and remaining
+behavioral candidates, quiet memory measurements and high-load tail profiling
+are adjudicated. S7 and S8 remain blocked.
