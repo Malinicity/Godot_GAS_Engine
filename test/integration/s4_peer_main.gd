@@ -422,7 +422,7 @@ func _close() -> void:
 		fixture.destroy()
 	fixture = null
 	probe = null
-	scene = null
+	source = null
 	latest = null
 	runtime = null
 	carrier = null
