@@ -4,14 +4,17 @@ from __future__ import annotations
 
 import collections
 import dataclasses
+import fnmatch
 import importlib.util
 import json
 import os
+import posixpath
 import re
 import subprocess
 import sys
 import time
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
 BASELINE = "23548f0b91bd01f3deafba6ccbd88678d954b5c9"
@@ -29,6 +32,8 @@ LICENSES = ("LICENSE", "COMMERCIAL-LICENSE.md", "THIRD_PARTY.md", "addons/gut/LI
 CLASS_DECL = re.compile(r"(?m)^class_name\s+([A-Za-z_]\w*)\b")
 TOKEN = re.compile(r"\b[A-Za-z_]\w*\b")
 RESOURCE = re.compile(r"res://([A-Za-z0-9_./-]+)")
+MARKDOWN_LINK = re.compile(r"\]\(([^)\s]+)\)")
+IMPORT_SOURCE = re.compile(r'^source_file="res://([^"]+)"', re.MULTILINE)
 
 
 def git(*args: str) -> str:
@@ -85,6 +90,59 @@ def duplication_inventory() -> dict:
     return report
 
 
+def documentation_inventory(paths: list[str]) -> dict:
+    tracked = set(paths)
+    directories = {str(Path(path).parent).replace("\\", "/") for path in paths}
+    links_checked = 0
+    unresolved = []
+    missing_asset_sources = []
+    for path in paths:
+        if path.endswith(".import"):
+            source = (ROOT / path).read_text(encoding="utf-8")
+            for asset in IMPORT_SOURCE.findall(source):
+                if asset not in tracked:
+                    missing_asset_sources.append({"import": path, "source": asset})
+        if not path.endswith(".md") or not path.startswith(("documentation/", "examples/")):
+            continue
+        source = (ROOT / path).read_text(encoding="utf-8")
+        fenced = False
+        for number, line in enumerate(source.splitlines(), 1):
+            if line.lstrip().startswith(("\x60\x60\x60", "~~~")):
+                fenced = not fenced
+                continue
+            if fenced:
+                continue
+            for link in MARKDOWN_LINK.findall(line):
+                if link.startswith(("#", "/", "<")) or ":" in link.split("/", 1)[0]:
+                    continue
+                try:
+                    target = urlsplit(link)
+                except ValueError:
+                    continue
+                if target.scheme or target.netloc or not target.path:
+                    continue
+                links_checked += 1
+                relative = posixpath.normpath(posixpath.join(posixpath.dirname(path), unquote(target.path)))
+                if relative not in tracked and relative not in directories and relative + ".md" not in tracked:
+                    unresolved.append({"path": path, "line": number, "target": link})
+    return {"relative_links_checked": links_checked, "unresolved_relative_link_candidates": unresolved,
+            "missing_import_source_candidates": missing_asset_sources,
+            "scope": "relative inline Markdown links outside code fences and tracked import source paths; anchors and dynamic URLs not validated"}
+
+
+def loc_inventory(paths: list[str]) -> list[dict]:
+    policy = json.loads((ROOT / "tooling" / ".quality-gates.json").read_text(encoding="utf-8"))["loc"]
+    records = []
+    for rule in policy["file_length_allowlist"]:
+        for path in paths:
+            if fnmatch.fnmatchcase(path, rule["glob"]):
+                actual = len((ROOT / path).read_text(encoding="utf-8").splitlines())
+                records.append({"path": path, "actual_lines": actual, "exception_ceiling": rule["max_lines"],
+                                "excess_over_standard": max(0, actual - policy["max_file_lines"]),
+                                "reason": rule["reason"]})
+    return records
+
+
 def inventory(paths: list[str]) -> dict:
     tracked = set(paths)
     symbols: dict[str, str] = {}
@@ -115,6 +173,8 @@ def inventory(paths: list[str]) -> dict:
         "scripts_missing_tracked_uid": [path for path in own_scripts if path + ".uid" not in tracked],
         "orphan_script_uids": [path for path in paths if path.startswith(OWN_ADDON) and path.endswith(".gd.uid") and path[:-4] not in tracked],
         "low_reference_candidates": candidates,
+        "documentation": documentation_inventory(paths),
+        "historical_loc_exceptions": loc_inventory(paths),
         "candidate_limit": "lexical only; dynamic construction, reflection and public APIs prevent automatic deletion",
     }
 
@@ -138,6 +198,8 @@ def main() -> int:
         faults.append("suppressed or blocking duplication in uncapped inventory")
     if tree["missing_notices"] or tree["vendor_changes_from_verified_baseline"]:
         faults.append("required notice missing or vendored GUT changed")
+    if tree["scripts_missing_tracked_uid"] or tree["orphan_script_uids"]:
+        faults.append("runtime script/UID pairing is incomplete")
     if git("rev-parse", "HEAD").strip() != head or git("status", "--porcelain", "--untracked-files=no").strip():
         faults.append("source checkout changed during inventory")
     receipt = {"head": head, "baseline": BASELINE, "faults": faults,
@@ -148,7 +210,12 @@ def main() -> int:
         "head": head, "tracked_count": tree["tracked_count"],
         "kind_counts": duplicates["kind_counts"], "scope_counts": duplicates["scope_counts"],
         "suppressed": duplicates["suppressed"], "blocking": duplicates["blocking"],
-        "low_reference_candidates": len(tree["low_reference_candidates"]), "faults": faults,
+        "low_reference_candidates": len(tree["low_reference_candidates"]),
+        "documentation": {key: len(value) if isinstance(value, list) else value
+                          for key, value in tree["documentation"].items()},
+        "historical_loc_exceptions": [{key: value for key, value in item.items() if key != "reason"}
+                                      for item in tree["historical_loc_exceptions"]],
+        "faults": faults,
     }, indent=2))
     print("S6_QUALITY_INVENTORY_" + ("FAIL" if faults else "PASS"))
     return int(bool(faults))

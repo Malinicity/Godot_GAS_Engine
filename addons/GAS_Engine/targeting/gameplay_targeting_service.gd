@@ -141,7 +141,7 @@ static func _take_sweep(
 	filter: GameplayTargetFilter
 ) -> void:
 	var limit: int = filter.max_targets if filter != null else 0
-	var reached: Array[int] = []
+	var reached: Dictionary[int, bool] = {}
 
 	for entry: Dictionary in results:
 		if limit > 0 and reached.size() >= limit:
@@ -157,8 +157,11 @@ static func _take_sweep(
 		# Two shapes on one actor are one target. A sweep across a character with
 		# a torso and a head collider must not count it twice.
 		var target_asc: AbilitySystemComponent = AbilitySystemLocator.find_for_node(collider)
-		if target_asc == null or reached.has(target_asc.get_instance_id()):
+		if target_asc == null:
 			continue
-		reached.append(target_asc.get_instance_id())
+		var identity: int = target_asc.get_instance_id()
+		if reached.has(identity):
+			continue
+		reached[identity] = true
 		found.append_node(collider)
 #endregion

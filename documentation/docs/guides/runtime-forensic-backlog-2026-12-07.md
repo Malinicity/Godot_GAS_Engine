@@ -559,3 +559,46 @@ long-duration RSS/allocator measurements and high-load tail sampling require
 evidence and review. Do not advance until all jobs pass for the candidate.
 
 Hosted run #5 (ID `48353957153`, SHA `073f60a25370f750748d2eb2d4919707056668f3`): multiplayer, distribution and quality audit PASS; full verifier FAIL. The extracted observer helper introduced a forbidden scene-facade dependency in the tag semantics collaborator. Resolve the observed grant at the existing task boundary and pass its typed spec, preserving query precedence and exact-handle matching. The churn test also passed two untyped weak-reference readings directly into GUT assertions, rejected by strict GDScript parsing. Bind both readings to Object locals before asserting null; do not cast away a live object or suppress diagnostics. All other reported static gates and import PASS; GUT reported 95,769 passing assertions, one failure and unknown orphan count because the performance script could not load. No tests or gates removed; revalidate the complete candidate before further residual work.
+
+
+### S6 extended lifecycle and quality checkpoint — 2026-12-09
+
+Hosted run #6 (ID `48355302992`) at `a376c2ae9f5797e3599d26e40f54b5e1b0a33432`:
+4/4 lanes PASS; 96,469 assertions, zero failed/pending/orphans; GUT 65.24 s,
+full verifier 80.50 s; S4 both modes and S5 11/11 PASS; 433 scripts /
+2,004 edges / 0 of 64 lexical roots. No Node20 warnings in job logs.
+The 21 isolated general benchmark rows all report zero additional objects.
+At 1,000 components the sampled static peak is 69,218,340 bytes; after
+teardown only 152 bytes remain relative to measurement start. The earlier
+337.9 MiB figure accumulated five samples and is not comparable as a peak.
+The 12-round churn grows from 2,854 to 3,031 objects and 108,334,398 to
+109,217,974 static bytes. Every ability Node was freed, but this is not
+yet proof of a plateau: each removal writes one numeric causal span and
+the trial stopped at 192, below the history cap of 256.
+
+This candidate extends the same churn to 101 rounds (1,616 grants and
+1,616 effects), checks released spec and active-effect instance identities
+as well as Nodes, clears test-owned references before recording, and
+asserts the causal history count through saturation. CSV now includes the
+causal record count. Run #6 retained 1 object at the 1,000-grant workload
+after deferred cleanup versus 5,000 in run #4; smaller workloads retain
+bounded diagnostic history. Review new post-saturation measurements before
+claiming memory closure; static allocator measurements are not RSS.
+
+The causal ledger replaces front-shifting at capacity with circular overwrite,
+preserving settlement order and detached snapshots. A separate FIFO model
+covers multiple wraps and nested settlement. Completed passive evaluation
+cycles release attempted spec references; physics sweep deduplication uses
+a local identity dictionary rather than a linear membership scan, retaining
+first encounter order and existing 2D/3D coverage. No trace loss or capacity
+change. The quality lane now inventories relative documentation links,
+asset import sources and exact current LOC exceptions; requires script/UID
+pairing. Existing policy/gates unchanged. Strong similarity source review
+and the three low-reference API dispositions are recorded in the public API
+audit. Run #6 inventory: 25,385 pairs, 749 addon/addon, 101 structural/masked
+and 648 behavioral within addon; no suppressed or blocking findings.
+
+S6 remains open pending exact-SHA CI, post-saturation memory results,
+remaining behavioral dispositions, current LOC exception remediation,
+broader documentation findings and high-load profiling. No S7 or graph
+work until evidence supports closure.

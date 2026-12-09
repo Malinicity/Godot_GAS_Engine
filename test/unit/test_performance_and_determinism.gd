@@ -26,7 +26,7 @@ const RESULTS_FILE: String = RESULTS + "/performance.md"
 ## scale does not turn the suite into something people skip.
 const RUNS: int = 5
 const TAIL_RUNS: int = 101
-const CHURN_ROUNDS: int = 12
+const CHURN_ROUNDS: int = 101
 const CHURN_SIZE: int = 16
 const AbilityFactory = preload("res://test/fixtures/test_ability_factory.gd")
 const Probe = preload("res://test/fixtures/probe_ability.gd")
@@ -297,6 +297,7 @@ func test_repeated_grant_revoke_and_effect_churn_releases_owned_state() -> void:
 		var grants: Array[GameplayAbilityHandle] = []
 		var retired: Array[WeakRef] = []
 		var effects: Array[ActiveGameplayEffect] = []
+		var retired_resources: Array[int] = []
 		var started: int = Time.get_ticks_usec()
 		for _entry: int in CHURN_SIZE:
 			var spec: GameplayAbilitySpec = AbilityFactory.give(subject.asc, Probe.build(&"Ability.Churn"))
@@ -304,12 +305,14 @@ func test_repeated_grant_revoke_and_effect_churn_releases_owned_state() -> void:
 			if spec != null:
 				grants.append(spec.handle)
 				retired.append(weakref(spec.per_actor_instance))
+				retired_resources.append(spec.get_instance_id())
 			var active: ActiveGameplayEffect = EffectFactory.apply(
 				subject.asc, EffectFactory.infinite([] as Array[GameplayEffectModifier])
 			)
 			assert_not_null(active)
 			if active != null:
 				effects.append(active)
+				retired_resources.append(active.get_instance_id())
 		var admitted_us: int = Time.get_ticks_usec() - started
 		started = Time.get_ticks_usec()
 		for handle: GameplayAbilityHandle in grants:
@@ -317,6 +320,7 @@ func test_repeated_grant_revoke_and_effect_churn_releases_owned_state() -> void:
 		for active: ActiveGameplayEffect in effects:
 			subject.asc.remove_active_effect(active)
 		effects.clear()
+		grants.clear()
 		var revoked_us: int = Time.get_ticks_usec() - started
 		assert_eq(subject.asc.get_ability_specs().size(), 0)
 		assert_eq(subject.asc.effects.active_count(), 0)
@@ -326,9 +330,15 @@ func test_repeated_grant_revoke_and_effect_churn_releases_owned_state() -> void:
 			var remaining: Object = reference.get_ref()
 			assert_null(remaining, "retired ability Node must be freed")
 		assert_eq(subject.asc.get_child_count(), baseline_children)
-		memory_rows.append("%d,%d,%d,%d,%d" % [
+		for identity: int in retired_resources:
+			assert_false(is_instance_id_valid(identity), "retired gameplay resource must be released")
+		retired.clear()
+		retired_resources.clear()
+		var ledger_count: int = subject.asc.command_queue.ingress.recent().size()
+		assert_eq(ledger_count, mini((round_index + 1) * CHURN_SIZE, GameplayIngressLedger.CAPACITY))
+		memory_rows.append("%d,%d,%d,%d,%d,%d" % [
 			round_index, admitted_us, revoked_us, OS.get_static_memory_usage(),
-			GameplayPerfProbe._objects()
+			GameplayPerfProbe._objects(), ledger_count
 		])
 	subject.asc.cleanup()
 	var owner_identity: WeakRef = weakref(subject.owner)
@@ -340,5 +350,5 @@ func test_repeated_grant_revoke_and_effect_churn_releases_owned_state() -> void:
 	var file: FileAccess = FileAccess.open(RESULTS + "/s6-lifecycle-churn.csv", FileAccess.WRITE)
 	assert_not_null(file)
 	if file != null:
-		file.store_string("round,admit_us,revoke_us,static_bytes,objects\n" + "\n".join(memory_rows) + "\n")
+		file.store_string("round,admit_us,revoke_us,static_bytes,objects,causal_records\n" + "\n".join(memory_rows) + "\n")
 		file.close()

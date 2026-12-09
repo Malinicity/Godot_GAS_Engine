@@ -46,3 +46,46 @@ Documentation baseline: `b024c40e68cc89fc79edfd627d72047473966f9d`; addon source
 | Audit records | Historical SHA and acceptance context retained; no new runtime certification or closure claimed. |
 
 Static review checked relative link destinations, Markdown fence balance, category JSON parsing, canonical product identity, and documentation-only scope. Selected changed API calls were rechecked directly in the source, including target append/count, task completion, activation receipt, effect handle, network attach/grant, QuestSystem binding and GLoot catalog types. This is not exhaustive compile-time validation of every snippet. Godot/GUT, the documentation site renderer and external integration execution were not run. The current full verification remains outstanding.
+
+
+## S6 source review — 2026-12-09
+
+The low-reference inventory identified three public authoring types. Source
+inspection establishes independent responsibilities, not dead code:
+
+- [GameplayAbilityNodeSource](../../../addons/GAS_Engine/abilities/gameplay_ability_node_source.gd):
+  a grant source backed by a Node; source_id() returns an empty StringName
+  after its Node is unavailable. Its diagnostic label is not grant identity.
+- [GameplayCueAnimation](../../../addons/GAS_Engine/cues/gameplay_cue_animation.gd):
+  static fire(target, tag) resolves the owning ASC through the canonical
+  locator and executes a cue; null targets, empty tags and nodes without an
+  ASC are harmless no-ops. This is an animation integration surface.
+- [TargetingSelectTrace](../../../addons/GAS_Engine/targeting/presets/tasks/targeting_select_trace.gd):
+  a typed 3D targeting preset step with length, offset, collision mask and
+  optional impact point; delegates to GameplayTargetingService.raycast_3d.
+  The incoming target data is preserved when an ASC/body/world is absent.
+
+Retain these entrypoints. Their lack of internal references is not proof
+that external consumers do not use them.
+
+The strong similarity candidates reviewed against the run #6 source:
+- The three verdict/magnitude translation pairs use distinct source and
+  destination enums and different fallback codes; retain explicit mappings.
+- The six debugger projection pairs serialize distinct attribute, tag,
+  ability and effect schemas; keep typed rows and field sets.
+- Effect notification and removal use different lifecycle context ports and
+  callbacks; do not merge into an untyped hook.
+- The three cue/event translation pairs operate on different wire schemas,
+  directions, identity policies and capture semantics.
+- The six dimensional pairs (overlap, raycast, reticle, radius validation)
+  preserve Vector2/Vector3 and physics/node types rather than converting
+  them to Variant. Shared sweep target deduplication remains one algorithm.
+- The 82 task-factory strong pairs are typed constructors or thin typed
+  registration delegates. The reviewed constructors initialize different
+  signals, queries, handles, motion, conditions, actors or reticles.
+  Activated/ended observer filtering has already been extracted without
+  addressing the ASC from the semantic collaborator.
+
+These dispositions cover the 101 strong addon/addon candidates in the run #6
+inventory at the cited parent, not every behavioral candidate in the
+repository. Similarity reports remain uncapped and do not auto-waive a pair.

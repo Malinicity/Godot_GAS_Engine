@@ -284,6 +284,8 @@ func reevaluate() -> void:
 		_reevaluate_one_pass()
 		if not _dirty:
 			break
+	# Attempts belong only to the completed cycle; retain no retired spec.
+	_attempted_this_cycle.clear()
 	_reevaluating = false
 
 

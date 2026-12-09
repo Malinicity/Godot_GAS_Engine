@@ -131,3 +131,37 @@ func test_sustained_overload_rotates_service_and_drains_every_receipt() -> void:
 	for receipt: GameplayAbilityCommandQueue.Receipt in receipts:
 		assert_eq(receipt.status, GameplayAbilityCommandQueue.Status.SUCCEEDED)
 		assert_gt(receipt.causal_id(), 0)
+
+
+## Compare the wrapped ledger to an independent FIFO through several wraps,
+## including the order of settlement when a child finishes before its parent.
+func test_causal_history_ring_preserves_exact_fifo_and_detached_readings() -> void:
+	var ledger: GameplayIngressLedger = GameplayIngressLedger.new()
+	ledger.bind_owner(19)
+	var expected: Array[int] = []
+	for index: int in GameplayIngressLedger.CAPACITY * 4:
+		var outer: GameplayIngressLedger.Span = ledger.begin(GameplayIngressLedger.Kind.EVENT, index)
+		var inner: GameplayIngressLedger.Span = ledger.begin(GameplayIngressLedger.Kind.INPUT, index)
+		assert_eq(inner.parent_id, outer.id)
+		ledger.finish(inner, true)
+		ledger.finish(outer, true)
+		expected.append(inner.id)
+		expected.append(outer.id)
+		if expected.size() > GameplayIngressLedger.CAPACITY:
+			expected.pop_front()
+			expected.pop_front()
+		if index % 64 == 0:
+			_assert_ledger_order(ledger, expected)
+	_assert_ledger_order(ledger, expected)
+	assert_eq(GameplayIngressLedger.active_id(), 0)
+	var detached: Array[GameplayIngressLedger.Span] = ledger.recent()
+	detached[0].id = -1
+	detached.clear()
+	_assert_ledger_order(ledger, expected)
+
+
+func _assert_ledger_order(ledger: GameplayIngressLedger, expected: Array[int]) -> void:
+	var actual: Array[GameplayIngressLedger.Span] = ledger.recent()
+	assert_eq(actual.size(), expected.size())
+	for index: int in mini(actual.size(), expected.size()):
+		assert_eq(actual[index].id, expected[index])

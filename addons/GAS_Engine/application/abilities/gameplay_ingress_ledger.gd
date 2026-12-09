@@ -58,6 +58,8 @@ static var _issued: int = 0
 static var _current: int = 0
 var _entity: int = 0
 var _records: Array[Span] = []
+# Logical oldest entry once the bounded history has filled.
+var _oldest: int = 0
 
 
 func bind_owner(identity: int) -> void:
@@ -104,13 +106,16 @@ func finish(span: Span, accepted: bool, activation: int = 0) -> void:
 	span._settled = true
 	span.accepted = accepted
 	span.activation_id = activation
-	_records.append(span.reading())
-	if _records.size() > CAPACITY:
-		_records.pop_front()
+	if _records.size() < CAPACITY:
+		_records.append(span.reading())
+	else:
+		_records[_oldest] = span.reading()
+		_oldest = (_oldest + 1) % CAPACITY
 
 
 func recent() -> Array[Span]:
 	var result: Array[Span] = []
-	for span: Span in _records:
+	for offset: int in _records.size():
+		var span: Span = _records[(_oldest + offset) % CAPACITY]
 		result.append(span.reading())
 	return result
