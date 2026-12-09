@@ -113,3 +113,18 @@ func test_grant_registry_order_survives_middle_removals_and_reinsertions() -> vo
 	for row: GameplayAbilityGrantState in expected:
 		assert_false(registry.contains(row))
 		assert_null(registry.resolve(row.handle))
+
+
+## The public Node source describes a scene object without deriving grant
+## identity from its mutable name. A dead source is a harmless empty reading.
+func test_node_grant_source_reports_live_name_and_survives_retirement() -> void:
+	var source: GameplayAbilityNodeSource = GameplayAbilityNodeSource.new()
+	assert_eq(source.source_id(), &"")
+	var owner: Node = Node.new()
+	owner.name = &"SourceProbe"
+	source.node = owner
+	assert_eq(source.source_id(), &"SourceProbe")
+	owner.name = &"RenamedProbe"
+	assert_eq(source.source_id(), &"RenamedProbe")
+	owner.free()
+	assert_eq(source.source_id(), &"")

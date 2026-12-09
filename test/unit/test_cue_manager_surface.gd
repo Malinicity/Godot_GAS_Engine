@@ -179,3 +179,19 @@ func test_a_target_that_says_so_hears_about_its_own_cues() -> void:
 		CueProbe.executions(manager, listening, IMPACT), 1, "and the binding played too"
 	)
 #endregion
+
+
+## Animation code may address a child of an entity rather than the ASC.
+func test_animation_cue_resolves_entity_and_refuses_empty_or_unowned_targets() -> void:
+	var animated: Node = Node.new()
+	fixture.owner.add_child(animated)
+	var unrelated: Node = Node.new()
+	add_child_autofree(unrelated)
+	watch_signals(asc)
+	GameplayCueAnimation.fire(null, IMPACT)
+	GameplayCueAnimation.fire(unrelated, IMPACT)
+	GameplayCueAnimation.fire(animated, &"")
+	assert_signal_not_emitted(asc, "cue_executed")
+	GameplayCueAnimation.fire(animated, IMPACT)
+	assert_signal_emit_count(asc, "cue_executed", 1)
+	assert_eq(CueProbe.executions(manager, fixture.owner, IMPACT), 1)

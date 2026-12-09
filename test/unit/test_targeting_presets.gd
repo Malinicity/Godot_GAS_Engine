@@ -329,3 +329,27 @@ func test_a_tag_filter_drops_what_cannot_answer() -> void:
 
 	assert_eq(kept.size(), 0, "nothing that could not answer was kept")
 #endregion
+
+
+## The trace step's public contract carries existing input, follows the
+## caster's forward axis and makes impact-point retention optional.
+func test_trace_step_preserves_input_and_optional_impact_location() -> void:
+	var target: StaticBody3D = _actor("ForwardTarget", Vector3(0.0, 0.0, -6.0))
+	await wait_physics_frames(2)
+	var step: TargetingSelectTrace = TargetingSelectTrace.new()
+	step.offset = Vector3(0.0, 0.0, -2.0)
+	step.length = 10.0
+	var input: GameplayAbilityTargetData = GameplayAbilityTargetData.new()
+	input.append_node(caster)
+	assert_same(step.execute(input, null), input)
+	assert_eq(input.get_target_nodes(), [caster] as Array[Node])
+	var found: GameplayAbilityTargetData = step.execute(input, caster_asc)
+	assert_same(found, input)
+	assert_eq(found.get_target_nodes(), [caster, target] as Array[Node])
+	assert_true(found.has_locations())
+	step.keep_impact_point = false
+	var without_location: GameplayAbilityTargetData = step.execute(
+		GameplayAbilityTargetData.new(), caster_asc
+	)
+	assert_eq(without_location.get_target_nodes(), [target] as Array[Node])
+	assert_false(without_location.has_locations())

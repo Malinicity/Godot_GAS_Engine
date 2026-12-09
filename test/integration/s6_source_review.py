@@ -11,7 +11,10 @@ import json
 import re
 import subprocess
 from collections import Counter
+from functools import lru_cache
 from pathlib import Path
+
+from s6_review_run12 import BASELINE as RUN12_REVIEWED, REASONS as RUN12_REASONS
 
 ROOT = Path(__file__).resolve().parents[2]
 ADDON = "addons/GAS_Engine/"
@@ -284,6 +287,23 @@ def disposition(left: dict, right: dict, stable: set[str], run10_stable: set[str
     return "requires_review", "No explicit source-reviewed disposition."
 
 
+@lru_cache(maxsize=None)
+def run12_source_unchanged(path: str) -> bool:
+    return (ROOT / path).read_text(encoding="utf-8") == source_at(RUN12_REVIEWED, path)
+
+
+def run12_disposition(left: dict, right: dict) -> tuple[str, str] | None:
+    identities = sorted(unit["path"] + ":" + unit["member"] + ":" + unit["sha256"]
+                        for unit in (left, right))
+    key = hashlib.sha256("\n".join(identities).encode()).hexdigest()[:24]
+    reason = RUN12_REASONS.get(key)
+    if reason is None or not all(run12_source_unchanged(unit["path"]) for unit in (left, right)):
+        return None
+    if reason.startswith("INVESTIGATE:"):
+        return "investigate_shared_contract", reason
+    return "retain_distinct_contract", reason
+
+
 def behavioral_packets(findings: list[dict], output: Path) -> dict:
     stable = stable_sources()
     run10_stable = run10_stable_sources()
@@ -309,11 +329,13 @@ def behavioral_packets(findings: list[dict], output: Path) -> dict:
             source = "\n".join(lines[int(start) - 1:int(end)])
             units[identity] = {"path": path, "member": member, "source": source,
                                "sha256": hashlib.sha256(source.encode()).hexdigest()}
-        status, reason = disposition(units[finding["left"]], units[finding["right"]], stable, run10_stable)
+        left, right = units[finding["left"]], units[finding["right"]]
+        reviewed = run12_disposition(left, right)
+        status, reason = reviewed if reviewed is not None else disposition(left, right, stable, run10_stable)
         pairs.append({"left": finding["left"], "right": finding["right"],
                       "score": finding["score"], "disposition": status, "reason": reason})
     counts = dict(Counter(pair["disposition"] for pair in pairs))
-    output.write_text(json.dumps({"review_baseline": REVIEWED, "additional_review_baseline": RUN10_REVIEWED, "units": units, "pairs": pairs,
+    output.write_text(json.dumps({"review_baseline": REVIEWED, "additional_review_baseline": RUN10_REVIEWED, "pair_review_baseline": RUN12_REVIEWED, "units": units, "pairs": pairs,
                                   "counts": counts}, indent=2) + "\n", encoding="utf-8")
     return {"pairs": len(pairs), "units": len(units), "counts": counts,
             "complete": all(pair["disposition"] == "retain_distinct_contract" for pair in pairs)}
@@ -342,6 +364,22 @@ def method_headers(source: str) -> dict[str, str]:
     return headers
 
 
+def authored_declaration_lines(source: str) -> list[str]:
+    """Lexical export annotations/defaults and top-level signal lines."""
+    rows = []
+    for line in source.splitlines():
+        if not line.startswith(("@export", "signal ")):
+            continue
+        for alias, public in (
+            ("GameplayAbilityContract.", "GameplayAbility."),
+            ("AbilityRuntimeGrants.", "AbilityRuntime."),
+            ("GameplayEffectEvaluationStages.", "GameplayEffectEvaluator."),
+        ):
+            line = line.replace(alias, public)
+        rows.append(re.sub(r"\s+", "", line))
+    return sorted(rows)
+
+
 def facade_inventory() -> dict:
     rows = []
     faults = []
@@ -361,10 +399,14 @@ def facade_inventory() -> dict:
         current_headers = method_headers(current + "\n" + inherited)
         changed_signatures = sorted(name for name, signature in previous_headers.items()
                                     if current_headers.get(name) != signature)
-        if missing or changed_signatures or not same_uid or not same_class:
+        previous_authored = authored_declaration_lines(old)
+        current_authored = authored_declaration_lines(current + "\n" + inherited)
+        same_authored = previous_authored == current_authored
+        if missing or changed_signatures or not same_uid or not same_class or not same_authored:
             faults.append(path)
         rows.append({"path": path, "members_checked": len(prior_members), "missing": missing,
                      "same_uid": same_uid, "same_class": same_class,
-                     "methods_checked": len(previous_headers), "changed_signatures": changed_signatures})
+                     "methods_checked": len(previous_headers), "changed_signatures": changed_signatures,
+                     "authored_lines_checked": len(previous_authored), "same_authored_lines": same_authored})
     return {"baseline": BEFORE_SPLIT, "rows": rows, "faults": faults,
             "scope": "declaration names, lexical method signatures, class identity and script UID; exported metadata and behavior require consumer/GUT evidence"}
