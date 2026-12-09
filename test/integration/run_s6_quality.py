@@ -131,16 +131,33 @@ def documentation_inventory(paths: list[str]) -> dict:
             "scope": "relative inline Markdown links outside code fences and tracked import source paths; anchors and dynamic URLs not validated"}
 
 
+# Historical identities survive removal of the allowances; an empty policy
+# cannot turn this independent regression check into an empty iteration.
+HISTORICAL_LOC_PATHS = (
+    "addons/GAS_Engine/abilities/gameplay_ability.gd",
+    "addons/GAS_Engine/effects/gameplay_effect_spec.gd",
+    "addons/GAS_Engine/components/ability_runtime.gd",
+    "addons/GAS_Engine/effects/gameplay_effect_evaluator.gd",
+    "addons/GAS_Engine/attributes/gameplay_attribute_runtime.gd",
+    "addons/GAS_Engine/managers/gameplay_cue_manager.gd",
+    "addons/GAS_Engine/networking/gameplay_network_runtime.gd",
+)
+
+
 def loc_inventory(paths: list[str]) -> list[dict]:
     policy = json.loads((ROOT / "tooling" / ".quality-gates.json").read_text(encoding="utf-8"))["loc"]
     records = []
-    for rule in policy["file_length_allowlist"]:
-        for path in paths:
-            if fnmatch.fnmatchcase(path, rule["glob"]):
-                actual = len((ROOT / path).read_text(encoding="utf-8").splitlines())
-                records.append({"path": path, "actual_lines": actual, "exception_ceiling": rule["max_lines"],
-                                "excess_over_standard": max(0, actual - policy["max_file_lines"]),
-                                "reason": rule["reason"]})
+    for path in HISTORICAL_LOC_PATHS:
+        present = path in paths
+        actual = len((ROOT / path).read_text(encoding="utf-8").splitlines()) if present else 0
+        allowances = [rule for rule in policy["file_length_allowlist"]
+                      if fnmatch.fnmatchcase(path, rule["glob"])]
+        records.append({"path": path, "present": present, "actual_lines": actual,
+                        "exception_ceiling": max((rule["max_lines"] for rule in allowances),
+                                                 default=policy["max_file_lines"]),
+                        "allowance_present": bool(allowances),
+                        "excess_over_standard": max(0, actual - policy["max_file_lines"]),
+                        "reason": "historical over-length facade; ordinary limit required"})
     return records
 
 
@@ -250,8 +267,8 @@ def main() -> int:
     if tree["scripts_missing_tracked_uid"] or tree["orphan_script_uids"]:
         faults.append("runtime script/UID pairing is incomplete")
     for item in tree["historical_loc_exceptions"]:
-        if item["excess_over_standard"] > 0:
-            faults.append("historical LOC exception still needed: " + item["path"])
+        if not item["present"] or item["allowance_present"] or item["excess_over_standard"] > 0:
+            faults.append("historical LOC remediation violated: " + item["path"])
     faults.extend(tree["split_boundaries"]["faults"])
     if git("rev-parse", "HEAD").strip() != head or git("status", "--porcelain", "--untracked-files=no").strip():
         faults.append("source checkout changed during inventory")

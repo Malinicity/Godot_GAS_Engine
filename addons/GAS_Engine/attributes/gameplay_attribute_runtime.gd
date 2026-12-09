@@ -206,11 +206,8 @@ func initialize() -> void:
 
 	for name: StringName in names:
 		var attribute: AttributeData = find(name)
-		if not is_finite(attribute.base_value):
-			push_error("GAS_Engine: attribute '" + String(name) + "' has a non-finite base value.")
-			attribute.base_value = 0.0
 		# Seed current so a dependent clamp can observe a complete set.
-		attribute.current_value = attribute.base_value
+		_seed_attribute(name, attribute)
 
 	var staged: Array[AttributeBaseMutation] = []
 	for name: StringName in names:

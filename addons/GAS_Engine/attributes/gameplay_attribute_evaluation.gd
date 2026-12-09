@@ -43,12 +43,16 @@ func _seed_only(taken: AttributeSet) -> void:
 		var attribute: AttributeData = taken.attribute_named(name)
 		if attribute == null:
 			continue
-		if not is_finite(attribute.base_value):
-			push_error(
-				"GAS_Engine: attribute '" + String(name) + "' has a non-finite base value."
-			)
-			attribute.base_value = 0.0
-		attribute.current_value = attribute.base_value
+		_seed_attribute(name, attribute)
+
+
+## Both initial population and incremental adoption use the same diagnostic
+## and seed rule. Preserve the exact message and repair before current.
+func _seed_attribute(name: StringName, attribute: AttributeData) -> void:
+	if not is_finite(attribute.base_value):
+		push_error("GAS_Engine: attribute '" + String(name) + "' has a non-finite base value.")
+		attribute.base_value = 0.0
+	attribute.current_value = attribute.base_value
 
 
 ## The set that declares an attribute, or null.

@@ -4,13 +4,14 @@
 #
 # Globs: tooling/.quality-gates.json, tooling/*.py, tooling/verify.ps1, tooling/gates/*.py, tooling/gates/*.json, tooling/gates/lib/*.py
 #
-# Compact success output; complete failed-stage diagnostics and retained evidence.
+# S6: retire seven obsolete LOC allowances and relocate two existing exact translator pins.
+# No threshold, gate implementation, or unrelated sealed file changed.
 #
-# python: 3.15.2
-# date-utc: 2026-12-07
-# commit-previo: 67f076c3b7ca27fa28fb04fad529168b727d1b9f
+# Hash updated using SHA-256 over verified LF bytes; other digests retained.
+# date-utc: 2026-12-09
+# commit-previo: e9a484ebdc383f41012f2d17ae3db7e7127c6597
 # files: 29
-7490da0128117ee219cd262484260c0dd51fbbee93842efafaaa6a2c7a5ed218  tooling/.quality-gates.json
+28b46bb780e33f89dd3db5d9dc24ad031ec961fa34c13d63ae39543cb3eca8a9  tooling/.quality-gates.json
 2b7092f3138b34ade93407195188ac84235a177ab88d7de54113151cabbf82cb  tooling/_gatelib.py
 419029e89712cce0350085a2488099a39e23fde11cdeb8a936fd047c10fab383  tooling/distribution_check.py
 30db797571667a79b91b5634e7c69c262414e45de3724c7a7bf4c8374b4a63bf  tooling/engine_cli.py
