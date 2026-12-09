@@ -25,6 +25,11 @@ const RESULTS_FILE: String = RESULTS + "/performance.md"
 ## Enough runs for a percentile to mean something, few enough that the biggest
 ## scale does not turn the suite into something people skip.
 const RUNS: int = 5
+const TAIL_RUNS: int = 101
+const CHURN_ROUNDS: int = 12
+const CHURN_SIZE: int = 16
+const AbilityFactory = preload("res://test/fixtures/test_ability_factory.gd")
+const Probe = preload("res://test/fixtures/probe_ability.gd")
 
 const HEADER: String = (
 	"# Performance and determinism\n"
@@ -35,7 +40,12 @@ const HEADER: String = (
 	+ "indexed or batched on the strength of these yet, which is the order the\n"
 	+ "phase asks for - one thing has been, and it is named below.\n"
 	+ "\n"
-	+ "## What these measurements found\n"
+	+ "Each sample uses an independent fixture, with one excluded warmup.\n"
+	+ "At scale 10, 101 samples are collected; larger scales retain five.\n"
+	+ "Five-sample p95/p99 are descriptive maxima, not stable tail estimates.\n"
+	+ "Object and static-memory deltas are measured after teardown, not peak RSS.\n"
+	+ "\n"
+	+ "## Historical measurement context\n"
 	+ "\n"
 	+ "Applying effects to one character is super-linear: ten cost a few\n"
 	+ "milliseconds, a hundred cost tens, a thousand cost seconds. Composing an\n"
@@ -67,13 +77,20 @@ func test_every_workload_is_measured_at_every_scale() -> void:
 	for scale: int in GameplayPerfScenarios.SCALES:
 		for named: String in _workloads():
 			var scenarios: GameplayPerfScenarios = GameplayPerfScenarios.on(self)
-			var work: Callable = Callable(scenarios, named).call(scale)
-			var probe: GameplayPerfProbe = GameplayPerfProbe.measure(work, RUNS)
-			rows.append(probe.to_row(named, scale))
+			var prepare: Callable = Callable(scenarios, named).bind(scale)
+			var warm: Callable = prepare.call()
+			warm.call()
+			warm = Callable()
 			scenarios.clean()
+			var sample_count: int = TAIL_RUNS if scale == 10 else RUNS
+			var probe: GameplayPerfProbe = GameplayPerfProbe.measure_isolated(
+				prepare, scenarios.clean, sample_count
+			)
+			rows.append(probe.to_row(named, scale))
+			assert_true(scenarios.built.is_empty(), "all sample fixtures were released")
 			measured += 1
 
-			assert_eq(probe.runs(), RUNS, "%s at %d was actually run" % [named, scale])
+			assert_eq(probe.runs(), sample_count, "%s at %d was actually run" % [named, scale])
 			assert_gt(probe.at(50.0), 0.0, "%s at %d took a measurable time" % [named, scale])
 
 	_write(rows)
@@ -260,5 +277,66 @@ func _write(rows: Array[String]) -> void:
 	assert_not_null(file, "performance receipt opened")
 	if file == null:
 		return
-	file.store_string(HEADER + "\n".join(rows) + "\n")
+	var machine: String = "\nCPU: %s; cores: %d; OS: %s; Godot: %s.\n" % [
+		OS.get_processor_name(), OS.get_processor_count(), OS.get_name(),
+		str(Engine.get_version_info())
+	]
+	file.store_string(HEADER + "\n".join(rows) + "\n" + machine)
 	file.close()
+
+
+## Scene grants and persistent effects must retire through the real runtime.
+## Check the actual Node identity after deferred deletion, not only registry size.
+func test_repeated_grant_revoke_and_effect_churn_releases_owned_state() -> void:
+	var subject: ASCFixture = Fixture.create("Churn")
+	add_child_autofree(subject.owner)
+	subject.asc.set_process(false)
+	var baseline_children: int = subject.asc.get_child_count()
+	var memory_rows: Array[String] = []
+	for round_index: int in CHURN_ROUNDS:
+		var grants: Array[GameplayAbilityHandle] = []
+		var retired: Array[WeakRef] = []
+		var effects: Array[ActiveGameplayEffect] = []
+		var started: int = Time.get_ticks_usec()
+		for _entry: int in CHURN_SIZE:
+			var spec: GameplayAbilitySpec = AbilityFactory.give(subject.asc, Probe.build(&"Ability.Churn"))
+			assert_not_null(spec)
+			if spec != null:
+				grants.append(spec.handle)
+				retired.append(weakref(spec.per_actor_instance))
+			var active: ActiveGameplayEffect = EffectFactory.apply(
+				subject.asc, EffectFactory.infinite([] as Array[GameplayEffectModifier])
+			)
+			assert_not_null(active)
+			if active != null:
+				effects.append(active)
+		var admitted_us: int = Time.get_ticks_usec() - started
+		started = Time.get_ticks_usec()
+		for handle: GameplayAbilityHandle in grants:
+			subject.asc.remove_ability_handle(handle)
+		for active: ActiveGameplayEffect in effects:
+			subject.asc.remove_active_effect(active)
+		effects.clear()
+		var revoked_us: int = Time.get_ticks_usec() - started
+		assert_eq(subject.asc.get_ability_specs().size(), 0)
+		assert_eq(subject.asc.effects.active_count(), 0)
+		assert_eq(subject.asc.effects.index.filed_count(), 0)
+		await wait_process_frames(2)
+		for reference: WeakRef in retired:
+			assert_null(reference.get_ref(), "retired ability Node must be freed")
+		assert_eq(subject.asc.get_child_count(), baseline_children)
+		memory_rows.append("%d,%d,%d,%d,%d" % [
+			round_index, admitted_us, revoked_us, OS.get_static_memory_usage(),
+			GameplayPerfProbe._objects()
+		])
+	subject.asc.cleanup()
+	var owner_identity: WeakRef = weakref(subject.owner)
+	subject.destroy()
+	await wait_process_frames(2)
+	assert_null(owner_identity.get_ref())
+	DirAccess.make_dir_recursive_absolute(RESULTS)
+	var file: FileAccess = FileAccess.open(RESULTS + "/s6-lifecycle-churn.csv", FileAccess.WRITE)
+	assert_not_null(file)
+	if file != null:
+		file.store_string("round,admit_us,revoke_us,static_bytes,objects\n" + "\n".join(memory_rows) + "\n")
+		file.close()

@@ -222,3 +222,25 @@ func test_overlapping_requirement_buckets_keep_first_encounter_order() -> void:
 	assert_eq(membership.index.requirement_rows(&"State.Stunned").size(), 2)
 	membership.clear()
 	assert_true(membership.index.requirement_rows(&"State.Stunned").is_empty())
+
+
+func test_fresh_unfiled_rows_cannot_disturb_auxiliary_buckets() -> void:
+	var index: GameplayEffectMembershipIndex = GameplayEffectMembershipIndex.new()
+	var immune: Row = Row.new()
+	immune.configured = true
+	immune.immune = true
+	index.add(immune)
+	var fresh: Row = Row.new()
+	index.drop(fresh)
+	assert_eq(index.filed_count(), 1)
+	assert_same(index.immunity_rows()[0], immune)
+	assert_same(index.requirement_rows(&"State")[0], immune)
+	immune.immune = false
+	immune.configured = false
+	index.refresh(immune)
+	assert_eq(index.filed_count(), 1)
+	assert_true(index.immunity_rows().is_empty())
+	assert_true(index.requirement_rows(&"State").is_empty())
+	index.drop(immune)
+	index.drop(immune)
+	assert_eq(index.filed_count(), 0)

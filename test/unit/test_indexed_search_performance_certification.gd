@@ -136,7 +136,7 @@ func test_every_load_named_above_is_measured_and_recorded() -> void:
 	for target: ASCFixture in struck:
 		target.destroy()
 	for scale: int in ABILITY_SCALES:
-		rows.append(_timed("grant abilities", scale, _granting.bind(scale)))
+		rows.append(await _timed_grants(scale))
 	rows.append(_timed("tag lookups", TAG_LOOKUPS, _looking_up.bind(TAG_LOOKUPS)))
 	rows.append(
 		_timed(
@@ -308,6 +308,22 @@ func _area_effects() -> Array[GameplayEffect]:
 ## The warm-up run is thrown away rather than averaged in: the first call into a
 ## path pays for whatever the engine builds lazily, and reporting that as the
 ## median would say the system is slower than anybody ever experiences.
+func _timed_grants(scale: int) -> String:
+	var children_before: int = asc.get_child_count()
+	for _warm: int in WARMUP:
+		_granting(scale)
+		await wait_process_frames(2)
+	var probe: GameplayPerfProbe = GameplayPerfProbe.new()
+	probe.begin_capture()
+	for _run: int in RUNS:
+		probe.capture(_granting.bind(scale))
+		assert_eq(asc.get_ability_specs().size(), 0)
+		await wait_process_frames(2)
+		assert_eq(asc.get_child_count(), children_before)
+	probe.finish_capture()
+	return probe.to_row("grant abilities", scale)
+
+
 func _timed(named: String, scale: int, work: Callable) -> String:
 	for _warm: int in WARMUP:
 		work.call()

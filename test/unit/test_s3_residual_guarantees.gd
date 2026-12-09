@@ -86,3 +86,48 @@ func test_causal_history_is_bounded_and_nested_spans_restore_the_parent() -> voi
 	var readings: Array[GameplayIngressLedger.Span] = ledger.recent()
 	assert_eq(readings.size(), GameplayIngressLedger.CAPACITY)
 	assert_eq(readings[readings.size() - 1].id, root.id)
+
+
+## Sustained offered load exceeds the global cap. After the first registration
+## frame, every demanding queue must receive service. Drain without admitting
+## more work and prove every receipt settles.
+func test_sustained_overload_rotates_service_and_drains_every_receipt() -> void:
+	var budget: GodotCommandFrameBudget = GodotCommandFrameBudget.new()
+	var entities: Array[ASCFixture] = []
+	var receipts: Array[GameplayAbilityCommandQueue.Receipt] = []
+	var admitted: int = 0
+	var executed: int = 0
+	for index: int in 7:
+		var target: ASCFixture = Fixture.create("Saturated%d" % index)
+		add_child_autofree(target.owner)
+		target.asc.set_process(false)
+		entities.append(target)
+	for frame: int in 24:
+		if frame < 16:
+			for index: int in entities.size():
+				var demand: int = 1 if index == 6 else 48
+				for _request: int in demand:
+					var receipt: GameplayAbilityCommandQueue.Receipt = entities[index].asc.command_queue.enqueue_self_event(EVENT)
+					assert_eq(receipt.status, GameplayAbilityCommandQueue.Status.QUEUED)
+					receipts.append(receipt)
+					admitted += 1
+		var paid: int = 0
+		var pending: int = 0
+		for target: ASCFixture in entities:
+			var queue: GameplayAbilityCommandQueue = target.asc.command_queue
+			var waiting: int = queue.pending_count()
+			var quota: int = budget.claim(queue, frame)
+			var served: int = queue.flush(target.asc, quota)
+			if frame > 0 and waiting > 0:
+				assert_gt(served, 0, "every known demanding queue gets service")
+			assert_eq(queue.pending_count(), waiting - served)
+			assert_eq(budget.claim(queue, frame), 0)
+			paid += served
+			pending += queue.pending_count()
+		assert_lte(paid, GodotCommandFrameBudget.GLOBAL_BUDGET)
+		executed += paid
+		assert_eq(executed + pending, admitted)
+	assert_eq(executed, admitted)
+	for receipt: GameplayAbilityCommandQueue.Receipt in receipts:
+		assert_eq(receipt.status, GameplayAbilityCommandQueue.Status.SUCCEEDED)
+		assert_gt(receipt.causal_id(), 0)

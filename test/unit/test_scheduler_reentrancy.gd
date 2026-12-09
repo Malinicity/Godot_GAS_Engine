@@ -374,3 +374,30 @@ func test_mixed_entity_load_conserves_ticks_and_commands_until_drained() -> void
 	var expected_warnings: int = 31 - 16
 	for _warning: int in expected_warnings:
 		assert_push_warning(BACKLOG_WARNING)
+
+
+## Sustained real-time load below capacity: every entity must receive every
+## theoretical tick in every frame, not merely eventually catch up.
+func test_sustained_periodic_load_has_no_starvation_or_debt() -> void:
+	var entities: Array[ASCFixture] = []
+	for index: int in 7:
+		var subject: ASCFixture = Fixture.create("Sustained%d" % index)
+		add_child_autofree(subject.owner)
+		subject.asc.set_process(false)
+		subject.asc.set_attribute_base(COUNTER, 0.0)
+		subject.asc.apply_gameplay_effect(_bleed(2.0, 0.015625))
+		subject.asc.apply_gameplay_effect(_bleed(2.0, 0.015625))
+		entities.append(subject)
+	var base_frame: int = Engine.get_process_frames() + 20000
+	for frame: int in 16:
+		var total: int = 0
+		for subject: ASCFixture in entities:
+			subject.asc.scheduler.advance_time(0.125, base_frame + frame)
+			assert_eq(subject.asc.scheduler.last_paid_ticks, 16)
+			assert_eq(subject.asc.scheduler.last_tick_debt, 0)
+			assert_eq(int(roundf(subject.asc.get_attribute_base(COUNTER))), (frame + 1) * 16)
+			total += subject.asc.scheduler.last_paid_ticks
+		assert_eq(total, 112)
+		assert_lte(total, GameplayEffectScheduler.FrameBudget.GLOBAL_TICK_BUDGET)
+	for subject: ASCFixture in entities:
+		assert_eq(subject.asc.effects.active_count(), 0)

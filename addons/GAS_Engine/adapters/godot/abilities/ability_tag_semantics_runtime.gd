@@ -27,6 +27,18 @@ static func effective_ability_tags(spec: GameplayAbilitySpec) -> Array[StringNam
 		result.append_array(spec.definition.ability_tags)
 	result.append_array(spec.dynamic_tags)
 	return result
+
+
+## Shared observer filter for start/end notifications. A query takes priority
+## over a handle, exactly as both typed task contracts already specified.
+static func matches_observed_grant(
+	target: AbilitySystemComponent, handle: GameplayAbilityHandle,
+	watched: GameplayAbilityHandle, query: GameplayTagQuery
+) -> bool:
+	if query != null:
+		var spec: GameplayAbilitySpec = target.ability_runtime.get_spec(handle)
+		return query.matches_tags(effective_ability_tags(spec))
+	return watched != null and handle != null and handle.same_as(watched)
 #endregion
 
 

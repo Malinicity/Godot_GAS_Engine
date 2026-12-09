@@ -34,21 +34,46 @@ var memory_sampled_peak: int = 0
 ## not timed: freeing what a workload made is not part of what it costs to make.
 static func measure(work: Callable, runs: int, cleanup: Callable = Callable()) -> GameplayPerfProbe:
 	var probe: GameplayPerfProbe = GameplayPerfProbe.new()
-	probe.objects_before = _objects()
-	probe.memory_before = OS.get_static_memory_usage()
-	probe.memory_sampled_peak = probe.memory_before
-
+	probe.begin_capture()
 	for _run: int in runs:
-		var started: int = Time.get_ticks_usec()
-		work.call()
-		probe.samples.append(float(Time.get_ticks_usec() - started))
-		probe.memory_sampled_peak = maxi(probe.memory_sampled_peak, OS.get_static_memory_usage())
+		probe.capture(work)
 		if cleanup.is_valid():
 			cleanup.call()
-
-	probe.objects_after = _objects()
-	probe.memory_after = OS.get_static_memory_usage()
+	probe.finish_capture()
 	return probe
+
+
+## Setup and teardown are outside the measured interval. A fresh closure is
+## acquired for each sample and released before teardown.
+static func measure_isolated(prepare: Callable, cleanup: Callable, runs: int) -> GameplayPerfProbe:
+	var probe: GameplayPerfProbe = GameplayPerfProbe.new()
+	probe.begin_capture()
+	for _run: int in runs:
+		var work: Callable = prepare.call()
+		probe.capture(work)
+		work = Callable()
+		cleanup.call()
+	probe.finish_capture()
+	return probe
+
+
+func begin_capture() -> void:
+	samples.clear()
+	objects_before = _objects()
+	memory_before = OS.get_static_memory_usage()
+	memory_sampled_peak = memory_before
+
+
+func capture(work: Callable) -> void:
+	var started: int = Time.get_ticks_usec()
+	work.call()
+	samples.append(float(Time.get_ticks_usec() - started))
+	memory_sampled_peak = maxi(memory_sampled_peak, OS.get_static_memory_usage())
+
+
+func finish_capture() -> void:
+	objects_after = _objects()
+	memory_after = OS.get_static_memory_usage()
 
 
 ## The cost at a percentile, by nearest rank.

@@ -116,11 +116,12 @@ func add(active: GameplayEffectIndexedRow) -> void:
 ## definition or source was swapped since is looked for under the key it was
 ## actually put at, which is the only way removal can be complete.
 func drop(active: GameplayEffectIndexedRow) -> void:
-	if active == null:
+	if active == null or not _filed_stack_key.has(active):
 		return
-	if _filed_stack_key.has(active):
-		_pull(_by_stack_key, _filed_stack_key[active], active)
-		_filed_stack_key.erase(active)
+	# Every indexed row has a stack filing, even an empty stack key.
+	# Fresh rows cannot be in either of the auxiliary lists.
+	_pull(_by_stack_key, _filed_stack_key[active], active)
+	_filed_stack_key.erase(active)
 	if _filed_requirement_tags.has(active):
 		for tag: Variant in _filed_requirement_tags[active]:
 			_pull(_by_requirement_tag, tag, active)

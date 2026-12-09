@@ -509,3 +509,51 @@ comparison, memory/hot-path analysis and remaining tree/documentation findings
 are reviewed and accepted; S7/S8 remain blocked.
 
 S6 initial hosted run #3 (ID `48350013495`, SHA `ac239de5994eed8c8a0e40612651d0e73aa2d0e9`): multiplayer, distribution and uncapped quality inventory PASS; full verifier FAIL on one forbidden product identity in the documentation link and one GUT diagnostic-tracking failure. Import and remaining reported static gates PASS; 81,021 passing assertions, one failure, zero pending/orphans. The mixed-load test generated exactly fifteen expected 64-tick backlog warnings; its single assertion consumed only one. Assert each of the fifteen independently derived warnings, keeping every existing load/causality/debt assertion and strict unhandled diagnostic checks. The uncapped report found 25,226 behavioral pairs with no suppressed findings and no blocking duplication; semantic review is still outstanding. No progression to S7; require a fresh four-lane PASS.
+
+
+### S6 residual implementation checkpoint — 2026-12-09
+
+Hosted run #4 (ID `48351144690`) at `a4ee9ae4eddf37614bcc9ac35e4cf93a228b1fe3`:
+all four lanes PASS, 81,035 GUT assertions, zero failures, pending or orphans,
+S4 both peer modes PASS, S5 11/11 PASS, 433 scripts / 2,003 edges / 0 of 64
+lexical roots. Workflow 147 s, verifier 111.30 s, GUT 91.37 s; no Node20
+deprecation annotations. Runner variance is not runtime performance evidence.
+The same-process membership benchmark recorded 10,000-row p50 9,896 us
+(linear) versus 25 us (indexed), 32 queries per sample; at 10 rows the index
+was slightly slower. This is a measured operation, not a whole-engine speedup.
+
+Uncapped inventory: 25,349 pairs, 25,226 behavioral / 98 masked / 25 structural,
+no suppressed output and zero blocking pairs. Of 750 addon/addon pairs, 101
+are structural/masked (82 task/task; 19 others) and 649 behavioral. Typed
+task constructors are not interchangeable: activated, ended, committed,
+attribute/tag/effect signals and result payloads have distinct contracts.
+The identical activated/ended handle-or-query filter is shared through the
+existing tag semantics adapter; other typed factories are retained. No
+generic Variant factory or 2D/3D merger. Prioritize review of remaining
+behavioral pairs and other strong pairs individually; no blanket dismissal.
+The three low-reference classes are public authoring/animation/targeting
+surfaces, not established dead code. Keep them pending API review.
+
+Residual changes:
+- Avoid scanning auxiliary membership buckets for fresh, never-filed effects;
+  test absent drop, refresh of changed requirements/immunity, and repeated drop.
+- Keep all 31 benchmark workloads. General workloads now create and tear down
+  independent fixtures per sample, exclude warmup/setup/teardown from timed
+  work, record post-teardown residuals; scale 10 uses 101 samples, larger
+  workloads keep five descriptive samples (not robust tail estimates).
+- Grant/revoke timings exclude the wait for deferred Node destruction; verify
+  registry and child count after the frame boundary. Add repeated mixed
+  grant/effect churn with weak Node identities and CSV evidence, no arbitrary
+  byte threshold. Distinguish static allocator bytes from process RSS.
+- Add sustained real periodic load with independent per-frame tick obligations,
+  and sustained command overload with bounded service, no double claims,
+  conservation, terminal receipts and complete drain.
+- Retain existing gates, workload scales, assertions, public signatures and
+  exact-SHA four-lane CI. No graph/UI changes or branch creation.
+
+S6 remains open: this is a residual implementation candidate, not exhaustive
+semantic review, proof of no leaks, full hot-path profiling, or final S7
+certification. Remaining behavioral review, strong-pair dispositions beyond
+the extracted filter, broader API/docs/assets and historical LOC exceptions,
+long-duration RSS/allocator measurements and high-load tail sampling require
+evidence and review. Do not advance until all jobs pass for the candidate.
