@@ -289,3 +289,80 @@ func test_reference_cancelled_aim_preserves_explicit_and_manual_end_policies() -
 		assert_eq(ability.is_active, named == "instant_damage")
 		ability.abort_ability()
 		assert_false(ability.is_active)
+
+
+## Runtime metadata on the concrete public class, not just source lines of
+## the extracted abstract contract. The original exported names and Variant
+## type codes must still be visible to scene storage and the Inspector.
+func test_concrete_ability_retains_inherited_export_and_signal_metadata() -> void:
+	var ability: GameplayAbility = GameplayAbility.new()
+	add_child_autofree(ability)
+	var expected: Dictionary[StringName, int] = {
+		&"ability_name": TYPE_STRING,
+		&"activation_policy": TYPE_INT,
+		&"net_execution_policy": TYPE_INT,
+		&"net_security_policy": TYPE_INT,
+		&"replication_policy": TYPE_INT,
+		&"server_respects_remote_cancellation": TYPE_BOOL,
+		&"replicate_input_directly": TYPE_BOOL,
+		&"ability_tags": TYPE_ARRAY,
+		&"instancing_policy": TYPE_INT,
+		&"auto_end_on_activate_return": TYPE_BOOL,
+		&"retrigger_while_active": TYPE_BOOL,
+		&"ability_level": TYPE_FLOAT,
+		&"activation_required_query": TYPE_OBJECT,
+		&"activation_blocked_query": TYPE_OBJECT,
+		&"activation_owned_tags": TYPE_ARRAY,
+		&"cancel_abilities_query": TYPE_OBJECT,
+		&"allow_self_cancel": TYPE_BOOL,
+		&"block_abilities_query": TYPE_OBJECT,
+		&"source_required_query": TYPE_OBJECT,
+		&"source_blocked_query": TYPE_OBJECT,
+		&"target_required_query": TYPE_OBJECT,
+		&"target_blocked_query": TYPE_OBJECT,
+		&"costs": TYPE_ARRAY,
+		&"cost_effect": TYPE_OBJECT,
+		&"custom_costs": TYPE_ARRAY,
+		&"cooldown_effect": TYPE_OBJECT,
+		&"shared_cooldown_effects": TYPE_ARRAY,
+		&"shared_cooldown_tags": TYPE_ARRAY,
+		&"gameplay_event_triggers": TYPE_ARRAY,
+		&"input_id": TYPE_INT,
+		&"input_action": TYPE_STRING_NAME,
+	}
+	var seen: Dictionary[StringName, bool] = {}
+	for property: Dictionary in ability.get_property_list():
+		var named: StringName = property["name"]
+		if not expected.has(named):
+			continue
+		var type_code: int = property["type"]
+		var usage: int = property["usage"]
+		var expected_type: int = expected[named]
+		assert_eq(type_code, expected_type, String(named))
+		assert_true((usage & PROPERTY_USAGE_STORAGE) != 0, String(named))
+		assert_true((usage & PROPERTY_USAGE_EDITOR) != 0, String(named))
+		seen[named] = true
+	assert_eq(seen.size(), expected.size())
+	assert_eq(ability.activation_policy, GameplayAbility.ActivationPolicy.MANUAL)
+	assert_eq(ability.instancing_policy, GameplayAbility.InstancingPolicy.PER_ACTOR)
+	assert_eq(ability.net_execution_policy, GameplayAbility.NetExecutionPolicy.LOCAL_ONLY)
+	assert_eq(ability.net_security_policy, GameplayAbility.NetSecurityPolicy.CLIENT_OR_SERVER)
+	assert_eq(ability.replication_policy, GameplayAbility.ReplicationPolicy.REPLICATE_NO)
+	assert_true(ability.auto_end_on_activate_return)
+	assert_false(ability.server_respects_remote_cancellation)
+	assert_false(ability.replicate_input_directly)
+	assert_eq(ability.input_id, -1)
+	assert_almost_eq(ability.ability_level, 1.0, TOLERANCE)
+	var ended_found: bool = false
+	for info: Dictionary in ability.get_signal_list():
+		var named: StringName = info["name"]
+		if named != &"ability_ended":
+			continue
+		ended_found = true
+		var arguments: Array = info["args"]
+		assert_eq(arguments.size(), 1)
+		if arguments.size() == 1:
+			var argument: Dictionary = arguments[0]
+			var type_code: int = argument["type"]
+			assert_eq(type_code, TYPE_BOOL)
+	assert_true(ended_found)

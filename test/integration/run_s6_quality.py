@@ -25,6 +25,7 @@ sys.path.insert(0, str(GATES))
 from run_gate import BY_NAME, invocation  # noqa: E402
 from lib.gdscript_lexing import mask_source  # noqa: E402
 from s6_source_review import behavioral_packets, facade_inventory  # noqa: E402
+from s6_documentation import documentation_examples  # noqa: E402
 
 SOURCE_SUFFIXES = frozenset({".gd", ".tscn", ".tres", ".godot", ".py", ".cfg", ".json", ".yml", ".yaml"})
 OWN_ADDON = "addons/GAS_Engine/"
@@ -260,7 +261,11 @@ def main() -> int:
     duplicates = duplication_inventory()
     review = behavioral_packets(duplicates["findings"], OUT / "behavioral-review.json")
     facades = facade_inventory()
+    examples = documentation_examples(ROOT, paths)
+    (OUT / "documentation-examples.json").write_text(json.dumps(examples, indent=2) + "\n", encoding="utf-8")
     faults = []
+    if not review["complete"]:
+        faults.append("runtime behavioral pair review has unresolved dispositions")
     if facades["faults"]:
         faults.append("public facade identity or declaration regression")
     if duplicates["scan_issues"] or not duplicates["units"]:
@@ -280,6 +285,8 @@ def main() -> int:
     receipt = {"head": head, "baseline": BASELINE, "faults": faults,
                "tree": tree, "duplication": duplicates,
                "behavioral_review": review, "facades": facades,
+               "runtime_behavioral_review_complete": review["complete"],
+               "documentation_examples": {key: value for key, value in examples.items() if key != "entries"},
                "semantic_review_complete": False}
     (OUT / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({
@@ -293,6 +300,8 @@ def main() -> int:
                                       for item in tree["historical_loc_exceptions"]],
         "split_boundaries": tree["split_boundaries"],
         "behavioral_review": review,
+        "runtime_behavioral_review_complete": review["complete"],
+        "documentation_examples": {key: value for key, value in examples.items() if key != "entries"},
         "facades": facades,
         "faults": faults,
     }, indent=2))

@@ -11,7 +11,7 @@ description: Create a code-first Godot ability, grant its script, target an acto
 
 This example targets Godot 4.7.2 and GAS_Engine 4.0.0. It creates a local two-actor combat demonstration with no ability scene or serialized effect assets. The arena is the only scene you need to create. All code belongs to your game, outside the addon.
 
-Read the [master LLM integration contract](../../llms.md) when using a coding agent. The example was reviewed against the source declarations and relevant regression cases; the current checkout still requires a fresh Godot run.
+Read the [master LLM integration contract](../../llms.md) when using a coding agent. The S6 documentation acceptance runner extracts the four file-labeled scripts below directly from this Markdown, records their SHA-256 hashes, imports a standalone strict consumer and drives its documented input path. A passing exact-revision `documented-quickstart-import` and `documented-quickstart-run` receipt is the evidence of execution; the optional overlay fragment is not part of those four files.
 
 ## Step 1: Install
 
