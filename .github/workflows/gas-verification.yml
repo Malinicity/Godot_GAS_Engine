@@ -10,7 +10,11 @@ permissions:
 
 jobs:
   windows-verification:
-    name: Windows / Godot 4.7.2 / full acceptance
+    name: Windows / Godot 4.7.2 / ${{ matrix.lane }}
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [full-verifier, multiplayer, distribution]
     runs-on: windows-2025
     timeout-minutes: 60
     env:
@@ -51,6 +55,9 @@ jobs:
           Expand-Archive -LiteralPath $editor -DestinationPath $root -Force
           $exe = Join-Path $root "Godot_v$env:GODOT_RELEASE`_win64_console.exe"
           if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Console executable missing' }
+          # S4 must launch the engine directly: the console wrapper has a different PID.
+          $peerExe = Join-Path $root "Godot_v$env:GODOT_RELEASE`_win64.exe"
+          if (-not (Test-Path -LiteralPath $peerExe -PathType Leaf)) { throw 'Engine executable missing' }
           $version = (& $exe --version | Out-String).Trim()
           if ($LASTEXITCODE -ne 0 -or -not $version.StartsWith("$env:GODOT_VERSION.stable.")) {
             throw "Unexpected Godot version: $version"
@@ -76,46 +83,48 @@ jobs:
             throw 'Export template version mismatch'
           }
           "GODOT_EXE=$exe" >> $env:GITHUB_ENV
+          "GODOT_PEER_EXE=$peerExe" >> $env:GITHUB_ENV
           Write-Host "Godot: $version"
           python --version
           pwsh --version
           $actualHead = (git rev-parse HEAD).Trim()
           if ($LASTEXITCODE -ne 0 -or $actualHead -ne $env:GITHUB_SHA) { throw 'Checkout SHA mismatch' }
       - name: Full verifier (policy, static gates, import and GUT)
-        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' && matrix.lane == 'full-verifier' }}
         shell: pwsh
         run: |
           python tooling/local_verify.py --godot "$env:GODOT_EXE" --jobs 4 --timeout 600 --keep-logs
           exit $LASTEXITCODE
       - name: S4 real multiplayer / scene-first
-        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' && matrix.lane == 'multiplayer' }}
         shell: pwsh
         run: |
-          python test/integration/run_s4_multiplayer.py --godot "$env:GODOT_EXE"
+          python test/integration/run_s4_multiplayer.py --godot "$env:GODOT_PEER_EXE"
           exit $LASTEXITCODE
       - name: S4 real multiplayer / code-first
-        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' && matrix.lane == 'multiplayer' }}
         shell: pwsh
         run: |
-          python test/integration/run_s4_multiplayer.py --godot "$env:GODOT_EXE" --code-first
+          python test/integration/run_s4_multiplayer.py --godot "$env:GODOT_PEER_EXE" --code-first
           exit $LASTEXITCODE
       - name: S5 strict consumer, plugin lifecycle and release exports
-        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' && matrix.lane == 'distribution' }}
         shell: pwsh
         run: |
           python test/integration/run_s5_acceptance.py --godot "$env:GODOT_EXE"
           exit $LASTEXITCODE
       - name: Hexagonal dependency report
-        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' && matrix.lane == 'full-verifier' }}
         shell: pwsh
         run: |
+          New-Item -ItemType Directory -Force -Path artifacts/gates/full | Out-Null
           python tooling/gates/tests/hexagonal_dependency_report.py 2>&1 | Tee-Object -FilePath artifacts/gates/full/hexagonal-report.log
           exit $LASTEXITCODE
       - name: Preserve receipts and logs
         if: ${{ always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: gas-verification-${{ github.sha }}-${{ github.run_attempt }}
+          name: gas-verification-${{ github.sha }}-${{ github.run_attempt }}-${{ matrix.lane }}
           path: artifacts/gates/full/
           retention-days: 7
-          if-no-files-found: warn
+          if-no-files-found: error
