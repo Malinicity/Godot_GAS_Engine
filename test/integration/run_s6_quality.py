@@ -24,6 +24,7 @@ sys.path.insert(0, str(GATES))
 
 from run_gate import BY_NAME, invocation  # noqa: E402
 from lib.gdscript_lexing import mask_source  # noqa: E402
+from s6_source_review import behavioral_packets, facade_inventory  # noqa: E402
 
 SOURCE_SUFFIXES = frozenset({".gd", ".tscn", ".tres", ".godot", ".py", ".cfg", ".json", ".yml", ".yaml"})
 OWN_ADDON = "addons/GAS_Engine/"
@@ -257,7 +258,11 @@ def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     tree = inventory(paths)
     duplicates = duplication_inventory()
+    review = behavioral_packets(duplicates["findings"], OUT / "behavioral-review.json")
+    facades = facade_inventory()
     faults = []
+    if facades["faults"]:
+        faults.append("public facade identity or declaration regression")
     if duplicates["scan_issues"] or not duplicates["units"]:
         faults.append("incomplete duplication extraction")
     if any(duplicates["suppressed"].values()) or duplicates["blocking"]:
@@ -274,6 +279,7 @@ def main() -> int:
         faults.append("source checkout changed during inventory")
     receipt = {"head": head, "baseline": BASELINE, "faults": faults,
                "tree": tree, "duplication": duplicates,
+               "behavioral_review": review, "facades": facades,
                "semantic_review_complete": False}
     (OUT / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({
@@ -286,6 +292,8 @@ def main() -> int:
         "historical_loc_exceptions": [{key: value for key, value in item.items() if key != "reason"}
                                       for item in tree["historical_loc_exceptions"]],
         "split_boundaries": tree["split_boundaries"],
+        "behavioral_review": review,
+        "facades": facades,
         "faults": faults,
     }, indent=2))
     print("S6_QUALITY_INVENTORY_" + ("FAIL" if faults else "PASS"))

@@ -2,7 +2,7 @@
 
 > Native Godot Gameplay Ability System (GAS), addon version 4.0.0, targeted engine Godot 4.7.2, typed GDScript. This is the consumer integration contract, not a request to develop or patch the engine.
 
-Source baseline: `5a45564ca6bae4c89b2e1842bef9a25abd74e855` (2026-12-07). The API inventory was extracted from the actual declarations at that revision and cross-checked against runtime implementations, reference scripts, documentation and selected regression tests. Re-check the installed checkout before generating code. The latest structural refactor is not yet locally certified.
+Source baseline: `5a45564ca6bae4c89b2e1842bef9a25abd74e855` (2026-12-07). The API inventory was extracted from the actual declarations at that revision and cross-checked against runtime implementations, reference scripts, documentation and selected regression tests. Re-check the installed checkout before generating code. Hosted CI run #9 (ID 48361680176, revision `2d2518ce905888ea2315058256b255dd99af1a7a`) certified the split public facades with strict import, GUT, real multiplayer and external consumer exports. Later revisions require their own receipts.
 
 ## 0. Mandatory agent instructions
 
@@ -635,3 +635,7 @@ func receive_from_peer(message: GameplayNetMessage, from_peer: int) -> bool
 ## 12. Maintenance protocol
 
 Whenever the public API changes, refresh the relevant sections and the exact signature catalogue from source, re-check the examples and regression tests, record the new audited revision and explicitly mark unexecuted tests. Never silently present a previous checkout as the current API. Consult the main [README](README.md), [manual](documentation/README.md) and [Quickstart](documentation/docs/quickstart.md). This file is intentionally at the repository root so coding agents can discover it before writing integration code.
+
+## S6 structural compatibility note (2026-12-09)
+
+The existing public facade script paths and global class names remain the consumer entrypoints. Their inherited implementation facets are not new authoring entrypoints. Continue to extend `GameplayAbility`, use the `AbilitySystemComponent` facade, and use the existing `GameplayEffectSpec`, `GameplayEffectEvaluator`, `AbilityRuntime`, `GameplayAttributeRuntime`, cue autoload and `GameplayNetworkRuntime` contracts. Do not instantiate their abstract implementation facets or assume their direct methods form a second supported API. Read inherited declarations when checking a signature. A lexical member inventory cannot prove callable signatures, exported metadata or runtime behavior; use strict consumer and regression evidence for those guarantees. The S6 review packet and backlog are maintenance evidence, not integration APIs.

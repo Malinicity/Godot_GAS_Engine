@@ -59,7 +59,7 @@ var _dirty: bool = false
 ## that very call, going idle again before the next pass - without this, an
 ## eligible-but-instantly-finishing passive would restart on every remaining
 ## pass of the same cycle instead of once per external trigger.
-var _attempted_this_cycle: Array[GameplayAbilitySpec] = []
+var _attempted_this_cycle: Dictionary[GameplayAbilitySpec, bool] = {}
 
 
 #region Tag triggers
@@ -290,8 +290,11 @@ func reevaluate() -> void:
 
 
 func _reevaluate_one_pass() -> void:
-	for spec: GameplayAbilitySpec in GameplayAbilitySpec.snapshot_from(registry):
-		if spec.definition == null or spec.definition.activation_policy != GameplayAbility.ActivationPolicy.PASSIVE:
+	# The registry already provides a detached ordered snapshot. Avoid a
+	# second typed projection allocation during every grant retirement.
+	for row: GameplayAbilityGrantState in registry.snapshot():
+		var spec: GameplayAbilitySpec = row as GameplayAbilitySpec
+		if spec == null or spec.definition == null or spec.definition.activation_policy != GameplayAbility.ActivationPolicy.PASSIVE:
 			continue
 		_reevaluate_one_spec(spec)
 
@@ -311,7 +314,7 @@ func _reevaluate_one_spec(spec: GameplayAbilitySpec) -> void:
 	if _attempted_this_cycle.has(spec):
 		return
 	if gate.activation_error(spec) == GameplayAbilityActivationVerdict.Code.NONE:
-		_attempted_this_cycle.append(spec)
+		_attempted_this_cycle[spec] = true
 		_activate_from_policy(spec, GameplayIngressLedger.Kind.PASSIVE)
 #endregion
 

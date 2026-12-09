@@ -250,12 +250,30 @@ static func channel_folded(
 	var made: Composed = Composed.new()
 	made.value = base
 
-	for channel: int in mini(through_channel + 1, CHANNELS):
-		# The policy is applied against the value this channel starts from,
-		# because which of two slows is the stronger one is a question about
-		# what they are being applied to.
+	var limit: int = mini(through_channel + 1, CHANNELS)
+	if limit <= 0:
+		return _finite(made)
+	# Partition once instead of scanning unrelated channels on every pass.
+	# Preserve each channel's original contribution order, and still fold
+	# empty channels, the same policy and the same override identities.
+	var partition: bool = limit > 1 and contributions.size() > limit
+	var buckets: Dictionary[int, Array] = {}
+	if partition:
+		for channel: int in limit:
+			var empty: Array[AttributeModifierContribution] = []
+			buckets[channel] = empty
+		for contribution: AttributeModifierContribution in contributions:
+			var channel: int = contribution.evaluation_channel
+			if contribution.attribute_name == attribute_name and channel >= 0 and channel < limit:
+				var bucket: Array[AttributeModifierContribution] = buckets[channel]
+				bucket.append(contribution)
+	for channel: int in limit:
+		var relevant: Array[AttributeModifierContribution] = contributions
+		if partition:
+			relevant = buckets[channel]
+		# Selection depends on the preceding channel's resulting value.
 		var counted: Array[AttributeModifierContribution] = surviving(
-			made.value, attribute_name, contributions, policy, channel
+			made.value, attribute_name, relevant, policy, channel
 		)
 		var folded: Composed = _one_channel(made.value, attribute_name, counted, channel)
 		if not folded.is_ok():

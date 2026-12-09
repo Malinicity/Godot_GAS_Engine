@@ -41,7 +41,7 @@ const HEADER: String = (
 	+ "phase asks for - one thing has been, and it is named below.\n"
 	+ "\n"
 	+ "Each sample uses an independent fixture, with one excluded warmup.\n"
-	+ "At scale 10, 101 samples are collected; larger scales retain five.\n"
+	+ "Scale 10 and the effect/recomposition/network workloads at 100 and 1000 use 101 samples.\n"
 	+ "Five-sample p95/p99 are descriptive maxima, not stable tail estimates.\n"
 	+ "Object and static-memory deltas are measured after teardown, not peak RSS.\n"
 	+ "\n"
@@ -72,6 +72,7 @@ const HEADER: String = (
 ## Seven workloads, three scales each, measured and written down.
 func test_every_workload_is_measured_at_every_scale() -> void:
 	var rows: Array[String] = []
+	var raw: Array[Dictionary] = []
 	var measured: int = 0
 
 	for scale: int in GameplayPerfScenarios.SCALES:
@@ -82,11 +83,13 @@ func test_every_workload_is_measured_at_every_scale() -> void:
 			warm.call()
 			warm = Callable()
 			scenarios.clean()
-			var sample_count: int = TAIL_RUNS if scale == 10 else RUNS
+			var critical: bool = named in ["effects", "recomposition", "network_serialization"]
+			var sample_count: int = TAIL_RUNS if scale == 10 or critical else RUNS
 			var probe: GameplayPerfProbe = GameplayPerfProbe.measure_isolated(
 				prepare, scenarios.clean, sample_count
 			)
 			rows.append(probe.to_row(named, scale))
+			raw.append({"workload": named, "scale": scale, "samples_us": probe.samples.duplicate()})
 			assert_true(scenarios.built.is_empty(), "all sample fixtures were released")
 			measured += 1
 
@@ -94,6 +97,11 @@ func test_every_workload_is_measured_at_every_scale() -> void:
 			assert_gt(probe.at(50.0), 0.0, "%s at %d took a measurable time" % [named, scale])
 
 	_write(rows)
+	var receipt: FileAccess = FileAccess.open(RESULTS + "/s6-general-samples.json", FileAccess.WRITE)
+	assert_not_null(receipt)
+	if receipt != null:
+		receipt.store_string(JSON.stringify(raw))
+		receipt.close()
 	assert_eq(
 		measured, GameplayPerfScenarios.SCALES.size() * _workloads().size(),
 		"every workload at every scale"

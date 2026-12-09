@@ -89,3 +89,12 @@ The strong similarity candidates reviewed against the run #6 source:
 These dispositions cover the 101 strong addon/addon candidates in the run #6
 inventory at the cited parent, not every behavioral candidate in the
 repository. Similarity reports remain uncapped and do not auto-waive a pair.
+
+
+## S6 exact facade continuity and behavioral review packets
+
+Run #9 at `2d2518ce905888ea2315058256b255dd99af1a7a` passed strict consumer import, exported consumer launches, both multiplayer modes and 109,847 GUT assertions. The seven historical facades retain their original script identities; all LOC allowances were retired. The new quality receipt checks each original facade against the pre-split SHA, including public declaration names across inherited facets, original global name and UID. This is a lexical regression check, not a complete signature or export metadata proof. The integration contract in llms.md now identifies the inherited implementation facets as non-entrypoints.
+
+The run #9 uncapped report contains 643 behavioral addon/addon pairs across 443 code units and 228 paths; 101 pairs score at least 0.90 and 37 are same-file. The label includes editor and integration code as well as gameplay. The new review packet stores each current pair, exact unit text, content SHA-256 and a source-bound disposition. The inspected task factory, debugger, editor mutation, source writer, tag query, effect mutation, trigger, query, networking request and animation families have explicit distinct-contract reasons. The cue/tag parser pair needs separate boundary tests before extraction. A disposition is invalidated when its source file differs from the reviewed revision. All other pairs remain explicitly open; no similarity-based allowlist or automatic declaration of semantic equivalence. S6 is not closed by this packet alone.
+
+- Source continuity follow-up: 291 original top-level method headers across the seven split facades were compared with zero mismatches (only the documented inherited enum-owner aliases normalized). The receipt now repeats that check and fails on changed or missing signatures. This is lexical continuity, not a full exported-property or behavioral proof.

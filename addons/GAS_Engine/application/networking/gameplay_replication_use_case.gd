@@ -74,11 +74,18 @@ static func delta_between(
 static func _diff_lists(
 	before: Array[int], after: Array[int], appeared: Array[int], gone: Array[int]
 ) -> void:
+	# Local sets are not an authoritative order or a cached state. Preserve
+	# duplicate occurrences and input order in the output exactly as before.
+	var previous: Dictionary[int, bool] = {}
+	var current: Dictionary[int, bool] = {}
+	for one: int in before:
+		previous[one] = true
 	for one: int in after:
-		if not before.has(one):
+		current[one] = true
+		if not previous.has(one):
 			appeared.append(one)
 	for one: int in before:
-		if not after.has(one):
+		if not current.has(one):
 			gone.append(one)
 
 
@@ -98,11 +105,21 @@ static func _diff_cues(
 static func _diff_effects(
 	before: GameplayNetState, after: GameplayNetState, change: GameplayNetState
 ) -> void:
+	# Index once per reading: both former effect(id) searches scanned every
+	# row. Keep the first occurrence, as effect(id) does, even for an
+	# unvalidated direct-call reading with duplicate IDs.
+	var previous: Dictionary[int, GameplayNetEffectState] = {}
+	var current: Dictionary[int, bool] = {}
+	for one: GameplayNetEffectState in before.effects:
+		if not previous.has(one.id):
+			previous[one.id] = one
 	for one: GameplayNetEffectState in after.effects:
-		if not one.same_as(before.effect(one.id)):
+		current[one.id] = true
+		var prior: GameplayNetEffectState = previous.get(one.id)
+		if not one.same_as(prior):
 			change.effects.append(one.copied())
 	for one: GameplayNetEffectState in before.effects:
-		if after.effect(one.id) == null:
+		if not current.has(one.id):
 			change.ended_effects.append(one.id)
 
 
@@ -134,7 +151,7 @@ static func _attribute_names_in(state: GameplayNetState) -> Array[StringName]:
 	for name: StringName in state.attributes:
 		names.append(name)
 	for name: StringName in state.current_attributes:
-		if not names.has(name):
+		if not state.attributes.has(name):
 			names.append(name)
 	return names
 

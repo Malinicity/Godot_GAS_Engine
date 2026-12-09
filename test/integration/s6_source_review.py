@@ -1,0 +1,255 @@
+#!/usr/bin/env python3
+"""Source-bound S6 review packets and public-facade continuity evidence.
+
+A similarity score is not semantic equivalence. Only explicitly reviewed
+source families receive a disposition; everything else stays open.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import subprocess
+from collections import Counter
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+ADDON = "addons/GAS_Engine/"
+REVIEWED = "2d2518ce905888ea2315058256b255dd99af1a7a"
+BEFORE_SPLIT = "c61d33eb96a79a2fe458bfa1d065586b58b94a2b"
+LOCATION = re.compile(r"^(.+):(\d+)-(\d+):(.+)$")
+MEMBER = re.compile(r"(?m)^(?:@\w+(?:\([^\n]*\))?\s+)*(?:static\s+)?(?:func|signal|enum|class|const|var)\s+([A-Za-z_]\w*)\b")
+
+# These are exact member families inspected at REVIEWED. Every pair inside
+# one family retains separate typed contracts for the stated reason.
+FAMILIES = (
+    ("abilities/tasks/ability_task_factory.gd",
+     ("wait_attribute_threshold", "wait_attribute_ratio_threshold", "wait_tag_query",
+      "wait_gameplay_effect_applied", "wait_ability_commit", "play_animation_and_wait",
+      "network_sync_point"),
+     "Factory ownership is already shared via _own; task types, inputs, events and results differ."),
+    ("debug/gas_debug_channel.gd",
+     ("_on_ability_committed", "_on_ability_refused", "_on_effect_refused", "_on_effect_removed"),
+     "Trace publication is shared; kinds, subject identity and status enum vocabularies differ."),
+    ("editor/effects/gameplay_effect_document.gd",
+     ("set_modifier_attribute", "set_modifier_operation", "add_modifier", "add_cue"),
+     "Different authored resources and mutation targets; attribute edits synchronize the legacy name."),
+    ("editor/effects/gameplay_effect_editor.gd", ("_component_rows", "_cue_rows"),
+     "Shared removable widget; different component and cue schemas and removal destinations."),
+    ("utilities/gdscript_source.gd", ("write", "_store", "_swap_in"),
+     "Distinct transactional staging, read-back and rename phases with different failure cleanup."),
+    ("gameplay_tag/gameplay_tag_query.gd", ("matches_tags", "validate"),
+     "Evaluation and validation have separate traversal contracts and result types."),
+    ("adapters/godot/effects/gameplay_effect_mutations.gd", ("set_level", "update_set_by_caller"),
+     "Different admissibility and state mutations; recomposition is already shared."),
+    ("adapters/godot/abilities/ability_activation_policy_runtime.gd",
+     ("_declares_trigger", "_present_trigger_satisfied"),
+     "Acquisition checks the event tag; level triggers check current runtime membership."),
+    ("adapters/godot/abilities/ability_query_runtime.gd", ("blocked_externally", "specs_matching"),
+     "Existential block over external queries versus ordered result projection over grants."),
+    ("networking/gameplay_net_request_runtime.gd", ("target_data", "gameplay_event"),
+     "Aim carries activation/prediction identity; event carries its distinct encoded payload."),
+    ("animation/gameplay_animation_surface.gd", ("play", "halt"),
+     "Start admission and stop lifetime checks differ; both dispatch to typed animation surfaces."),
+)
+CROSS = (
+    ("cues/gameplay_cue_generator.gd", "_body_of", "gameplay_tag/gameplay_tag_generator.gd",
+     "_body_of", "Cue parser checks a full declaration boundary; tag parser uses a prefix. Unification requires parser regression tests, not a blind merge."),
+)
+CROSS_GROUPS = (
+    ((
+        ("abilities/tasks/ability_task_network_sync_point.gd", "create"),
+        ("abilities/tasks/ability_task_play_animation_and_wait.gd", "create"),
+        ("abilities/tasks/ability_task_root_motion.gd", "create"),
+        ("abilities/tasks/ability_task_visualize_targeting.gd", "create"),
+        ("abilities/tasks/ability_task_wait_velocity_change.gd", "create"),
+        ("abilities/tasks/ability_task_spawn_actor.gd", "create"),
+        ("abilities/tasks/ability_task_wait_state.gd", "create"),
+        ("abilities/tasks/ability_task_wait_gameplay_effect_applied.gd", "create"),
+        ("abilities/tasks/ability_task_wait_tag_query.gd", "create"),
+    ), "Constructors bind different typed task inputs: prediction key, animation, movement, provider, velocity, scene, callable, effect query and tag query. Ownership is handled by the task factory."),
+    ((
+        ("abilities/gameplay_ability.gd", "wait_gameplay_events"),
+        ("abilities/tasks/ability_task_factory.gd", "wait_ability_commit"),
+        ("abilities/tasks/ability_task_factory.gd", "wait_tag_query"),
+        ("abilities/tasks/ability_task_factory.gd", "wait_gameplay_effect_applied"),
+        ("abilities/tasks/ability_task_factory.gd", "network_sync_point"),
+        ("networking/gameplay_net_replication.gd", "snapshot_from"),
+    ), "Typed task registration delegates ownership, while network projection delegates recipient-filtered state. Parameters and return contracts differ."),
+    ((
+        ("abilities/costs/gameplay_resolved_cost_entry.gd", "<file>"),
+        ("targeting/gameplay_raycast_request_2d.gd", "<file>"),
+        ("targeting/gameplay_raycast_request_3d.gd", "<file>"),
+    ), "Resolved cost arithmetic record versus dimension-specific ray endpoints and collision request. Different typed fields and use sites."),
+    ((
+        ("cooldowns/ability_cooldown_state.gd", "<file>"),
+        ("targeting/gameplay_overlap_request_2d.gd", "<file>"),
+        ("targeting/gameplay_overlap_request_3d.gd", "<file>"),
+    ), "Cooldown readout tracks duration/turns/tags; overlap requests track geometric center, radius and collision filters in distinct dimensions."),
+    ((
+        ("cues/notifies/gameplay_cue_placement.gd", "<file>"),
+        ("integrations/dialogic/dialogic_gas_command.gd", "<file>"),
+    ), "Authored placement Resource controls transform placement; Dialogic command carries event/tag operations."),
+    ((
+        ("effects/components/gameplay_effect_grant_abilities_state.gd", "<file>"),
+        ("integrations/gloot/gloot_gas_equipment_receipt.gd", "<file>"),
+    ), "Prepared grant transaction state versus applied equipment receipt; their ownership and lifecycle differ."),
+    ((
+        ("debug/gas_debug_page.gd", "row_of"),
+        ("networking/gameplay_prediction_operation.gd", "tag"),
+    ), "Debug UI cells and notable marker versus prediction compensation record with old/new tag counts."),
+    ((
+        ("editor/tags/gameplay_tag_query_editor_property.gd", "_row_of"),
+        ("integrations/quest_system/quest_system_gas_bridge.gd", "_quest_id_of"),
+    ), "Tree metadata lookup yields a typed row or null; quest property lookup yields a checked integer or zero."),
+    ((
+        ("effects/gameplay_effect_component_runtime.gd", "prepare_all"),
+        ("targeting/gameplay_targeting_service.gd", "raycast_2d"),
+        ("targeting/gameplay_targeting_service.gd", "raycast_3d"),
+    ), "Component preparation handles absent spec/session and typed effects; raycasts use distinct physics world/query types, sharing hit handling."),
+    ((
+        ("gameplay_tag/gameplay_tag_inspector_plugin.gd", "_matches_one"),
+        ("magnitudes/gameplay_attribute_based_magnitude.gd", "_reading"),
+    ), "Text filtering dispatches prefix/suffix/contains; magnitude calculation dispatches typed capture results."),
+    ((
+        ("abilities/gameplay_ability.gd", "accepts_target"),
+        ("adapters/godot/ability_activation_gate.gd", "source_gate_error"),
+    ), "Target checks live target tags required-first and returns bool; source gate checks event snapshot blocked-first and returns a failure code."),
+    ((
+        ("adapters/godot/godot_replication_entity.gd", "_capture_reading"),
+        ("networking/gameplay_event_translator.gd", "from_wire"),
+    ), "Atomic replication capture records storage and revisions; event translation resolves network identities and copies tags."),
+    ((
+        ("adapters/godot/events/gameplay_event_runtime.gd", "dispatch"),
+        ("attributes/gameplay_attribute_index.gd", "storage"),
+        ("effects/active_gameplay_effect.gd", "has_requirements"),
+    ), "Event delivery ledger, indexed attribute storage fallback, and effect definition query dependencies are different contracts."),
+)
+
+FACADES = {
+    "abilities/gameplay_ability.gd": ("abilities/gameplay_ability_contract.gd",
+        "abilities/gameplay_ability_commit_api.gd", "abilities/gameplay_ability_execution_api.gd"),
+    "effects/gameplay_effect_spec.gd": ("effects/gameplay_effect_spec_state.gd",),
+    "components/ability_runtime.gd": ("components/ability_runtime_grants.gd",),
+    "effects/gameplay_effect_evaluator.gd": ("effects/gameplay_effect_evaluation_stages.gd",),
+    "attributes/gameplay_attribute_runtime.gd": ("attributes/gameplay_attribute_evaluation.gd",),
+    "managers/gameplay_cue_manager.gd": ("managers/gameplay_cue_pool.gd",),
+    "networking/gameplay_network_runtime.gd": ("networking/gameplay_network_receive_api.gd",),
+}
+
+
+def source_at(revision: str, path: str) -> str:
+    return subprocess.check_output(["git", "show", revision + ":" + path], cwd=ROOT, encoding="utf-8")
+
+
+def stable_sources() -> set[str]:
+    candidates = {ADDON + path for path, _, _ in FAMILIES}
+    for left, _, right, _, _ in CROSS:
+        candidates.update((ADDON + left, ADDON + right))
+    for members, _ in CROSS_GROUPS:
+        candidates.update(ADDON + path for path, _ in members)
+    return {path for path in candidates
+            if (ROOT / path).read_text(encoding="utf-8") == source_at(REVIEWED, path)}
+
+
+def disposition(left: dict, right: dict, stable: set[str]) -> tuple[str, str]:
+    if left["path"] not in stable or right["path"] not in stable:
+        return "requires_review", "Source family not adjudicated at this exact revision."
+    for path, names, reason in FAMILIES:
+        if left["path"] == right["path"] == ADDON + path:
+            if left["member"] in names and right["member"] in names:
+                return "retain_distinct_contract", reason
+    for lp, lm, rp, rm, reason in CROSS:
+        identities = {(left["path"], left["member"]), (right["path"], right["member"])}
+        if identities == {(ADDON + lp, lm), (ADDON + rp, rm)}:
+            return "investigate_shared_parser", reason
+    for members, reason in CROSS_GROUPS:
+        identities = {(ADDON + path, member) for path, member in members}
+        if {(left["path"], left["member"]), (right["path"], right["member"])} <= identities:
+            return "retain_distinct_contract", reason
+    return "requires_review", "No explicit source-reviewed disposition."
+
+
+def behavioral_packets(findings: list[dict], output: Path) -> dict:
+    stable = stable_sources()
+    units = {}
+    pairs = []
+    cached = {}
+    for finding in findings:
+        if finding["kind"] != "behavioral" or finding["scope"] != "runtime/runtime":
+            continue
+        for key in ("left", "right"):
+            identity = finding[key]
+            if identity in units:
+                continue
+            match = LOCATION.fullmatch(identity)
+            if match is None:
+                raise ValueError("Unresolved code unit: " + identity)
+            path, start, end, member = match.groups()
+            if path not in cached:
+                cached[path] = (ROOT / path).read_text(encoding="utf-8").splitlines()
+            lines = cached[path]
+            if not 1 <= int(start) <= int(end) <= len(lines):
+                raise ValueError("Invalid unit range: " + identity)
+            source = "\n".join(lines[int(start) - 1:int(end)])
+            units[identity] = {"path": path, "member": member, "source": source,
+                               "sha256": hashlib.sha256(source.encode()).hexdigest()}
+        status, reason = disposition(units[finding["left"]], units[finding["right"]], stable)
+        pairs.append({"left": finding["left"], "right": finding["right"],
+                      "score": finding["score"], "disposition": status, "reason": reason})
+    counts = dict(Counter(pair["disposition"] for pair in pairs))
+    output.write_text(json.dumps({"review_baseline": REVIEWED, "units": units, "pairs": pairs,
+                                  "counts": counts}, indent=2) + "\n", encoding="utf-8")
+    return {"pairs": len(pairs), "units": len(units), "counts": counts,
+            "complete": all(pair["disposition"] == "retain_distinct_contract" for pair in pairs)}
+
+
+def method_headers(source: str) -> dict[str, str]:
+    """Compare all top-level method signatures, including static/private."""
+    lines = source.splitlines()
+    headers = {}
+    index = 0
+    while index < len(lines):
+        match = re.match(r"^(?:static )?func\s+(\w+)\(", lines[index])
+        if match:
+            header = lines[index]
+            while not header.rstrip().endswith(":") and index + 1 < len(lines):
+                index += 1
+                header += "\n" + lines[index]
+            for alias, public in (
+                ("GameplayAbilityContract.", "GameplayAbility."),
+                ("AbilityRuntimeGrants.", "AbilityRuntime."),
+                ("GameplayEffectEvaluationStages.", "GameplayEffectEvaluator."),
+            ):
+                header = header.replace(alias, public)
+            headers[match.group(1)] = re.sub(r"\s+", "", header)
+        index += 1
+    return headers
+
+
+def facade_inventory() -> dict:
+    rows = []
+    faults = []
+    for facade, facets in FACADES.items():
+        path = ADDON + facade
+        old = source_at(BEFORE_SPLIT, path)
+        current = (ROOT / path).read_text(encoding="utf-8")
+        inherited = "\n".join((ROOT / (ADDON + name)).read_text(encoding="utf-8") for name in facets)
+        prior_members = {name for name in MEMBER.findall(old) if not name.startswith("_")}
+        now_members = set(MEMBER.findall(current + "\n" + inherited))
+        missing = sorted(prior_members - now_members)
+        same_uid = (ROOT / (path + ".uid")).read_text(encoding="utf-8") == source_at(BEFORE_SPLIT, path + ".uid")
+        old_class = re.search(r"(?m)^class_name\s+(\w+)", old)
+        new_class = re.search(r"(?m)^class_name\s+(\w+)", current)
+        same_class = (old_class.group(1) if old_class else None) == (new_class.group(1) if new_class else None)
+        previous_headers = method_headers(old)
+        current_headers = method_headers(current + "\n" + inherited)
+        changed_signatures = sorted(name for name, signature in previous_headers.items()
+                                    if current_headers.get(name) != signature)
+        if missing or changed_signatures or not same_uid or not same_class:
+            faults.append(path)
+        rows.append({"path": path, "members_checked": len(prior_members), "missing": missing,
+                     "same_uid": same_uid, "same_class": same_class,
+                     "methods_checked": len(previous_headers), "changed_signatures": changed_signatures})
+    return {"baseline": BEFORE_SPLIT, "rows": rows, "faults": faults,
+            "scope": "declaration names, lexical method signatures, class identity and script UID; exported metadata and behavior require consumer/GUT evidence"}
