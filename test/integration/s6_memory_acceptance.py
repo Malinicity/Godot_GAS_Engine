@@ -20,6 +20,7 @@ func _ready() -> void:
 func _measure() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	if args.size() != 1 or not args[0] in ["batch", "interleaved"]:
+		printerr("S6_MEMORY_INVALID_ARGS=", args)
 		get_tree().quit(1)
 		return
 	var mode: String = args[0]

@@ -229,7 +229,8 @@ class Acceptance:
                 policy: StepPolicy = StepPolicy()) -> bool:
         log = self.evidence / (name + ".log")
         engine_log = self.evidence / (name + ".engine.log")
-        command = [*command, "--log-file", str(engine_log)]
+        separator = command.index("--") if "--" in command else len(command)
+        command = [*command[:separator], "--log-file", str(engine_log), *command[separator:]]
         code = -1
         faults: list[str] = []
         try:
