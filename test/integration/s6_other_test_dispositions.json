@@ -1,5 +1,5 @@
 {
-  "baseline": "012934cb0d9d913f6c1bb2c154aaa9025547749e",
+  "baseline": "25712a5daf6f99f9fc29dbca35b0a0a24dc28378",
   "records": [
     {
       "kind": "behavioral",
@@ -702,6 +702,12 @@
       "left": "test/integration/s6_source_review.py:392-405:authored_declaration_lines",
       "right": "tooling/seal_policy.py:66-73:sealed_files",
       "reason": "Extracts and normalizes exported and signal declarations for facade comparison. Enumerates policy glob matches as sorted relative file paths. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_ground_slam.gd:37-51:build",
+      "right": "test/unit/test_gf_runtime_optimization.gd:100-108:_cue_scene",
+      "reason": "Sample factory authors a ground slam gameplay ability with its settings; regression fixture builds and packs a named non-auto-destroy cue scene, frees the template and checks pack success. Different product and test ownership contracts."
     }
   ]
 }

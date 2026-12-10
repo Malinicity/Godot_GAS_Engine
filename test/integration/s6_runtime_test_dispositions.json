@@ -1,5 +1,5 @@
 {
-  "baseline": "3451b2cd35889f2cb990638762388cdd6dc3f3b5",
+  "baseline": "25712a5daf6f99f9fc29dbca35b0a0a24dc28378",
   "records": [
     {
       "kind": "behavioral",
@@ -489,7 +489,7 @@
     },
     {
       "kind": "behavioral",
-      "left": "addons/GAS_Engine/abilities/gameplay_ability_spec.gd:39-47:snapshot_from",
+      "left": "addons/GAS_Engine/abilities/gameplay_ability_spec.gd:44-52:snapshot_from",
       "right": "test/fixtures/test_effect_factory.gd:191-200:_target_tag_requirements",
       "reason": "Runtime: Projects detached ordered grant-state rows into actual ability specs. Test: Fixture finds or creates a target-tag-requirements component on an authored effect. Preserve the separately typed runtime and test responsibilities."
     },
