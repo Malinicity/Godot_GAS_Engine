@@ -596,5 +596,24 @@
       "f55921c9b9ef93132866e153": "Cue bind changes scene catalog and dormant pool; targeting selects source avatar into target data.",
       "1fd9dcfcae25780c5f585ffb": "Execution helper collects distinct attribute names from writes; cue bucket discard releases obsolete dormant nodes."
     }
+  },
+  {
+    "baseline": "3b9a5262fbba6e03426cb745ce945becfa241bce",
+    "reasons": {
+      "843248d159e29d4560613c8c": "Cue execution dispatches handler or scene and target notification; pool acquisition takes or creates a node.",
+      "78e8b485dce98eebf20dfc9c": "Timed effect result publishes remaining time for a valid mutation; cue binding changes catalog and discards obsolete pool.",
+      "b9ad57facc3a64d15c942719": "Cue execution starts playback and schedules guarded timer; instantiation validates scene root and captures binding identity for finish.",
+      "98d1032d8368ab11a57b344c": "Tag registry loads generated declarations; cue instantiation builds native scene and connects lifecycle callback.",
+      "c92f968788eb49cddfd67fae": "Task cancel-all guards reentry and terminates active tasks; cue bucket discard detaches ownership and queues dormant nodes for deletion.",
+      "b58d41e24c60bec510858148": "Ability instance projection returns valid actor/execution nodes; cue bucket discard releases dormant scene instances.",
+      "e16ce8a0831c395f00e9aa49": "Effect application observer matches incoming spec and succeeds; cue binding registers scene and invalidates obsolete dormant instances.",
+      "ec30d798a95970ee165714df": "Cue handler resolution stamps matched tag and retrieves handler; binding changes scene and pool ownership.",
+      "f2759d32552fe197062c2c41": "Cue bind changes scene catalog and dormant pool; targeting selects source avatar into target data.",
+      "1fd9dcfcae25780c5f585ffb": "Execution helper collects distinct attribute names from writes; cue bucket discard releases obsolete dormant nodes.",
+      "e7bbe58b17716fe967960f0e": "Cue binding invalidates stale scene flags and dormant instances; magnitude adapter reads an attribute or level and normalizes cue parameters.",
+      "a612a065c07cd5dff4b18413": "Cue binding owns catalog and pool membership; networking entity lookup resolves a live ASC to a validated network identity without mutation.",
+      "a1e79917dfb2f4f6f0adb75f": "Cue binding updates scene and invalidates previous cache; ability policy unbind disconnects owner tag observation signals.",
+      "c2f5987c2d1a2c72797d63b3": "Cue binding changes scene ownership; Dialogic callback validates routed command and emits its outcome."
+    }
   }
 ]
