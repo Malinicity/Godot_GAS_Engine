@@ -18,3 +18,18 @@ var active_count: int = 0
 var remove_after_activation: bool = false
 var activate_once: bool = false
 var pending_remove: bool = false
+
+## Classification of grants for policy dispatch. The semantic registry owns
+## ordered membership; the native spec supplies a reading of its definition.
+enum PolicyMembership {
+	PASSIVE = 1,
+	OWNED_TAG_ADDED = 2,
+	OWNED_TAG_PRESENT = 4,
+	UNCLASSIFIED = 8,
+}
+
+signal policy_membership_changed
+
+
+func policy_membership_flags() -> int:
+	return 0

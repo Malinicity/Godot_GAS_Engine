@@ -1,0 +1,142 @@
+## Product-level regressions for GF-01 through GF-04.
+## @meta_license: GAS_Engine Community Use License 1.0
+extends GutTest
+
+const Fixture = preload("res://test/fixtures/asc_fixture.gd")
+const AbilityFactory = preload("res://test/fixtures/test_ability_factory.gd")
+const CueManagerScript = preload("res://addons/GAS_Engine/managers/gameplay_cue_manager.gd")
+const POLICY = GameplayAbilityGrantState.PolicyMembership
+
+
+func test_retirement_and_rollback_keep_distinct_order_contracts() -> void:
+	var membership: GameplayEffectMembership = GameplayEffectMembership.new()
+	var first: GameplayEffectIndexedRow = GameplayEffectIndexedRow.new()
+	var second: GameplayEffectIndexedRow = GameplayEffectIndexedRow.new()
+	var third: GameplayEffectIndexedRow = GameplayEffectIndexedRow.new()
+	membership.append(first)
+	membership.append(second)
+	membership.append(third)
+	var position: int = membership.extract(second)
+	membership.erase(first)
+	membership.restore(second, position)
+	assert_eq(membership.rows_snapshot(), [third, second] as Array[GameplayEffectIndexedRow])
+	assert_eq(membership.index.filed_count(), 2)
+	membership.erase(third)
+	assert_eq(membership.rows_snapshot(), [second] as Array[GameplayEffectIndexedRow])
+	assert_eq(membership.index.filed_count(), 1)
+	membership.clear()
+
+
+func test_policy_index_excludes_manual_grants_and_releases_retired_entries() -> void:
+	var subject: ASCFixture = Fixture.create("PolicyIndex")
+	add_child_autofree(subject.owner)
+	var registry: GameplayAbilityGrantRegistry = subject.asc.ability_runtime.grants
+	for index: int in 64:
+		AbilityFactory.give(subject.asc, ProbeAbility.build(StringName("Ability.Manual%d" % index)))
+	var passive: ProbeAbility = ProbeAbility.build(&"Ability.Passive")
+	passive.activation_policy = GameplayAbility.ActivationPolicy.PASSIVE
+	var trigger: GameplayAbilityEventTrigger = GameplayAbilityEventTrigger.for_tag(&"State.GF")
+	trigger.source = GameplayAbilityEventTrigger.Source.OWNED_TAG_PRESENT
+	passive.gameplay_event_triggers = [trigger]
+	var spec: GameplayAbilitySpec = AbilityFactory.give(subject.asc, passive)
+	assert_not_null(spec)
+	if spec == null:
+		return
+	assert_eq(registry.snapshot().size(), 65)
+	assert_eq(registry.policy_snapshot(POLICY.PASSIVE), [spec] as Array[GameplayAbilityGrantState])
+	assert_eq(registry.policy_snapshot(POLICY.OWNED_TAG_PRESENT), [spec] as Array[GameplayAbilityGrantState])
+	assert_true(registry.policy_snapshot(POLICY.OWNED_TAG_ADDED).is_empty())
+	assert_true(subject.asc.remove_ability_handle(spec.handle))
+	assert_true(registry.policy_snapshot(POLICY.PASSIVE).is_empty())
+	assert_true(registry.policy_snapshot(POLICY.OWNED_TAG_PRESENT).is_empty())
+	subject.asc.cleanup()
+	assert_true(registry.snapshot().is_empty())
+
+
+func test_mutable_definition_replacement_cannot_hide_a_policy_candidate() -> void:
+	var registry: GameplayAbilityGrantRegistry = GameplayAbilityGrantRegistry.new()
+	registry.bind_owner(412)
+	var spec: GameplayAbilitySpec = GameplayAbilitySpec.new()
+	spec.handle = registry.issue_handle()
+	var probe: ProbeAbility = ProbeAbility.build(&"Ability.Frozen")
+	spec.definition = GameplayAbilityDefinitionSnapshot.from_probe(null, probe)
+	probe.free()
+	assert_true(registry.register(spec))
+	assert_true(registry.policy_snapshot(POLICY.PASSIVE).is_empty())
+	spec.definition = GameplayAbilityDefinitionSnapshot.new()
+	spec.definition.activation_policy = GameplayAbility.ActivationPolicy.PASSIVE
+	assert_eq(registry.policy_snapshot(POLICY.PASSIVE), [spec] as Array[GameplayAbilityGrantState])
+	registry.forget(spec)
+	assert_true(registry.policy_snapshot(POLICY.PASSIVE).is_empty())
+	assert_false(spec.policy_membership_changed.has_connections())
+	registry.close()
+
+
+func test_missing_attribute_reads_do_not_retain_empty_buckets() -> void:
+	var contributions: GameplayAttributeContributions = GameplayAttributeContributions.new()
+	for index: int in 128:
+		assert_true(contributions.copy_for(StringName("Absent%d" % index)).is_empty())
+	assert_eq(contributions._by_attribute.size(), 0)
+	var modifier: AttributeModifierContribution = AttributeModifierContribution.new()
+	modifier.attribute_name = &"attack"
+	modifier.application_order = 5
+	contributions.add([modifier])
+	assert_eq(contributions.count(), 1)
+	contributions.remove_of(5)
+	assert_eq(contributions.count(), 0)
+	assert_eq(contributions._by_attribute.size(), 0)
+
+
+func test_dependency_order_matches_declaration_passes_including_cycles() -> void:
+	var names: Array[StringName] = [&"a", &"b", &"c", &"d", &"e", &"f"]
+	var bounds: Dictionary[StringName, StringName] = {&"a": &"d", &"b": &"c", &"c": &"d", &"f": &"e"}
+	assert_eq(GameplayAttributeDependencyPlan._pass_order(names, bounds),
+		[&"d", &"e", &"f", &"a", &"c", &"b"] as Array[StringName])
+	bounds[&"e"] = &"f"
+	assert_eq(GameplayAttributeDependencyPlan._pass_order(names, bounds),
+		[&"d", &"a", &"c", &"b"] as Array[StringName])
+
+
+func _cue_scene(label_name: String) -> PackedScene:
+	var cue: GameplayCueNotify = GameplayCueNotify.new()
+	cue.name = label_name
+	cue.auto_destroy = false
+	var scene: PackedScene = PackedScene.new()
+	var packed: Error = scene.pack(cue)
+	cue.free()
+	assert_eq(packed, OK)
+	return scene
+
+
+func test_rebinding_discards_old_dormant_cue_and_unbinding_releases_running_cue() -> void:
+	var manager: CueManagerScript = CueManagerScript.new()
+	add_child_autofree(manager)
+	var target: Node = Node.new()
+	add_child_autofree(target)
+	var tag: StringName = &"Cue.GF.Rebinding"
+	assert_true(manager.bind_cue(tag, _cue_scene("Original")))
+	var params: GameplayCueParams = GameplayCueParams.for_target(tag, target, target, 1.0)
+	manager.execute_cue(params)
+	assert_eq(target.get_child_count(), 1)
+	if target.get_child_count() != 1:
+		return
+	var old: GameplayCueNotify = target.get_child(0) as GameplayCueNotify
+	var old_id: int = old.get_instance_id()
+	old.finish_cue()
+	assert_eq(manager.get_pooled_count(tag), 1)
+	assert_true(manager.bind_cue(tag, _cue_scene("Replacement")))
+	assert_eq(manager.get_pooled_count(tag), 0)
+	await wait_process_frames(2)
+	assert_false(is_instance_id_valid(old_id))
+	manager.execute_cue(params)
+	assert_eq(target.get_child_count(), 1)
+	if target.get_child_count() != 1:
+		return
+	var running: GameplayCueNotify = target.get_child(0) as GameplayCueNotify
+	var running_id: int = running.get_instance_id()
+	assert_eq(String(running.name), "Replacement")
+	assert_true(manager.unbind_cue(tag))
+	running.finish_cue()
+	await wait_process_frames(2)
+	assert_false(is_instance_id_valid(running_id))
+	assert_eq(manager.get_pooled_count(tag), 0)

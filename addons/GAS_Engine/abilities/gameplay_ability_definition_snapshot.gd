@@ -150,6 +150,12 @@ var shared_cooldown_tags: Array[StringName] = []:
 			shared_cooldown_tags = value
 
 
+## Classification can rely on this snapshot only after all its fields and
+## trigger membership have been frozen.
+func is_sealed() -> bool:
+	return _sealed
+
+
 func source_resource() -> Resource:
 	if ability_scene != null:
 		return ability_scene

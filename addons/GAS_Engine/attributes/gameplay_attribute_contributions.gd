@@ -45,7 +45,10 @@ func remove_of(application_order: int) -> void:
 	var leaving: Array[AttributeModifierContribution] = _added_by(application_order)
 	_by_application.erase(application_order)
 	for contribution: AttributeModifierContribution in leaving:
-		_about(contribution.attribute_name).erase(contribution)
+		var bucket: Array[AttributeModifierContribution] = _about(contribution.attribute_name)
+		bucket.erase(contribution)
+		if bucket.is_empty():
+			_by_attribute.erase(contribution.attribute_name)
 	_total -= leaving.size()
 
 
@@ -61,7 +64,7 @@ func count() -> int:
 
 ## One attribute's contributions, as a list the caller owns.
 func copy_for(attribute_name: StringName) -> Array[AttributeModifierContribution]:
-	return _about(attribute_name).duplicate()
+	return standing(attribute_name).duplicate()
 
 
 ## One attribute's contributions as they are stored, for a fold to read.
@@ -71,7 +74,11 @@ func copy_for(attribute_name: StringName) -> Array[AttributeModifierContribution
 ## appending past the validation every contribution goes through on the way in,
 ## and leaves the application that added it unable to take it away.
 func standing(attribute_name: StringName) -> Array[AttributeModifierContribution]:
-	return _about(attribute_name)
+	# A read of a missing attribute is not a new owned bucket.
+	if not _by_attribute.has(attribute_name):
+		return [] as Array[AttributeModifierContribution]
+	var found: Array[AttributeModifierContribution] = _by_attribute[attribute_name]
+	return found
 
 
 ## Project a replacement/attachment without changing the live aggregate.
@@ -96,14 +103,14 @@ func projected(
 func with_candidates(
 	attribute_name: StringName, candidates: Array[AttributeModifierContribution]
 ) -> Array[AttributeModifierContribution]:
-	var combined: Array[AttributeModifierContribution] = _about(attribute_name).duplicate()
+	var combined: Array[AttributeModifierContribution] = standing(attribute_name).duplicate()
 	for candidate: AttributeModifierContribution in candidates:
 		if candidate != null and candidate.attribute_name == attribute_name:
 			combined.append(candidate)
 	return combined
 
 
-## The stored list for one attribute, made empty the first time it is asked for.
+## The stored list for one attribute, allocated only for a write.
 func _about(attribute_name: StringName) -> Array[AttributeModifierContribution]:
 	if not _by_attribute.has(attribute_name):
 		var started: Array[AttributeModifierContribution] = []

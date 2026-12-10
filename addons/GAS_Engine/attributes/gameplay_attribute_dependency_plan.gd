@@ -67,23 +67,52 @@ func _resolve(
 	runtime: GameplayAttributeRuntime, bounds: Dictionary[StringName, StringName],
 	additional: Array[AttributeModifierContribution], excluded_order: int
 ) -> bool:
-	while _order.size() < _rows.size():
-		var progress: bool = false
-		for name: StringName in _rows:
-			var row: Row = _rows[name]
-			if row.ready:
-				continue
-			var limit: Row = _rows.get(bounds.get(name, &""))
-			if limit != null and not limit.ready:
-				continue
-			if not _evaluate_row(runtime, row, limit, additional, excluded_order):
-				return false
-			_order.append(name)
-			row.ready = true
-			progress = true
-		if not progress:
+	var names: Array[StringName] = []
+	names.assign(_rows.keys())
+	for name: StringName in _pass_order(names, bounds):
+		var row: Row = _rows[name]
+		var limit: Row = _rows.get(bounds.get(name, &""))
+		if not _evaluate_row(runtime, row, limit, additional, excluded_order):
 			return false
-	return true
+		_order.append(name)
+		row.ready = true
+	return _order.size() == _rows.size()
+
+
+## Same order as repeated declaration-order passes: an edge to an earlier
+## declaration waits one extra pass; an edge to a later one does not.
+## Unreachable cyclic rows are omitted, so the caller refuses after evaluating
+## the same resolvable prefix as before.
+static func _pass_order(names: Array[StringName], bounds: Dictionary[StringName, StringName]) -> Array[StringName]:
+	var positions: Dictionary[StringName, int] = {}
+	var children: Dictionary[StringName, Array] = {}
+	var ranks: Dictionary[StringName, int] = {}
+	var reachable: Array[StringName] = []
+	for index: int in names.size():
+		positions[names[index]] = index
+	for name: StringName in names:
+		var limit: StringName = bounds.get(name, &"")
+		if not positions.has(limit):
+			ranks[name] = 0
+			reachable.append(name)
+		else:
+			var dependents: Array = children.get(limit, [])
+			dependents.append(name)
+			children[limit] = dependents
+	var cursor: int = 0
+	while cursor < reachable.size():
+		var parent_name: StringName = reachable[cursor]
+		cursor += 1
+		var dependents: Array = children.get(parent_name, [])
+		for child_name: StringName in dependents:
+			ranks[child_name] = ranks[parent_name] + (1 if positions[child_name] < positions[parent_name] else 0)
+			reachable.append(child_name)
+	reachable.sort_custom(func(left: StringName, right: StringName) -> bool:
+		if ranks[left] != ranks[right]:
+			return ranks[left] < ranks[right]
+		return positions[left] < positions[right]
+	)
+	return reachable
 
 
 func _evaluate_row(
@@ -155,7 +184,10 @@ func install_currents() -> void:
 func changed_results(provisional: bool = false) -> Array[AttributeMutationResult]:
 	var results: Array[AttributeMutationResult] = []
 	for name: StringName in _order:
-		var mutation: AttributeMutationResult = _result(_rows[name])
+		var row: Row = _rows[name]
+		if is_equal_approx(row.old_current, row.current) and (provisional or is_equal_approx(row.old_base, row.base)):
+			continue
+		var mutation: AttributeMutationResult = _result(row)
 		if provisional:
 			mutation.new_base_value = mutation.old_base_value
 			mutation.base_changed = false

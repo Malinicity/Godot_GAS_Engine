@@ -26,25 +26,23 @@ class_name GameplayEffectMembershipIndex extends RefCounted
 ## Every active effect that could be the stack this application joins, by the
 ## identity that decides it: which definition, which stacking rule, and - when
 ## the rule aggregates by source - whose.
-## The bucket arrays are untyped: GDScript refuses a typed collection inside a
-## typed collection, so what the phase document writes as
-## `Dictionary[String, Array[GameplayEffectIndexedRow]]` does not parse. Every read
-## below assigns into a typed local, which is the conversion the engine checks.
-var _by_stack_key: Dictionary[String, Array] = {}
+## Each bucket is an insertion-ordered identity set. Retirement need not scan
+## a crowded bucket (including the empty stack key for nonstacking effects).
+var _by_stack_key: Dictionary[String, Dictionary] = {}
 
 ## Every active effect whose requirements name a tag, by that tag.
-var _by_requirement_tag: Dictionary[StringName, Array] = {}
+var _by_requirement_tag: Dictionary[StringName, Dictionary] = {}
 
 ## The few whose requirements name no tag at all: a query that is not empty and
 ## mentions nothing, which nothing can index and which is small enough to walk.
-var _unindexed_requirements: Array[GameplayEffectIndexedRow] = []
+var _unindexed_requirements: Dictionary[GameplayEffectIndexedRow, bool] = {}
 
 ## The ones that make their owner immune to something.
 ##
 ## Every application asked every active effect whether it granted immunity, and
 ## almost none of them do - a thousand effects on a character meant a thousand
 ## questions per application, of which at most a handful could answer yes.
-var _immunities: Array[GameplayEffectIndexedRow] = []
+var _immunities: Dictionary[GameplayEffectIndexedRow, bool] = {}
 
 ## Which effects were indexed under what, so dropping one takes it out of every
 ## bucket it is in without asking the effect what it used to be. An effect whose
@@ -90,7 +88,7 @@ func add(active: GameplayEffectIndexedRow) -> void:
 	_filed_stack_key[active] = key
 
 	if active.grants_immunity():
-		_immunities.append(active)
+		_immunities[active] = true
 
 	var filed: Array[StringName] = active.requirement_tags()
 	if not active.has_requirements():
@@ -101,7 +99,7 @@ func add(active: GameplayEffectIndexedRow) -> void:
 		return
 
 	if filed.is_empty():
-		_unindexed_requirements.append(active)
+		_unindexed_requirements[active] = true
 		_filed_requirement_tags[active] = []
 		return
 
@@ -157,7 +155,8 @@ func clear() -> void:
 func stack_rows(key: String) -> Array[GameplayEffectIndexedRow]:
 	var found: Array[GameplayEffectIndexedRow] = []
 	if _by_stack_key.has(key):
-		found.assign(_by_stack_key[key])
+		var bucket: Dictionary = _by_stack_key[key]
+		found.assign(bucket.keys())
 	# In application order, which is the order the full list is in: a bucket is
 	# appended to as effects are published, but an extraction and a restoration
 	# put one back at the end of its bucket and in the middle of the list.
@@ -182,7 +181,7 @@ static func _by_application_order(
 ## Each effect once, however many of its ancestors it is filed under.
 func requirement_rows(tag: StringName) -> Array[GameplayEffectIndexedRow]:
 	var found: Array[GameplayEffectIndexedRow] = []
-	found.append_array(_unindexed_requirements)
+	found.assign(_unindexed_requirements.keys())
 	var seen: Dictionary[GameplayEffectIndexedRow, bool] = {}
 	for unindexed: GameplayEffectIndexedRow in _unindexed_requirements:
 		seen[unindexed] = true
@@ -190,7 +189,7 @@ func requirement_rows(tag: StringName) -> Array[GameplayEffectIndexedRow]:
 		if not _by_requirement_tag.has(named):
 			continue
 		# Read-only traversal of the owned bucket; only found is returned.
-		var bucket: Array = _by_requirement_tag[named]
+		var bucket: Dictionary = _by_requirement_tag[named]
 		for active: GameplayEffectIndexedRow in bucket:
 			if not seen.has(active):
 				seen[active] = true
@@ -207,7 +206,7 @@ func requirement_rows(tag: StringName) -> Array[GameplayEffectIndexedRow]:
 ## get a different answer from a bucket that had been appended to.
 func immunity_rows() -> Array[GameplayEffectIndexedRow]:
 	var found: Array[GameplayEffectIndexedRow] = []
-	found.assign(_immunities)
+	found.assign(_immunities.keys())
 	found.sort_custom(_by_application_order)
 	immunities_examined += found.size()
 	return found
@@ -223,21 +222,13 @@ func filed_count() -> int:
 #region Buckets
 ## Put one effect in a bucket, making the bucket if it is the first.
 ##
-## The key is a Variant because the two maps are keyed differently - a stack key
-## is a String and a requirement is a StringName - and Godot will not let a
-## typed collection hold one, so the buckets are untyped arrays inside typed
-## dictionaries. One pair of helpers rather than two: the arithmetic of a bucket
-## is the same arithmetic whatever the key is, and the second copy is the one
-## that stops matching.
+## The outer maps have different key types, but share the same ordered
+## identity-bucket maintenance. A bucket is not exposed to callers.
 static func _push(into: Dictionary, key: Variant, active: GameplayEffectIndexedRow) -> void:
 	if not into.has(key):
-		into[key] = []
-	# Named rather than reached through twice. The dictionaries are
-	# untyped because a typed one cannot hold a bucket of mixed keys, so
-	# `into[key]` is a Variant - and an Array is a reference, so appending
-	# to the local appends to the one in the dictionary.
-	var bucket: Array = into[key]
-	bucket.append(active)
+		into[key] = {}
+	var bucket: Dictionary = into[key]
+	bucket[active] = true
 
 
 ## Take one out, and take the bucket away when it empties.
@@ -247,7 +238,7 @@ static func _push(into: Dictionary, key: Variant, active: GameplayEffectIndexedR
 static func _pull(from: Dictionary, key: Variant, active: GameplayEffectIndexedRow) -> void:
 	if not from.has(key):
 		return
-	var bucket: Array = from[key]
+	var bucket: Dictionary = from[key]
 	bucket.erase(active)
 	if bucket.is_empty():
 		from.erase(key)

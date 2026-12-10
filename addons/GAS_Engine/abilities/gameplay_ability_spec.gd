@@ -15,7 +15,12 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayAbilitySpec extends GameplayAbilityGrantState
 
-var definition: GameplayAbilityDefinitionSnapshot = null
+var definition: GameplayAbilityDefinitionSnapshot = null:
+	set(value):
+		if definition == value:
+			return
+		definition = value
+		policy_membership_changed.emit()
 
 var source: GameplayAbilitySource = null
 
@@ -45,3 +50,21 @@ static func snapshot_from(registry: GameplayAbilityGrantRegistry) -> Array[Gamep
 		if spec != null:
 			found.append(spec)
 	return found
+
+## Only sealed snapshots are safe to classify once. Unsealed spec definitions
+## may be edited without replacing the Resource reference.
+func policy_membership_flags() -> int:
+	if definition == null or not definition.is_sealed():
+		return PolicyMembership.UNCLASSIFIED
+	var flags: int = 0
+	if definition.activation_policy == GameplayAbility.ActivationPolicy.PASSIVE:
+		flags |= PolicyMembership.PASSIVE
+	for trigger: GameplayAbilityEventTrigger in definition.gameplay_event_triggers:
+		if trigger == null or trigger.event_query == null:
+			continue
+		match trigger.source:
+			GameplayAbilityEventTrigger.Source.OWNED_TAG_ADDED:
+				flags |= PolicyMembership.OWNED_TAG_ADDED
+			GameplayAbilityEventTrigger.Source.OWNED_TAG_PRESENT:
+				flags |= PolicyMembership.OWNED_TAG_PRESENT
+	return flags

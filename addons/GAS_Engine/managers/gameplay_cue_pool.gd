@@ -103,6 +103,8 @@ func _load_registry() -> void:
 func bind_cue(tag: StringName, scene: PackedScene) -> bool:
 	if tag == &"" or scene == null:
 		return false
+	if catalog.scenes.get(tag) != scene:
+		_discard_bucket(tag)
 	catalog.scenes[tag] = scene
 	if not _pool.has(tag):
 		_pool[tag] = PoolBucket.new()
@@ -118,11 +120,18 @@ func unbind_cue(tag: StringName) -> bool:
 	if not catalog.scenes.has(tag):
 		return false
 	catalog.scenes.erase(tag)
-	if _pool.has(tag):
-		for pooled: CueNotify in _pool[tag].items:
-			pooled.queue_free()
-		_pool.erase(tag)
+	_discard_bucket(tag)
 	return true
+
+
+func _discard_bucket(tag: StringName) -> void:
+	if not _pool.has(tag):
+		return
+	var retiring: PoolBucket = _pool[tag]
+	_pool.erase(tag)
+	for pooled: CueNotify in retiring.items:
+		if is_instance_valid(pooled):
+			pooled.queue_free()
 
 #region Resolution
 ## Which tag actually answers a request.
@@ -179,7 +188,7 @@ func _instantiate_cue(tag: StringName) -> CueNotify:
 
 	var new_cue: CueNotify = raw_instance
 	new_cue.gameplay_cue_tag = tag
-	new_cue.cue_finished.connect(_on_cue_finished)
+	new_cue.cue_finished.connect(_on_cue_finished.bind(scene))
 	return new_cue
 
 
@@ -192,15 +201,23 @@ func _bucket_for(tag: StringName) -> PoolBucket:
 
 
 ## Called when a cue reports itself finished.
-func _on_cue_finished(cue_node: CueNotify, tag: StringName) -> void:
+func _on_cue_finished(cue_node: CueNotify, tag: StringName, origin: PackedScene) -> void:
 	_forget_persistent(cue_node)
-
+	# The scene identity is captured at instantiation, not looked up at finish.
+	# A removed/replaced binding must never receive an incompatible old Node.
+	if catalog.scenes.get(tag) != origin:
+		cue_node.queue_free()
+		return
 	var parent: Node = cue_node.get_parent()
 	if parent != null:
 		parent.remove_child(cue_node)
-
+	if not is_instance_valid(cue_node) or cue_node.is_queued_for_deletion():
+		return
 	_set_cue_state(cue_node, false)
 	add_child(cue_node)
+	if catalog.scenes.get(tag) != origin:
+		cue_node.queue_free()
+		return
 	_bucket_for(tag).give(cue_node)
 
 

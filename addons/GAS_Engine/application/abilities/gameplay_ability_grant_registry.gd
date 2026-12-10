@@ -9,6 +9,7 @@ var _identities: GameplayEntityIdentitySequence = GameplayEntityIdentitySequence
 ## no longer shift or scan the ordered array.
 var _ordered: Dictionary[GameplayAbilityGrantState, bool] = {}
 var _by_id: Dictionary[int, GameplayAbilityGrantState] = {}
+var _policy_members: Dictionary[int, Dictionary] = {}
 
 
 func bind_owner(identity: int) -> void:
@@ -31,6 +32,8 @@ func register(spec: GameplayAbilityGrantState) -> bool:
 		return false
 	_ordered[spec] = true
 	_by_id[spec.handle.id] = spec
+	_file_policy(spec)
+	spec.policy_membership_changed.connect(_rebuild_policy_index)
 	return true
 
 
@@ -38,6 +41,10 @@ func forget(spec: GameplayAbilityGrantState) -> void:
 	if spec != null and resolve(spec.handle) == spec:
 		_ordered.erase(spec)
 		_by_id.erase(spec.handle.id)
+		for bucket: Dictionary in _policy_members.values():
+			bucket.erase(spec)
+		if spec.policy_membership_changed.is_connected(_rebuild_policy_index):
+			spec.policy_membership_changed.disconnect(_rebuild_policy_index)
 
 
 func resolve(handle: GameplayAbilityHandle) -> GameplayAbilityGrantState:
@@ -54,10 +61,52 @@ func snapshot() -> Array[GameplayAbilityGrantState]:
 	return detached
 
 
+## An ordered snapshot of only the grants that can answer this policy.
+## Unsealed authoring/test definitions are conservatively included; a mutable
+## definition cannot make an eligible grant invisible to a lookup.
+func policy_snapshot(flag: GameplayAbilityGrantState.PolicyMembership) -> Array[GameplayAbilityGrantState]:
+	var result: Array[GameplayAbilityGrantState] = []
+	var selected: Dictionary = _policy_members.get(int(flag), {})
+	var uncertain: Dictionary = _policy_members.get(GameplayAbilityGrantState.PolicyMembership.UNCLASSIFIED, {})
+	if uncertain.is_empty():
+		result.assign(selected.keys())
+		return result
+	for spec: GameplayAbilityGrantState in _ordered:
+		if selected.has(spec) or uncertain.has(spec):
+			result.append(spec)
+	return result
+
+
+func _file_policy(spec: GameplayAbilityGrantState) -> void:
+	var flags: int = spec.policy_membership_flags()
+	for flag: int in [
+		GameplayAbilityGrantState.PolicyMembership.PASSIVE,
+		GameplayAbilityGrantState.PolicyMembership.OWNED_TAG_ADDED,
+		GameplayAbilityGrantState.PolicyMembership.OWNED_TAG_PRESENT,
+		GameplayAbilityGrantState.PolicyMembership.UNCLASSIFIED,
+	]:
+		if (flags & flag) != 0:
+			var bucket: Dictionary = _policy_members.get(flag, {})
+			bucket[spec] = true
+			_policy_members[flag] = bucket
+
+
+## Replacing a spec's definition is rare, but must retain registration order.
+## Rebuild only on that explicit transition, never on a hot-path lookup.
+func _rebuild_policy_index() -> void:
+	_policy_members.clear()
+	for spec: GameplayAbilityGrantState in _ordered:
+		_file_policy(spec)
+
+
 ## Reset membership without recycling any identity.
 func clear() -> void:
+	for spec: GameplayAbilityGrantState in _ordered:
+		if spec.policy_membership_changed.is_connected(_rebuild_policy_index):
+			spec.policy_membership_changed.disconnect(_rebuild_policy_index)
 	_ordered.clear()
 	_by_id.clear()
+	_policy_members.clear()
 
 
 func close() -> void:

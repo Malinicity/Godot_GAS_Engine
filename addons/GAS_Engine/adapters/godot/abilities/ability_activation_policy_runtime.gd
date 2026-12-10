@@ -106,7 +106,8 @@ func unbind() -> void:
 func _on_tag_added(tag: StringName) -> void:
 	if is_suspended() or registry == null or lifecycle == null:
 		return
-	for spec: GameplayAbilitySpec in GameplayAbilitySpec.snapshot_from(registry):
+	for row: GameplayAbilityGrantState in registry.policy_snapshot(GameplayAbilityGrantState.PolicyMembership.OWNED_TAG_ADDED):
+		var spec: GameplayAbilitySpec = row as GameplayAbilitySpec
 		if _declares_trigger(spec, GameplayAbilityEventTrigger.Source.OWNED_TAG_ADDED, tag):
 			_wake(spec)
 	_drain()
@@ -118,7 +119,8 @@ func _on_tag_added(tag: StringName) -> void:
 func _on_tag_presence_changed(tag: StringName, present: bool) -> void:
 	if is_suspended() or registry == null or lifecycle == null:
 		return
-	for spec: GameplayAbilitySpec in GameplayAbilitySpec.snapshot_from(registry):
+	for row: GameplayAbilityGrantState in registry.policy_snapshot(GameplayAbilityGrantState.PolicyMembership.OWNED_TAG_PRESENT):
+		var spec: GameplayAbilitySpec = row as GameplayAbilitySpec
 		if not _declares_trigger(
 			spec, GameplayAbilityEventTrigger.Source.OWNED_TAG_PRESENT, tag
 		):
@@ -290,9 +292,9 @@ func reevaluate() -> void:
 
 
 func _reevaluate_one_pass() -> void:
-	# The registry already provides a detached ordered snapshot. Avoid a
-	# second typed projection allocation during every grant retirement.
-	for row: GameplayAbilityGrantState in registry.snapshot():
+	# No scan of manual/event-only grants on every retirement. Retain the
+	# detached registration order and the existing reentry checks.
+	for row: GameplayAbilityGrantState in registry.policy_snapshot(GameplayAbilityGrantState.PolicyMembership.PASSIVE):
 		var spec: GameplayAbilitySpec = row as GameplayAbilitySpec
 		if spec == null or spec.definition == null or spec.definition.activation_policy != GameplayAbility.ActivationPolicy.PASSIVE:
 			continue

@@ -9,10 +9,9 @@ var index: GameplayEffectMembershipIndex:
 		return _index
 	set(_value):
 		pass
-var _ordered: Array[GameplayEffectIndexedRow] = []
-## The ordered array is authoritative for traversal and rollback position;
-## this identity set answers the hot membership predicate without a scan.
-var _present: Dictionary[GameplayEffectIndexedRow, bool] = {}
+## Dictionary insertion order is authoritative. Ordinary retirement erases
+## identity directly; only transactional extraction needs a rollback position.
+var _ordered: Dictionary[GameplayEffectIndexedRow, bool] = {}
 
 
 func _init(indexer: GameplayEffectMembershipIndex = null) -> void:
@@ -20,7 +19,9 @@ func _init(indexer: GameplayEffectMembershipIndex = null) -> void:
 
 
 func rows_snapshot() -> Array[GameplayEffectIndexedRow]:
-	return _ordered.duplicate()
+	var detached: Array[GameplayEffectIndexedRow] = []
+	detached.assign(_ordered.keys())
+	return detached
 
 
 ## Compatibility read view; callers cannot change ordered membership.
@@ -29,7 +30,7 @@ func rows_view() -> Array[GameplayEffectIndexedRow]:
 
 
 func contains(active: GameplayEffectIndexedRow) -> bool:
-	return active != null and _present.has(active)
+	return active != null and _ordered.has(active)
 
 
 func size() -> int:
@@ -39,35 +40,35 @@ func size() -> int:
 func append(active: GameplayEffectIndexedRow) -> void:
 	if active == null or contains(active):
 		return
-	_ordered.append(active)
-	_present[active] = true
+	_ordered[active] = true
 	_index.add(active)
 
 
 func extract(active: GameplayEffectIndexedRow) -> int:
 	if not contains(active):
 		return -1
-	var at: int = _ordered.find(active)
-	if at >= 0:
-		_ordered.remove_at(at)
-		_present.erase(active)
-		_index.drop(active)
+	var at: int = _ordered.keys().find(active)
+	erase(active)
 	return at
 
 
 func restore(active: GameplayEffectIndexedRow, at_index: int) -> void:
 	if active == null or contains(active):
 		return
-	_ordered.insert(clampi(at_index, 0, _ordered.size()), active)
-	_present[active] = true
+	# Rollback alone pays for reconstructing exact insertion order.
+	var rows: Array[GameplayEffectIndexedRow] = rows_snapshot()
+	rows.insert(clampi(at_index, 0, rows.size()), active)
+	_ordered.clear()
+	for row: GameplayEffectIndexedRow in rows:
+		_ordered[row] = true
 	_index.add(active)
 
 
 func erase(active: GameplayEffectIndexedRow) -> void:
-	extract(active)
+	if active != null and _ordered.erase(active):
+		_index.drop(active)
 
 
 func clear() -> void:
 	_ordered.clear()
-	_present.clear()
 	_index.clear()
