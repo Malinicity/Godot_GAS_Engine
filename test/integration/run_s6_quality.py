@@ -299,10 +299,11 @@ def selected_runtime_test_pair(row: dict) -> bool:
     )
 
 
-def write_pending_cross_packet(findings: list[dict], cohort_complete: bool, head: str) -> None:
+def write_pending_cross_packet(findings: list[dict], cohort_complete: bool, other_complete: bool, head: str) -> None:
     pairs = [row for row in findings if row["kind"] == "behavioral"
              and row["scope"] in ("runtime/test", "other/test")
-             and not (cohort_complete and selected_runtime_test_pair(row))]
+             and not (cohort_complete and selected_runtime_test_pair(row))
+             and not (other_complete and row["scope"] == "other/test")]
     cached = {}
     locations = sorted({row[side] for row in pairs for side in ("left", "right")})
     units = {location: read_source_unit(location, cached) for location in locations}
@@ -332,13 +333,18 @@ def main() -> int:
     runtime_tests = review_pairs(
         [row for row in duplicates["findings"] if selected_runtime_test_pair(row)],
         OUT / "runtime-test-review.json", "s6_runtime_test_dispositions.json", ("behavioral",))
-    write_pending_cross_packet(duplicates["findings"], runtime_tests["complete"], head)
+    other_tests = review_pairs(
+        [row for row in duplicates["findings"] if row["scope"] == "other/test"],
+        OUT / "other-test-review.json", "s6_other_test_dispositions.json", ("behavioral",))
+    write_pending_cross_packet(duplicates["findings"], runtime_tests["complete"], other_tests["complete"], head)
     pending = collections.Counter()
     pending_files = collections.Counter()
     for row in duplicates["findings"]:
         if row["kind"] != "behavioral" or row["scope"] in ("runtime/runtime", "other/other", "other/runtime"):
             continue
         if runtime_tests["complete"] and selected_runtime_test_pair(row):
+            continue
+        if other_tests["complete"] and row["scope"] == "other/test":
             continue
         pending[row["scope"]] += 1
         files = tuple(sorted(location.split(":", 1)[0] for location in (row["left"], row["right"])))
@@ -362,6 +368,8 @@ def main() -> int:
         faults.append("non-test external behavioral review has unresolved dispositions")
     if not runtime_tests["complete"]:
         faults.append("reviewed runtime/test file cohort has unresolved dispositions")
+    if not other_tests["complete"]:
+        faults.append("other/test behavioral pair review has unresolved dispositions")
     if any(not entry["closed"] for entry in examples["entries"]):
         faults.append("unclosed documentation code fence")
     if tree["documentation"]["unresolved_relative_link_candidates"] or tree["documentation"]["missing_import_source_candidates"]:
@@ -390,6 +398,7 @@ def main() -> int:
                "strong_pair_review_complete": strong["complete"],
                "external_behavioral_review": external,
                "runtime_test_cohort_review": runtime_tests,
+               "other_test_review": other_tests,
                "remaining_behavioral_scope_counts": dict(pending),
                "documentation_examples": {key: value for key, value in examples.items() if key != "entries"},
                "semantic_review_complete": False}
@@ -410,6 +419,7 @@ def main() -> int:
         "strong_pair_review_complete": strong["complete"],
         "external_behavioral_review": external,
         "runtime_test_cohort_review": runtime_tests,
+        "other_test_review": other_tests,
         "remaining_behavioral_scope_counts": dict(pending),
         "documentation_examples": {key: value for key, value in examples.items() if key != "entries"},
         "facades": facades,

@@ -1,0 +1,707 @@
+{
+  "baseline": "012934cb0d9d913f6c1bb2c154aaa9025547749e",
+  "records": [
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/sample_net_session.gd:66-81:standing",
+      "right": "test/fixtures/ability_task_bench.gd:32-41:stand",
+      "reason": "Builds scene world and initializes role-specific network runtime and transport. Creates autofreed ASC with active probe ability for task tests. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/targeting/sample_targeting.gd:23-33:slam_preset",
+      "right": "test/fixtures/loopback_transport.gd:49-57:pair",
+      "reason": "Builds sample radius selection and nearest sorting preset. Constructs mutually linked authority and client fixture transports with fixed identities. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/cues/sample_cues.gd:103-110:loop",
+      "right": "test/fixtures/loopback_transport.gd:49-57:pair",
+      "reason": "Packs looping notify with four effect sets and recurrence interval. Constructs mutually linked authority and client fixture transports with fixed identities. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/effects/sample_effects.gd:41-50:stagger",
+      "right": "test/fixtures/loopback_transport.gd:49-57:pair",
+      "reason": "Authors timed stagger effect granting STAGGERED tag. Constructs mutually linked authority and client fixture transports with fixed identities. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/sample_net_session.gd:124-132:attach",
+      "right": "test/fixtures/net_link.gd:71-79:dispose",
+      "reason": "Attaches hero to owner peer and registers ability definitions. Disconnects fixture transport callbacks and clears machines and waiting packets. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/effects/sample_effects.gd:41-50:stagger",
+      "right": "test/fixtures/test_effect_factory.gd:131-142:removing_effects_with_tags",
+      "reason": "Authors timed stagger effect granting STAGGERED tag. Adds removal component matching any supplied granted tag. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/effects/sample_effects.gd:65-74:strike_cooldown",
+      "right": "test/fixtures/test_effect_factory.gd:131-142:removing_effects_with_tags",
+      "reason": "Authors timed strike cooldown granting cooldown tag for supplied seconds. Adds removal component matching any supplied granted tag. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/sample_net_session.gd:66-81:standing",
+      "right": "test/fixtures/test_effect_factory.gd:131-142:removing_effects_with_tags",
+      "reason": "Builds scene world and initializes role-specific network runtime and transport. Adds removal component matching any supplied granted tag. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/effects/sample_effects.gd:41-50:stagger",
+      "right": "test/fixtures/test_effect_factory.gd:15-22:modifier",
+      "reason": "Authors timed stagger effect granting STAGGERED tag. Builds modifier with caller-selected operation and scalable magnitude. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/effects/sample_effects.gd:65-74:strike_cooldown",
+      "right": "test/fixtures/test_effect_factory.gd:15-22:modifier",
+      "reason": "Authors timed strike cooldown granting cooldown tag for supplied seconds. Builds modifier with caller-selected operation and scalable magnitude. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/cues/sample_cues.gd:103-110:loop",
+      "right": "test/fixtures/test_effect_factory.gd:257-266:stacked",
+      "reason": "Packs looping notify with four effect sets and recurrence interval. Mutates authored effect stacking policy, limit and count scaling. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/cues/sample_cues.gd:103-110:loop",
+      "right": "test/fixtures/test_effect_factory.gd:269-278:with_overflow_effects",
+      "reason": "Packs looping notify with four effect sets and recurrence interval. Authors overflow effects and deny/clear policy. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/cues/sample_cues.gd:103-110:loop",
+      "right": "test/fixtures/test_effect_factory.gd:298-305:conditional_effect",
+      "reason": "Packs looping notify with four effect sets and recurrence interval. Authors child effect with target and source query. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/effects/sample_effects.gd:41-50:stagger",
+      "right": "test/fixtures/test_effect_factory.gd:308-321:with_additional_effects",
+      "reason": "Authors timed stagger effect granting STAGGERED tag. Authors distinct application, expiry and removal child chains. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/effects/sample_effects.gd:65-74:strike_cooldown",
+      "right": "test/fixtures/test_effect_factory.gd:308-321:with_additional_effects",
+      "reason": "Authors timed strike cooldown granting cooldown tag for supplied seconds. Authors distinct application, expiry and removal child chains. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/effects/sample_effects.gd:89-99:_taking",
+      "right": "test/fixtures/test_effect_factory.gd:392-403:capture_definition",
+      "reason": "Authors additive negative attribute magnitude for sample resource expenditure. Authors capture actor, attribute, selector and snapshot/live policy. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/cues/sample_cues.gd:103-110:loop",
+      "right": "test/fixtures/test_effect_factory.gd:392-403:capture_definition",
+      "reason": "Packs looping notify with four effect sets and recurrence interval. Authors capture actor, attribute, selector and snapshot/live policy. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/cues/sample_cues.gd:103-110:loop",
+      "right": "test/fixtures/test_effect_factory.gd:96-104:turn_based",
+      "reason": "Packs looping notify with four effect sets and recurrence interval. Authors turn-based effect with turns, period and modifiers. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/effects/sample_effects.gd:41-50:stagger",
+      "right": "test/fixtures/test_effect_factory.gd:96-104:turn_based",
+      "reason": "Authors timed stagger effect granting STAGGERED tag. Authors turn-based effect with turns, period and modifiers. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/effects/sample_effects.gd:65-74:strike_cooldown",
+      "right": "test/fixtures/test_effect_factory.gd:96-104:turn_based",
+      "reason": "Authors timed strike cooldown granting cooldown tag for supplied seconds. Authors turn-based effect with turns, period and modifiers. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_channel.gd:32-52:build",
+      "right": "test/unit/test_ability_input.gd:105-116:_slot_cases",
+      "reason": "Authors predicted channel with server-only execution, running replication and permitted remote cancel. Provides independent eviction and sharing input-slot expected counts. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/server_main.gd:103-115:_on_peer_connected",
+      "right": "test/unit/test_ability_instancing.gd:219-229:test_a_press_starts_one_more_execution_alongside_those_already_running",
+      "reason": "Attaches actual peer, sends grants and opening snapshot. Asserts extra execution from input without disturbing prior channel. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/client_main.gd:171-182:_guess_wrong",
+      "right": "test/unit/test_ability_lifecycle.gd:111-125:test_ability_runtime_ended_signal_fires_when_the_activation_finishes",
+      "reason": "Starts predicted channel and records native cost debit before expected refusal. Observes no premature end and exact terminal signal arguments. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/client_main.gd:171-182:_guess_wrong",
+      "right": "test/unit/test_ability_lifecycle.gd:350-362:test_a_passive_that_asks_for_per_execution_is_refused_and_freed",
+      "reason": "Starts predicted channel and records native cost debit before expected refusal. Asserts invalid passive per-execution grant and absent prepared probe. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_basic_attack.gd:29-42:build",
+      "right": "test/unit/test_ability_loadout_contract_walk.gd:57-64:_conditional",
+      "reason": "Authors sample predicted strike with cooldown and automatic end. Packs conditional channel listening for owned burning tag. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_ground_slam.gd:37-51:build",
+      "right": "test/unit/test_ability_loadout_contract_walk.gd:57-64:_conditional",
+      "reason": "Authors predicted slam, persistent activation and stagger blocking query. Packs conditional channel listening for owned burning tag. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/effects/sample_effects.gd:41-50:stagger",
+      "right": "test/unit/test_ability_loadout_contract_walk.gd:57-64:_conditional",
+      "reason": "Authors timed stagger effect granting STAGGERED tag. Packs conditional channel listening for owned burning tag. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/effects/sample_effects.gd:65-74:strike_cooldown",
+      "right": "test/unit/test_ability_loadout_contract_walk.gd:57-64:_conditional",
+      "reason": "Authors timed strike cooldown granting cooldown tag for supplied seconds. Packs conditional channel listening for owned burning tag. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/client_main.gd:142-149:_strike",
+      "right": "test/unit/test_ability_query_surface.gd:203-215:test_locator_prefers_the_explicit_ability_system_interface",
+      "reason": "Starts predicted strike, targets dummy and awaits authority answer. Asserts explicit ASC interface outranks scene ancestry. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/client_main.gd:171-182:_guess_wrong",
+      "right": "test/unit/test_ability_query_surface.gd:203-215:test_locator_prefers_the_explicit_ability_system_interface",
+      "reason": "Starts predicted channel and records native cost debit before expected refusal. Asserts explicit ASC interface outranks scene ancestry. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/server_main.gd:103-115:_on_peer_connected",
+      "right": "test/unit/test_ability_tag_relationships.gd:209-224:test_every_activation_error_has_a_stable_failure_tag",
+      "reason": "Attaches actual peer, sends grants and opening snapshot. Checks complete unique nonempty failure-tag mapping against error enum. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/client_main.gd:171-182:_guess_wrong",
+      "right": "test/unit/test_ability_tag_semantics.gd:280-289:test_cancelling_an_active_ability_emits_ability_ended_exactly_once",
+      "reason": "Starts predicted channel and records native cost debit before expected refusal. Asserts single ability-ended emission from tag cancellation. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/scripts/sample_loadout.gd:90-99:_template",
+      "right": "test/unit/test_attribute_aggregation.gd:167-176:_modifier",
+      "reason": "Dispatches named sample ability to its concrete builder. Dispatches test modifier kind to fixture builders or fails unknown kind. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/client_main.gd:171-182:_guess_wrong",
+      "right": "test/unit/test_attribute_captures.gd:260-272:test_a_non_finite_value_is_refused",
+      "reason": "Starts predicted channel and records native cost debit before expected refusal. Injects infinite base and checks capture NON_FINITE_VALUE. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/cues/sample_cues.gd:103-110:loop",
+      "right": "test/unit/test_attribute_evaluation.gd:59-66:_request",
+      "reason": "Packs looping notify with four effect sets and recurrence interval. Builds evaluator request using fixture-owned context, attributes and mode. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_basic_attack.gd:29-42:build",
+      "right": "test/unit/test_attribute_reference.gd:243-251:_priced_against",
+      "reason": "Authors sample predicted strike with cooldown and automatic end. Authors percent-of-current cost with typed target and reference. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_ground_slam.gd:37-51:build",
+      "right": "test/unit/test_attribute_reference.gd:243-251:_priced_against",
+      "reason": "Authors predicted slam, persistent activation and stagger blocking query. Authors percent-of-current cost with typed target and reference. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/effects/sample_effects.gd:41-50:stagger",
+      "right": "test/unit/test_attribute_reference.gd:243-251:_priced_against",
+      "reason": "Authors timed stagger effect granting STAGGERED tag. Authors percent-of-current cost with typed target and reference. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/effects/sample_effects.gd:65-74:strike_cooldown",
+      "right": "test/unit/test_attribute_reference.gd:243-251:_priced_against",
+      "reason": "Authors timed strike cooldown granting cooldown tag for supplied seconds. Authors percent-of-current cost with typed target and reference. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_channel.gd:32-52:build",
+      "right": "test/unit/test_attribute_reference.gd:243-251:_priced_against",
+      "reason": "Authors predicted channel with server-only execution, running replication and permitted remote cancel. Authors percent-of-current cost with typed target and reference. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/targeting/sample_targeting.gd:23-33:slam_preset",
+      "right": "test/unit/test_attribute_reference.gd:243-251:_priced_against",
+      "reason": "Builds sample radius selection and nearest sorting preset. Authors percent-of-current cost with typed target and reference. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/effects/sample_effects.gd:89-99:_taking",
+      "right": "test/unit/test_attribute_reference.gd:243-251:_priced_against",
+      "reason": "Authors additive negative attribute magnitude for sample resource expenditure. Authors percent-of-current cost with typed target and reference. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/client_main.gd:171-182:_guess_wrong",
+      "right": "test/unit/test_compatibility_profile.gd:71-80:test_a_component_told_to_use_channel_folded_contracts_says_so",
+      "reason": "Starts predicted channel and records native cost debit before expected refusal. Checks explicit channel-folded profile and ASC delegation. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_basic_attack.gd:29-42:build",
+      "right": "test/unit/test_effect_authoring_one_hit_walk.gd:105-118:_spark_set",
+      "reason": "Authors sample predicted strike with cooldown and automatic end. Authors attached magnitude-scaled particle scene fixture. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_ground_slam.gd:37-51:build",
+      "right": "test/unit/test_effect_authoring_one_hit_walk.gd:105-118:_spark_set",
+      "reason": "Authors predicted slam, persistent activation and stagger blocking query. Authors attached magnitude-scaled particle scene fixture. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_channel.gd:32-52:build",
+      "right": "test/unit/test_effect_authoring_one_hit_walk.gd:105-118:_spark_set",
+      "reason": "Authors predicted channel with server-only execution, running replication and permitted remote cancel. Authors attached magnitude-scaled particle scene fixture. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_channel.gd:32-52:build",
+      "right": "test/unit/test_effect_authoring_one_hit_walk.gd:124-136:_bonus_of_speed",
+      "reason": "Authors predicted channel with server-only execution, running replication and permitted remote cancel. Authors scoped live target-speed bonus capture. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/server_main.gd:103-115:_on_peer_connected",
+      "right": "test/unit/test_effect_authoring_session_walk.gd:247-255:_aim_an_area",
+      "reason": "Attaches actual peer, sends grants and opening snapshot. Builds sample world and asserts all six independent probe outcomes. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/client_main.gd:246-254:_settle",
+      "right": "test/unit/test_effect_context.gd:99-106:test_source_object_survives_a_copy",
+      "reason": "Records readings, sends settled gameplay event and enters closing phase. Asserts application context retains source weapon object identity. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/tests/sample_probe.gd:34-46:run",
+      "right": "test/unit/test_effect_lifetime_definition.gd:107-121:test_stack_join_cannot_change_from_contributions_to_ticks",
+      "reason": "Runs six named sample-world probes or reports absent world. Asserts mutated periodic definition cannot join earlier nonperiodic effect. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/client_main.gd:246-254:_settle",
+      "right": "test/unit/test_effect_mutation_and_timing.gd:266-274:test_an_application_copy_keeps_the_stack_count_it_came_with",
+      "reason": "Records readings, sends settled gameplay event and enters closing phase. Asserts application copy retains authored stack count three. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/scripts/sample_loadout.gd:41-50:built",
+      "right": "test/unit/test_effect_mutation_and_timing.gd:266-274:test_an_application_copy_keeps_the_stack_count_it_came_with",
+      "reason": "Builds sample attribute set and three named ability entries. Asserts application copy retains authored stack count three. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_basic_attack.gd:29-42:build",
+      "right": "test/unit/test_entity_composition.gd:181-189:_event_listener",
+      "reason": "Authors sample predicted strike with cooldown and automatic end. Builds detached spec with event trigger and explicit test handle identity. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_ground_slam.gd:37-51:build",
+      "right": "test/unit/test_entity_composition.gd:181-189:_event_listener",
+      "reason": "Authors predicted slam, persistent activation and stagger blocking query. Builds detached spec with event trigger and explicit test handle identity. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/effects/sample_effects.gd:41-50:stagger",
+      "right": "test/unit/test_entity_composition.gd:181-189:_event_listener",
+      "reason": "Authors timed stagger effect granting STAGGERED tag. Builds detached spec with event trigger and explicit test handle identity. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/effects/sample_effects.gd:65-74:strike_cooldown",
+      "right": "test/unit/test_entity_composition.gd:181-189:_event_listener",
+      "reason": "Authors timed strike cooldown granting cooldown tag for supplied seconds. Builds detached spec with event trigger and explicit test handle identity. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_channel.gd:32-52:build",
+      "right": "test/unit/test_entity_composition.gd:181-189:_event_listener",
+      "reason": "Authors predicted channel with server-only execution, running replication and permitted remote cancel. Builds detached spec with event trigger and explicit test handle identity. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/sample_net_session.gd:66-81:standing",
+      "right": "test/unit/test_entity_composition.gd:181-189:_event_listener",
+      "reason": "Builds scene world and initializes role-specific network runtime and transport. Builds detached spec with event trigger and explicit test handle identity. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/targeting/sample_targeting.gd:23-33:slam_preset",
+      "right": "test/unit/test_entity_composition.gd:181-189:_event_listener",
+      "reason": "Builds sample radius selection and nearest sorting preset. Builds detached spec with event trigger and explicit test handle identity. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/effects/sample_effects.gd:89-99:_taking",
+      "right": "test/unit/test_entity_composition.gd:181-189:_event_listener",
+      "reason": "Authors additive negative attribute magnitude for sample resource expenditure. Builds detached spec with event trigger and explicit test handle identity. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/client_main.gd:171-182:_guess_wrong",
+      "right": "test/unit/test_event_activation_payload.gd:107-118:test_an_event_nothing_listens_for_reaches_nobody",
+      "reason": "Starts predicted channel and records native cost debit before expected refusal. Asserts unrelated event cannot populate activation context. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/client_main.gd:142-149:_strike",
+      "right": "test/unit/test_event_activation_payload.gd:107-118:test_an_event_nothing_listens_for_reaches_nobody",
+      "reason": "Starts predicted strike, targets dummy and awaits authority answer. Asserts unrelated event cannot populate activation context. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/scripts/sample_loadout.gd:41-50:built",
+      "right": "test/unit/test_event_activation_payload.gd:46-53:_listening",
+      "reason": "Builds sample attribute set and three named ability entries. Grants probe authored to react to a specific event. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/client_main.gd:246-254:_settle",
+      "right": "test/unit/test_gameplay_ability_cost_resolver.gd:106-114:test_an_absolute_entry_carrying_a_reference_is_invalid",
+      "reason": "Records readings, sends settled gameplay event and enters closing phase. Asserts absolute cost with reference is invalid definition. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/cues/sample_cues.gd:103-110:loop",
+      "right": "test/unit/test_gameplay_ability_cost_resolver.gd:42-51:_percent_of_current",
+      "reason": "Packs looping notify with four effect sets and recurrence interval. Authors fractional current cost with separate target and reference. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/effects/sample_effects.gd:41-50:stagger",
+      "right": "test/unit/test_gameplay_ability_cost_resolver.gd:42-51:_percent_of_current",
+      "reason": "Authors timed stagger effect granting STAGGERED tag. Authors fractional current cost with separate target and reference. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/effects/sample_effects.gd:65-74:strike_cooldown",
+      "right": "test/unit/test_gameplay_ability_cost_resolver.gd:42-51:_percent_of_current",
+      "reason": "Authors timed strike cooldown granting cooldown tag for supplied seconds. Authors fractional current cost with separate target and reference. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/sample_net_session.gd:66-81:standing",
+      "right": "test/unit/test_gameplay_ability_cost_resolver.gd:42-51:_percent_of_current",
+      "reason": "Builds scene world and initializes role-specific network runtime and transport. Authors fractional current cost with separate target and reference. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/server_main.gd:103-115:_on_peer_connected",
+      "right": "test/unit/test_gameplay_asset_validator.gd:202-211:test_an_empty_row_in_an_authored_array_is_reported",
+      "reason": "Attaches actual peer, sends grants and opening snapshot. Asserts empty modifier and component each produce missing-reference finding. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/server_main.gd:103-115:_on_peer_connected",
+      "right": "test/unit/test_gameplay_cue_effects.gd:257-267:test_cue_params_carry_an_opaque_handle_not_a_live_reference",
+      "reason": "Attaches actual peer, sends grants and opening snapshot. Checks opaque matching handle and absence of live effect field. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/client_main.gd:171-182:_guess_wrong",
+      "right": "test/unit/test_gameplay_cues.gd:303-315:test_persistent_cue_rejects_an_invalid_target_reference",
+      "reason": "Starts predicted channel and records native cost debit before expected refusal. Frees previously assigned target and asserts invalid persistent cue handle. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_channel.gd:32-52:build",
+      "right": "test/unit/test_gameplay_effect_ability_grants.gd:110-121:_removal_policy_cases",
+      "reason": "Authors predicted channel with server-only execution, running replication and permitted remote cancel. Defines immediate cancellation and deferred retirement oracle. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/client_main.gd:171-182:_guess_wrong",
+      "right": "test/unit/test_gameplay_effect_ability_grants.gd:152-162:test_keep_after_effect_end_never_retires_the_ability",
+      "reason": "Starts predicted channel and records native cost debit before expected refusal. Asserts granted handle survives effect removal under keep policy. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/server_main.gd:103-115:_on_peer_connected",
+      "right": "test/unit/test_gameplay_effect_chains.gd:155-163:test_asc_cleanup_fires_no_additional_effects_chain",
+      "reason": "Attaches actual peer, sends grants and opening snapshot. Asserts teardown suppresses any-removal child effects. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/client_main.gd:171-182:_guess_wrong",
+      "right": "test/unit/test_gameplay_effect_components.gd:137-149:test_an_evaluator_failure_discards_every_prepared_state",
+      "reason": "Starts predicted channel and records native cost debit before expected refusal. Injects divide-by-zero failure and checks prepared component discard. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/targeting/sample_targeting.gd:23-33:slam_preset",
+      "right": "test/unit/test_gameplay_effect_components.gd:185-194:_refusal_stage_cases",
+      "reason": "Builds sample radius selection and nearest sorting preset. Builds distinct can-apply and prepare-stage refusal fixtures. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/cues/sample_cues.gd:103-110:loop",
+      "right": "test/unit/test_gameplay_effect_components.gd:185-194:_refusal_stage_cases",
+      "reason": "Packs looping notify with four effect sets and recurrence interval. Builds distinct can-apply and prepare-stage refusal fixtures. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/effects/sample_effects.gd:41-50:stagger",
+      "right": "test/unit/test_gameplay_effect_components.gd:185-194:_refusal_stage_cases",
+      "reason": "Authors timed stagger effect granting STAGGERED tag. Builds distinct can-apply and prepare-stage refusal fixtures. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/effects/sample_effects.gd:65-74:strike_cooldown",
+      "right": "test/unit/test_gameplay_effect_components.gd:185-194:_refusal_stage_cases",
+      "reason": "Authors timed strike cooldown granting cooldown tag for supplied seconds. Builds distinct can-apply and prepare-stage refusal fixtures. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_channel.gd:32-52:build",
+      "right": "test/unit/test_gameplay_effect_stacking.gd:243-254:_duration_policy_cases",
+      "reason": "Authors predicted channel with server-only execution, running replication and permitted remote cancel. Defines expected remaining duration for never and successful refresh. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_channel.gd:32-52:build",
+      "right": "test/unit/test_gameplay_effect_stacking.gd:275-286:_period_policy_cases",
+      "reason": "Authors predicted channel with server-only execution, running replication and permitted remote cancel. Defines expected delta for never and successful period reset. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/client_main.gd:171-182:_guess_wrong",
+      "right": "test/unit/test_gameplay_effect_stacking.gd:63-70:test_aggregate_by_source_joins_only_the_same_source",
+      "reason": "Starts predicted channel and records native cost debit before expected refusal. Asserts repeated same-source application shares handle and count two. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_basic_attack.gd:29-42:build",
+      "right": "test/unit/test_handle_facade.gd:54-63:_blocked_while_silenced",
+      "reason": "Authors sample predicted strike with cooldown and automatic end. Grants test probe with ANY blocking-tag activation query. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_ground_slam.gd:37-51:build",
+      "right": "test/unit/test_handle_facade.gd:54-63:_blocked_while_silenced",
+      "reason": "Authors predicted slam, persistent activation and stagger blocking query. Grants test probe with ANY blocking-tag activation query. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/effects/sample_effects.gd:41-50:stagger",
+      "right": "test/unit/test_handle_facade.gd:54-63:_blocked_while_silenced",
+      "reason": "Authors timed stagger effect granting STAGGERED tag. Grants test probe with ANY blocking-tag activation query. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/effects/sample_effects.gd:65-74:strike_cooldown",
+      "right": "test/unit/test_handle_facade.gd:54-63:_blocked_while_silenced",
+      "reason": "Authors timed strike cooldown granting cooldown tag for supplied seconds. Grants test probe with ANY blocking-tag activation query. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_channel.gd:32-52:build",
+      "right": "test/unit/test_handle_facade.gd:54-63:_blocked_while_silenced",
+      "reason": "Authors predicted channel with server-only execution, running replication and permitted remote cancel. Grants test probe with ANY blocking-tag activation query. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_ground_slam.gd:123-132:_joined",
+      "right": "test/unit/test_indexed_search_performance_certification.gd:176-183:_granting",
+      "reason": "Combines aimed and selected target nodes into new target data. Measures repeated grant and handle retirement at specified scale. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/client_main.gd:171-182:_guess_wrong",
+      "right": "test/unit/test_native_boundary_contracts.gd:69-76:test_capture_ledger_only_requires_attribute_capability",
+      "reason": "Starts predicted channel and records native cost debit before expected refusal. Verifies capture-only port suffices for register, snapshot and resolve. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/client_main.gd:171-182:_guess_wrong",
+      "right": "test/unit/test_network_activation_replication.gd:92-101:test_a_replicating_activation_is_told_only_to_the_owner",
+      "reason": "Starts predicted channel and records native cost debit before expected refusal. Asserts observer sees grant but not running activation. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/client_main.gd:171-182:_guess_wrong",
+      "right": "test/unit/test_network_codec.gd:82-90:test_a_definition_at_the_top_of_its_range_crosses_as_itself",
+      "reason": "Starts predicted channel and records native cost debit before expected refusal. Asserts maximum unsigned wire definition identity round trips. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/scripts/sample_loadout.gd:41-50:built",
+      "right": "test/unit/test_network_replication.gd:349-356:_listening",
+      "reason": "Builds sample attribute set and three named ability entries. Builds autofreed late-joiner client with watcher and owner peer identities. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/client_main.gd:171-182:_guess_wrong",
+      "right": "test/unit/test_network_transport.gd:244-257:_grant_something",
+      "reason": "Starts predicted channel and records native cost debit before expected refusal. Registers fixture entity and grants named scene through authority runtime. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/client_main.gd:171-182:_guess_wrong",
+      "right": "test/unit/test_prediction_window.gd:292-301:test_an_animation_whose_surface_is_gone_reverses_nothing",
+      "reason": "Starts predicted channel and records native cost debit before expected refusal. Frees claimed animation player and asserts prediction reject reverses zero. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/sample_net_session.gd:124-132:attach",
+      "right": "test/unit/test_project_gameplay_cues.gd:206-219:test_every_binding_names_a_scene_that_exists",
+      "reason": "Attaches hero to owner peer and registers ability definitions. Checks every authored cue path and explicit positive/negative resource examples. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/cues/sample_cues.gd:103-110:loop",
+      "right": "test/unit/test_quest_system_bridge.gd:71-78:_binding",
+      "reason": "Packs looping notify with four effect sets and recurrence interval. Authors quest binding with quest ID and four event tags. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/server_main.gd:103-115:_on_peer_connected",
+      "right": "test/unit/test_randomized_regression.gd:183-192:_assert_invariants",
+      "reason": "Attaches actual peer, sends grants and opening snapshot. Checks finite attribute values, isolation, fresh evaluation and absent removed contributions. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/server_main.gd:103-115:_on_peer_connected",
+      "right": "test/unit/test_randomized_regression.gd:61-68:test_the_sequence_is_reproducible",
+      "reason": "Attaches actual peer, sends grants and opening snapshot. Repeats seeded sequence and compares every resulting numeric reading. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_basic_attack.gd:29-42:build",
+      "right": "test/unit/test_readme_quick_start.gd:35-45:_character",
+      "reason": "Authors sample predicted strike with cooldown and automatic end. Builds autofreed actor with documented attribute set and ASC. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_ground_slam.gd:37-51:build",
+      "right": "test/unit/test_readme_quick_start.gd:35-45:_character",
+      "reason": "Authors predicted slam, persistent activation and stagger blocking query. Builds autofreed actor with documented attribute set and ASC. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/cues/sample_cues.gd:103-110:loop",
+      "right": "test/unit/test_refusal_statuses.gd:37-44:_cost",
+      "reason": "Packs looping notify with four effect sets and recurrence interval. Authors refusal-test cost mode, reference and fixed health target. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/sample_net_session.gd:66-81:standing",
+      "right": "test/unit/test_refusal_statuses.gd:37-44:_cost",
+      "reason": "Builds scene world and initializes role-specific network runtime and transport. Authors refusal-test cost mode, reference and fixed health target. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/client_main.gd:171-182:_guess_wrong",
+      "right": "test/unit/test_runtime_integrity_boundaries.gd:210-218:test_aggregate_tag_budget_is_checked_before_any_write",
+      "reason": "Starts predicted channel and records native cost debit before expected refusal. Asserts oversized aggregate tag snapshot is refused before any attribute write. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/server_main.gd:103-115:_on_peer_connected",
+      "right": "test/unit/test_snapshot_depth_and_source_tags.gd:229-245:test_a_source_snapshot_is_what_it_had_and_not_what_it_gained",
+      "reason": "Attaches actual peer, sends grants and opening snapshot. Asserts captured blessed tag remains and later cursed tag is absent. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/client_main.gd:246-254:_settle",
+      "right": "test/unit/test_target_confirmation_policy.gd:167-178:test_a_ground_trace_refuses_a_claim_that_names_an_actor",
+      "reason": "Records readings, sends settled gameplay event and enters closing phase. Asserts ground trace refuses target claim naming actor rather than location. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/targeting/sample_targeting.gd:23-33:slam_preset",
+      "right": "test/unit/test_target_data.gd:49-57:_space_cases",
+      "reason": "Builds sample radius selection and nearest sorting preset. Builds labeled 2D and 3D test cases. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/client_main.gd:171-182:_guess_wrong",
+      "right": "test/unit/test_target_provider_lifecycle.gd:90-99:test_beginning_twice_does_not_start_again",
+      "reason": "Starts predicted channel and records native cost debit before expected refusal. Asserts repeated begin cannot change original ability ownership. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/targeting/sample_targeting.gd:23-33:slam_preset",
+      "right": "test/unit/test_targeting_presets.gd:113-121:_enemies_only",
+      "reason": "Builds sample radius selection and nearest sorting preset. Authors ANY-enemy tag filtering step. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_basic_attack.gd:29-42:build",
+      "right": "test/unit/test_targeting_presets.gd:113-121:_enemies_only",
+      "reason": "Authors sample predicted strike with cooldown and automatic end. Authors ANY-enemy tag filtering step. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_ground_slam.gd:37-51:build",
+      "right": "test/unit/test_targeting_presets.gd:113-121:_enemies_only",
+      "reason": "Authors predicted slam, persistent activation and stagger blocking query. Authors ANY-enemy tag filtering step. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/effects/sample_effects.gd:89-99:_taking",
+      "right": "test/unit/test_targeting_presets.gd:113-121:_enemies_only",
+      "reason": "Authors additive negative attribute magnitude for sample resource expenditure. Authors ANY-enemy tag filtering step. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/network/client_main.gd:101-109:_on_connected",
+      "right": "test/unit/test_targeting_reticle.gd:94-101:test_an_aim_with_nowhere_in_it_leaves_the_reticle_alone",
+      "reason": "Uses assigned peer identity, attaches session and enters grants phase. Asserts locationless target data leaves reticle unchanged. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/cues/sample_cues.gd:103-110:loop",
+      "right": "test/unit/test_typed_execution_output.gd:132-139:_evaluate",
+      "reason": "Packs looping notify with four effect sets and recurrence interval. Builds fixture-owned evaluation request and invokes evaluator. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/abilities/sample_channel.gd:32-52:build",
+      "right": "test/unit/test_typed_execution_output.gd:132-139:_evaluate",
+      "reason": "Authors predicted channel with server-only execution, running replication and permitted remote cancel. Builds fixture-owned evaluation request and invokes evaluator. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/effects/sample_effects.gd:89-99:_taking",
+      "right": "test/unit/test_typed_execution_output.gd:80-92:_write",
+      "reason": "Authors additive negative attribute magnitude for sample resource expenditure. Builds typed execution output with set-qualified attribute and supplied operation. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "examples/action_sample/cues/sample_cues.gd:103-110:loop",
+      "right": "test/unit/test_typed_execution_output.gd:80-92:_write",
+      "reason": "Packs looping notify with four effect sets and recurrence interval. Builds typed execution output with set-qualified attribute and supplied operation. Retain distinct authored or independently verified contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "test/integration/s6_source_review.py:392-405:authored_declaration_lines",
+      "right": "tooling/seal_policy.py:66-73:sealed_files",
+      "reason": "Extracts and normalizes exported and signal declarations for facade comparison. Enumerates policy glob matches as sorted relative file paths. Retain distinct authored or independently verified contracts."
+    }
+  ]
+}
