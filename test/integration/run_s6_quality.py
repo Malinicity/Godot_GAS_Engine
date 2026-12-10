@@ -300,6 +300,31 @@ def selected_runtime_test_pair(row: dict) -> bool:
     )
 
 
+def write_remaining_inventory(findings: list[dict], runtime_tests: dict, other_tests: dict,
+                              residual: dict) -> collections.Counter:
+    pending = collections.Counter()
+    pending_files = collections.Counter()
+    for row in findings:
+        if row["kind"] != "behavioral" or row["scope"] in ("runtime/runtime", "other/other", "other/runtime"):
+            continue
+        if runtime_tests["complete"] and selected_runtime_test_pair(row):
+            continue
+        if other_tests["complete"] and row["scope"] == "other/test":
+            continue
+        if residual["complete"] and row["scope"] == "runtime/test" and not selected_runtime_test_pair(row):
+            continue
+        pending[row["scope"]] += 1
+        files = tuple(sorted(location.split(":", 1)[0] for location in (row["left"], row["right"])))
+        pending_files[files] += 1
+    (OUT / "remaining-behavioral-inventory.json").write_text(json.dumps({
+        "scope_counts": dict(pending), "total": sum(pending.values()),
+        "file_pairs": [{"left": left, "right": right, "pairs": count}
+                       for (left, right), count in sorted(pending_files.items())],
+        "disposition": "requires_review; file grouping is not semantic adjudication"
+    }, indent=2) + "\n", encoding="utf-8")
+    return pending
+
+
 def main() -> int:
     os.chdir(ROOT)
     head = git("rev-parse", "HEAD").strip()
@@ -328,26 +353,7 @@ def main() -> int:
          and row["scope"] == "runtime/test" and not selected_runtime_test_pair(row)],
         OUT / "residual-runtime-test-review.json")
     test_pairs = test_pair_packet(duplicates["findings"], OUT / "test-test-review-packet.json", head)
-    pending = collections.Counter()
-    pending_files = collections.Counter()
-    for row in duplicates["findings"]:
-        if row["kind"] != "behavioral" or row["scope"] in ("runtime/runtime", "other/other", "other/runtime"):
-            continue
-        if runtime_tests["complete"] and selected_runtime_test_pair(row):
-            continue
-        if other_tests["complete"] and row["scope"] == "other/test":
-            continue
-        if residual["complete"] and row["scope"] == "runtime/test" and not selected_runtime_test_pair(row):
-            continue
-        pending[row["scope"]] += 1
-        files = tuple(sorted(location.split(":", 1)[0] for location in (row["left"], row["right"])))
-        pending_files[files] += 1
-    (OUT / "remaining-behavioral-inventory.json").write_text(json.dumps({
-        "scope_counts": dict(pending), "total": sum(pending.values()),
-        "file_pairs": [{"left": left, "right": right, "pairs": count}
-                       for (left, right), count in sorted(pending_files.items())],
-        "disposition": "requires_review; file grouping is not semantic adjudication"
-    }, indent=2) + "\n", encoding="utf-8")
+    pending = write_remaining_inventory(duplicates["findings"], runtime_tests, other_tests, residual)
     facades = facade_inventory()
     examples = documentation_examples(ROOT, paths)
     mark_guide_inventory(ROOT, examples)
