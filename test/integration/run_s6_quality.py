@@ -24,10 +24,11 @@ sys.path.insert(0, str(GATES))
 
 from run_gate import BY_NAME, invocation  # noqa: E402
 from lib.gdscript_lexing import mask_source  # noqa: E402
-from s6_source_review import behavioral_packets, facade_inventory, read_source_unit  # noqa: E402
+from s6_source_review import behavioral_packets, facade_inventory  # noqa: E402
 from s6_documentation import documentation_examples  # noqa: E402
 from s6_strong_review import review_pairs, strong_review  # noqa: E402
-from s6_guide_acceptance import mark_guide_inventory  # noqa: E402
+from s6_guide_acceptance import mark_guide_inventory
+from s6_residual_review import residual_runtime_review, test_pair_packet  # noqa: E402
 
 SOURCE_SUFFIXES = frozenset({".gd", ".tscn", ".tres", ".godot", ".py", ".cfg", ".json", ".yml", ".yaml"})
 OWN_ADDON = "addons/GAS_Engine/"
@@ -299,20 +300,6 @@ def selected_runtime_test_pair(row: dict) -> bool:
     )
 
 
-def write_pending_cross_packet(findings: list[dict], cohort_complete: bool, other_complete: bool, head: str) -> None:
-    pairs = [row for row in findings if row["kind"] == "behavioral"
-             and row["scope"] in ("runtime/test", "other/test")
-             and not (cohort_complete and selected_runtime_test_pair(row))
-             and not (other_complete and row["scope"] == "other/test")]
-    cached = {}
-    locations = sorted({row[side] for row in pairs for side in ("left", "right")})
-    units = {location: read_source_unit(location, cached) for location in locations}
-    payload = {"head": head, "pairs": pairs, "units": units,
-               "disposition": "requires_review; source excerpts are not adjudications"}
-    (OUT / "pending-cross-review.json").write_text(
-        json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-
-
 def main() -> int:
     os.chdir(ROOT)
     head = git("rev-parse", "HEAD").strip()
@@ -336,7 +323,11 @@ def main() -> int:
     other_tests = review_pairs(
         [row for row in duplicates["findings"] if row["scope"] == "other/test"],
         OUT / "other-test-review.json", "s6_other_test_dispositions.json", ("behavioral",))
-    write_pending_cross_packet(duplicates["findings"], runtime_tests["complete"], other_tests["complete"], head)
+    residual = residual_runtime_review(
+        [row for row in duplicates["findings"] if row["kind"] == "behavioral"
+         and row["scope"] == "runtime/test" and not selected_runtime_test_pair(row)],
+        OUT / "residual-runtime-test-review.json")
+    test_pairs = test_pair_packet(duplicates["findings"], OUT / "test-test-review-packet.json", head)
     pending = collections.Counter()
     pending_files = collections.Counter()
     for row in duplicates["findings"]:
@@ -345,6 +336,8 @@ def main() -> int:
         if runtime_tests["complete"] and selected_runtime_test_pair(row):
             continue
         if other_tests["complete"] and row["scope"] == "other/test":
+            continue
+        if residual["complete"] and row["scope"] == "runtime/test" and not selected_runtime_test_pair(row):
             continue
         pending[row["scope"]] += 1
         files = tuple(sorted(location.split(":", 1)[0] for location in (row["left"], row["right"])))
@@ -370,6 +363,8 @@ def main() -> int:
         faults.append("reviewed runtime/test file cohort has unresolved dispositions")
     if not other_tests["complete"]:
         faults.append("other/test behavioral pair review has unresolved dispositions")
+    if not residual["complete"]:
+        faults.append("residual runtime/test behavioral pair review has unresolved dispositions")
     if any(not entry["closed"] for entry in examples["entries"]):
         faults.append("unclosed documentation code fence")
     if tree["documentation"]["unresolved_relative_link_candidates"] or tree["documentation"]["missing_import_source_candidates"]:
@@ -399,6 +394,7 @@ def main() -> int:
                "external_behavioral_review": external,
                "runtime_test_cohort_review": runtime_tests,
                "other_test_review": other_tests,
+               "runtime_test_residual_review": residual, "test_test_review": test_pairs,
                "remaining_behavioral_scope_counts": dict(pending),
                "documentation_examples": {key: value for key, value in examples.items() if key != "entries"},
                "semantic_review_complete": False}
@@ -420,6 +416,7 @@ def main() -> int:
         "external_behavioral_review": external,
         "runtime_test_cohort_review": runtime_tests,
         "other_test_review": other_tests,
+        "runtime_test_residual_review": residual, "test_test_review": test_pairs,
         "remaining_behavioral_scope_counts": dict(pending),
         "documentation_examples": {key: value for key, value in examples.items() if key != "entries"},
         "facades": facades,
