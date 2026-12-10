@@ -392,7 +392,7 @@ def run(godot: str, directory: Path) -> dict:
                             ("documented-quickstart", prepare_quickstart, ("S6_QUICKSTART_OK=true", "Activation: SUCCESS", "Targets applied: 1; rejected: 0")),
                             ("documented-damage", prepare_damage, ("S6_DOCUMENTED_DAMAGE_OK=true", "S6_DAMAGE_CRITICALS=4", "S6_DAMAGE_DEATHS=1")),
                             ("documented-rpg", prepare_rpg, ("S6_DOCUMENTED_RPG_OK=true", "S6_RPG_DOWNS=1", "S6_RPG_TURNS=3")),
-                            ("documented-guides", prepare_guides, ("S6_DOCUMENTED_GUIDES_OK=true", "S6_GUIDE_MISSING_HEALTH=60")),
+                            ("documented-guides", prepare_guides, ("S6_DOCUMENTED_GUIDES_OK=true", "S6_GUIDE_MISSING_HEALTH=60", "S6_GUIDE_WEAPON_HEALTH=77", "S6_GUIDE_NULL_TASK_CANCELLED=true")),
                         )
                         for name, prepare, markers in documentation_cases:
                             documented = workspace / name

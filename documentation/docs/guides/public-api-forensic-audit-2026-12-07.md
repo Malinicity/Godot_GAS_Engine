@@ -113,3 +113,8 @@ Run #17 at `98d1388f48af13398b71c070577a76be5cc85c57` passed exact documented cu
 
 
 Run #18 at `1d6a56ef6ee326218fbda020d2c7862010f68809` passed exact documented RPG import/run, with the full 17-stage distribution lane. The candidate adds six original standalone classes from the attributes, ability tasks, effect components, executions/context and magnitude guides to a strict isolated consumer. The source receipt binds each class to its document, opening line and fragment hash; the driver checks the authored resource, predicate, magnitude, payload, capture and task-construction contracts. This is not a claim that every guide fragment or the full custom execution/task lifecycle was exercised. New stages require the candidate CI.
+
+
+### S6 run #20 guide acceptance expansion candidate
+
+The exact documented weapon execution and landing-task cancellation gain dynamic probes in the isolated guide consumer. The candidate checks actual public effect application (HP 78 then 77 with armor clamp) and manual cancellation of a missing landing body with no late success. Real grounded transition and other contextual fragments remain outside this scope. Fresh exact-SHA CI is required; no public API change.

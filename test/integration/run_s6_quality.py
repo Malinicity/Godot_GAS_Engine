@@ -256,6 +256,20 @@ RUNTIME_TEST_REVIEWED_FILES = frozenset({
     "test/unit/test_attribute_reference.gd",
     "test/unit/test_entity_composition.gd",
     "test/unit/test_typed_execution_output.gd",
+    "test/fixtures/ability_task_bench.gd",
+    "test/unit/test_ability_tag_semantics.gd",
+    "test/unit/test_channel_folded_aggregate_algebra.gd",
+    "test/unit/test_effect_authoring_one_hit_walk.gd",
+    "test/unit/test_gameplay_ability_cost_resolver.gd",
+    "test/unit/test_gameplay_effect_components.gd",
+    "test/unit/test_networking_identity.gd",
+    "test/unit/test_quest_system_bridge.gd",
+    "test/unit/test_refusal_statuses.gd",
+    "test/unit/test_target_data.gd",
+    "test/unit/test_targeting_2d.gd",
+    "test/unit/test_targeting_3d.gd",
+    "test/unit/test_targeting_lifecycle_end_to_end_walk.gd",
+    "test/unit/test_targeting_presets.gd",
 })
 
 

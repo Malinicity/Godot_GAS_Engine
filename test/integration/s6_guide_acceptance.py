@@ -75,8 +75,55 @@ func _check_authored_resources() -> bool:
 	var owner: GameplayAbility = GameplayAbility.new()
 	var task: AbilityTaskWaitLanded = AbilityTaskWaitLanded.create(owner, null)
 	valid = task.owner_ability == owner and task.body == null and task.debug_description() == "landing" and valid
+	task.start()
+	valid = task.is_finished() and task.state == GameplayAbilityTask.State.CANCELLED and valid
+	valid = task.terminal_result() != null and valid
+	if task.terminal_result() != null:
+		valid = task.terminal_result().reason() == GameplayAbilityTask.CancelReason.MANUAL and valid
+	task.advance_time(1.0)
+	valid = task.state == GameplayAbilityTask.State.CANCELLED and valid
+	print("S6_GUIDE_NULL_TASK_CANCELLED=", task.state == GameplayAbilityTask.State.CANCELLED)
 	task = null
 	owner.free()
+	return valid
+
+class WeaponStats extends AttributeSet:
+	@export var health: AttributeData = AttributeData.new(100.0)
+	@export var attack: AttributeData = AttributeData.new(20.0)
+	@export var armor: AttributeData = AttributeData.new(8.0)
+
+	func _init() -> void:
+		health = AttributeData.new(100.0)
+		attack = AttributeData.new(20.0)
+		armor = AttributeData.new(8.0)
+
+func _weapon_actor() -> AbilitySystemComponent:
+	var actor: Node = Node.new()
+	add_child(actor)
+	var component: AbilitySystemComponent = AbilitySystemComponent.new()
+	component.attribute_sets = [WeaponStats.new()] as Array[AttributeSet]
+	actor.add_child(component)
+	return component
+
+func _check_weapon_damage() -> bool:
+	var attacker: AbilitySystemComponent = _weapon_actor()
+	var defender: AbilitySystemComponent = _weapon_actor()
+	var effect: GameplayEffect = GameplayEffect.new()
+	effect.resource_name = "Weapon hit"
+	effect.policy = GameplayEffect.DurationPolicy.INSTANT
+	effect.executions = [WeaponDamageExecution.new()] as Array[GameplayExecutionCalculation]
+	defender.apply_gameplay_effect(effect, attacker)
+	var valid: bool = is_equal_approx(defender.get_attribute_base(HEALTH), 78.0)
+	valid = is_equal_approx(defender.get_attribute_current(HEALTH), 78.0) and valid
+	defender.set_attribute_base(&"armor", 100.0)
+	defender.apply_gameplay_effect(effect, attacker)
+	valid = is_equal_approx(defender.get_attribute_base(HEALTH), 77.0) and valid
+	valid = is_equal_approx(defender.get_attribute_current(HEALTH), 77.0) and valid
+	valid = is_equal_approx(attacker.get_attribute_base(HEALTH), 100.0) and valid
+	valid = defender.get_active_effects().is_empty() and valid
+	print("S6_GUIDE_WEAPON_HEALTH=", int(defender.get_attribute_base(HEALTH)))
+	attacker.cleanup()
+	defender.cleanup()
 	return valid
 
 func _run_guides() -> void:
@@ -106,6 +153,7 @@ func _run_guides() -> void:
 	valid = not absent.is_ok() and valid
 	valid = is_equal_approx(second.health.base_value, 100.0) and valid
 	valid = _check_authored_resources() and valid
+	valid = _check_weapon_damage() and valid
 	component.cleanup()
 	valid = component.get_ability_specs().is_empty() and component.get_active_effects().is_empty() and valid
 	print("S6_GUIDE_MISSING_HEALTH=", int(missing.value))
