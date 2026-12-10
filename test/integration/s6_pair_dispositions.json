@@ -634,5 +634,43 @@
       "e94c98f28f6d53893e1359cb": "Ability cancellation selects authored queries and respects self-exclusion; binding a cue mutates scene registration and invalidates obsolete flags and dormant instances.",
       "9943ef9e0ccb35d9ec84381f": "Cue finish validates native scene provenance before recycling a node and releases stale playback; network transport replacement disconnects prior signals, resets protocol state and reconnects the new transport. Distinct ownership and lifecycle contracts."
     }
+  },
+  {
+    "baseline": "68cc648c4921c76baab4453a64c73943c715f0df",
+    "reasons": {
+      "245d77785e150f89c3774164": "Purge transaction factory binds reversible membership, handles, tags and attribute collaborators; counterpart constructs a typed ability task, trigger, validation result, debug row or prediction operation with independent ownership and lifetime.",
+      "5d1e0e29b803eb535c6a5726": "Purge transaction factory binds reversible membership, handles, tags and attribute collaborators; counterpart constructs a typed ability task, trigger, validation result, debug row or prediction operation with independent ownership and lifetime.",
+      "ee4c388e6d608944916197c0": "Purge transaction factory binds reversible membership, handles, tags and attribute collaborators; counterpart constructs a typed ability task, trigger, validation result, debug row or prediction operation with independent ownership and lifetime.",
+      "bf5a44a245f5d9c4dc8e73b4": "Purge transaction factory binds reversible membership, handles, tags and attribute collaborators; counterpart constructs a typed ability task, trigger, validation result, debug row or prediction operation with independent ownership and lifetime.",
+      "a12752b4e923a25758640834": "Purge transaction factory binds reversible membership, handles, tags and attribute collaborators; counterpart constructs a typed ability task, trigger, validation result, debug row or prediction operation with independent ownership and lifetime.",
+      "01a7a99e5617dbaf75a8661a": "Purge transaction factory binds reversible membership, handles, tags and attribute collaborators; counterpart constructs a typed ability task, trigger, validation result, debug row or prediction operation with independent ownership and lifetime.",
+      "d8fc300ac455a774408909f7": "Purge transaction factory binds reversible membership, handles, tags and attribute collaborators; counterpart constructs a typed ability task, trigger, validation result, debug row or prediction operation with independent ownership and lifetime.",
+      "c7a224a9eb6ebec1907f9d77": "Purge transaction factory binds reversible membership, handles, tags and attribute collaborators; counterpart constructs a typed ability task, trigger, validation result, debug row or prediction operation with independent ownership and lifetime.",
+      "1bda602faecd89f35bf72e04": "Purge transaction factory binds reversible membership, handles, tags and attribute collaborators; counterpart constructs a typed ability task, trigger, validation result, debug row or prediction operation with independent ownership and lifetime.",
+      "6587e89fbefcc9c311841e0c": "Purge transaction factory binds reversible membership, handles, tags and attribute collaborators; counterpart constructs a typed ability task, trigger, validation result, debug row or prediction operation with independent ownership and lifetime.",
+      "3849fba0db51e174235f8157": "Purge transaction factory binds reversible membership, handles, tags and attribute collaborators; counterpart constructs a typed ability task, trigger, validation result, debug row or prediction operation with independent ownership and lifetime.",
+      "1aa4328ca9287d7afce1d2c4": "Contribution removal erases application-owned modifiers and empty buckets; effect event dispatch emits captured tags subject to generation.",
+      "1d6500c461ced9a47a49583c": "Grant registration owns unique handles, ordered policy membership and index invalidation; debugger watch resets observation history and binds a component.",
+      "855e26d4010543d91c345090": "Policy snapshot selects registered grants by flags and conservative fallback; tag generator reads authored declarations in file order.",
+      "d5bc9e885d7a5bc8c1f1dd84": "Prediction reversal conditionally restores attribute; stacking evaluation temporarily changes stack count and restores on failure.",
+      "334a55246062e5fd0c98a45a": "Execution base calculation folds staged modifiers; stacking temporarily changes count and calls effect evaluation.",
+      "0343ba0aa78e7a9c623b558b": "Tag cancellation builds query; stacking evaluates temporary count and rolls back on refusal.",
+      "2310593593ff3963c08490d9": "Attribute projection excludes an application and adds candidate contributions, using detached bulk copy if no exclusion exists; effect query tests declared modifier or execution outputs.",
+      "154e9d679609d67f1858049f": "Policy snapshot selects ordered grant candidates; tag inspector matches authored property name against configured text patterns.",
+      "e837d864f544be8d1de135c6": "Task cancel-all guards reentry and terminates active tasks in snapshot order; cue bucket discard detaches ownership and queues dormant nodes for deletion.",
+      "a2f351cc05bd853c4001bcb3": "Task registration checks owner and lifecycle, indexes task membership by instance identity, connects and starts; authoritative aim validates activation/provider and generation before optional publication.",
+      "3ca2e41e9426f3ff12760287": "Ability instance projection selects valid actor/execution nodes; contribution projection appends candidates for a named attribute.",
+      "ff4af03e46edb9e8a67d8859": "Runtime definition validation returns first refused component or success; immunity lookup iterates active non-inhibited immune effects against incoming spec.",
+      "035bd810c401771cd4c330c3": "Task event delivery copies the event and checks task and activation validity per dispatch; journal batch commit chooses dependency plan for dependent bounds or prepared batch.",
+      "ff0de7715d89e3fc21ed5b15": "Task cancellation guards reentry and visits only tasks registered to the selected ability; effect index drop removes stack, requirement and immunity membership.",
+      "0fb2b111b722726b27ef7c27": "Modifier staging is all-or-none before publication; committed-hook notification operates after writes with generation and ownership fences.",
+      "348cc889c5cdee5340ce84cd": "Contribution removal releases application-owned rows and empty buckets; tag generator reads authored names in file order.",
+      "2430b551ea4c52b04eab1554": "Grant register owns handle membership and policy classification; effect stage calculates stack-scaled arithmetic.",
+      "61cd1fce5cd037aa25c38811": "Dispatch listener selection copies handles and maps selected specs from eligible listeners; stacking overflow builds child spec/context, increments chain depth and submits under admission.",
+      "f6c9c73bfdaf7c6f0e4f03ea": "Task finish removes primary and owner-bucket membership and disconnects task signal; plugin enable registers editor integration and resources.",
+      "dfc151455e88843c015cd06d": "Task finish releases registered task membership and disconnects signal; Gloot bridge unbind disconnects equipment/inventory integration lifecycle.",
+      "fd23b4728b7dd1ffb62ddfb7": "Policy filing classifies immutable grant flags into ordered buckets; actor initialization installs owner/avatar state and informs consumers.",
+      "44ae07b6bd6d9a8b743f8abf": "Policy filing updates grant candidate index; effect context copy constructs per-application context preserving captured source data."
+    }
   }
 ]
