@@ -1,8 +1,8 @@
 {
-  "baseline": "68cc648c4921c76baab4453a64c73943c715f0df",
-  "packet_sha256": "f1423282012d3eace62894429b798e989eb0a9d0a995ae181f775fe2bcee96b5",
-  "pair_count": 189,
-  "unit_count": 203,
+  "baseline": "62c0fe57a43d74a6af39c137038419b6dc18eb29",
+  "packet_sha256": "2466b598226b9c7d9d04b9d482b276e108c45e62c7b62fcc714409a84f22596a",
+  "pair_count": 190,
+  "unit_count": 204,
   "unit_contracts": [
     "Settles causal ingress receipt and records bounded value-only command trace",
     "Checks cooldown eligibility and returns typed commit preflight status",
@@ -167,6 +167,7 @@
     "Checks ignore-cost debug switch permits otherwise unaffordable activation",
     "Checks cost/cooldown ignore debug-only but cue/grant suppression not",
     "Packs named non-auto-destroy cue scene, frees template and checks pack result",
+    "Asserts no-purge attribute publication retains the current-value transition and excludes a base-only mutation, preserving the previous current reading",
     "Checks inventory bridge refuses node lacking slot contract",
     "Measures grant and handle retirement workload",
     "Constructs multiple isolated ASC fixtures for area load",

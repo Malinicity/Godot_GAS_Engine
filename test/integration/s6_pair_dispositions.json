@@ -672,5 +672,11 @@
       "fd23b4728b7dd1ffb62ddfb7": "Policy filing classifies immutable grant flags into ordered buckets; actor initialization installs owner/avatar state and informs consumers.",
       "44ae07b6bd6d9a8b743f8abf": "Policy filing updates grant candidate index; effect context copy constructs per-application context preserving captured source data."
     }
+  },
+  {
+    "baseline": "62c0fe57a43d74a6af39c137038419b6dc18eb29",
+    "reasons": {
+      "15d94352b1decde10f714c98": "Ability try_activate admits and captures an activation context, assigns activation identity, invokes execution and awaits scope completion. Task register validates ownership and CREATED state, records task and owner-bucket membership, connects terminal cleanup and starts the task. Distinct lifecycle owners and admission/settlement contracts."
+    }
   }
 ]
