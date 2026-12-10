@@ -1,5 +1,5 @@
 {
-  "baseline": "4355555d8794527ffc4d96cad7d371b3a7a0951a",
+  "baseline": "3451b2cd35889f2cb990638762388cdd6dc3f3b5",
   "records": [
     {
       "kind": "behavioral",
@@ -2028,6 +2028,600 @@
       "left": "addons/GAS_Engine/debug/gas_debug_channel.gd:139-149:snapshot_of",
       "right": "test/unit/test_targeting_presets.gd:80-92:_actor",
       "reason": "Runtime: Serializes runtime snapshot identity, attributes, tags, abilities and effects. Test: Creates physical test actor with collision layer, ASC, sphere and autofree ownership. Preserve independent typed production and test contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/managers/gameplay_cue_pool.gd:117-125:unbind_cue",
+      "right": "test/fixtures/loopback_multiplayer_peer.gd:148-157:_put_packet_script",
+      "reason": "Runtime: Removes scene binding and frees pooled cues. Test: Copies bounded packet to addressed fixture peers and records sender. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/adapters/godot/effects/gameplay_effect_inhibition_runtime.gd:165-177:_reevaluate_one_pass",
+      "right": "test/fixtures/loopback_multiplayer_peer.gd:148-157:_put_packet_script",
+      "reason": "Runtime: Rechecks membership and performs removal or ongoing transition. Test: Copies bounded packet to addressed fixture peers and records sender. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/components/ability_system_component/ability_system_component.gd:196-205:try_activate_abilities_by_query",
+      "right": "test/fixtures/loopback_multiplayer_peer.gd:148-157:_put_packet_script",
+      "reason": "Runtime: Activates matched specs until admission closes, collects successful handles. Test: Copies bounded packet to addressed fixture peers and records sender. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_component_runtime.gd:35-42:validate_slots",
+      "right": "test/fixtures/loopback_multiplayer_peer.gd:148-157:_put_packet_script",
+      "reason": "Runtime: Validates authored non-null components, returns first failure. Test: Copies bounded packet to addressed fixture peers and records sender. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/debug/gas_runtime_snapshot.gd:144-152:_attributes_of",
+      "right": "test/fixtures/prediction_bench.gd:24-35:stand",
+      "reason": "Runtime: Reads names and base/current values into debug attributes. Test: Builds autofreed ASC, journal, seeded base attributes and next prediction key. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/components/gameplay_tag_runtime.gd:55-62:change_one",
+      "right": "test/fixtures/prediction_bench.gd:24-35:stand",
+      "reason": "Runtime: Mutates tag reference count and records exact and ancestor counts. Test: Builds autofreed ASC, journal, seeded base attributes and next prediction key. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/gameplay_tag/gameplay_tag_generator.gd:85-98:render_tags_source",
+      "right": "test/fixtures/prediction_bench.gd:24-35:stand",
+      "reason": "Runtime: Renders tag constants, redirects, restrictions and comments. Test: Builds autofreed ASC, journal, seeded base attributes and next prediction key. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/networking/gameplay_prediction_journal.gd:104-111:_copy_key",
+      "right": "test/fixtures/prediction_bench.gd:24-35:stand",
+      "reason": "Runtime: Copies complete parent chain of prediction keys. Test: Builds autofreed ASC, journal, seeded base attributes and next prediction key. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/networking/gameplay_net_activation_runtime.gd:72-83:_author",
+      "right": "test/fixtures/quick_start_fireball.gd:9-19:_activate_ability",
+      "reason": "Runtime: Checks authority and registered definition, publishes typed message. Test: Requires already available aim before commit and returns actual applied target count without explicit end. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/managers/gameplay_cue_manager.gd:130-142:_running_id_for",
+      "right": "test/fixtures/quick_start_fireball.gd:9-19:_activate_ability",
+      "reason": "Runtime: Resolves live target and bound cue tag to matching playback identity. Test: Requires already available aim before commit and returns actual applied target count without explicit end. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/adapters/godot/effects/gameplay_effect_inhibition_runtime.gd:180-187:_apply_removal_if_due",
+      "right": "test/fixtures/quick_start_fireball.gd:9-19:_activate_ability",
+      "reason": "Runtime: Removes active effect when its runtime tag query qualifies. Test: Requires already available aim before commit and returns actual applied target count without explicit end. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/reference/costly_strike.gd:18-31:_activate_ability",
+      "right": "test/fixtures/quick_start_fireball.gd:9-19:_activate_ability",
+      "reason": "Runtime: Commits before asynchronous target wait, aborts on absent target, explicitly ends. Test: Requires already available aim before commit and returns actual applied target count without explicit end. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/debug/gas_debug_channel.gd:298-305:_on_effect_removed",
+      "right": "test/parity/contracts/gameplay_parity_contracts.gd:27-35:all",
+      "reason": "Runtime: Publishes effect removal trace with name and reason. Test: Enumerates independent effect parity cases for instant, duration, stack, tags and aggregation. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/debug/gas_debug_channel.gd:235-242:_on_ability_committed",
+      "right": "test/parity/contracts/gameplay_parity_contracts.gd:27-35:all",
+      "reason": "Runtime: Publishes commit trace with handle and status. Test: Enumerates independent effect parity cases for instant, duration, stack, tags and aggregation. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/debug/gas_debug_channel.gd:270-277:_on_ability_refused",
+      "right": "test/parity/contracts/gameplay_parity_contracts.gd:27-35:all",
+      "reason": "Runtime: Publishes activation refusal trace with ability and reason. Test: Enumerates independent effect parity cases for instant, duration, stack, tags and aggregation. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/debug/gas_debug_channel.gd:284-291:_on_effect_refused",
+      "right": "test/parity/contracts/gameplay_parity_contracts.gd:27-35:all",
+      "reason": "Runtime: Publishes effect refusal trace with attribute and status. Test: Enumerates independent effect parity cases for instant, duration, stack, tags and aggregation. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/gameplay_execution_pipeline.gd:60-70:_context_for",
+      "right": "test/perf/godot/gameplay_perf_probe.gd:35-43:measure",
+      "reason": "Runtime: Creates execution reading with copied tags and qualifying scoped modifiers. Test: Times repeated work with optional cleanup. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/utilities/gdscript_class_scan.gd:33-44:scripts_extending",
+      "right": "test/perf/godot/gameplay_perf_probe.gd:35-43:measure",
+      "reason": "Runtime: Scans script inheritance with memoized reachability and sorted paths. Test: Times repeated work with optional cleanup. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/debug/gas_debug_table.gd:41-52:_draw_row",
+      "right": "test/perf/godot/gameplay_perf_probe.gd:35-43:measure",
+      "reason": "Runtime: Renders tree cells with tooltip and color. Test: Times repeated work with optional cleanup. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/attributes/attribute_set.gd:114-122:get_attribute_names",
+      "right": "test/perf/godot/gameplay_perf_probe.gd:35-43:measure",
+      "reason": "Runtime: Reflects valid attribute properties into typed names. Test: Times repeated work with optional cleanup. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/attributes/gameplay_attribute_write_fence.gd:13-20:capture",
+      "right": "test/perf/godot/gameplay_perf_probe.gd:48-57:measure_isolated",
+      "reason": "Runtime: Captures storage and base/current revisions. Test: Times prepared work separately from setup and cleanup. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/debug/gas_debug_channel.gd:139-149:snapshot_of",
+      "right": "test/unit/test_ability_commit.gd:126-138:_caster_refusing",
+      "reason": "Runtime: Serializes runtime snapshot to debugger dictionary. Test: Constructs autofreed ASC subclass with injectable refusal and grants probe. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/adapters/godot/godot_effect_operations.gd:16-26:evaluate_spec",
+      "right": "test/unit/test_ability_commit.gd:126-138:_caster_refusing",
+      "reason": "Runtime: Adapts native attributes and source/owner evaluation to typed request. Test: Constructs autofreed ASC subclass with injectable refusal and grants probe. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/editor/effects/gameplay_effect_editor.gd:217-226:_removable",
+      "right": "test/unit/test_ability_commit.gd:126-138:_caster_refusing",
+      "reason": "Runtime: Builds editor row with indexed remove callback. Test: Constructs autofreed ASC subclass with injectable refusal and grants probe. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/gas_engine_plugin.gd:183-208:_enter_tree",
+      "right": "test/unit/test_ability_commit.gd:335-352:test_a_cooldown_listener_that_drains_resources_rolls_back_and_reports_the_change",
+      "reason": "Runtime: Registers settings, inspector plugins, filesystem listener, menu and debugger. Test: Asserts cooldown rollback and retention of listener mana write when affordability changes. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/attributes/gameplay_attribute_ref.gd:36-43:resolved",
+      "right": "test/unit/test_ability_commit.gd:54-61:RefusingASC.apply_gameplay_effect",
+      "reason": "Runtime: Resolves authored attribute reference or constructs legacy fallback. Test: Injects effect refusal or delegates unchanged public effect application. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/editor/effects/gameplay_effect_editor.gd:217-226:_removable",
+      "right": "test/unit/test_ability_query_surface.gd:228-238:_aiming_probe",
+      "reason": "Runtime: Builds editor row with indexed remove callback. Test: Grants and activates targeting probe, owns confirm task and fixed provider. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/gameplay_tag/gameplay_tag_editor_property.gd:72-79:_init",
+      "right": "test/unit/test_ability_query_surface.gd:306-316:test_suppressed_cues_do_not_play_and_say_so_once",
+      "reason": "Runtime: Loads tag registry and configures focusable edit button. Test: Asserts two suppressed cue requests never publish execution and warn once. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/editor/tags/gameplay_tag_query_editor_property.gd:121-129:_build_body",
+      "right": "test/unit/test_ability_query_surface.gd:306-316:test_suppressed_cues_do_not_play_and_say_so_once",
+      "reason": "Runtime: Builds editable query tree and connects handlers. Test: Asserts two suppressed cue requests never publish execution and warn once. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/editor/effects/gameplay_effect_editor.gd:217-226:_removable",
+      "right": "test/unit/test_ability_query_surface.gd:306-316:test_suppressed_cues_do_not_play_and_say_so_once",
+      "reason": "Runtime: Builds editor row with indexed remove callback. Test: Asserts two suppressed cue requests never publish execution and warn once. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/networking/gameplay_net_codec.gd:275-291:_read_body",
+      "right": "test/unit/test_ability_task_library.gd:167-179:test_wait_gameplay_effect_applied_matches_by_query_including_instant_success",
+      "reason": "Runtime: Decodes kind-specific wire body or rejects forbidden body. Test: Asserts matching instant effect wakes task despite absent active handle. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/gas_engine_plugin.gd:183-208:_enter_tree",
+      "right": "test/unit/test_ability_task_library.gd:263-280:test_wait_ability_activated_matches_by_handle",
+      "reason": "Runtime: Registers settings, inspector plugins, filesystem listener, menu and debugger. Test: Distinguishes watched activation handle from unrelated bystander. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/gas_engine_plugin.gd:183-208:_enter_tree",
+      "right": "test/unit/test_ability_task_library.gd:285-301:test_wait_ability_ended_matches_by_tag_query",
+      "reason": "Runtime: Registers settings, inspector plugins, filesystem listener, menu and debugger. Test: Tests unrelated end then matching tag-query end and reported handle. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/gas_engine_plugin.gd:183-208:_enter_tree",
+      "right": "test/unit/test_ability_task_library.gd:305-319:test_wait_ability_ended_matches_by_handle",
+      "reason": "Runtime: Registers settings, inspector plugins, filesystem listener, menu and debugger. Test: Tests unrelated and matching end handles and noncancel outcome. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/gas_engine_plugin.gd:183-208:_enter_tree",
+      "right": "test/unit/test_ability_task_library.gd:323-339:test_wait_ability_activated_matches_by_tag_query",
+      "reason": "Runtime: Registers settings, inspector plugins, filesystem listener, menu and debugger. Test: Tests unrelated and matching activation tag and actual instance identity. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/editor/effects/gameplay_effect_editor.gd:205-214:_cue_rows",
+      "right": "test/unit/test_authoring_friction.gd:84-92:_scripts_in",
+      "reason": "Runtime: Builds removable cue rows from non-null bindings. Test: Enumerates GDScript filenames in fixture directory without runtime filtering or state mutation. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/adapters/godot/abilities/ability_query_runtime.gd:90-97:specs_matching",
+      "right": "test/unit/test_authoring_friction.gd:84-92:_scripts_in",
+      "reason": "Runtime: Queries granted specs by effective ability tags. Test: Enumerates GDScript filenames in fixture directory without runtime filtering or state mutation. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/components/ability_system_component/state_api.gd:87-100:init_ability_actor_info",
+      "right": "test/unit/test_authoring_friction.gd:84-92:_scripts_in",
+      "reason": "Runtime: Reinitializes actor info and notifies instances and signal of avatar change. Test: Enumerates GDScript filenames in fixture directory without runtime filtering or state mutation. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/editor/effects/gameplay_effect_editor.gd:190-202:_component_rows",
+      "right": "test/unit/test_authoring_friction.gd:84-92:_scripts_in",
+      "reason": "Runtime: Builds removable component rows from non-null authored slots. Test: Enumerates GDScript filenames in fixture directory without runtime filtering or state mutation. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/adapters/godot/effects/gameplay_effect_inhibition_runtime.gd:292-304:stage_attachment",
+      "right": "test/unit/test_authoring_friction.gd:84-92:_scripts_in",
+      "reason": "Runtime: Stages tag receipts and adds or removes attribute contributions. Test: Enumerates GDScript filenames in fixture directory without runtime filtering or state mutation. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/debug/gas_debug_channel.gd:235-242:_on_ability_committed",
+      "right": "test/unit/test_commit_preflight_contract.gd:224-233:test_neither_profile_lets_an_ability_spend_what_is_not_there",
+      "reason": "Runtime: Publishes commit trace with handle and status. Test: Asserts 80 mana cost refuses with 10 available. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/debug/gas_debug_channel.gd:270-277:_on_ability_refused",
+      "right": "test/unit/test_commit_preflight_contract.gd:224-233:test_neither_profile_lets_an_ability_spend_what_is_not_there",
+      "reason": "Runtime: Publishes activation refusal trace with ability and reason. Test: Asserts 80 mana cost refuses with 10 available. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/debug/gas_debug_channel.gd:284-291:_on_effect_refused",
+      "right": "test/unit/test_commit_preflight_contract.gd:224-233:test_neither_profile_lets_an_ability_spend_what_is_not_there",
+      "reason": "Runtime: Publishes effect refusal trace with attribute and status. Test: Asserts 80 mana cost refuses with 10 available. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/debug/gas_debug_channel.gd:298-305:_on_effect_removed",
+      "right": "test/unit/test_commit_preflight_contract.gd:224-233:test_neither_profile_lets_an_ability_spend_what_is_not_there",
+      "reason": "Runtime: Publishes effect removal trace with name and reason. Test: Asserts 80 mana cost refuses with 10 available. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/adapters/godot/effects/gameplay_effect_lifetime_definition.gd:174-182:_copy_attribute_magnitude",
+      "right": "test/unit/test_commit_preflight_contract.gd:67-74:_ready_to_commit",
+      "reason": "Runtime: Copies capture, curve and predicates then freezes magnitude definition. Test: Authors price and optional cooldown, grants and activates probe. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/managers/gameplay_cue_pool.gd:195-204:_on_cue_finished",
+      "right": "test/unit/test_cue_hierarchy.gd:126-136:test_a_cue_is_told_what_was_asked_for_and_what_answered",
+      "reason": "Runtime: Detaches completed cue, disables and returns it to pool. Test: Asserts leaf requested tag, root matched tag and actual cue observation. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/debug/gas_debug_channel.gd:298-305:_on_effect_removed",
+      "right": "test/unit/test_cue_hierarchy.gd:126-136:test_a_cue_is_told_what_was_asked_for_and_what_answered",
+      "reason": "Runtime: Publishes effect removal trace with name and reason. Test: Asserts leaf requested tag, root matched tag and actual cue observation. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/integrations/quest_system/quest_system_gas_bridge.gd:108-119:unbind",
+      "right": "test/unit/test_cue_hierarchy.gd:126-136:test_a_cue_is_told_what_was_asked_for_and_what_answered",
+      "reason": "Runtime: Disconnects quest and gameplay subscriptions and clears observed state. Test: Asserts leaf requested tag, root matched tag and actual cue observation. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/managers/gameplay_cue_pool.gd:195-204:_on_cue_finished",
+      "right": "test/unit/test_cue_hierarchy.gd:297-308:test_a_handler_and_a_scene_are_consulted_in_the_same_walk",
+      "reason": "Runtime: Detaches completed cue, disables and returns it to pool. Test: Asserts exact handler runs once and ancestor scene never runs. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/debug/gas_debug_channel.gd:298-305:_on_effect_removed",
+      "right": "test/unit/test_cue_hierarchy.gd:297-308:test_a_handler_and_a_scene_are_consulted_in_the_same_walk",
+      "reason": "Runtime: Publishes effect removal trace with name and reason. Test: Asserts exact handler runs once and ancestor scene never runs. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/integrations/quest_system/quest_system_gas_bridge.gd:108-119:unbind",
+      "right": "test/unit/test_cue_hierarchy.gd:297-308:test_a_handler_and_a_scene_are_consulted_in_the_same_walk",
+      "reason": "Runtime: Disconnects quest and gameplay subscriptions and clears observed state. Test: Asserts exact handler runs once and ancestor scene never runs. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_runtime/runtime_state.gd:140-148:_is_immune_to",
+      "right": "test/unit/test_editor_separation.gd:47-54:_uses",
+      "reason": "Runtime: Queries indexed uninhibited immunity providers against spec. Test: Scans noncomment source lines for whole declared type names. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/managers/gameplay_cue_pool.gd:117-125:unbind_cue",
+      "right": "test/unit/test_editor_separation.gd:47-54:_uses",
+      "reason": "Runtime: Removes scene binding and frees pooled cues. Test: Scans noncomment source lines for whole declared type names. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/cues/gameplay_cue_generator.gd:63-88:_header_lines",
+      "right": "test/unit/test_editor_separation.gd:80-87:_separation_lines",
+      "reason": "Runtime: Generates cue source header and declaration syntax. Test: Provides lexical oracle for declaration, static call, prefix/suffix and comment. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/debug/gas_debug_commands.gd:62-69:pages",
+      "right": "test/unit/test_editor_separation.gd:80-87:_separation_lines",
+      "reason": "Runtime: Builds debugger page registry. Test: Provides lexical oracle for declaration, static call, prefix/suffix and comment. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_spec.gd:228-235:resolve_capture",
+      "right": "test/unit/test_editor_separation.gd:80-87:_separation_lines",
+      "reason": "Runtime: Resolves capture through source and target native read adapters. Test: Provides lexical oracle for declaration, static call, prefix/suffix and comment. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/adapters/godot/godot_effect_operations.gd:16-26:evaluate_spec",
+      "right": "test/unit/test_handle_facade.gd:54-63:_blocked_while_silenced",
+      "reason": "Runtime: Adapts native attributes and source/owner evaluation to typed request. Test: Authors ANY blocking-tag query and grants blocked probe. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/adapters/godot/godot_gameplay_event_delivery.gd:197-206:open_dispatch",
+      "right": "test/unit/test_handle_facade.gd:54-63:_blocked_while_silenced",
+      "reason": "Runtime: Creates event dispatch session with generation and spec membership. Test: Authors ANY blocking-tag query and grants blocked probe. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/components/ability_runtime_grants.gd:128-138:give_ability",
+      "right": "test/unit/test_handle_facade.gd:54-63:_blocked_while_silenced",
+      "reason": "Runtime: Converts scene grant parameters to grant options. Test: Authors ANY blocking-tag query and grants blocked probe. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/gameplay_ability_event_trigger.gd:46-54:for_tag",
+      "right": "test/unit/test_handle_facade.gd:54-63:_blocked_while_silenced",
+      "reason": "Runtime: Builds ANY-tag event trigger. Test: Authors ANY blocking-tag query and grants blocked probe. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/abilities/tasks/ability_task_network_sync_point.gd:56-67:create",
+      "right": "test/unit/test_handle_facade.gd:54-63:_blocked_while_silenced",
+      "reason": "Runtime: Binds network role, timeout and prediction key to sync task. Test: Authors ANY blocking-tag query and grants blocked probe. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_application_result.gd:53-64:failure",
+      "right": "test/unit/test_handle_facade.gd:54-63:_blocked_while_silenced",
+      "reason": "Runtime: Constructs typed effect failure receipt with evaluation status and attribute. Test: Authors ANY blocking-tag query and grants blocked probe. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/gas_engine_plugin.gd:183-208:_enter_tree",
+      "right": "test/unit/test_hierarchical_tag_counts.gd:128-149:test_a_listener_on_the_parent_hears_the_family_change",
+      "reason": "Runtime: Registers settings, inspector plugins, filesystem listener, menu and debugger. Test: Asserts exact ordered hierarchical count and presence transitions. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/editor/effects/gameplay_effect_editor.gd:217-226:_removable",
+      "right": "test/unit/test_hierarchical_tag_counts.gd:35-44:before_each",
+      "reason": "Runtime: Builds editor row with indexed remove callback. Test: Creates tagged fixture and attaches independent count/presence observers. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/gas_engine_plugin.gd:255-264:_ask_for_new_effect",
+      "right": "test/unit/test_hierarchical_tag_counts.gd:35-44:before_each",
+      "reason": "Runtime: Configures effect save dialog and creation callbacks. Test: Creates tagged fixture and attaches independent count/presence observers. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_purge_transaction.gd:242-252:_release",
+      "right": "test/unit/test_hierarchical_tag_counts.gd:35-44:before_each",
+      "reason": "Runtime: Releases collaborator references and provisional mutation journals. Test: Creates tagged fixture and attaches independent count/presence observers. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/editor/tags/gameplay_tag_query_editor_property.gd:121-129:_build_body",
+      "right": "test/unit/test_hierarchical_tag_counts.gd:35-44:before_each",
+      "reason": "Runtime: Builds editable query tree and connects handlers. Test: Creates tagged fixture and attaches independent count/presence observers. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/editor/tags/gameplay_tag_query_editor_property.gd:154-177:_draw_row",
+      "right": "test/unit/test_live_stack_scaling_and_purge.gd:249-261:test_purge_reports_terminal_restoration_and_never_restores_absent_reference",
+      "reason": "Runtime: Renders tag or operator tree item with edit controls. Test: Checks idempotent purge rollback preserves active effect without resurrecting absent tag. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/debug/gas_debug_channel.gd:85-106:stop",
+      "right": "test/unit/test_live_stack_scaling_and_purge.gd:249-261:test_purge_reports_terminal_restoration_and_never_restores_absent_reference",
+      "reason": "Runtime: Stops timer and disconnects all watched ASC signals. Test: Checks idempotent purge rollback preserves active effect without resurrecting absent tag. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/gameplay_execution_pipeline.gd:177-186:compose",
+      "right": "test/unit/test_live_stack_scaling_and_purge.gd:71-78:_stacking_live",
+      "reason": "Runtime: Selects channel-folded or native aggregate math on base and writes. Test: Authors four-stack aggregate-by-source live modifier effect. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/cues/gameplay_cue_generator.gd:63-88:_header_lines",
+      "right": "test/unit/test_live_stack_scaling_and_purge.gd:98-108:_operations",
+      "reason": "Runtime: Generates cue source header and declaration syntax. Test: Lists numeric independent add/multiply/divide/override stack oracle. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/debug/gas_debug_commands.gd:62-69:pages",
+      "right": "test/unit/test_live_stack_scaling_and_purge.gd:98-108:_operations",
+      "reason": "Runtime: Builds debugger page registry. Test: Lists numeric independent add/multiply/divide/override stack oracle. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_spec.gd:228-235:resolve_capture",
+      "right": "test/unit/test_live_stack_scaling_and_purge.gd:98-108:_operations",
+      "reason": "Runtime: Resolves capture through source and target native read adapters. Test: Lists numeric independent add/multiply/divide/override stack oracle. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/adapters/godot/godot_effect_operations.gd:16-26:evaluate_spec",
+      "right": "test/unit/test_network_ability_policies.gd:383-394:_authored",
+      "reason": "Runtime: Adapts native attributes and source/owner evaluation to typed request. Test: Packs probe with predicted execution and explicit security/cancel/input policies. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/adapters/godot/godot_gameplay_event_delivery.gd:197-206:open_dispatch",
+      "right": "test/unit/test_network_ability_policies.gd:383-394:_authored",
+      "reason": "Runtime: Creates event dispatch session with generation and spec membership. Test: Packs probe with predicted execution and explicit security/cancel/input policies. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/adapters/godot/abilities/gameplay_ability_activation_scope.gd:185-193:finish",
+      "right": "test/unit/test_network_ability_policies.gd:411-419:_an_input_for",
+      "reason": "Runtime: Settles activation success and reason exactly once, emits terminal signals. Test: Authors pressed/released network message with definition and slot. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/debug/gas_debug_channel.gd:139-149:snapshot_of",
+      "right": "test/unit/test_network_ability_policies.gd:425-438:_waiting",
+      "reason": "Runtime: Serializes runtime snapshot to debugger dictionary. Test: Grants channeling probe with security policy and registers confirm/cancel task. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/editor/effects/gameplay_effect_editor.gd:217-226:_removable",
+      "right": "test/unit/test_network_ability_policies.gd:425-438:_waiting",
+      "reason": "Runtime: Builds editor row with indexed remove callback. Test: Grants channeling probe with security policy and registers confirm/cancel task. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/gameplay_tag/gameplay_tag_editor_property.gd:223-254:_build_body",
+      "right": "test/unit/test_network_authority_requests.gd:35-63:before_each",
+      "reason": "Runtime: Builds tag search, tree, new-tag inputs and status controls. Test: Sets up channeling aimer, authority/client, entity identity and refusal observer. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/debug/gas_runtime_snapshot.gd:144-152:_attributes_of",
+      "right": "test/unit/test_network_authority_requests.gd:354-363:_an_aim_at",
+      "reason": "Runtime: Reads names and base/current values into debug attributes. Test: Authors target location message with activation, prediction key and translated aim. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/cues/gameplay_cue_generator.gd:63-88:_header_lines",
+      "right": "test/unit/test_network_authority_requests.gd:85-96:_direction_cases",
+      "reason": "Runtime: Generates cue source header and declaration syntax. Test: Defines independent allowed client directions versus authority-only kinds. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/debug/gas_debug_commands.gd:62-69:pages",
+      "right": "test/unit/test_network_authority_requests.gd:85-96:_direction_cases",
+      "reason": "Runtime: Builds debugger page registry. Test: Defines independent allowed client directions versus authority-only kinds. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_spec.gd:228-235:resolve_capture",
+      "right": "test/unit/test_network_authority_requests.gd:85-96:_direction_cases",
+      "reason": "Runtime: Resolves capture through source and target native read adapters. Test: Defines independent allowed client directions versus authority-only kinds. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/cues/gameplay_cue_generator.gd:63-88:_header_lines",
+      "right": "test/unit/test_network_bit_stream.gd:174-182:_bad_text_cases",
+      "reason": "Runtime: Generates cue source header and declaration syntax. Test: Provides malformed UTF-8 and NUL wire oracle. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/debug/gas_debug_commands.gd:62-69:pages",
+      "right": "test/unit/test_network_bit_stream.gd:174-182:_bad_text_cases",
+      "reason": "Runtime: Builds debugger page registry. Test: Provides malformed UTF-8 and NUL wire oracle. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_spec.gd:228-235:resolve_capture",
+      "right": "test/unit/test_network_bit_stream.gd:174-182:_bad_text_cases",
+      "reason": "Runtime: Resolves capture through source and target native read adapters. Test: Provides malformed UTF-8 and NUL wire oracle. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/cues/gameplay_cue_generator.gd:63-88:_header_lines",
+      "right": "test/unit/test_network_bit_stream.gd:57-64:_packed_cases",
+      "reason": "Runtime: Generates cue source header and declaration syntax. Test: Defines packed integer boundary values and byte counts. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/debug/gas_debug_commands.gd:62-69:pages",
+      "right": "test/unit/test_network_bit_stream.gd:57-64:_packed_cases",
+      "reason": "Runtime: Builds debugger page registry. Test: Defines packed integer boundary values and byte counts. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_spec.gd:228-235:resolve_capture",
+      "right": "test/unit/test_network_bit_stream.gd:57-64:_packed_cases",
+      "reason": "Runtime: Resolves capture through source and target native read adapters. Test: Defines packed integer boundary values and byte counts. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/gas_engine_plugin.gd:255-264:_ask_for_new_effect",
+      "right": "test/unit/test_randomized_regression.gd:36-43:before_each",
+      "reason": "Runtime: Configures effect save dialog and creation callbacks. Test: Creates fresh ASC and resets deterministic RNG and tracked state. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/editor/tags/gameplay_tag_query_editor_property.gd:121-129:_build_body",
+      "right": "test/unit/test_randomized_regression.gd:36-43:before_each",
+      "reason": "Runtime: Builds editable query tree and connects handlers. Test: Creates fresh ASC and resets deterministic RNG and tracked state. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/editor/effects/gameplay_effect_editor.gd:217-226:_removable",
+      "right": "test/unit/test_randomized_regression.gd:36-43:before_each",
+      "reason": "Runtime: Builds editor row with indexed remove callback. Test: Creates fresh ASC and resets deterministic RNG and tracked state. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/gameplay_tag/gameplay_tag_generator.gd:106-120:_render_block",
+      "right": "test/unit/test_randomized_regression.gd:61-68:test_the_sequence_is_reproducible",
+      "reason": "Runtime: Renders typed registry entries into authored source declaration. Test: Repeats seeded operations and compares numeric snapshots. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/gameplay_tag/gameplay_tag_generator.gd:106-120:_render_block",
+      "right": "test/unit/test_randomized_regression.gd:71-78:_run_and_snapshot",
+      "reason": "Runtime: Renders typed registry entries into authored source declaration. Test: Runs operations then records six base/current attribute readings. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/gameplay_tag/gameplay_tag_editor_property.gd:223-254:_build_body",
+      "right": "test/unit/test_runtime_integrity_boundaries.gd:109-131:test_receipt_public_mutation_cannot_corrupt_causal_trace",
+      "reason": "Runtime: Builds tag search, tree, new-tag inputs and status controls. Test: Mutates public receipt fields and asserts causal trace and terminal invariants. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/editor/debugger/gas_runtime_debugger_panel.gd:149-183:_build",
+      "right": "test/unit/test_runtime_integrity_boundaries.gd:109-131:test_receipt_public_mutation_cannot_corrupt_causal_trace",
+      "reason": "Runtime: Builds debugger entity selector, table and events layout. Test: Mutates public receipt fields and asserts causal trace and terminal invariants. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/editor/effects/gameplay_effect_editor.gd:217-226:_removable",
+      "right": "test/unit/test_runtime_integrity_boundaries.gd:221-229:test_refused_atomic_tag_batch_does_not_attempt_attribute_write",
+      "reason": "Runtime: Builds editor row with indexed remove callback. Test: Injects tag refusal and asserts no attribute write or tag mutation. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/editor/gas_editor_popup.gd:25-35:opened",
+      "right": "test/unit/test_runtime_integrity_boundaries.gd:221-229:test_refused_atomic_tag_batch_does_not_attempt_attribute_write",
+      "reason": "Runtime: Creates transient exclusive editor window and close callback. Test: Injects tag refusal and asserts no attribute write or tag mutation. Preserve separate production and fixture/oracle contracts."
+    },
+    {
+      "kind": "behavioral",
+      "left": "addons/GAS_Engine/editor/tags/gameplay_tag_query_editor_property.gd:121-129:_build_body",
+      "right": "test/unit/test_runtime_integrity_boundaries.gd:221-229:test_refused_atomic_tag_batch_does_not_attempt_attribute_write",
+      "reason": "Runtime: Builds editable query tree and connects handlers. Test: Injects tag refusal and asserts no attribute write or tag mutation. Preserve separate production and fixture/oracle contracts."
     }
   ]
 }

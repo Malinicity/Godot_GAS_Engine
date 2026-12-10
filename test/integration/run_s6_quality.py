@@ -24,7 +24,7 @@ sys.path.insert(0, str(GATES))
 
 from run_gate import BY_NAME, invocation  # noqa: E402
 from lib.gdscript_lexing import mask_source  # noqa: E402
-from s6_source_review import behavioral_packets, facade_inventory  # noqa: E402
+from s6_source_review import behavioral_packets, facade_inventory, read_source_unit  # noqa: E402
 from s6_documentation import documentation_examples  # noqa: E402
 from s6_strong_review import review_pairs, strong_review  # noqa: E402
 from s6_guide_acceptance import mark_guide_inventory  # noqa: E402
@@ -270,6 +270,26 @@ RUNTIME_TEST_REVIEWED_FILES = frozenset({
     "test/unit/test_targeting_3d.gd",
     "test/unit/test_targeting_lifecycle_end_to_end_walk.gd",
     "test/unit/test_targeting_presets.gd",
+    "test/fixtures/loopback_multiplayer_peer.gd",
+    "test/fixtures/prediction_bench.gd",
+    "test/fixtures/quick_start_fireball.gd",
+    "test/parity/contracts/gameplay_parity_contracts.gd",
+    "test/perf/godot/gameplay_perf_probe.gd",
+    "test/unit/test_ability_commit.gd",
+    "test/unit/test_ability_query_surface.gd",
+    "test/unit/test_ability_task_library.gd",
+    "test/unit/test_authoring_friction.gd",
+    "test/unit/test_commit_preflight_contract.gd",
+    "test/unit/test_cue_hierarchy.gd",
+    "test/unit/test_editor_separation.gd",
+    "test/unit/test_handle_facade.gd",
+    "test/unit/test_hierarchical_tag_counts.gd",
+    "test/unit/test_live_stack_scaling_and_purge.gd",
+    "test/unit/test_network_ability_policies.gd",
+    "test/unit/test_network_authority_requests.gd",
+    "test/unit/test_network_bit_stream.gd",
+    "test/unit/test_randomized_regression.gd",
+    "test/unit/test_runtime_integrity_boundaries.gd",
 })
 
 
@@ -277,6 +297,19 @@ def selected_runtime_test_pair(row: dict) -> bool:
     return row["kind"] == "behavioral" and row["scope"] == "runtime/test" and any(
         row[side].split(":", 1)[0] in RUNTIME_TEST_REVIEWED_FILES for side in ("left", "right")
     )
+
+
+def write_pending_cross_packet(findings: list[dict], cohort_complete: bool, head: str) -> None:
+    pairs = [row for row in findings if row["kind"] == "behavioral"
+             and row["scope"] in ("runtime/test", "other/test")
+             and not (cohort_complete and selected_runtime_test_pair(row))]
+    cached = {}
+    locations = sorted({row[side] for row in pairs for side in ("left", "right")})
+    units = {location: read_source_unit(location, cached) for location in locations}
+    payload = {"head": head, "pairs": pairs, "units": units,
+               "disposition": "requires_review; source excerpts are not adjudications"}
+    (OUT / "pending-cross-review.json").write_text(
+        json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
 
 def main() -> int:
@@ -299,6 +332,7 @@ def main() -> int:
     runtime_tests = review_pairs(
         [row for row in duplicates["findings"] if selected_runtime_test_pair(row)],
         OUT / "runtime-test-review.json", "s6_runtime_test_dispositions.json", ("behavioral",))
+    write_pending_cross_packet(duplicates["findings"], runtime_tests["complete"], head)
     pending = collections.Counter()
     pending_files = collections.Counter()
     for row in duplicates["findings"]:
