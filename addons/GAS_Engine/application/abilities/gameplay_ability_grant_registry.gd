@@ -79,6 +79,8 @@ func policy_snapshot(flag: GameplayAbilityGrantState.PolicyMembership) -> Array[
 
 func _file_policy(spec: GameplayAbilityGrantState) -> void:
 	var flags: int = spec.policy_membership_flags()
+	if flags == 0:
+		return
 	for flag: int in [
 		GameplayAbilityGrantState.PolicyMembership.PASSIVE,
 		GameplayAbilityGrantState.PolicyMembership.OWNED_TAG_ADDED,

@@ -87,6 +87,8 @@ func projected(
 ) -> Array[AttributeModifierContribution]:
 	if candidates.is_empty() and excluded_order < 0:
 		return standing(attribute_name)
+	if not _by_application.has(excluded_order):
+		return with_candidates(attribute_name, candidates)
 	var result: Array[AttributeModifierContribution] = []
 	for contribution: AttributeModifierContribution in standing(attribute_name):
 		if contribution.application_order != excluded_order:

@@ -151,8 +151,18 @@ func settlement() -> GameplayEffectPurgeTransaction.Settlement:
 ## Merge the provisional current changes with the incoming committed state.
 ## Only a net transition is published; no observer sees the temporary purge.
 func take_attribute_changes(final: Array[AttributeMutationResult]) -> Array[AttributeMutationResult]:
+	var merged: Array[AttributeMutationResult] = merge_attribute_changes(_attribute_mutations, final)
+	_attribute_mutations.clear()
+	return merged
+
+
+## Also used when admission has no purge query: publication retains the exact
+## same filtering, order and coalescing without allocating a transaction.
+static func merge_attribute_changes(
+	before: Array[AttributeMutationResult], final: Array[AttributeMutationResult]
+) -> Array[AttributeMutationResult]:
 	var combined: Dictionary[StringName, AttributeMutationResult] = {}
-	for mutation: AttributeMutationResult in _attribute_mutations:
+	for mutation: AttributeMutationResult in before:
 		if mutation.current_changed:
 			combined[mutation.attribute_name] = mutation
 	for mutation: AttributeMutationResult in final:
@@ -163,7 +173,6 @@ func take_attribute_changes(final: Array[AttributeMutationResult]) -> Array[Attr
 			mutation.old_current_value = previous.old_current_value
 			mutation.current_changed = not is_equal_approx(mutation.old_current_value, mutation.new_current_value)
 		combined[mutation.attribute_name] = mutation
-	_attribute_mutations.clear()
 	return combined.values()
 
 

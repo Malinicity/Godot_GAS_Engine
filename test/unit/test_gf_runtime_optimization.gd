@@ -147,3 +147,63 @@ func test_rebinding_discards_old_dormant_cue_and_unbinding_releases_running_cue(
 	assert_false(manager._pool.has(tag))
 	assert_eq(manager.get_pooled_count(&"Cue.GF.Unknown"), 0)
 	assert_false(manager._pool.has(&"Cue.GF.Unknown"))
+
+
+func test_task_owner_buckets_preserve_order_and_release_only_the_addressed_owner() -> void:
+	var subject: ASCFixture = Fixture.create("TaskBuckets")
+	add_child_autofree(subject.owner)
+	var first: GameplayAbilitySpec = AbilityFactory.give(subject.asc, ProbeAbility.build(&"Ability.First"))
+	var second: GameplayAbilitySpec = AbilityFactory.give(subject.asc, ProbeAbility.build(&"Ability.Second"))
+	assert_not_null(first)
+	assert_not_null(second)
+	if first == null or second == null:
+		return
+	var tasks: AbilityTaskRuntime = subject.asc.ability_runtime.tasks
+	var a: AbilityTaskWaitDelay = first.per_actor_instance.wait_delay(10.0)
+	var b: AbilityTaskWaitDelay = second.per_actor_instance.wait_delay(10.0)
+	var c: AbilityTaskWaitDelay = first.per_actor_instance.wait_delay(10.0)
+	assert_not_null(a)
+	assert_not_null(b)
+	assert_not_null(c)
+	if a == null or b == null or c == null:
+		return
+	assert_eq(tasks.active_tasks(), [a, b, c] as Array[GameplayAbilityTask])
+	assert_eq(tasks._tasks_for(first.per_actor_instance), [a, c] as Array[GameplayAbilityTask])
+	tasks.cancel_for_ability(first.per_actor_instance, GameplayAbilityTask.CancelReason.MANUAL)
+	assert_true(a.is_finished())
+	assert_true(c.is_finished())
+	assert_false(b.is_finished())
+	assert_eq(tasks.active_tasks(), [b] as Array[GameplayAbilityTask])
+	b.cancel(GameplayAbilityTask.CancelReason.MANUAL)
+	assert_eq(tasks.active_count(), 0)
+	assert_true(tasks._by_owner.is_empty())
+
+
+func test_projection_without_excluded_application_keeps_detached_order() -> void:
+	var ledger: GameplayAttributeContributions = GameplayAttributeContributions.new()
+	var standing: AttributeModifierContribution = AttributeModifierContribution.new()
+	standing.attribute_name = &"attack"
+	standing.application_order = 1
+	ledger.add([standing])
+	var extra: AttributeModifierContribution = AttributeModifierContribution.new()
+	extra.attribute_name = &"attack"
+	extra.application_order = 2
+	var result: Array[AttributeModifierContribution] = ledger.projected(&"attack", [extra], 99)
+	assert_eq(result, [standing, extra] as Array[AttributeModifierContribution])
+	result.clear()
+	assert_eq(ledger.copy_for(&"attack"), [standing] as Array[AttributeModifierContribution])
+	assert_eq(ledger.projected(&"attack", [extra], 1), [extra] as Array[AttributeModifierContribution])
+
+
+func test_absent_purge_keeps_current_only_publication_contract() -> void:
+	var first: AttributeMutationResult = AttributeMutationResult.new()
+	first.attribute_name = &"health"
+	first.old_current_value = 100.0
+	first.new_current_value = 90.0
+	first.current_changed = true
+	var base_only: AttributeMutationResult = AttributeMutationResult.new()
+	base_only.attribute_name = &"mana"
+	base_only.base_changed = true
+	var changes: Array[AttributeMutationResult] = GameplayEffectPurgeTransaction.merge_attribute_changes([], [first, base_only])
+	assert_eq(changes, [first] as Array[AttributeMutationResult])
+	assert_eq(changes[0].old_current_value, 100.0)

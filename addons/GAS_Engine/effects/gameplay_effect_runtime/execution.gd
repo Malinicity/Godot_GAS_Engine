@@ -52,6 +52,8 @@ static func commit(
 				mutations = purge.take_attribute_changes(mutations)
 				state.forget_purge(purge)
 				purge.commit(state.operations)
+			else:
+				mutations = GameplayEffectPurgeTransaction.merge_attribute_changes([], mutations)
 			if state.owns_publication(epoch, active, spec) and not is_instant:
 				state.inhibition.prepare_attachment_publication(active)
 			if state.owns_publication(epoch, active, spec) and not is_instant:

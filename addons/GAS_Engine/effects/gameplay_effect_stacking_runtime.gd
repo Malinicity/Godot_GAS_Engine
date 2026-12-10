@@ -186,6 +186,8 @@ func _apply_stack_reapplication(
 	if purge != null:
 		mutations = purge.take_attribute_changes(mutations)
 		purge.commit(operations)
+	else:
+		mutations = GameplayEffectPurgeTransaction.merge_attribute_changes([], mutations)
 	if not _still_current(existing, spec):
 		return GameplayEffectApplicationResult.ok(spec, existing)
 	if existing.state_attached and GameplayEffectOperationsPort.mode_for(spec) == GameplayEffectEvaluator.Mode.CONTRIBUTION:

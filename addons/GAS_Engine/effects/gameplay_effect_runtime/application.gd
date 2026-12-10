@@ -56,12 +56,14 @@ static func apply(state: GameplayEffectRuntimeState, spec: GameplayEffectSpec) -
 
 	# Runs before evaluation so the new math sees the state it will land in,
 	# reversible until the incoming effect's own outcome is known.
-	var purge: GameplayEffectPurgeTransaction = GameplayEffectPurgeTransaction.open(state.membership, state.handles, state.tags, state.attributes)
-	state.track_purge(purge)
-	purge.stage(purge_query)
+	var purge: GameplayEffectPurgeTransaction = null
+	if purge_query != null:
+		purge = GameplayEffectPurgeTransaction.open(state.membership, state.handles, state.tags, state.attributes)
+		state.track_purge(purge)
+		purge.stage(purge_query)
 
 	# TARGET+SNAPSHOT reads this post-purge state, never what stood before.
-	if not purge.is_ready() or not state.accepts_generation(epoch) or not state.operations.capture_target(spec) or (stack_candidate != null and not state.membership.contains(stack_candidate)):
+	if (purge != null and not purge.is_ready()) or not state.accepts_generation(epoch) or not state.operations.capture_target(spec) or (stack_candidate != null and not state.membership.contains(stack_candidate)):
 		return _rollback_refusal(state, purge, spec, GameplayEffectApplicationResult.Status.EVALUATION_FAILED)
 
 	if not state.accepts_generation(epoch):

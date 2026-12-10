@@ -130,7 +130,7 @@ func owns_publication(epoch: int, active: ActiveGameplayEffect, spec: GameplayEf
 
 func _rollback_purge(purge: GameplayEffectPurgeTransaction) -> bool:
 	_pending_purges.erase(purge)
-	var outcome: GameplayEffectPurgeTransaction.Settlement = purge.rollback()
+	var outcome: GameplayEffectPurgeTransaction.Settlement = purge.rollback() if purge != null else GameplayEffectPurgeTransaction.Settlement.NO_WORK
 	return outcome == GameplayEffectPurgeTransaction.Settlement.RESTORED or outcome == GameplayEffectPurgeTransaction.Settlement.NO_WORK
 
 

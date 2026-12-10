@@ -16,7 +16,11 @@ var ingress: GameplayIngressLedger = null
 var _generation: int = 0
 var _advancing: bool = false
 
-var _tasks: Array[GameplayAbilityTask] = []
+## Ordered primary membership and per-owner buckets share the registration
+## identity. Capture the instance id before callbacks; cleanup can still
+## remove a finished task even if the owner Node was already freed.
+var _tasks: Dictionary[GameplayAbilityTask, int] = {}
+var _by_owner: Dictionary[int, Dictionary] = {}
 var _cancelling_all: bool = false
 var _cancelling_abilities: Array[GameplayAbility] = []
 
@@ -41,7 +45,11 @@ func register(task: GameplayAbilityTask) -> GameplayAbilityTask:
 	if _cancelling_all or _cancelling_abilities.has(task.owner_ability) or not task.can_start_for_owner():
 		return null
 	var span: GameplayIngressLedger.Span = ingress.begin(GameplayIngressLedger.Kind.TASK, task.owner_ability.activation_id) if ingress != null else null
-	_tasks.append(task)
+	var owner_id: int = task.owner_ability.get_instance_id()
+	_tasks[task] = owner_id
+	var bucket: Dictionary = _by_owner.get(owner_id, {})
+	bucket[task] = true
+	_by_owner[owner_id] = bucket
 	task.finished.connect(_on_task_finished)
 	task.start()
 	if ingress != null:
@@ -56,14 +64,30 @@ func active_count() -> int:
 ## Every task currently running, as a copy - for the runtime debugger, the
 ## same reason active_effects()/specs() are copies elsewhere.
 func active_tasks() -> Array[GameplayAbilityTask]:
-	return _tasks.duplicate()
+	var result: Array[GameplayAbilityTask] = []
+	result.assign(_tasks.keys())
+	return result
+
+
+func _tasks_for(ability: GameplayAbility) -> Array[GameplayAbilityTask]:
+	var result: Array[GameplayAbilityTask] = []
+	if is_instance_valid(ability):
+		var bucket: Dictionary = _by_owner.get(ability.get_instance_id(), {})
+		result.assign(bucket.keys())
+	return result
 
 
 ## Drop a finished task once, and stop listening to it.
 func _on_task_finished(
 	task: GameplayAbilityTask, _succeeded: bool, _reason: GameplayAbilityTask.CancelReason
 ) -> void:
-	_tasks.erase(task)
+	if _tasks.has(task):
+		var owner_id: int = _tasks[task]
+		_tasks.erase(task)
+		var bucket: Dictionary = _by_owner[owner_id]
+		bucket.erase(task)
+		if bucket.is_empty():
+			_by_owner.erase(owner_id)
 	if task.finished.is_connected(_on_task_finished):
 		task.finished.disconnect(_on_task_finished)
 #endregion
@@ -79,7 +103,8 @@ func _on_task_finished(
 ## dispatch must not also be delivered to.
 func _dispatch(deliver: Callable, only_for: GameplayAbility = null) -> void:
 	var generation: int = _generation
-	for task: GameplayAbilityTask in _tasks.duplicate():
+	var candidates: Array[GameplayAbilityTask] = active_tasks() if only_for == null else _tasks_for(only_for)
+	for task: GameplayAbilityTask in candidates:
 		if generation != _generation:
 			break
 		if task.is_finished():
@@ -98,7 +123,7 @@ func cancel_for_ability(
 	if ability == null or _cancelling_abilities.has(ability):
 		return
 	_cancelling_abilities.append(ability)
-	for task: GameplayAbilityTask in _tasks.duplicate():
+	for task: GameplayAbilityTask in _tasks_for(ability):
 		if task.owner_ability == ability and not task.is_finished():
 			task.cancel(reason)
 	_cancelling_abilities.erase(ability)
@@ -109,7 +134,7 @@ func cancel_all(reason: GameplayAbilityTask.CancelReason) -> void:
 		return
 	_cancelling_all = true
 	_generation += 1
-	for task: GameplayAbilityTask in _tasks.duplicate():
+	for task: GameplayAbilityTask in active_tasks():
 		if not task.is_finished():
 			task.cancel(reason)
 	_cancelling_all = false
