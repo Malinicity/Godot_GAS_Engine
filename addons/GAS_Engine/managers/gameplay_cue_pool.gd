@@ -206,10 +206,10 @@ func _bucket_for(tag: StringName) -> PoolBucket:
 ## Called when a cue reports itself finished.
 func _on_cue_finished(cue_node: CueNotify, tag: StringName) -> void:
 	_forget_persistent(cue_node)
-	var origin: PackedScene = cue_node.get_meta(&"_gas_origin_scene") as PackedScene if cue_node.has_meta(&"_gas_origin_scene") else null
+	var origin: Variant = cue_node.get_meta(&"_gas_origin_scene") if cue_node.has_meta(&"_gas_origin_scene") else null
 	# The scene identity is captured at instantiation, not looked up at finish.
 	# A removed/replaced binding must never receive an incompatible old Node.
-	if origin == null or catalog.scenes.get(tag) != origin:
+	if not origin is PackedScene or catalog.scenes.get(tag) != origin:
 		cue_node.queue_free()
 		return
 	var parent: Node = cue_node.get_parent()

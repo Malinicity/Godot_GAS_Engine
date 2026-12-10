@@ -198,7 +198,7 @@ func test_the_dash_says_something_at_both_ends() -> void:
 		CueProbe.executions(manager, caster.owner, LANDING), 0, "and had not landed yet"
 	)
 
-	await wait_seconds(0.1)
+	caster.asc._process(0.02)
 
 	assert_eq(
 		CueProbe.executions(manager, caster.owner, LANDING), 1, "and then it landed"
