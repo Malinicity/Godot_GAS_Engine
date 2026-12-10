@@ -581,5 +581,20 @@
       "1fd9dcfcae25780c5f585ffb": "Execution helper collects distinct attribute names from writes; cue bucket discard releases obsolete dormant nodes.",
       "fca9cbdb35a20763d9df1e0e": "Network publication captures entity recipient and generation fences; effect membership index files stack, immunity and requirement identities."
     }
+  },
+  {
+    "baseline": "7725cb0faad081f55e6e343a0ffab3d5ba193431",
+    "reasons": {
+      "843248d159e29d4560613c8c": "Cue execution dispatches handler or scene and target notification; pool acquisition takes or creates a node.",
+      "5f0f1701c5191175584aa397": "Timed effect result publishes remaining time for a valid mutation; cue binding changes catalog and discards obsolete pool.",
+      "b9ad57facc3a64d15c942719": "Cue execution starts playback and schedules guarded timer; instantiation validates scene root and captures binding identity for finish.",
+      "98d1032d8368ab11a57b344c": "Tag registry loads generated declarations; cue instantiation builds native scene and connects lifecycle callback.",
+      "c92f968788eb49cddfd67fae": "Task cancel-all guards reentry and terminates active tasks; cue bucket discard detaches ownership and queues dormant nodes for deletion.",
+      "b58d41e24c60bec510858148": "Ability instance projection returns valid actor/execution nodes; cue bucket discard releases dormant scene instances.",
+      "9b162f868877d675b1cb640b": "Effect application observer matches incoming spec and succeeds; cue binding registers scene and invalidates obsolete dormant instances.",
+      "0bdd9a41e53d973208a99c0e": "Cue handler resolution stamps matched tag and retrieves handler; binding changes scene and pool ownership.",
+      "f55921c9b9ef93132866e153": "Cue bind changes scene catalog and dormant pool; targeting selects source avatar into target data.",
+      "1fd9dcfcae25780c5f585ffb": "Execution helper collects distinct attribute names from writes; cue bucket discard releases obsolete dormant nodes."
+    }
   }
 ]
