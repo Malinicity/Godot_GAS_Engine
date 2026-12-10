@@ -43,6 +43,37 @@ def residual_runtime_review(findings: list[dict], output: Path) -> dict:
     return result
 
 
+REVIEWED_TEST_FILES = frozenset({
+    "test/unit/test_ability_lifecycle.gd",
+    "test/unit/test_gameplay_effect_chains.gd",
+    "test/unit/test_gameplay_effect_stacking.gd",
+})
+
+
+def selected_test_pair(row: dict) -> bool:
+    return row["category"] == "fixture_data" or (
+        row["same_file"] and row["left"].split(":", 1)[0] in REVIEWED_TEST_FILES)
+
+
+def reviewed_test_contracts(pairs: list[dict], units: dict) -> dict:
+    manifest = json.loads(Path(__file__).with_name("s6_test_pair_dispositions.json").read_text(encoding="utf-8"))
+    selected = [row for row in pairs if selected_test_pair(row)]
+    keys = sorted("|".join(sorted((row["left"], row["right"]))) for row in selected)
+    locations = sorted({row[side] for row in selected for side in ("left", "right")})
+    notes = manifest["unit_contracts"]
+    body = "\n".join(location + "|" + units[location]["sha256"] for location in locations)
+    fingerprint = hashlib.sha256((body + "\n--pairs--\n" + "\n".join(keys)).encode()).hexdigest()
+    valid = (fingerprint == manifest["packet_sha256"]
+             and len(keys) == len(set(keys)) == manifest["pair_count"]
+             and len(locations) == len(notes) == manifest["unit_count"]
+             and all(isinstance(note, str) and note.strip() for note in notes))
+    stable = valid and all(reviewed_source_unchanged(manifest["baseline"], path)
+                           for path in sorted({units[location]["path"] for location in locations}))
+    return {"complete": bool(selected) and stable, "pairs": len(selected),
+            "units": len(locations), "fingerprint": fingerprint,
+            "contracts": dict(zip(locations, notes)) if stable else {}}
+
+
 def test_pair_packet(findings: list[dict], output: Path, head: str) -> dict:
     pairs = [row for row in findings if row["kind"] == "behavioral" and row["scope"] == "test/test"]
     locations = sorted({row[side] for row in pairs for side in ("left", "right")})
@@ -50,17 +81,27 @@ def test_pair_packet(findings: list[dict], output: Path, head: str) -> dict:
     units = {location: read_source_unit(location, cached) for location in locations}
     file_pairs: Counter[tuple[str, str]] = Counter()
     identical = 0
+    cohort = reviewed_test_contracts(pairs, units)
+    contracts = cohort.pop("contracts")
+    retained = 0
     for row in pairs:
         left, right = units[row["left"]], units[row["right"]]
         file_pairs[tuple(sorted((left["path"], right["path"])))] += 1
         row["exact_source_match"] = left["sha256"] == right["sha256"]
         identical += int(row["exact_source_match"])
+        if cohort["complete"] and selected_test_pair(row):
+            row["test_review_disposition"] = "retain_distinct_contract"
+            row["test_review_reason"] = contracts[row["left"]] + ". " + contracts[row["right"]] + "."
+            retained += 1
+        else:
+            row["test_review_disposition"] = "requires_review"
     summary = {"pairs": len(pairs), "units": len(units), "files": len(cached),
                "file_pairs": len(file_pairs), "identical_source_candidates": identical,
-               "pending": len(pairs), "complete": False}
+               "retained": retained, "pending": len(pairs) - retained,
+               "cohort": cohort, "complete": bool(pairs) and retained == len(pairs)}
     output.write_text(json.dumps({**summary, "head": head, "units": units, "pairs": pairs,
                                   "groups": [{"left": left, "right": right, "pairs": count}
                                              for (left, right), count in sorted(file_pairs.items())],
-                                  "disposition": "requires_review; exact source or grouping is not semantic adjudication"},
+                                  "disposition": "source-bound cohort only; all other pairs require review"},
                                  indent=2) + "\n", encoding="utf-8")
     return summary

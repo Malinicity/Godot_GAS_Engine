@@ -313,6 +313,8 @@ def write_remaining_inventory(findings: list[dict], runtime_tests: dict, other_t
             continue
         if residual["complete"] and row["scope"] == "runtime/test" and not selected_runtime_test_pair(row):
             continue
+        if row["scope"] == "test/test" and row.get("test_review_disposition") == "retain_distinct_contract":
+            continue
         pending[row["scope"]] += 1
         files = tuple(sorted(location.split(":", 1)[0] for location in (row["left"], row["right"])))
         pending_files[files] += 1
@@ -371,6 +373,8 @@ def main() -> int:
         faults.append("other/test behavioral pair review has unresolved dispositions")
     if not residual["complete"]:
         faults.append("residual runtime/test behavioral pair review has unresolved dispositions")
+    if not test_pairs["cohort"]["complete"]:
+        faults.append("reviewed test/test cohort has unresolved dispositions")
     if any(not entry["closed"] for entry in examples["entries"]):
         faults.append("unclosed documentation code fence")
     if tree["documentation"]["unresolved_relative_link_candidates"] or tree["documentation"]["missing_import_source_candidates"]:

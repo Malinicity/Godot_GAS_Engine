@@ -18,6 +18,7 @@ import seal_policy
 from engine_cli import EDITOR_FLAG, IMPORT_FLAG
 from s6_documentation import prepare_quickstart, prepare_damage, prepare_rpg
 from s6_guide_acceptance import prepare_guides
+from s6_memory_acceptance import run_memory
 
 ROOT = baseline.ROOT
 
@@ -388,6 +389,7 @@ def run(godot: str, directory: Path) -> dict:
                         if check.engine("lifecycle-import", lifecycle, [EDITOR_FLAG, IMPORT_FLAG], StepPolicy("Godot Engine")):
                             plugin_lifecycle(check, lifecycle, lifecycle_config)
                         exports(check, consumer)
+                        run_memory(check, snapshot, workspace, prepare_consumer, StepPolicy)
                         documentation_cases = (
                             ("documented-quickstart", prepare_quickstart, ("S6_QUICKSTART_OK=true", "Activation: SUCCESS", "Targets applied: 1; rejected: 0")),
                             ("documented-damage", prepare_damage, ("S6_DOCUMENTED_DAMAGE_OK=true", "S6_DAMAGE_CRITICALS=4", "S6_DAMAGE_DEATHS=1")),
@@ -404,6 +406,7 @@ def run(godot: str, directory: Path) -> dict:
         except (OSError, RuntimeError, ValueError, subprocess.SubprocessError, tarfile.TarError) as error:
             faults.append(str(error))
     required = {"strict-cold-import", "headless-consumer", "lifecycle-import", "plugin-lifecycle", "strict-script-coverage"}
+    required.update({"memory-import", "memory-batch", "memory-interleaved"})
     required.update({"documented-quickstart-import", "documented-quickstart-run",
                      "documented-damage-import", "documented-damage-run",
                      "documented-rpg-import", "documented-rpg-run",
