@@ -104,6 +104,7 @@ func bind_cue(tag: StringName, scene: PackedScene) -> bool:
 	if tag == &"" or scene == null:
 		return false
 	if catalog.scenes.get(tag) != scene:
+		catalog.flags.erase(tag)
 		_discard_bucket(tag)
 	catalog.scenes[tag] = scene
 	if not _pool.has(tag):
@@ -120,6 +121,7 @@ func unbind_cue(tag: StringName) -> bool:
 	if not catalog.scenes.has(tag):
 		return false
 	catalog.scenes.erase(tag)
+	catalog.flags.erase(tag)
 	_discard_bucket(tag)
 	return true
 
@@ -279,5 +281,6 @@ func preallocate_from_registry() -> void:
 
 
 func get_pooled_count(tag: StringName) -> int:
-	return _bucket_for(tag).size()
+	var bucket: PoolBucket = _pool.get(tag)
+	return bucket.size() if bucket != null else 0
 #endregion
