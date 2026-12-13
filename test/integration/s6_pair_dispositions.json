@@ -867,5 +867,12 @@
       "8e9f08a8cb26a09389ac8f66": "Query tree metadata lookup checks row type; wire alias lookup checks weak object identity and allocates a stable wire alias.",
       "fa6201fce9b749d0e900d1d4": "Quest identity extracts an integer property or returns zero; wire alias lookup resolves weak object membership and allocates a counted wire identifier."
     }
+  },
+  {
+    "baseline": "96048c66dd5c38f9780e49aa934fcbbca2ece861",
+    "reasons": {
+      "7d7a5def267cc97a2978da0d": "Grant reading copies the issued grant identity, level, input routing, dynamic tags and activation state; active-effect reading copies its separate effect identity, level, stacks, inhibition, timing and granted tags. Distinct typed consumer contracts; neither references mutable gameplay storage.",
+      "2e6f7238960637ddfac8cae5": "Grant reading creates a detached consumer observation with a sealed copy of the handle. Network entity binding establishes live routing membership with weak scene reference, local object key and registration token. Distinct value observation and identity registration."
+    }
   }
 ]

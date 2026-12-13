@@ -1,12 +1,13 @@
 {
-  "baseline": "20ac975c2a2005bc21d90076c66cf3257ed2549a",
-  "packet_sha256": "925380655be4d6d3a9d6e997eb55210f324baea6048846223ffb5bf049f477ff",
-  "pair_count": 193,
-  "unit_count": 207,
+  "baseline": "96048c66dd5c38f9780e49aa934fcbbca2ece861",
+  "packet_sha256": "adf3bdf3387b15547a408b6ddd25093c4c00c860aff30236ba605aa6f5c928fc",
+  "pair_count": 194,
+  "unit_count": 208,
   "unit_contracts": [
     "Settles causal ingress receipt and records bounded value-only command trace",
     "Checks cooldown eligibility and returns typed commit preflight status",
     "Authors ANY tag event activation trigger",
+    "Creates a detached grant observation containing a copied sealed identity, level, input routing, copied dynamic tags, active count and pending-removal state, without exposing authoritative storage or instances.",
     "Binds ratio threshold task to owner, two attributes, ratio and direction",
     "Binds velocity threshold task to owner, direction and magnitude",
     "Disconnects group member callbacks, cancels unfinished owned members and releases claims",
