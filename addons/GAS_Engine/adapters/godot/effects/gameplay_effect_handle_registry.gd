@@ -21,12 +21,14 @@ func new_handle() -> GameplayEffectHandle:
 	var handle: GameplayEffectHandle = GameplayEffectHandle.new()
 	handle.owner_instance_id = _identities.owner_identity()
 	handle.id = _identities.issue()
+	handle.seal_identity()
 	return handle
 
 
 func register(active: ActiveGameplayEffect) -> void:
 	if active != null and _owns(active.handle) and not _by_id.has(active.handle.id):
-		_by_id[active.handle.id] = active
+		if active.claim_identity(get_instance_id()):
+			_by_id[active.handle.id] = active
 
 
 func forget(active: ActiveGameplayEffect) -> void:
@@ -52,13 +54,20 @@ func find(query: GameplayEffectQuery, active_effects: Array[ActiveGameplayEffect
 
 func find_handles(query: GameplayEffectQuery, active_effects: Array[ActiveGameplayEffect]) -> Array[GameplayEffectHandle]:
 	var found: Array[GameplayEffectHandle] = []
-	for active: ActiveGameplayEffect in find(query, active_effects):
-		found.append(active.handle)
+	for active: ActiveGameplayEffect in active_effects:
+		if query == null or query.matches_with_tags(active, tags):
+			found.append(active.handle)
 	return found
 
 
 func count(query: GameplayEffectQuery, active_effects: Array[ActiveGameplayEffect]) -> int:
-	return find(query, active_effects).size()
+	if query == null:
+		return active_effects.size()
+	var matched: int = 0
+	for active: ActiveGameplayEffect in active_effects:
+		if query.matches_with_tags(active, tags):
+			matched += 1
+	return matched
 
 
 func duration_remaining(handle: GameplayEffectHandle) -> float:

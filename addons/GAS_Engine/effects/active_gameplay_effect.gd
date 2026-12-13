@@ -47,7 +47,11 @@ var _lifetime_definition: GameplayEffectLifetimeDefinition = null
 
 ## The stable public identity a caller keeps instead of this object itself.
 ## Null for INSTANT - it never persists to be referenced later.
-var handle: GameplayEffectHandle = null
+var _identity_registry: int = 0
+var handle: GameplayEffectHandle = null:
+	set(next):
+		if _identity_registry == 0:
+			handle = next
 
 
 ## How many applications this stack represents. Always 1 for
@@ -255,3 +259,13 @@ func has_requirements() -> bool:
 		ongoing.root if ongoing != null else null,
 		removal.root if removal != null else null
 	)
+
+
+## An active application owns one lifetime identity, including while a
+## provisional purge has temporarily removed it from the registry.
+func claim_identity(registry_id: int) -> bool:
+	if registry_id == 0 or handle == null or (_identity_registry != 0 and _identity_registry != registry_id):
+		return false
+	handle.seal_identity()
+	_identity_registry = registry_id
+	return true

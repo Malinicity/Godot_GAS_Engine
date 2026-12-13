@@ -20,6 +20,7 @@ func issue_handle() -> GameplayAbilityHandle:
 	var handle: GameplayAbilityHandle = GameplayAbilityHandle.new()
 	handle.owner_instance_id = _identities.owner_identity()
 	handle.id = _identities.issue()
+	handle.seal_identity()
 	return handle
 
 
@@ -29,6 +30,8 @@ func _owns(handle: GameplayAbilityHandle) -> bool:
 
 func register(spec: GameplayAbilityGrantState) -> bool:
 	if spec == null or not _owns(spec.handle) or _by_id.has(spec.handle.id) or _ordered.has(spec):
+		return false
+	if not spec.claim_identity(get_instance_id()):
 		return false
 	_ordered[spec] = true
 	_by_id[spec.handle.id] = spec
@@ -45,6 +48,7 @@ func forget(spec: GameplayAbilityGrantState) -> void:
 			bucket.erase(spec)
 		if spec.policy_membership_changed.is_connected(_rebuild_policy_index):
 			spec.policy_membership_changed.disconnect(_rebuild_policy_index)
+		spec.release_identity(get_instance_id())
 
 
 func resolve(handle: GameplayAbilityHandle) -> GameplayAbilityGrantState:
@@ -106,6 +110,7 @@ func clear() -> void:
 	for spec: GameplayAbilityGrantState in _ordered:
 		if spec.policy_membership_changed.is_connected(_rebuild_policy_index):
 			spec.policy_membership_changed.disconnect(_rebuild_policy_index)
+		spec.release_identity(get_instance_id())
 	_ordered.clear()
 	_by_id.clear()
 	_policy_members.clear()

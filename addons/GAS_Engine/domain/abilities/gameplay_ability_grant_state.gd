@@ -3,7 +3,11 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayAbilityGrantState extends RefCounted
 
-var handle: GameplayAbilityHandle = null
+var _identity_registry: int = 0
+var handle: GameplayAbilityHandle = null:
+	set(next):
+		if _identity_registry == 0:
+			handle = next
 var level: float = 1.0
 var input_id: int = -1
 ## The InputMap action this grant answers, when a game routes by name.
@@ -33,3 +37,18 @@ signal policy_membership_changed
 
 func policy_membership_flags() -> int:
 	return 0
+
+
+## Admission owns the row identity; release permits an explicitly retired
+## semantic row to be registered again under a newly issued handle.
+func claim_identity(registry_id: int) -> bool:
+	if registry_id == 0 or handle == null or (_identity_registry != 0 and _identity_registry != registry_id):
+		return false
+	handle.seal_identity()
+	_identity_registry = registry_id
+	return true
+
+
+func release_identity(registry_id: int) -> void:
+	if _identity_registry == registry_id:
+		_identity_registry = 0

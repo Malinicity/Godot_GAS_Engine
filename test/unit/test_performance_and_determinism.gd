@@ -24,7 +24,6 @@ const RESULTS_FILE: String = RESULTS + "/performance.md"
 
 ## Enough runs for a percentile to mean something, few enough that the biggest
 ## scale does not turn the suite into something people skip.
-const RUNS: int = 5
 const TAIL_RUNS: int = 101
 const CHURN_ROUNDS: int = 101
 const CHURN_SIZE: int = 16
@@ -41,8 +40,8 @@ const HEADER: String = (
 	+ "phase asks for - one thing has been, and it is named below.\n"
 	+ "\n"
 	+ "Each sample uses an independent fixture, with one excluded warmup.\n"
-	+ "Scale 10 and the effect/recomposition/network workloads at 100 and 1000 use 101 samples.\n"
-	+ "Five-sample p95/p99 are descriptive maxima, not stable tail estimates.\n"
+	+ "All seven workloads at every scale use 101 independent samples.\n"
+	+ "Tail percentiles are observed nearest-rank estimates, not a timing gate.\n"
 	+ "Object and static-memory deltas are measured after teardown, not peak RSS.\n"
 	+ "\n"
 	+ "## Historical measurement context\n"
@@ -83,8 +82,7 @@ func test_every_workload_is_measured_at_every_scale() -> void:
 			warm.call()
 			warm = Callable()
 			scenarios.clean()
-			var critical: bool = named in ["effects", "recomposition", "network_serialization"]
-			var sample_count: int = TAIL_RUNS if scale == 10 or critical else RUNS
+			var sample_count: int = TAIL_RUNS
 			var probe: GameplayPerfProbe = GameplayPerfProbe.measure_isolated(
 				prepare, scenarios.clean, sample_count
 			)

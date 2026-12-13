@@ -4,6 +4,7 @@ extends GutTest
 
 const Fixture = preload("res://test/fixtures/asc_fixture.gd")
 const Probe = preload("res://test/fixtures/probe_ability.gd")
+const ClockFactory = preload("res://test/fixtures/test_effect_factory.gd")
 const OUT: String = "res://artifacts/gates/full/s6-hot-paths"
 const SAMPLES: int = 101
 const LOAD: int = 1000
@@ -235,3 +236,119 @@ func _write_profiles(label_name: String, probes: Dictionary[String, GameplayPerf
 		file.store_string(JSON.stringify({"load": LOAD, "warmups": 1,
 			"cpu": OS.get_processor_name(), "godot": Engine.get_version_info(), "profiles": rows}))
 		file.close()
+
+
+## Paired samples on the same runner. The reference keeps the old linear
+## membership algorithm and checks duplicate occurrences in exact wire order.
+func test_gf05_dense_cue_delta_matches_linear_oracle() -> void:
+	var linear: GameplayPerfProbe = GameplayPerfProbe.new()
+	var indexed: GameplayPerfProbe = GameplayPerfProbe.new()
+	for sample: int in SAMPLES + 1:
+		var prior: GameplayNetState = GameplayNetState.snapshot()
+		var next: GameplayNetState = GameplayNetState.snapshot()
+		for index: int in LOAD:
+			prior.cues.append(StringName("Cue.Profile.%d" % ((index + sample) % 800)))
+			next.cues.append(StringName("Cue.Profile.%d" % ((index + sample + 200) % 1200)))
+		var started: int = Time.get_ticks_usec()
+		var expected: GameplayNetState = GameplayNetState.delta()
+		for tag: StringName in next.cues:
+			if not prior.cues.has(tag):
+				expected.cues.append(tag)
+		for tag: StringName in prior.cues:
+			if not next.cues.has(tag):
+				expected.ended_cues.append(tag)
+		var linear_us: int = Time.get_ticks_usec() - started
+		started = Time.get_ticks_usec()
+		var actual: GameplayNetState = GameplayReplicationUseCase.delta_between(prior, next)
+		var indexed_us: int = Time.get_ticks_usec() - started
+		assert_eq(actual.cues, expected.cues)
+		assert_eq(actual.ended_cues, expected.ended_cues)
+		if sample > 0:
+			linear.samples.append(float(linear_us))
+			indexed.samples.append(float(indexed_us))
+	_write_profiles("cue_delta", {"linear_cues": linear, "indexed_cues": indexed})
+
+
+class ProfileCommandTarget extends GameplayCommandExecutionPort:
+	var delivered: Array[int] = []
+	func entity_identity() -> int:
+		return 917
+	func is_available() -> bool:
+		return true
+	func send_self_event(_tag: StringName, magnitude: float) -> bool:
+		delivered.append(int(magnitude))
+		return true
+
+
+func test_gf05_full_command_delivery_profile_checks_exact_ready_order() -> void:
+	var ready_probe: GameplayPerfProbe = GameplayPerfProbe.new()
+	var delayed_probe: GameplayPerfProbe = GameplayPerfProbe.new()
+	for sample: int in SAMPLES + 1:
+		var queue: GameplayAbilityCommandQueue = GameplayAbilityCommandQueue.new()
+		queue.delivery_policy = GameplayAbilityCommandQueue.DeliveryPolicy.READY_FIRST
+		var target: ProfileCommandTarget = ProfileCommandTarget.new()
+		var early: Array[int] = []
+		var late: Array[int] = []
+		for index: int in LOAD:
+			var deferred: bool = index % 4 == 0
+			queue.enqueue_self_event(&"Event.Profile", float(index), 1.0 if deferred else 0.0)
+			if deferred:
+				late.append(index)
+			else:
+				early.append(index)
+		var started: int = Time.get_ticks_usec()
+		for _batch: int in LOAD:
+			if queue.flush_to(target) == 0:
+				break
+		var ready_us: int = Time.get_ticks_usec() - started
+		assert_eq(target.delivered, early)
+		assert_eq(queue.pending_count(), late.size())
+		queue.advance_time(1.0)
+		started = Time.get_ticks_usec()
+		for _batch: int in LOAD:
+			if queue.flush_to(target) == 0:
+				break
+		var delayed_us: int = Time.get_ticks_usec() - started
+		early.append_array(late)
+		assert_eq(target.delivered, early)
+		assert_eq(queue.pending_count(), 0)
+		assert_eq(queue.recent_trace().size(), GameplayAbilityCommandQueue.TRACE_CAPACITY)
+		queue.close()
+		if sample > 0:
+			ready_probe.samples.append(float(ready_us))
+			delayed_probe.samples.append(float(delayed_us))
+	_write_profiles("command_delivery", {"ready_first": ready_probe, "delayed_release": delayed_probe})
+
+
+func test_gf05_mixed_clock_scheduler_profile_preserves_each_lifetime() -> void:
+	var time_probe: GameplayPerfProbe = GameplayPerfProbe.new()
+	var turn_probe: GameplayPerfProbe = GameplayPerfProbe.new()
+	var timed: GameplayEffect = ClockFactory.duration([], 10.0)
+	var turns: GameplayEffect = ClockFactory.turn_based([], 10)
+	for sample: int in SAMPLES + 1:
+		var subject: ASCFixture = Fixture.create("ClockProfile")
+		add_child(subject.owner)
+		subject.asc.set_process(false)
+		for index: int in LOAD:
+			ClockFactory.apply(subject.asc, timed if index % 2 == 0 else turns)
+		assert_eq(subject.asc.get_active_effects().size(), LOAD)
+		var started: int = Time.get_ticks_usec()
+		subject.asc.scheduler.advance_time(0.25)
+		var time_us: int = Time.get_ticks_usec() - started
+		started = Time.get_ticks_usec()
+		subject.asc.advance_turn()
+		var turn_us: int = Time.get_ticks_usec() - started
+		var mismatches: int = 0
+		for active: ActiveGameplayEffect in subject.asc.get_active_effects():
+			if active.duration_policy() == GameplayEffectTimingState.Policy.DURATION:
+				if not is_equal_approx(active.time_remaining, 9.75):
+					mismatches += 1
+			elif active.spec.remaining_turns != 9:
+				mismatches += 1
+		assert_eq(mismatches, 0)
+		assert_eq(subject.asc.get_active_effects().size(), LOAD)
+		subject.destroy()
+		if sample > 0:
+			time_probe.samples.append(float(time_us))
+			turn_probe.samples.append(float(turn_us))
+	_write_profiles("scheduler", {"time_advance": time_probe, "turn_advance": turn_probe})

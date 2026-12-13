@@ -14,8 +14,21 @@ class_name GameplayEffectHandle extends RefCounted
 
 const INVALID_ID: int = 0
 
-var owner_instance_id: int = 0
-var id: int = INVALID_ID
+## Authoring and transport handles may be assembled before admission.
+## An issued identity is permanent, including after retirement.
+var _identity_sealed: bool = false
+var owner_instance_id: int = 0:
+	set(next):
+		if not _identity_sealed:
+			owner_instance_id = next
+var id: int = INVALID_ID:
+	set(next):
+		if not _identity_sealed:
+			id = next
+
+
+func seal_identity() -> void:
+	_identity_sealed = true
 
 
 func is_valid() -> bool:

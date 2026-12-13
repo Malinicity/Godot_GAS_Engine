@@ -256,3 +256,70 @@ func test_gf06_foreign_entity_cannot_retire_an_owned_composition() -> void:
 	assert_true(foreign.asc.can_accept_gameplay())
 	assert_null(subject.asc.register_attribute_set(subject.attributes))
 	assert_false(subject.asc.bind_ability_handle_to_input(null, 7))
+
+
+func test_registered_grant_identity_rejects_scalar_and_row_replacement() -> void:
+	var registry: GameplayAbilityGrantRegistry = GameplayAbilityGrantRegistry.new()
+	registry.bind_owner(710)
+	var row: GameplayAbilityGrantState = GameplayAbilityGrantState.new()
+	var issued: GameplayAbilityHandle = registry.issue_handle()
+	row.handle = issued
+	assert_true(registry.register(row))
+	var original_id: int = issued.id
+	issued.id = original_id + 1
+	issued.owner_instance_id = 711
+	row.handle = registry.issue_handle()
+	assert_eq(issued.id, original_id)
+	assert_eq(issued.owner_instance_id, 710)
+	assert_same(row.handle, issued)
+	assert_same(registry.resolve(issued), row)
+	registry.forget(row)
+	assert_null(registry.resolve(issued))
+	row.handle = registry.issue_handle()
+	assert_true(registry.register(row))
+	assert_ne(row.handle.id, original_id)
+	registry.close()
+
+
+func test_effect_identity_stays_sealed_during_provisional_removal() -> void:
+	var registry: GameplayEffectHandleRegistry = GameplayEffectHandleRegistry.new()
+	registry.bind_owner(712)
+	var row: ActiveGameplayEffect = ActiveGameplayEffect.new()
+	var issued: GameplayEffectHandle = registry.new_handle()
+	row.handle = issued
+	registry.register(row)
+	var original_id: int = issued.id
+	registry.forget(row)
+	issued.id = original_id + 1
+	issued.owner_instance_id = 713
+	row.handle = registry.new_handle()
+	assert_eq(issued.id, original_id)
+	assert_eq(issued.owner_instance_id, 712)
+	assert_same(row.handle, issued)
+	registry.register(row)
+	assert_same(registry.resolve(issued), row)
+	registry.forget(row)
+	assert_null(registry.resolve(issued))
+	registry.close()
+
+
+func test_captured_attribute_twins_cannot_change_frozen_calculation() -> void:
+	var authored: GameplayAttributeBasedMagnitude = GameplayAttributeBasedMagnitude.new()
+	authored.capture = GameplayAttributeCaptureDefinition.new()
+	authored.capture.attribute_name = &"attack"
+	authored.calculation = GameplayAttributeBasedMagnitude.Calculation.BONUS_MAGNITUDE
+	var modifier: GameplayEffectModifier = GameplayEffectModifier.new()
+	modifier.attribute_name = &"health"
+	modifier.magnitude = authored
+	var effect: GameplayEffect = GameplayEffect.new()
+	effect.modifiers = [modifier]
+	var spec: GameplayEffectSpec = GameplayEffectSpec.new(effect)
+	var captured: GameplayAttributeBasedMagnitude = spec.lifetime_definition().modifier_at(0).magnitude as GameplayAttributeBasedMagnitude
+	var readings: Array[GameplayAttributeCaptureDefinition] = captured.required_captures()
+	assert_eq(readings.size(), 3)
+	if readings.size() != 3:
+		return
+	readings[1].value = GameplayAttributeCaptureDefinition.Value.CURRENT
+	readings[2].attribute_name = &"mana"
+	assert_eq(captured.required_captures()[1].value, GameplayAttributeCaptureDefinition.Value.BASE)
+	assert_eq(captured.required_captures()[2].attribute_name, &"attack")

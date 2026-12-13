@@ -213,6 +213,8 @@ func _twin(
 	made.attribute_name = capture.attribute_name
 	made.policy = capture.policy
 	made.value = value
+	if _definition_frozen:
+		made = made.detached_reading()
 	if wants_base:
 		_base_twin = made
 	else:
