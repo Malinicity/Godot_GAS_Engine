@@ -362,3 +362,9 @@ func cancel_ability_tasks(ability: GameplayAbility, reason: GameplayAbilityTask.
 func submit_ability_target_data(ability: GameplayAbility, data: GameplayAbilityTargetData) -> void:
 	ability_runtime.submit_target_data(ability, data)
 #endregion
+
+
+## A detached reading of a grant; mutations must use the handle-based API.
+func read_ability(handle: GameplayAbilityHandle) -> GameplayAbilitySpec.Reading:
+	var spec: GameplayAbilitySpec = get_ability_spec(handle)
+	return spec.reading() if spec != null else null

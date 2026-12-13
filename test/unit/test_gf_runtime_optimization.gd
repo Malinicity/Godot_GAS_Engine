@@ -397,3 +397,41 @@ func test_targeted_effect_copies_payload_exactly_once() -> void:
 		assert_not_same(copied.context.target_data, aim)
 		assert_true(copied.context.target_data.has_locations())
 	assert_null(spec.create_application_copy_for(aim))
+
+
+class SelfCopyPayload extends GameplayEffectContextPayload:
+	func create_application_copy() -> GameplayEffectContextPayload:
+		return self
+
+
+func test_payload_copy_rejects_source_alias() -> void:
+	var context: GameplayEffectContext = GameplayEffectContext.new()
+	assert_true(context.add_payload(SelfCopyPayload.new()))
+	assert_null(context.create_application_copy())
+
+
+func test_consumer_readings_do_not_expose_authoritative_storage() -> void:
+	var subject: ASCFixture = Fixture.create("DetachedReadings")
+	add_child_autofree(subject.owner)
+	var asc: AbilitySystemComponent = subject.asc
+	var attribute: AttributeData.Reading = asc.read_attribute(&"attack")
+	assert_not_null(attribute)
+	attribute.base_value = 400.0
+	assert_eq(asc.get_attribute_base(&"attack"), 10.0)
+	assert_null(asc.read_attribute(&"missing"))
+	var spec: GameplayAbilitySpec = GameplayAbilitySpec.new()
+	spec.dynamic_tags.append(&"Ability.Original")
+	var grant: GameplayAbilitySpec.Reading = spec.reading()
+	grant.dynamic_tags.clear()
+	grant.level = 99.0
+	assert_eq(spec.level, 1.0)
+	assert_eq(spec.dynamic_tags.size(), 1)
+	var active: ActiveGameplayEffect = ActiveGameplayEffect.new()
+	active.granted_tags.append(&"State.Original")
+	var effect: ActiveGameplayEffect.Reading = active.reading()
+	effect.granted_tags.clear()
+	effect.stack_count = 8
+	assert_eq(active.stack_count, 1)
+	assert_eq(active.granted_tags.size(), 1)
+	assert_null(asc.read_ability(null))
+	assert_null(asc.read_active_effect(null))

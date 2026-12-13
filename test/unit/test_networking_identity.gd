@@ -339,3 +339,21 @@ func _networking_sources() -> Array[String]:
 			found.append(NETWORKING + "/" + name)
 	return found
 #endregion
+
+
+func test_effect_wire_aliases_do_not_retain_retired_handles() -> void:
+	var registry: GameplayNetRegistry = GameplayNetRegistry.new()
+	var retained: GameplayEffectHandle = GameplayEffectHandle.new()
+	var stable: int = registry.net_effect_id(retained)
+	var retired: GameplayEffectHandle = GameplayEffectHandle.new()
+	var observed: WeakRef = weakref(retired)
+	var old_id: int = registry.net_effect_id(retired)
+	retired = null
+	assert_null(observed.get_ref())
+	for index: int in 512:
+		var transient: GameplayEffectHandle = GameplayEffectHandle.new()
+		assert_true(registry.net_effect_id(transient) > old_id)
+	assert_eq(registry.net_effect_id(retained), stable)
+	assert_true(registry._net_effect_by_handle.size() <= 130)
+	registry.clear()
+	assert_true(registry.net_effect_id(retained) > stable)

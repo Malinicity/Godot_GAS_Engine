@@ -68,3 +68,30 @@ func policy_membership_flags() -> int:
 			GameplayAbilityEventTrigger.Source.OWNED_TAG_PRESENT:
 				flags |= PolicyMembership.OWNED_TAG_PRESENT
 	return flags
+
+
+## Consumer value reading, deliberately without a Node or definition reference.
+class Reading extends RefCounted:
+	var handle: GameplayAbilityHandle = null
+	var level: float = 1.0
+	var input_id: int = -1
+	var input_action: StringName = &""
+	var dynamic_tags: Array[StringName] = []
+	var active_count: int = 0
+	var pending_remove: bool = false
+
+
+func reading() -> Reading:
+	var value: Reading = Reading.new()
+	if handle != null:
+		value.handle = GameplayAbilityHandle.new()
+		value.handle.owner_instance_id = handle.owner_instance_id
+		value.handle.id = handle.id
+		value.handle.seal_identity()
+	value.level = level
+	value.input_id = input_id
+	value.input_action = input_action
+	value.dynamic_tags = dynamic_tags.duplicate()
+	value.active_count = active_count
+	value.pending_remove = pending_remove
+	return value

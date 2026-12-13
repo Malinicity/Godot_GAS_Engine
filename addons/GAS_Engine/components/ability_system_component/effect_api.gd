@@ -203,3 +203,9 @@ func get_active_effects() -> Array[ActiveGameplayEffect]:
 func can_afford_cost(effect: GameplayEffect, effect_level: float = 1.0) -> bool:
 	return GameplayEffectEvaluator.can_afford(effect, effect_level, self as AbilitySystemComponent)
 #endregion
+
+
+## Observe an active effect without exposing its mutable execution state.
+func read_active_effect(handle: GameplayEffectHandle) -> ActiveGameplayEffect.Reading:
+	var active: ActiveGameplayEffect = get_active_effect(handle)
+	return active.reading() if active != null else null

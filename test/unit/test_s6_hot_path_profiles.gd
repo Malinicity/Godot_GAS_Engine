@@ -357,3 +357,53 @@ func test_gf05_mixed_clock_scheduler_profile_preserves_each_lifetime() -> void:
 			turn_probe.samples.append(float(turn_us))
 	var profiles: Dictionary[String, GameplayPerfProbe] = {"time_advance": time_probe, "turn_advance": turn_probe}
 	_write_profiles("scheduler", profiles)
+
+
+## Mixed live scheduler and wire workload: 1,000 named effects, 128 ticking
+## each sample. One sustained session with an excluded warmup, not independent
+## entity setups. Exercise binary delivery and authoritative client readings.
+func test_gf05_periodic_replication_session_profile() -> void:
+	var subject: ASCFixture = Fixture.create("PeriodicAuthority")
+	var mirror: ASCFixture = Fixture.create("PeriodicMirror")
+	add_child(subject.owner)
+	add_child(mirror.owner)
+	subject.asc.set_process(false)
+	mirror.asc.set_process(false)
+	var registry: GameplayNetRegistry = GameplayNetRegistry.new()
+	var ticking: GameplayEffect = ClockFactory.periodic([ClockFactory.add(ATTACK, 1.0)], 1000.0, 0.25)
+	var standing: GameplayEffect = ClockFactory.duration([], 1000.0)
+	ticking.resource_path = "res://test/gf_profile_periodic.tres"
+	standing.resource_path = "res://test/gf_profile_standing.tres"
+	for index: int in LOAD:
+		ClockFactory.apply(subject.asc, ticking if index < 128 else standing)
+	var previous: GameplayNetState = GameplayNetReplication.snapshot_of(subject.asc, registry)
+	assert_eq(previous.effects.size(), LOAD)
+	assert_true(GameplayNetReplication.apply(previous, mirror.asc))
+	var combined: GameplayPerfProbe = GameplayPerfProbe.new()
+	var base: float = subject.asc.get_attribute_base(ATTACK)
+	for sample: int in SAMPLES + 1:
+		var started: int = Time.get_ticks_usec()
+		subject.asc.scheduler.advance_time(0.25)
+		var current: GameplayNetState = GameplayNetReplication.snapshot_of(subject.asc, registry)
+		var change: GameplayNetState = GameplayNetReplication.delta_between(previous, current)
+		var message: GameplayNetMessage = GameplayNetMessage.of(GameplayNetMessage.Kind.STATE_DELTA, GameplayNetEntityId.of(1))
+		message.state = change
+		message.sequence = sample + 2
+		message.baseline_sequence = sample + 1
+		var packet: PackedByteArray = GameplayNetCodec.encode(message)
+		var restored: GameplayNetMessage = GameplayNetCodec.decode(packet)
+		var accepted: bool = restored != null and GameplayNetReplication.apply(restored.state, mirror.asc)
+		var elapsed: int = Time.get_ticks_usec() - started
+		assert_true(accepted)
+		assert_eq(subject.asc.scheduler.last_paid_ticks, 128)
+		assert_eq(subject.asc.get_attribute_base(ATTACK), base + float((sample + 1) * 128))
+		assert_eq(mirror.asc.get_attribute_current(ATTACK), subject.asc.get_attribute_current(ATTACK))
+		assert_eq(current.effects.size(), LOAD)
+		previous = current
+		if sample > 0:
+			combined.samples.append(float(elapsed))
+	registry.clear()
+	subject.destroy()
+	mirror.destroy()
+	var profiles: Dictionary[String, GameplayPerfProbe] = {"periodic_wire_session": combined}
+	_write_profiles("periodic_replication", profiles)

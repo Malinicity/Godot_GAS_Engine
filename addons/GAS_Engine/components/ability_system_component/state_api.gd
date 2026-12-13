@@ -309,3 +309,9 @@ func _retired_attribute_mutation(attribute_name: StringName) -> AttributeMutatio
 	refused.attribute_name = attribute_name
 	refused.status = AttributeEvaluationResult.Status.INVALID_OPERATION
 	return refused
+
+
+## Safe observation for UI and consumers that do not need live storage.
+func read_attribute(attribute_name: StringName) -> AttributeData.Reading:
+	var storage: AttributeData = get_attribute(attribute_name)
+	return storage.reading() if storage != null else null

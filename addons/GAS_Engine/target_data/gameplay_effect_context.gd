@@ -107,7 +107,7 @@ func create_application_copy() -> GameplayEffectContext:
 	copy.source_object = source_object
 	for payload: Payload in payloads:
 		var payload_copy: Payload = payload.create_application_copy() if payload != null else null
-		if payload_copy == null:
+		if payload_copy == null or payloads.has(payload_copy) or copy.payloads.has(payload_copy):
 			return null
 		copy.payloads.append(payload_copy)
 	return copy

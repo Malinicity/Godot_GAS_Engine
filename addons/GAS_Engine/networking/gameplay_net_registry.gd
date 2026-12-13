@@ -56,7 +56,14 @@ var _definition_by_id: Dictionary[int, Resource] = {}
 ## machine that heard about it, and a number counted here is the one thing
 ## that can be both. Keyed by the handle object because a local table wanting
 ## a local key already has one.
-var _net_effect_by_handle: Dictionary[GameplayEffectHandle, int] = {}
+class EffectAlias extends RefCounted:
+	var reference: WeakRef = null
+	var wire_id: int = 0
+
+# Local hash buckets only; collisions are resolved by the actual weak reference.
+# Neither the hash nor a native identity crosses the wire.
+var _net_effect_by_handle: Dictionary[int, Array] = {}
+const ALIAS_SWEEP_INTERVAL: int = 128
 var _effects_named: int = 0
 
 
@@ -236,11 +243,20 @@ func definition_count() -> int:
 func net_effect_id(handle: GameplayEffectHandle) -> int:
 	if handle == null:
 		return GameplayNetEffectState.NONE
-	if _net_effect_by_handle.has(handle):
-		return _net_effect_by_handle[handle]
+	var key: int = hash(handle)
+	var bucket: Array = _net_effect_by_handle.get(key, [])
+	for alias: EffectAlias in bucket:
+		if alias.reference.get_ref() == handle:
+			return alias.wire_id
 	_effects_named += 1
-	_net_effect_by_handle[handle] = _effects_named
-	return _effects_named
+	var entry: EffectAlias = EffectAlias.new()
+	entry.reference = weakref(handle)
+	entry.wire_id = _effects_named
+	bucket.append(entry)
+	_net_effect_by_handle[key] = bucket
+	if _effects_named % ALIAS_SWEEP_INTERVAL == 0:
+		_sweep_effect_aliases()
+	return entry.wire_id
 #endregion
 
 
@@ -254,3 +270,16 @@ func clear() -> void:
 	_registration.clear()
 	_definition_by_id.clear()
 	_net_effect_by_handle.clear()
+
+
+## Retired handles must not be kept alive by an observation registry. Keep
+## aliases stable while a handle is reachable, and sweep dead entries in batches.
+func _sweep_effect_aliases() -> void:
+	for key: int in _net_effect_by_handle.keys():
+		var bucket: Array = _net_effect_by_handle[key]
+		for index: int in range(bucket.size() - 1, -1, -1):
+			var entry: EffectAlias = bucket[index]
+			if entry.reference.get_ref() == null:
+				bucket.remove_at(index)
+		if bucket.is_empty():
+			_net_effect_by_handle.erase(key)

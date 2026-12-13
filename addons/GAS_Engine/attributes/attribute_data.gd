@@ -84,3 +84,22 @@ func current_revision() -> int:
 ## numerically unchanged (and the normal write path elides that assignment).
 func invalidate_base_receipts() -> void:
 	_base_revision += 1
+
+
+## Detached observation; changing this value does not write the attribute.
+class Reading extends RefCounted:
+	var base_value: float = 0.0
+	var current_value: float = 0.0
+	var is_meta: bool = false
+	var base_revision: int = 0
+	var current_revision: int = 0
+
+
+func reading() -> Reading:
+	var value: Reading = Reading.new()
+	value.base_value = base_value
+	value.current_value = current_value
+	value.is_meta = is_meta
+	value.base_revision = _base_revision
+	value.current_revision = _current_revision
+	return value

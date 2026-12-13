@@ -269,3 +269,30 @@ func claim_identity(registry_id: int) -> bool:
 	handle.seal_identity()
 	_identity_registry = registry_id
 	return true
+
+
+## Detached consumer observation, without the mutable spec or component state.
+class Reading extends RefCounted:
+	var handle: GameplayEffectHandle = null
+	var level: float = 0.0
+	var stack_count: int = 1
+	var inhibited: bool = false
+	var time_remaining: float = 0.0
+	var remaining_turns: int = 0
+	var granted_tags: Array[StringName] = []
+
+
+func reading() -> Reading:
+	var value: Reading = Reading.new()
+	if handle != null:
+		value.handle = GameplayEffectHandle.new()
+		value.handle.owner_instance_id = handle.owner_instance_id
+		value.handle.id = handle.id
+		value.handle.seal_identity()
+	value.level = spec.level if spec != null else 0.0
+	value.stack_count = stack_count
+	value.inhibited = inhibited
+	value.time_remaining = time_remaining
+	value.remaining_turns = turns_remaining()
+	value.granted_tags = granted_tags.duplicate()
+	return value
