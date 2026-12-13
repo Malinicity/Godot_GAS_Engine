@@ -54,8 +54,8 @@ var _definition_by_id: Dictionary[int, Resource] = {}
 ## Mapped and not converted, which is the difference the phase draws: a
 ## handle names an application in one process, this names it on every
 ## machine that heard about it, and a number counted here is the one thing
-## that can be both. Keyed by the handle object because a local table wanting
-## a local key already has one.
+## that can be both. Local hash buckets preserve object identity without
+## keeping the retired handle itself alive.
 class EffectAlias extends RefCounted:
 	var reference: WeakRef = null
 	var wire_id: int = 0

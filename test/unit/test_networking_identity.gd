@@ -350,7 +350,7 @@ func test_effect_wire_aliases_do_not_retain_retired_handles() -> void:
 	var old_id: int = registry.net_effect_id(retired)
 	retired = null
 	assert_null(observed.get_ref())
-	for index: int in 512:
+	for _index: int in 512:
 		var transient: GameplayEffectHandle = GameplayEffectHandle.new()
 		assert_true(registry.net_effect_id(transient) > old_id)
 	assert_eq(registry.net_effect_id(retained), stable)
