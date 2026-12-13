@@ -1,8 +1,8 @@
 {
-  "baseline": "96048c66dd5c38f9780e49aa934fcbbca2ece861",
-  "packet_sha256": "adf3bdf3387b15547a408b6ddd25093c4c00c860aff30236ba605aa6f5c928fc",
-  "pair_count": 194,
-  "unit_count": 208,
+  "baseline": "3603c17e39d98a85b01dd83fc61930de1f9b0695",
+  "packet_sha256": "556a5862e63a28962656b62fbc40a4d1e8c562a11ed7420287c4b15c0bf748b0",
+  "pair_count": 195,
+  "unit_count": 209,
   "unit_contracts": [
     "Settles causal ingress receipt and records bounded value-only command trace",
     "Checks cooldown eligibility and returns typed commit preflight status",
@@ -23,6 +23,7 @@
     "Copies causal span fields to detached reading",
     "Computes desired replication tags including removed entries",
     "Builds cue membership indexes from before and after readings, then emits appeared and ended cue tags in original order with duplicate occurrences preserved; does not compare effect rows or mutate the source readings",
+    "Initializes a detached observation from base and current attribute values, meta flag and independent storage revisions; distinct from configuring source and target attribute captures for an execution calculation.",
     "Builds attribute mutation result from dependency-plan row",
     "Stages clamped attribute mutation for a named attribute set",
     "Captures storage identities and base/current revisions",

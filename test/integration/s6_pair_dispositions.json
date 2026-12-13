@@ -874,5 +874,21 @@
       "7d7a5def267cc97a2978da0d": "Grant reading copies the issued grant identity, level, input routing, dynamic tags and activation state; active-effect reading copies its separate effect identity, level, stacks, inhibition, timing and granted tags. Distinct typed consumer contracts; neither references mutable gameplay storage.",
       "2e6f7238960637ddfac8cae5": "Grant reading creates a detached consumer observation with a sealed copy of the handle. Network entity binding establishes live routing membership with weak scene reference, local object key and registration token. Distinct value observation and identity registration."
     }
+  },
+  {
+    "baseline": "3603c17e39d98a85b01dd83fc61930de1f9b0695",
+    "reasons": {
+      "7b6ac115a8ccbc502dd56a2b": "Event delivery ledger, indexed attribute storage fallback, and effect definition query dependencies are different contracts.",
+      "90a7ac7bf4d10a0d750542fe": "Event delivery ledger, indexed attribute storage fallback, and effect definition query dependencies are different contracts.",
+      "5b1b5fa51bd0e6248f403e99": "Ability activation checks admission and starts execution; effect checks tag requirements to decide attachment.",
+      "fc4dd58e32e61a400d3e476b": "Animation ownership claims mixer metadata for an activation; effect requirement detection checks frozen ongoing/removal query dependencies.",
+      "7d7a5def267cc97a2978da0d": "Grant reading copies the issued grant identity, level, input routing, dynamic tags and activation state; active-effect reading copies its separate effect identity, level, stacks, inhibition, timing and granted tags. Distinct typed consumer contracts; neither references mutable gameplay storage.",
+      "2e6f7238960637ddfac8cae5": "Grant reading creates a detached consumer observation with a sealed copy of the handle. Network entity binding establishes live routing membership with weak scene reference, local object key and registration token. Distinct value observation and identity registration.",
+      "9276061126caef258c611fde": "Gameplay-event task factory binds owning ability, event filter, one-shot/exact flags and source ASC. Attribute reading constructor initializes detached base/current values, meta status and write revisions. Different lifecycle and scalar observation contracts.",
+      "4f9c3c515e5b26b4aa3d26d1": "Network runtime constructor wires publication, prediction settlement and command/exchange ports, including a signal connection. Attribute reading constructor initializes only five detached scalar values; no runtime dependency or event ownership.",
+      "925775ef42a9b35d3654a0fd": "Effect clock rule constructor records duration policy, turn origin/count and inhibition rule for timing authority. Attribute reading constructor records observed scalar values and revisions, never a clock policy.",
+      "0cf4a98bd2a99dd331af5bcd": "Network synchronization task factory owns an ability task and binds party, timeout and prediction key. Attribute reading constructor initializes independent numeric and revision observations, no task or prediction lifecycle.",
+      "9278e390903e1e5f0574bc96": "Effect failure factory records a typed failure status, spec, evaluation failure and attribute name; attribute reading constructor captures detached base/current/meta/revision values, not an application outcome."
+    }
   }
 ]
