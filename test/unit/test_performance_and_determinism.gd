@@ -22,8 +22,9 @@ const EffectFactory = preload("res://test/fixtures/test_effect_factory.gd")
 const RESULTS: String = "res://artifacts/gates/full"
 const RESULTS_FILE: String = RESULTS + "/performance.md"
 
-## Enough runs for a percentile to mean something, few enough that the biggest
-## scale does not turn the suite into something people skip.
+## Independent measurements for every workload and scale. All tails use
+## nearest-rank observations; no machine-specific wall-clock gate is added.
+## The extra high-load coverage is intentional.
 const TAIL_RUNS: int = 101
 const CHURN_ROUNDS: int = 101
 const CHURN_SIZE: int = 16
@@ -82,6 +83,7 @@ func test_every_workload_is_measured_at_every_scale() -> void:
 			warm.call()
 			warm = Callable()
 			scenarios.clean()
+			# Every workload now receives the same independent sample count.
 			var sample_count: int = TAIL_RUNS
 			var probe: GameplayPerfProbe = GameplayPerfProbe.measure_isolated(
 				prepare, scenarios.clean, sample_count

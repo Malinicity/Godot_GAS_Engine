@@ -4,7 +4,6 @@ extends GutTest
 
 const Fixture = preload("res://test/fixtures/asc_fixture.gd")
 const Probe = preload("res://test/fixtures/probe_ability.gd")
-const ClockFactory = preload("res://test/fixtures/test_effect_factory.gd")
 const OUT: String = "res://artifacts/gates/full/s6-hot-paths"
 const SAMPLES: int = 101
 const LOAD: int = 1000
@@ -238,6 +237,9 @@ func _write_profiles(label_name: String, probes: Dictionary[String, GameplayPerf
 		file.close()
 
 
+const ClockFactory = preload("res://test/fixtures/test_effect_factory.gd")
+
+
 ## Paired samples on the same runner. The reference keeps the old linear
 ## membership algorithm and checks duplicate occurrences in exact wire order.
 func test_gf05_dense_cue_delta_matches_linear_oracle() -> void:
@@ -266,7 +268,8 @@ func test_gf05_dense_cue_delta_matches_linear_oracle() -> void:
 		if sample > 0:
 			linear.samples.append(float(linear_us))
 			indexed.samples.append(float(indexed_us))
-	_write_profiles("cue_delta", {"linear_cues": linear, "indexed_cues": indexed})
+	var profiles: Dictionary[String, GameplayPerfProbe] = {"linear_cues": linear, "indexed_cues": indexed}
+	_write_profiles("cue_delta", profiles)
 
 
 class ProfileCommandTarget extends GameplayCommandExecutionPort:
@@ -317,7 +320,8 @@ func test_gf05_full_command_delivery_profile_checks_exact_ready_order() -> void:
 		if sample > 0:
 			ready_probe.samples.append(float(ready_us))
 			delayed_probe.samples.append(float(delayed_us))
-	_write_profiles("command_delivery", {"ready_first": ready_probe, "delayed_release": delayed_probe})
+	var profiles: Dictionary[String, GameplayPerfProbe] = {"ready_first": ready_probe, "delayed_release": delayed_probe}
+	_write_profiles("command_delivery", profiles)
 
 
 func test_gf05_mixed_clock_scheduler_profile_preserves_each_lifetime() -> void:
@@ -351,4 +355,5 @@ func test_gf05_mixed_clock_scheduler_profile_preserves_each_lifetime() -> void:
 		if sample > 0:
 			time_probe.samples.append(float(time_us))
 			turn_probe.samples.append(float(turn_us))
-	_write_profiles("scheduler", {"time_advance": time_probe, "turn_advance": turn_probe})
+	var profiles: Dictionary[String, GameplayPerfProbe] = {"time_advance": time_probe, "turn_advance": turn_probe}
+	_write_profiles("scheduler", profiles)

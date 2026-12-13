@@ -86,6 +86,9 @@ func commit_prepared_grant(prepared: PreparedAbilityGrant) -> GameplayAbilityHan
 
 	var spec: GameplayAbilitySpec = GameplayAbilitySpec.new()
 	spec.handle = handle
+	# A scene's ready callback can observe this spec before registration.
+	if not spec.claim_identity(grants.get_instance_id()):
+		return GameplayAbilityHandle.new()
 	spec.definition = prepared.definition
 	spec.level = prepared.level
 	spec.input_id = prepared.input_id

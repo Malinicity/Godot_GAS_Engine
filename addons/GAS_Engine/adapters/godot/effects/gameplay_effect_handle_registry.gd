@@ -54,9 +54,10 @@ func find(query: GameplayEffectQuery, active_effects: Array[ActiveGameplayEffect
 
 func find_handles(query: GameplayEffectQuery, active_effects: Array[ActiveGameplayEffect]) -> Array[GameplayEffectHandle]:
 	var found: Array[GameplayEffectHandle] = []
-	for active: ActiveGameplayEffect in active_effects:
-		if query == null or query.matches_with_tags(active, tags):
-			found.append(active.handle)
+	# Custom queries may invoke callbacks; retain the separate matching phase.
+	var matched: Array[ActiveGameplayEffect] = active_effects if query == null else find(query, active_effects)
+	for active: ActiveGameplayEffect in matched:
+		found.append(active.handle)
 	return found
 
 
