@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from s6_source_review import read_source_unit, reviewed_source_unchanged
+from s6_source_review import read_source_unit, reviewed_manifest_source
 
 
 def pair_identity(row: dict) -> tuple[str, str, str]:
@@ -33,7 +33,7 @@ def review_pairs(findings: list[dict], output: Path, manifest_name: str, kinds: 
                 continue
             units[location] = read_source_unit(location, cached)
         reason = reviewed.get(identity)
-        if reason is not None and all(reviewed_source_unchanged(revision, units[location]["path"])
+        if reason is not None and all(reviewed_manifest_source(manifest, units[location]["path"])
                                       for location in identity[1:]):
             disposition = "retain_distinct_contract"
         else:

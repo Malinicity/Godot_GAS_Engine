@@ -908,5 +908,38 @@
       "78e00a79e96b25b849df161c": "Attribute modifier contribution owns one resolved arithmetic input with attribute, operation, magnitude, channel and application/modifier order; grant reading observes handle, routing, tags and activation state without mutation authority.",
       "b046b2c2f4074449c3a462c9": "Grant reading is local detached ability observation using an ability handle; gameplay event wire represents a transmitted event with network identities, tag snapshots and magnitude."
     }
+  },
+  {
+    "baseline": "3d27dcdd3ed4dcd8be34003334eabbf282f1490c",
+    "source_blobs": {
+      "addons/GAS_Engine/application/abilities/gameplay_ability_grant_registry.gd": "e8dff1a71451f5f2d4c048ff17c47ae929023da9",
+      "addons/GAS_Engine/adapters/godot/abilities/ability_activation_policy_runtime.gd": "4641a68aeb644e5c36f56cd0cfc3f8499ec279ab",
+      "addons/GAS_Engine/application/networking/gameplay_replication_use_case.gd": "5658ae2a406235f21435e2b63a3885a6d372d4be"
+    },
+    "reasons": {
+      "0a7819041f1baf49ca4f71e1": "Trigger declaration matches one delivered tag and source; present trigger checks current runtime tag membership.",
+      "855e26d4010543d91c345090": "Policy snapshot selects registered grants by flags and conservative fallback; tag generator reads authored declarations in file order.",
+      "d09c297323698d338fcf795e": "Effect inhibition removal checks an active effect's captured removal query and requests removal only when due; grant registration validates unique owned identity, claims the row, inserts ordered membership and connects policy invalidation.",
+      "23f015492654914a597ee944": "External event delivery registration tracks a live foreign-owner task by weak reference for event dispatch; grant registration owns a persistent semantic grant row, its sealed identity and policy membership.",
+      "7880bec81378a7fc2b03d640": "Cue playback matching resolves a live target and tag, then looks up matching playback using cue flags. Grant registration claims a new owned identity and publishes ordered registry membership; it does not match playback.",
+      "b179d5d9eb474c5832249f1f": "Policy unbind disconnects tag signals; debugger watch resets history and subscribes to selected component.",
+      "11b928cf580ffbc48ce2a494": "Policy unbind disconnects observers; network purge retires entity state, activation, pending intents and journal.",
+      "5f993fd64fd278740f2952ef": "Network authoring validates authority and wire definition/entity identities before publishing a message; grant registration owns local semantic grant identity and membership rather than wire intent.",
+      "154e9d679609d67f1858049f": "Policy snapshot selects ordered grant candidates; tag inspector matches authored property name against configured text patterns.",
+      "828de5086b1c3bb86dde8191": "Tag acquisition wakes indexed trigger candidates; cancel query aborts matching ability instances with exclusion.",
+      "35adaa43f3183e120b3bfb25": "Policy unbind disconnects observers and listening identity; Dialogic event callback parses command and validates channel.",
+      "771538a4eaf1cbdb186d8cd2": "Retain distinct contract: cost resolution builds typed entries, totals by attribute and affordability status; whereas replication application validates bounded state, names, finite values and atomically applies.",
+      "7befac1e4fc6a92693ffa908": "Event task filters notification and captures payload; activation policy unbind disconnects observers.",
+      "db6c03e72feaa94890d23943": "Tag acquisition wakes indexed owned-tag-added candidates; ability query projects specs matching effective tags.",
+      "a584ef1d971a5262cc8f970c": "Tag presence transition starts or ends owned-tag-present triggers; cancel query aborts matching abilities with explicit exclusion.",
+      "f6208d95b9506c6ceb8d5c2e": "Policy unbind disconnects tag observers; cue execution refuses terminal admission, dispatches a manager and emits a cue event.",
+      "a1e79917dfb2f4f6f0adb75f": "Cue binding updates scene and invalidates previous cache; ability policy unbind disconnects owner tag observation signals.",
+      "29619730680bcdec569fed4a": "Equipment bridge refresh withdraws previous equipment effects, resolves an authored prototype and applies the selected catalog entry. Grant registration validates and claims a single existing semantic grant row and indexes its membership.",
+      "4bc31818560ac781b4d836d3": "Tag acquisition is a start-only edge; presence transition is a level that starts or ends activations.",
+      "853a56563c50a2abb3f296f0": "Trigger predicate checks definition triggers of requested source; attribute catalog checks resolved set/name.",
+      "c0f26ed48b1fcf4bcc3fc5c2": "Retain distinct contract: event dispatcher admits, delivers tasks, publishes and activates accepted listeners with availability checks; whereas replication application validates bounded state, names, finite values and atomically applies.",
+      "4c022d5be69a31342e2ac36a": "Retain distinct contract: replication application validates bounded state, names, finite values and atomically applies; whereas remote self-event admission validates allowed tag, self identities, absence of objects and finite magnitude.",
+      "dd5cee23e9c54133cde9fdb6": "Replication names merge two dictionaries, retaining base-first order and current-only names; execution names deduplicate ordered modifier writes. No common traversal contract without changing the representation or ordering."
+    }
   }
 ]

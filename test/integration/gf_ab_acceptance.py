@@ -253,10 +253,17 @@ def compare_blocks(blocks: dict) -> list[dict]:
                     "samples_us": samples, **percentiles(samples),
                     "object_deltas": [item["object_delta"] for item in measurements],
                     "static_deltas": [item["static_delta"] for item in measurements],
+                    "block_percentiles": [percentiles(item["samples_us"]) for item in measurements],
                 }
             row["p50_baseline_over_candidate"] = (
                 row["baseline"]["p50_us"] / row["candidate"]["p50_us"]
             )
+            row["block_ratios"] = {
+                key: [row["candidate"]["block_percentiles"][index][key] /
+                      row["baseline"]["block_percentiles"][index][key]
+                      for index in range(2)]
+                for key in ("p50_us", "p95_us", "p99_us")
+            }
             output.append(row)
     return output
 

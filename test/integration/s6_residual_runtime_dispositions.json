@@ -1,6 +1,6 @@
 {
-  "baseline": "e78b34ca229a3ca27d3311b78f7e17f5994e6b81",
-  "packet_sha256": "fb20a6c38a500e00165ff6fee5bcc50ff4df1269dbc344deb6103b521c36d359",
+  "baseline": "3d27dcdd3ed4dcd8be34003334eabbf282f1490c",
+  "packet_sha256": "6fcbb598218dbb16f583abed611bd7f9342f45476b4f7d131a780848f75b70b7",
   "pair_count": 195,
   "unit_count": 209,
   "unit_contracts": [
@@ -213,5 +213,9 @@
     "Checks physics targeting source excludes input responsibility",
     "Builds three-target channeling caster fixture",
     "Builds static physics actor with ASC and collision shape"
-  ]
+  ],
+  "source_blobs": {
+    "addons/GAS_Engine/application/abilities/gameplay_ability_grant_registry.gd": "e8dff1a71451f5f2d4c048ff17c47ae929023da9",
+    "addons/GAS_Engine/application/networking/gameplay_replication_use_case.gd": "5658ae2a406235f21435e2b63a3885a6d372d4be"
+  }
 }

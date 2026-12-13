@@ -277,6 +277,10 @@ func reevaluate() -> void:
 	if _reevaluating:
 		_dirty = true
 		return
+	# An empty cohort cannot publish, activate, cancel or mark this cycle dirty.
+	# Keep the reentrant dirty path above: callbacks can still change membership.
+	if not registry.has_policy_candidates(GameplayAbilityGrantState.PolicyMembership.PASSIVE):
+		return
 	_reevaluating = true
 	_attempted_this_cycle.clear()
 	var passes: int = 0

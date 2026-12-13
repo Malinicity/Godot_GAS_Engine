@@ -306,8 +306,18 @@ def pair_review_batches() -> list[dict]:
 
 
 @lru_cache(maxsize=None)
-def reviewed_source_unchanged(revision: str, path: str) -> bool:
-    return (ROOT / path).read_text(encoding="utf-8") == source_at(revision, path)
+def reviewed_source_unchanged(revision: str, path: str, blob: str | None = None) -> bool:
+    if blob is not None:
+        if not re.fullmatch(r"[a-f0-9]{40}", blob):
+            raise ValueError("Invalid exact reviewed source blob")
+        reviewed = subprocess.check_output(["git", "cat-file", "blob", blob], cwd=ROOT, encoding="utf-8")
+    else:
+        reviewed = source_at(revision, path)
+    return (ROOT / path).read_text(encoding="utf-8") == reviewed
+
+
+def reviewed_manifest_source(manifest: dict, path: str) -> bool:
+    return reviewed_source_unchanged(manifest["baseline"], path, manifest.get("source_blobs", {}).get(path))
 
 
 def exact_pair_disposition(left: dict, right: dict) -> tuple[str, str] | None:
@@ -315,9 +325,8 @@ def exact_pair_disposition(left: dict, right: dict) -> tuple[str, str] | None:
                         for unit in (left, right))
     key = hashlib.sha256("\n".join(identities).encode()).hexdigest()[:24]
     for batch in reversed(pair_review_batches()):
-        revision = batch["baseline"]
         reason = batch["reasons"].get(key)
-        if reason is None or not all(reviewed_source_unchanged(revision, unit["path"]) for unit in (left, right)):
+        if reason is None or not all(reviewed_manifest_source(batch, unit["path"]) for unit in (left, right)):
             continue
         if reason.startswith("INVESTIGATE:"):
             return "investigate_shared_contract", reason

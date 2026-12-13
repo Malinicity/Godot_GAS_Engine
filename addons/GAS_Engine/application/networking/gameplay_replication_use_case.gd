@@ -58,15 +58,21 @@ static func delta_between(
 		if not after.tags.has(tag):
 			change.removed_tags.append(tag)
 
-	_diff_lists(before.abilities, after.abilities, change.abilities, change.revoked_abilities)
-	_diff_lists(
-		before.running_abilities,
-		after.running_abilities,
-		change.running_abilities,
-		change.stopped_abilities
-	)
-	_diff_cues(before.cues, after.cues, change)
-	_diff_effects(before, after, change)
+	# Avoid allocating temporary membership maps for empty wire cohorts.
+	# A one-sided cohort must still emit every addition or retirement in order.
+	if not before.abilities.is_empty() or not after.abilities.is_empty():
+		_diff_lists(before.abilities, after.abilities, change.abilities, change.revoked_abilities)
+	if not before.running_abilities.is_empty() or not after.running_abilities.is_empty():
+		_diff_lists(
+			before.running_abilities,
+			after.running_abilities,
+			change.running_abilities,
+			change.stopped_abilities
+		)
+	if not before.cues.is_empty() or not after.cues.is_empty():
+		_diff_cues(before.cues, after.cues, change)
+	if not before.effects.is_empty() or not after.effects.is_empty():
+		_diff_effects(before, after, change)
 	return change
 
 

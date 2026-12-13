@@ -44,8 +44,11 @@ func forget(spec: GameplayAbilityGrantState) -> void:
 	if spec != null and resolve(spec.handle) == spec:
 		_ordered.erase(spec)
 		_by_id.erase(spec.handle.id)
-		for bucket: Dictionary in _policy_members.values():
+		for flag: int in _policy_members.keys():
+			var bucket: Dictionary = _policy_members[flag]
 			bucket.erase(spec)
+			if bucket.is_empty():
+				_policy_members.erase(flag)
 		if spec.policy_membership_changed.is_connected(_rebuild_policy_index):
 			spec.policy_membership_changed.disconnect(_rebuild_policy_index)
 		spec.release_identity(get_instance_id())
@@ -63,6 +66,11 @@ func snapshot() -> Array[GameplayAbilityGrantState]:
 	var detached: Array[GameplayAbilityGrantState] = []
 	detached.assign(_ordered.keys())
 	return detached
+
+
+## No snapshot is needed when neither the indexed nor conservative cohort exists.
+func has_policy_candidates(flag: GameplayAbilityGrantState.PolicyMembership) -> bool:
+	return _policy_members.has(int(flag)) or _policy_members.has(GameplayAbilityGrantState.PolicyMembership.UNCLASSIFIED)
 
 
 ## An ordered snapshot of only the grants that can answer this policy.

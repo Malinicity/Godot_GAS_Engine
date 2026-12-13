@@ -6,7 +6,7 @@ import json
 from collections import Counter
 from pathlib import Path
 
-from s6_source_review import read_source_unit, reviewed_source_unchanged
+from s6_source_review import read_source_unit, reviewed_manifest_source
 
 
 def residual_runtime_review(findings: list[dict], output: Path) -> dict:
@@ -24,7 +24,7 @@ def residual_runtime_review(findings: list[dict], output: Path) -> dict:
              and len(locations) == manifest["unit_count"] == len(notes)
              and all(isinstance(note, str) and note.strip() for note in notes))
     source_paths = sorted({unit["path"] for unit in units.values()})
-    stable = exact and all(reviewed_source_unchanged(manifest["baseline"], path) for path in source_paths)
+    stable = exact and all(reviewed_manifest_source(manifest, path) for path in source_paths)
     contracts = dict(zip(locations, notes)) if stable else {}
     adjudicated = []
     for row in pairs:
@@ -67,7 +67,7 @@ def reviewed_test_contracts(pairs: list[dict], units: dict) -> dict:
              and len(keys) == len(set(keys)) == manifest["pair_count"]
              and len(locations) == len(notes) == manifest["unit_count"]
              and all(isinstance(note, str) and note.strip() for note in notes))
-    stable = valid and all(reviewed_source_unchanged(manifest["baseline"], path)
+    stable = valid and all(reviewed_manifest_source(manifest, path)
                            for path in sorted({units[location]["path"] for location in locations}))
     return {"complete": bool(selected) and stable, "pairs": len(selected),
             "units": len(locations), "fingerprint": fingerprint,
