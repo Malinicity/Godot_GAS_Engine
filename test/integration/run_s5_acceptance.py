@@ -20,6 +20,7 @@ from s6_documentation import prepare_quickstart, prepare_damage, prepare_rpg
 from s6_guide_acceptance import prepare_guides
 from s6_memory_acceptance import run_memory
 from gf_public_consumer import MAIN
+from gf_ab_acceptance import run_ab, REQUIRED_AB_STAGES
 
 ROOT = baseline.ROOT
 
@@ -324,7 +325,7 @@ def run(godot: str, directory: Path) -> dict:
                         # Godot may normalize project settings on import. Keep
                         # the authored strict warning contract on the next run.
                         (consumer / "project.godot").write_text(config, encoding="utf-8")
-                        check.engine("headless-consumer", consumer, [], StepPolicy("S5_CONSUMER_OK=true", exact_markers=("S5_CUES_OK=true", "S5_CUE_REGISTRY_SOURCE=true", "GF_PUBLIC_READINGS_OK=true")))
+                        check.engine("headless-consumer", consumer, [], StepPolicy("S5_CONSUMER_OK=true", exact_markers=("S5_CUES_OK=true", "S5_CUE_REGISTRY_SOURCE=true", "GF_PUBLIC_READINGS_OK=true", "GF_PUBLIC_PAYLOADS_OK=true")))
                         # Lifecycle is run in a separate scratch consumer, so
                         # the export artifacts cannot include the driver.
                         lifecycle = workspace / "lifecycle"
@@ -333,6 +334,7 @@ def run(godot: str, directory: Path) -> dict:
                             plugin_lifecycle(check, lifecycle, lifecycle_config)
                         exports(check, consumer)
                         run_memory(check, snapshot, workspace, prepare_consumer, StepPolicy)
+                        run_ab(check, workspace, ROOT, head, StepPolicy)
                         documentation_cases = (
                             ("documented-quickstart", prepare_quickstart, ("S6_QUICKSTART_OK=true", "Activation: SUCCESS", "Targets applied: 1; rejected: 0")),
                             ("documented-damage", prepare_damage, ("S6_DOCUMENTED_DAMAGE_OK=true", "S6_DAMAGE_CRITICALS=4", "S6_DAMAGE_DEATHS=1")),
@@ -350,6 +352,7 @@ def run(godot: str, directory: Path) -> dict:
             faults.append(str(error))
     required = {"strict-cold-import", "headless-consumer", "lifecycle-import", "plugin-lifecycle", "strict-script-coverage"}
     required.update({"memory-import", "memory-batch", "memory-interleaved"})
+    required.update(REQUIRED_AB_STAGES)
     required.update({"documented-quickstart-import", "documented-quickstart-run",
                      "documented-damage-import", "documented-damage-run",
                      "documented-rpg-import", "documented-rpg-run",

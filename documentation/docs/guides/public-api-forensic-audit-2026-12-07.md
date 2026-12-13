@@ -429,3 +429,8 @@ Baseline CI #44 passed all four lanes. The external strict consumer now includes
 
 
 CI #45 at e78b34c: isolated consumer and both Windows export configurations PASS with GF_PUBLIC_READINGS_OK=true (distribution artifact 16690254516). This verifies detached reading behavior from a real consumer, not every auxiliary public contract. The hit-payload GUT regression still requires execution because the Full Verifier stopped at the missing UID invariant; no blanket deep-copy guarantee for arbitrary custom payloads is claimed.
+
+
+### GF strict extension and declaration acceptance
+
+The external consumer now additionally exercises independently copied nested RefCounted payloads and explicit refusal of a payload returning itself. The existing distribution acceptance emits gf-api-inventory.json from the complete shipped script tree, including named inner classes, declaration locations, exact file hashes, public callable differences and internal/hook candidates. This is a lexical evidence surface, not proof of arbitrary third-party behavior. The controlled A/B evidence and fresh exact-revision CI are prerequisites to certification.

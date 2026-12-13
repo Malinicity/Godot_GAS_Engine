@@ -43,6 +43,9 @@ func _exercise() -> void:
 	var readings_ok: bool = _exercise_readings(handle)
 	print("GF_PUBLIC_READINGS_OK=", readings_ok)
 	ok = ok and readings_ok
+	var payloads_ok: bool = _exercise_payloads()
+	print("GF_PUBLIC_PAYLOADS_OK=", payloads_ok)
+	ok = ok and payloads_ok
 	print("S5_UNSELECTED_PRESENT=", ResourceLoader.exists("res://unselected_scene.tscn"))
 	print("S5_CONSUMER_OK=", ok)
 	asc.cleanup()
@@ -78,6 +81,45 @@ func _exercise_readings(handle: GameplayAbilityHandle) -> bool:
 	ok = ok and not fresh_ability.dynamic_tags.has(&"Consumer.Live") and not fresh_effect.granted_tags.has(&"Consumer.Live")
 	ok = ok and asc.read_attribute(&"Consumer.Missing") == null
 	return ok
+
+
+class PayloadValues extends RefCounted:
+	var values: Array[float] = [1.0, 2.0]
+
+
+class NestedPayload extends GameplayEffectContextPayload:
+	var data: PayloadValues = PayloadValues.new()
+
+	func create_application_copy() -> GameplayEffectContextPayload:
+		var detached: NestedPayload = NestedPayload.new()
+		detached.data.values.assign(data.values)
+		return detached
+
+
+class InvalidAliasPayload extends GameplayEffectContextPayload:
+	func create_application_copy() -> GameplayEffectContextPayload:
+		return self
+
+
+func _exercise_payloads() -> bool:
+	var context: GameplayEffectContext = GameplayEffectContext.new(self)
+	var original: NestedPayload = NestedPayload.new()
+	if not context.add_payload(original):
+		return false
+	var left: GameplayEffectContext = context.create_application_copy()
+	var right: GameplayEffectContext = context.create_application_copy()
+	if left == null or right == null:
+		return false
+	var a: NestedPayload = left.payloads[0] as NestedPayload
+	var b: NestedPayload = right.payloads[0] as NestedPayload
+	if a == null or b == null:
+		return false
+	a.data.values[0] = 999.0
+	a.data.values.append(3.0)
+	var invalid: GameplayEffectContext = GameplayEffectContext.new(self)
+	if not invalid.add_payload(InvalidAliasPayload.new()):
+		return false
+	return original.data.values.size() == 2 and original.data.values[0] == 1.0 and b.data.values.size() == 2 and b.data.values[0] == 1.0 and invalid.create_application_copy() == null
 
 
 func _exercise_cues(manager: CueManager) -> bool:
