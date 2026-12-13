@@ -890,5 +890,23 @@
       "0cf4a98bd2a99dd331af5bcd": "Network synchronization task factory owns an ability task and binds party, timeout and prediction key. Attribute reading constructor initializes independent numeric and revision observations, no task or prediction lifecycle.",
       "9278e390903e1e5f0574bc96": "Effect failure factory records a typed failure status, spec, evaluation failure and attribute name; attribute reading constructor captures detached base/current/meta/revision values, not an application outcome."
     }
+  },
+  {
+    "baseline": "a629f7d4d07e201c0aad725f34b05d6dc2c69d21",
+    "reasons": {
+      "d4948d0d238a2ac48ecab7de": "AbilityCooldownState is a UI projection aggregating the longest cooldown across tags, with initial duration and an infinite flag; GameplayActiveEffectReading describes one application by handle, level, stack, inhibition and remaining lifetime.",
+      "c26fd75a32ad893112b093df": "Active effect reading describes a detached applied effect's identity, stacks, timing and tags; 2D overlap request supplies a circle, collision mask, filter and result limit to a physics query.",
+      "73909a231705de126c3e4af9": "Active effect reading describes a detached applied effect's identity, stacks, timing and tags; 3D overlap request supplies a sphere, collision mask, filter and result limit to a physics query.",
+      "759884ca8988a71a34f8c33c": "Cooldown state aggregates time or turns across cooldown tags, with initial duration and infinite status; grant reading describes one ability's handle, level, input routing, dynamic tags and activation state.",
+      "c3cfe85dd5bccffb1e0434cc": "Grant reading uses an ability handle and reports input routing, dynamic tags and activation count/pending removal; active effect reading uses an effect handle and reports stacks, inhibition, lifetime and granted tags. Separate value contracts with no authoritative mutable state.",
+      "e014cf2de8e89c4d4fe8e057": "Grant reading observes ability identity and activation/input state; 2D overlap request configures a circle physics query and collider filtering.",
+      "1c2f0cb626285ee3e18fe048": "Grant reading observes ability identity and activation/input state; 3D overlap request configures a sphere physics query and collider filtering.",
+      "af6cf8019a83e82d6599f241": "Active effect reading is a local detached observation of one application; gameplay event wire represents an event using network entity and definition identities, tag snapshots and magnitude for serialization.",
+      "3bc85c699b6ab0245b528114": "Resolved cost entry captures one debit's target/reference attributes, calculation mode, authored amount and resolved nonnegative amount; active effect reading reports identity, stack and lifetime of an application.",
+      "66dc35db5dd64ecd7a8c74d0": "Active effect reading exposes one effect's detached state; 2D raycast request specifies two Vector2 endpoints, mask, body/area flags and filter for a spatial trace.",
+      "f67bd9cf9a650bb9ac7c7984": "Active effect reading exposes one effect's detached state; 3D raycast request specifies two Vector3 endpoints, mask, body/area flags and filter for a spatial trace.",
+      "78e00a79e96b25b849df161c": "Attribute modifier contribution owns one resolved arithmetic input with attribute, operation, magnitude, channel and application/modifier order; grant reading observes handle, routing, tags and activation state without mutation authority.",
+      "b046b2c2f4074449c3a462c9": "Grant reading is local detached ability observation using an ability handle; gameplay event wire represents a transmitted event with network identities, tag snapshots and magnitude."
+    }
   }
 ]
