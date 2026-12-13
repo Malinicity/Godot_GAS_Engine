@@ -24,6 +24,7 @@ var _ability_rules: GodotAbilityRules = GodotAbilityRules.new()
 var _activation_publication: GodotAbilityActivationPublication = GodotAbilityActivationPublication.new()
 var _wired: bool = false
 var _disposed: bool = false
+var _disposal_finished: bool = false
 var _resetting: bool = false
 var _retire_requested: bool = false
 var _advancing: bool = false
@@ -202,6 +203,8 @@ func dispose(owner: AbilitySystemComponent) -> void:
 	_retire_requested = false
 	command_queue.close()
 	_reset()
+	# Untracked cosmetic playback also belongs to the retiring entity.
+	owner.remove_all_gameplay_cues()
 	debug_channel.stop()
 
 	scheduler.dispose()
@@ -223,6 +226,7 @@ func dispose(owner: AbilitySystemComponent) -> void:
 	_command_target.bind(null)
 	if owner.network != null:
 		owner.network.detach(owner)
+	_disposal_finished = true
 
 
 ## Unstarted graphs can still be disposed by their constructing ASC. Once
@@ -235,3 +239,8 @@ func _matches_owner(owner: AbilitySystemComponent) -> bool:
 func advance_turn(turns: int = 1) -> void:
 	if accepts_gameplay():
 		scheduler.advance_turn(turns)
+
+
+## Release callbacks remain legal during teardown, but not once it finishes.
+func has_finished_disposal() -> bool:
+	return _disposal_finished

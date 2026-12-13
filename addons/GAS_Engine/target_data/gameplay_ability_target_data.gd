@@ -149,9 +149,12 @@ func get_target_nodes() -> Array[Node]:
 	return alive
 
 
-## Every registered hit, as a copy, for multi-hit and AoE processing.
+## Detached hit values, not only a detached array, for multi-hit and AoE processing.
 func get_all_hits() -> Array[TargetHit]:
-	return _hits.duplicate()
+	var detached: Array[TargetHit] = []
+	for hit: TargetHit in _hits:
+		detached.append(hit.copied())
+	return detached
 
 
 ## Only the hits belonging to one node, for precision calculations such as
@@ -160,7 +163,7 @@ func get_hits_for_node(node: Node) -> Array[TargetHit]:
 	var specific: Array[TargetHit] = []
 	for hit: TargetHit in _hits:
 		if hit.collider == node:
-			specific.append(hit)
+			specific.append(hit.copied())
 	return specific
 
 
@@ -170,8 +173,10 @@ func get_hits_for_node(node: Node) -> Array[TargetHit]:
 ## traces is still one target being hit, and the first is the one the
 ## targeting reported first - not an invented average of two surfaces.
 func first_hit_for(node: Node) -> TargetHit:
-	var hits: Array[TargetHit] = get_hits_for_node(node)
-	return hits[0] if not hits.is_empty() else null
+	for hit: TargetHit in _hits:
+		if hit.collider == node:
+			return hit.copied()
+	return null
 
 
 ## An aim of this one's own, keeping only what `only` names.

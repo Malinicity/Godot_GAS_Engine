@@ -85,6 +85,8 @@ func emit_attribute_changed(
 ## held the old one is told, because an ability polling for it would be every
 ## ability asking every frame whether the world moved.
 func init_ability_actor_info(owner: Node, avatar: Node = null, controller: Node = null) -> void:
+	if _disposed:
+		return
 	var old_avatar: Node = actor_info.avatar
 	actor_info.initialize(owner, avatar, controller)
 	if old_avatar == actor_info.avatar:
@@ -166,6 +168,8 @@ func get_attribute_up_to_channel(
 func apply_replicated_attribute(
 	attribute_name: StringName, has_base: bool, new_base: float, has_current: bool, new_current: float
 ) -> AttributeMutationResult:
+	if _disposed:
+		return _retired_attribute_mutation(attribute_name)
 	var mutation: AttributeMutationResult = attributes.apply_replicated_attribute(
 		attribute_name, has_base, new_base, has_current, new_current
 	)
@@ -179,6 +183,8 @@ func apply_replicated_attribute(
 func set_attribute_base(
 	attribute_name: StringName, new_base_value: float, source_spec: GameplayEffectSpec = null
 ) -> AttributeMutationResult:
+	if _disposed:
+		return _retired_attribute_mutation(attribute_name)
 	var staged: AttributeBaseMutation = attributes.stage_base_write(attribute_name, new_base_value)
 	if staged == null:
 		var missing: AttributeMutationResult = AttributeMutationResult.new()
@@ -220,10 +226,14 @@ func initialize_attribute_overrides(overrides: Dictionary[StringName, float]) ->
 
 #region Tags
 func add_tag(tag: StringName) -> void:
+	if _disposed:
+		return
 	emit_tag_change(tag, tags.add(tag), tags.count_exact(tag))
 
 
 func remove_tag(tag: StringName) -> void:
+	if _composition.has_finished_disposal():
+		return
 	emit_tag_change(tag, tags.remove(tag), tags.count_exact(tag))
 
 
@@ -234,6 +244,8 @@ func remove_tag(tag: StringName) -> void:
 ## immunity, a trigger - is watching the signals those emit. Writing the
 ## field would move the number without telling anybody.
 func set_tag_count(tag: StringName, count: int) -> void:
+	if _disposed:
+		return
 	var epoch: int = effects.generation()
 	var changes: Array[GameplayTagState.ChangeReceipt] = tags.stage_exact_count(tag, maxi(count, 0))
 	effects.inhibition.begin_state_mutation()
@@ -245,6 +257,8 @@ func set_tag_count(tag: StringName, count: int) -> void:
 
 
 func clear_tag(tag: StringName) -> void:
+	if _composition.has_finished_disposal():
+		return
 	emit_tag_change(tag, tags.clear(tag), 0)
 
 
@@ -286,3 +300,12 @@ func send_gameplay_event(event: GameplayEventData) -> void:
 func try_send_gameplay_event(event: GameplayEventData) -> bool:
 	return can_accept_gameplay() and events.dispatch(event, [], true)
 #endregion
+
+
+## A terminal entity cannot accept another durable write. Reuse the typed
+## refusal vocabulary rather than returning a successful empty mutation.
+func _retired_attribute_mutation(attribute_name: StringName) -> AttributeMutationResult:
+	var refused: AttributeMutationResult = AttributeMutationResult.new()
+	refused.attribute_name = attribute_name
+	refused.status = AttributeEvaluationResult.Status.INVALID_OPERATION
+	return refused

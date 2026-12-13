@@ -32,7 +32,7 @@ func _cues_are_off() -> bool:
 
 ## Play a one-shot cue on this entity through the global manager.
 func execute_cue(params: GameplayCueParams) -> void:
-	if params == null or _cues_are_off():
+	if _disposed or params == null or _cues_are_off():
 		return
 	if params.target == null:
 		params.target = get_effect_target()
@@ -45,7 +45,7 @@ func execute_cue(params: GameplayCueParams) -> void:
 ## Start a PERSISTENT cue's on_active/while_active. An invalid handle if
 ## there is no manager or no registry entry for the tag.
 func activate_persistent_cue(params: GameplayCueParams) -> GameplayCueHandle:
-	if _cues_are_off():
+	if _disposed or _cues_are_off():
 		return GameplayCueHandle.new()
 	if params == null:
 		return GameplayCueHandle.new()

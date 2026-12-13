@@ -97,7 +97,8 @@ func create_application_copy_for(data: GameplayAbilityTargetData) -> GameplayEff
 	var copy: GameplayEffectSpec = create_application_copy()
 	if copy == null or data == null or context == null:
 		return copy
-	copy.context = context.derive_for_target(data)
+	# The application already owns its copied payloads; never copy them twice.
+	copy.context.target_data = data.copied()
 	return copy
 
 

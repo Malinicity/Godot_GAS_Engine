@@ -323,3 +323,77 @@ func test_captured_attribute_twins_cannot_change_frozen_calculation() -> void:
 	readings[2].attribute_name = &"mana"
 	assert_eq(captured.required_captures()[1].value, GameplayAttributeCaptureDefinition.Value.BASE)
 	assert_eq(captured.required_captures()[2].attribute_name, &"attack")
+
+
+func test_disposed_entity_rejects_new_state_and_cue_admission() -> void:
+	var subject: ASCFixture = Fixture.create("TerminalState")
+	add_child_autofree(subject.owner)
+	var asc: AbilitySystemComponent = subject.asc
+	var original: float = asc.get_attribute_base(&"health")
+	asc.dispose()
+	var changes: Array[StringName] = []
+	asc.tag_added.connect(func(tag: StringName) -> void: changes.append(tag))
+	asc.cue_executed.connect(func(tag: StringName) -> void: changes.append(tag))
+	var refused: AttributeMutationResult = asc.set_attribute_base(&"health", original + 1.0)
+	assert_false(refused.is_ok())
+	assert_false(asc.apply_attribute_base_delta(&"health", 10.0).is_ok())
+	assert_false(asc.apply_replicated_attribute(&"health", true, 1.0, true, 2.0).is_ok())
+	asc.add_tag(&"Status.Terminal")
+	asc.set_tag_count(&"Status.Terminal", 4)
+	asc.remove_tag(&"Status.Terminal")
+	asc.clear_tag(&"Status.Terminal")
+	asc.init_ability_actor_info(subject.owner)
+	var params: GameplayCueParams = GameplayCueParams.new()
+	params.cue_tag = &"Cue.Terminal"
+	asc.execute_cue(params)
+	assert_false(asc.activate_persistent_cue(params).is_valid())
+	assert_eq(asc.get_attribute_base(&"health"), original)
+	assert_false(asc.has_tag(&"Status.Terminal"))
+	assert_null(asc.actor_info.owner)
+	assert_true(changes.is_empty())
+
+
+func test_target_hit_readings_cannot_mutate_recorded_aim() -> void:
+	var target: Node2D = Node2D.new()
+	add_child_autofree(target)
+	target.position = Vector2(4.0, 7.0)
+	var aim: GameplayAbilityTargetData = GameplayAbilityTargetData.new()
+	assert_true(aim.append_node(target))
+	var reading: GameplayTargetHit = aim.get_all_hits()[0]
+	reading.collider = null
+	reading.position_2d = Vector2.ZERO
+	aim.get_hits_for_node(target)[0].has_position = false
+	aim.first_hit_for(target).space_kind = GameplayTargetHit.SpaceKind.THREE_D
+	var retained: GameplayTargetHit = aim.first_hit_for(target)
+	assert_same(retained.collider, target)
+	assert_eq(retained.position_2d, Vector2(4.0, 7.0))
+	assert_true(retained.has_position)
+	assert_eq(retained.space_kind, GameplayTargetHit.SpaceKind.TWO_D)
+	assert_eq(aim.get_target_nodes(), [target] as Array[Node])
+
+
+class CountedContextPayload extends GameplayEffectContextPayload:
+	var copies: int = 0
+	func create_application_copy() -> GameplayEffectContextPayload:
+		copies += 1
+		if copies > 1:
+			return null
+		return CountedContextPayload.new()
+
+
+func test_targeted_effect_copies_payload_exactly_once() -> void:
+	var context: GameplayEffectContext = GameplayEffectContext.new()
+	var payload: CountedContextPayload = CountedContextPayload.new()
+	assert_true(context.add_payload(payload))
+	var spec: GameplayEffectSpec = GameplayEffectSpec.new(null, context)
+	var aim: GameplayAbilityTargetData = GameplayAbilityTargetData.new()
+	assert_true(aim.append_location(Vector2(1.0, 2.0)))
+	var copied: GameplayEffectSpec = spec.create_application_copy_for(aim)
+	assert_not_null(copied)
+	assert_eq(payload.copies, 1)
+	if copied != null:
+		assert_eq(copied.context.payloads.size(), 1)
+		assert_not_same(copied.context.payloads[0], payload)
+		assert_not_same(copied.context.target_data, aim)
+		assert_true(copied.context.target_data.has_locations())
+	assert_null(spec.create_application_copy_for(aim))
