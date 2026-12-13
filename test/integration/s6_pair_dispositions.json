@@ -715,5 +715,20 @@
       "238c3f61bc32db9e522a0c6a": "Input binding checks admission, resolves grant and emits spec change; execution math selects channel-folded or native aggregation.",
       "9c139e090d1ab8bace1c0a1c": "Composition startup captures owner identity and wires ports, attributes and debugging; active effect removal detaches membership and publishes lifecycle."
     }
+  },
+  {
+    "baseline": "02e81f6854067a8b17bfa7e563cece66887c04b4",
+    "reasons": {
+      "ce07aa00c1bd198a48c3f8e8": "Input binding checks entity admission, changes an existing grant's input routing and publishes a spec notification. PreparationSession.prepare_at stages one effect component's application state, including null slots and refusal; it has no input routing or publication authority.",
+      "012d8465ccd771e6fdee9089": "Composition start establishes the entity identity once, wires runtime ports, initializes attribute storage and debugging. Gloot refresh withdraws previous equipment contributions, validates slot and prototype, then applies a catalog grant; distinct entity bootstrapping and equipment replacement lifecycles.",
+      "ec7c85bf306af34072b35534": "Input binding changes local grant routing and publishes spec changes. Network request input registers a definition, constructs a pressed/released wire message with entity identity and publishes it; distinct configuration and transport requests.",
+      "e931439d18a66a4a46468e95": "Input binding validates gameplay admission and changes grant input routing. Tag editor status writes label text and chooses a theme color; editor feedback has no gameplay mutation authority.",
+      "bf0915870b5780a6abe7b73b": "Input binding resolves a grant and publishes changed binding. Network gather validates batch eligibility and enforces bounded message accumulation with overflow invalidation; no shared state or settlement contract.",
+      "70eea78ac512b42b3b7a65a2": "Input binding changes an existing grant's routing and returns a boolean. Give-and-activate-once creates a temporary grant, activates it and returns a typed activation result; the shared admission check does not unify lifecycle or outputs.",
+      "3604bcd4f13efd3f7c1d2257": "Input binding operates on a live entity's existing grant. Project migration optionally folds pending authored sources and ensures example sources; editor/project migration is not a gameplay admission or routing operation.",
+      "a9aac379e7b11d1f8a0dea1f": "Effect removal publication checks owner lifetime before each removal notification. Input binding admits and mutates grant input routing before emitting spec change; shared guard and signal shape do not imply shared mutation or publication contract.",
+      "b227421cd07e610b3d7432e6": "Input binding changes an admitted grant and emits its spec notification. Debug trace checks watched entity validity and serializes a diagnostic message; it is observational rather than gameplay authority.",
+      "abd3ef0575b9de07e02d1150": "Input binding admits and changes runtime grant routing. Inspector parse_property selects a property editor by type, hint and edited class, then installs that editor; no shared gameplay ownership."
+    }
   }
 ]
