@@ -24,7 +24,10 @@ EXPECTED = {
     "observer_final": "63|1",
     "authority_final": "63|1|2|1|1|1",
 }
-SCRIPT = "res://test/integration/s4_peer_main.gd"
+SCRIPT = "res://test/integration/gf_real_soak_peer.gd"
+SOAK_ROUNDS = 101
+SOAK_EFFECTS = 1000
+SOAK_TICKS = 128
 
 
 def git(*args: str) -> str:
@@ -191,6 +194,7 @@ def scenario(godot: str, project: Path, directory: Path, head: str, timeout: int
                 process.kill()
             process.wait(timeout=10)
     evidence = collect(directory, processes, faults)
+    soak = verify_soak(directory, faults)
     checks = {name: marker(directory, name) for name in EXPECTED}
     for name, expected in EXPECTED.items():
         if checks[name] != expected:
@@ -208,13 +212,45 @@ def scenario(godot: str, project: Path, directory: Path, head: str, timeout: int
     if dirty:
         faults.extend("isolated checkout changed during execution: " + line for line in dirty.splitlines())
     return {"head": head, "verdict": "FAIL" if faults else "PASS", "phase": "scenario",
-            "processes": evidence, "checks": checks, "faults": faults}
+            "processes": evidence, "checks": checks, "soak": soak, "faults": faults}
+
+
+def verify_soak(directory: Path, faults: list[str]) -> dict:
+    """Require every peer checkpoint and the authority's raw measured samples."""
+    try:
+        receipt = json.loads(marker(directory, "gf_soak_authority"))
+        if not isinstance(receipt, dict):
+            raise ValueError("expected an authority receipt object")
+        samples = receipt.get("round_usec", [])
+        objects = receipt.get("object_counts", [])
+        memory = receipt.get("static_bytes", [])
+        if (receipt.get("rounds") != SOAK_ROUNDS or receipt.get("effects") != SOAK_EFFECTS
+                or receipt.get("ticks") != SOAK_ROUNDS * SOAK_TICKS
+                or len(samples) != SOAK_ROUNDS
+                or any(not isinstance(value, (int, float)) or value <= 0 for value in samples)
+                or len(objects) != SOAK_ROUNDS or len(memory) != SOAK_ROUNDS):
+            raise ValueError("incomplete authority soak receipt")
+        for role in ("owner", "observer"):
+            for step in range(SOAK_ROUNDS + 1):
+                if marker(directory, f"gf_{role}_{step}") != str(step):
+                    faults.append(f"missing real-transport checkpoint: {role}/{step}")
+            expected_drops = "3" if role == "owner" else "0"
+            if marker(directory, f"gf_{role}_drops") != expected_drops:
+                faults.append(f"incorrect fault-injection receipt: {role}")
+        ordered = sorted(samples)
+        receipt["p50_usec"] = ordered[50]
+        receipt["p95_usec"] = ordered[95]
+        receipt["p99_usec"] = ordered[99]
+        return receipt
+    except (TypeError, ValueError) as error:
+        faults.append("GF real-transport soak: " + str(error))
+        return {}
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--godot")
-    parser.add_argument("--timeout", type=int, default=60)
+    parser.add_argument("--timeout", type=int, default=300)
     parser.add_argument("--code-first", action="store_true", help="use a script grant in all three real peers")
     args = parser.parse_args()
     if args.timeout <= 0:

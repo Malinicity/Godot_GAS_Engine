@@ -138,7 +138,8 @@ func test_multiple_payloads_all_survive_a_copy_in_order() -> void:
 	assert_ne(copy.payloads[0], hit_payload, "deep-copied, not the same instance")
 	assert_ne(copy.payloads[1], second)
 	var copied_hit_payload: GameplayHitContextPayload = copy.payloads[0] as GameplayHitContextPayload
-	assert_eq(copied_hit_payload.hit, hit_payload.hit, "the wrapped DTO travels by reference, same as a handle")
+	assert_ne(copied_hit_payload.hit, hit_payload.hit, "the mutable hit value must be detached")
+	assert_eq(copied_hit_payload.hit.position_3d, hit_payload.hit.position_3d)
 
 
 func test_copy_isolation_appending_to_one_payload_array_never_touches_the_other() -> void:
@@ -301,3 +302,25 @@ func test_a_cue_built_after_the_caster_died_carries_no_instigator() -> void:
 	assert_eq(params.target, target_a.owner, "who it plays on is still answered")
 	_assert_really_nothing(active.get_instigator(), "the active effect answers the same way")
 #endregion
+
+
+func test_hit_payload_copy_detaches_both_application_values() -> void:
+	var payload: GameplayHitContextPayload = GameplayHitContextPayload.new()
+	payload.hit = GameplayTargetHit.at_location(Vector3(1.0, 2.0, 3.0), Vector3.UP)
+	payload.hit.collider = target_a.owner
+	var context: GameplayEffectContext = GameplayEffectContext.new(source.owner)
+	assert_true(context.add_payload(payload))
+	var first: GameplayEffectContext = context.create_application_copy()
+	var second: GameplayEffectContext = context.create_application_copy()
+	assert_not_null(first)
+	assert_not_null(second)
+	var left: GameplayHitContextPayload = first.payloads[0] as GameplayHitContextPayload
+	var right: GameplayHitContextPayload = second.payloads[0] as GameplayHitContextPayload
+	left.hit.position_3d = Vector3.ZERO
+	left.hit.normal_3d = Vector3.DOWN
+	left.hit.collider = null
+	assert_eq(payload.hit.position_3d, Vector3(1.0, 2.0, 3.0))
+	assert_eq(right.hit.position_3d, Vector3(1.0, 2.0, 3.0))
+	assert_eq(right.hit.normal_3d, Vector3.UP)
+	assert_eq(right.hit.collider, target_a.owner)
+	assert_eq(payload.hit.collider, target_a.owner)
