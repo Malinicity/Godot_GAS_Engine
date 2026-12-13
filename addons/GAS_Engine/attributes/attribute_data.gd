@@ -94,12 +94,17 @@ class Reading extends RefCounted:
 	var base_revision: int = 0
 	var current_revision: int = 0
 
+	## Construct the complete observation in one step, with no live storage reference.
+	func _init(
+		base: float = 0.0, current: float = 0.0, meta: bool = false,
+		base_version: int = 0, current_version: int = 0
+	) -> void:
+		base_value = base
+		current_value = current
+		is_meta = meta
+		base_revision = base_version
+		current_revision = current_version
+
 
 func reading() -> Reading:
-	var value: Reading = Reading.new()
-	value.base_value = base_value
-	value.current_value = current_value
-	value.is_meta = is_meta
-	value.base_revision = _base_revision
-	value.current_revision = _current_revision
-	return value
+	return Reading.new(base_value, current_value, is_meta, _base_revision, _current_revision)

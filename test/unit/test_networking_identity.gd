@@ -349,7 +349,7 @@ func test_effect_wire_aliases_do_not_retain_retired_handles() -> void:
 	var observed: WeakRef = weakref(retired)
 	var old_id: int = registry.net_effect_id(retired)
 	retired = null
-	assert_null(observed.get_ref())
+	assert_true(observed.get_ref() == null, "the wire registry must not own retired handles")
 	for _index: int in 512:
 		var transient: GameplayEffectHandle = GameplayEffectHandle.new()
 		assert_true(registry.net_effect_id(transient) > old_id)
