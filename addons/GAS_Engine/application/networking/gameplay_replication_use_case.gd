@@ -92,11 +92,16 @@ static func _diff_lists(
 static func _diff_cues(
 	before: Array[StringName], after: Array[StringName], change: GameplayNetState
 ) -> void:
+	var previous: Dictionary[StringName, bool] = {}
+	var current: Dictionary[StringName, bool] = {}
+	for tag: StringName in before:
+		previous[tag] = true
 	for tag: StringName in after:
-		if not before.has(tag):
+		current[tag] = true
+		if not previous.has(tag):
 			change.cues.append(tag)
 	for tag: StringName in before:
-		if not after.has(tag):
+		if not current.has(tag):
 			change.ended_cues.append(tag)
 
 

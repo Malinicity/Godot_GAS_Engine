@@ -207,3 +207,52 @@ func test_absent_purge_keeps_current_only_publication_contract() -> void:
 	var changes: Array[AttributeMutationResult] = GameplayEffectPurgeTransaction.merge_attribute_changes([], [first, base_only])
 	assert_eq(changes, [first] as Array[AttributeMutationResult])
 	assert_eq(changes[0].old_current_value, 100.0)
+
+
+func test_gf05_cue_delta_preserves_order_and_duplicate_occurrences() -> void:
+	var before: GameplayNetState = GameplayNetState.snapshot()
+	var after: GameplayNetState = GameplayNetState.snapshot()
+	before.cues.assign([&"Cue.Old", &"Cue.Keep", &"Cue.Old", &"Cue.Other"])
+	after.cues.assign([&"Cue.New", &"Cue.Keep", &"Cue.New", &"Cue.Last"])
+	var delta: GameplayNetState = GameplayReplicationUseCase.delta_between(before, after)
+	assert_eq(delta.cues, [&"Cue.New", &"Cue.New", &"Cue.Last"] as Array[StringName])
+	assert_eq(delta.ended_cues, [&"Cue.Old", &"Cue.Old", &"Cue.Other"] as Array[StringName])
+	assert_eq(before.cues.size(), 4)
+	assert_eq(after.cues.size(), 4)
+
+
+func test_gf05_ready_first_retains_delayed_head_and_cancels_in_sequence() -> void:
+	var queue: GameplayAbilityCommandQueue = GameplayAbilityCommandQueue.new()
+	var delayed: GameplayAbilityCommandQueue.Receipt = queue.enqueue_self_event(&"Event.Delayed", 0.0, 2.0)
+	var ready: GameplayAbilityCommandQueue.Receipt = queue.enqueue_self_event(&"Event.Ready")
+	assert_false(queue.has_ready_work())
+	queue.delivery_policy = GameplayAbilityCommandQueue.DeliveryPolicy.READY_FIRST
+	assert_eq(queue.ready_count(), 1)
+	assert_true(queue.has_ready_work())
+	queue.advance_time(2.0)
+	assert_eq(queue.ready_count(), 2)
+	queue.cancel_pending()
+	assert_eq(queue.pending_count(), 0)
+	assert_eq(delayed.status, GameplayAbilityCommandQueue.Status.CANCELLED)
+	assert_eq(ready.status, GameplayAbilityCommandQueue.Status.CANCELLED)
+	var trace: Array[GameplayAbilityCommandQueue.TraceEntry] = queue.recent_trace()
+	assert_eq(trace.size(), 2)
+	assert_eq(trace[0].sequence, delayed.sequence)
+	assert_eq(trace[1].sequence, ready.sequence)
+
+
+func test_gf06_foreign_entity_cannot_retire_an_owned_composition() -> void:
+	var subject: ASCFixture = Fixture.create("CompositionOwner")
+	var foreign: ASCFixture = Fixture.create("ForeignOwner")
+	add_child_autofree(subject.owner)
+	add_child_autofree(foreign.owner)
+	var graph: GameplayEntityComposition = subject.asc._composition
+	graph.cleanup(foreign.asc)
+	graph.dispose(foreign.asc)
+	assert_true(subject.asc.can_accept_gameplay())
+	assert_true(foreign.asc.can_accept_gameplay())
+	subject.asc.dispose()
+	assert_false(subject.asc.can_accept_gameplay())
+	assert_true(foreign.asc.can_accept_gameplay())
+	assert_null(subject.asc.register_attribute_set(subject.attributes))
+	assert_false(subject.asc.bind_ability_handle_to_input(null, 7))

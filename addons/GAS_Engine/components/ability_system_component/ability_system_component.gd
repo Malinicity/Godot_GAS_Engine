@@ -104,6 +104,8 @@ func can_activate_ability_handle(
 func bind_ability_handle_to_input(
 	handle: GameplayAbilityHandle, input_id: int, unbind_others: bool = true
 ) -> bool:
+	if not can_accept_gameplay():
+		return false
 	var bound: bool = ability_runtime.bind_spec_to_input(
 		ability_runtime.get_spec(handle), input_id, unbind_others
 	)

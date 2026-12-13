@@ -28,13 +28,15 @@ var _resetting: bool = false
 var _retire_requested: bool = false
 var _advancing: bool = false
 var _epoch: int = 0
+var _owner_identity: int = 0
 
 
 func start(owner: AbilitySystemComponent) -> void:
-	if _wired or _disposed:
+	if _wired or _disposed or not is_instance_valid(owner):
 		return
+	_owner_identity = owner.get_instance_id()
 	_wired = true
-	command_queue.ingress.bind_owner(owner.get_instance_id())
+	command_queue.ingress.bind_owner(_owner_identity)
 	_wire(owner)
 	_command_target.bind(owner)
 	if actor_info.owner == null:
@@ -52,7 +54,7 @@ func _wire(owner: AbilitySystemComponent) -> void:
 	effects.tags = tags
 	effects.live_magnitudes.owner_asc = owner
 	effects.live_magnitudes.attributes = attributes
-	effects.handles.bind_owner(owner.get_instance_id())
+	effects.handles.bind_owner(_owner_identity)
 	effects.handles.tags = tags
 	_effect_commands.bind(effects)
 	_effect_commands.ingress = command_queue.ingress
@@ -88,7 +90,7 @@ func _wire(owner: AbilitySystemComponent) -> void:
 	scheduler.membership = effects.membership
 	scheduler.commands = _effect_commands
 
-	ability_runtime.grants.bind_owner(owner.get_instance_id())
+	ability_runtime.grants.bind_owner(_owner_identity)
 	ability_runtime.ingress = command_queue.ingress
 	ability_runtime.lifecycle.ingress = command_queue.ingress
 	ability_runtime.tasks.ingress = command_queue.ingress
@@ -163,7 +165,7 @@ func is_disposed() -> bool:
 ## Reusable reset. A terminal request during a removal callback is completed
 ## only after the reset has finished walking the still-connected graph.
 func cleanup(owner: AbilitySystemComponent) -> void:
-	if _disposed or _resetting:
+	if _disposed or _resetting or not _matches_owner(owner):
 		return
 	_resetting = true
 	_epoch += 1
@@ -188,7 +190,7 @@ func _reset() -> void:
 
 
 func dispose(owner: AbilitySystemComponent) -> void:
-	if _disposed:
+	if _disposed or not _matches_owner(owner):
 		return
 
 	if _resetting:
@@ -221,3 +223,15 @@ func dispose(owner: AbilitySystemComponent) -> void:
 	_command_target.bind(null)
 	if owner.network != null:
 		owner.network.detach(owner)
+
+
+## Unstarted graphs can still be disposed by their constructing ASC. Once
+## wired, no other entity may reset or tear down this graph.
+func _matches_owner(owner: AbilitySystemComponent) -> bool:
+	return is_instance_valid(owner) and (_owner_identity == 0 or owner.get_instance_id() == _owner_identity)
+
+
+## Explicit turn advancement shares the same composition admission boundary.
+func advance_turn(turns: int = 1) -> void:
+	if accepts_gameplay():
+		scheduler.advance_turn(turns)

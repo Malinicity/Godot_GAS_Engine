@@ -38,7 +38,7 @@ func apply_effect_spec_to_target_result(
 	target_asc: AbilitySystemComponent,
 	aimed_at: GameplayAbilityTargetData = null
 ) -> GameplayEffectApplicationResult:
-	if target_asc == null or spec == null or not can_accept_gameplay() or not target_asc.can_accept_gameplay():
+	if not is_instance_valid(target_asc) or spec == null or not can_accept_gameplay() or not target_asc.can_accept_gameplay():
 		return GameplayEffectApplicationResult.failure(GameplayEffectApplicationResult.Status.INVALID_SPEC, spec)
 	var source_epoch: int = effects.generation()
 	var target_epoch: int = target_asc.effects.generation()
@@ -52,7 +52,7 @@ func apply_effect_spec_to_target_result(
 	if not effects.accepts_generation(source_epoch) or not is_instance_valid(target_asc) or not target_asc.effects.accepts_generation(target_epoch):
 		return GameplayEffectApplicationResult.failure(GameplayEffectApplicationResult.Status.INVALID_SPEC, spec)
 	var result: GameplayEffectApplicationResult = target_asc.apply_effect_spec_result(copy)
-	if result.is_ok():
+	if result.is_ok() and is_instance_valid(target_asc):
 		effect_applied_to_target.emit(target_asc, spec)
 	return result
 

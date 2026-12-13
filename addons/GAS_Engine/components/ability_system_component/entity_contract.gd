@@ -302,6 +302,8 @@ func uses_channel_folded_contracts() -> bool:
 ## attributes already here, because initialising re-seeds current from base
 ## and a kit should not heal anybody.
 func register_attribute_set(authored: AttributeSet) -> RegisteredAttributeSetHandle:
+	if _disposed:
+		return null
 	var taken: AttributeSet = attributes.adopt_attribute_set(authored, not share_attributes)
 	if taken == null:
 		return null
@@ -311,7 +313,7 @@ func register_attribute_set(authored: AttributeSet) -> RegisteredAttributeSetHan
 ## Let go of a set this component adopted. False for a receipt from somebody
 ## else's component, which is the case a shared loadout Resource makes real.
 func unregister_attribute_set(handle: RegisteredAttributeSetHandle) -> bool:
-	if handle == null or not handle.is_valid() or handle.owner_asc != self:
+	if _disposed or handle == null or not handle.is_valid() or handle.owner_asc != self:
 		return false
 	return attributes.release_attribute_set(handle.adopted)
 
@@ -332,8 +334,7 @@ func _process(delta: float) -> void:
 ## Advance turn-based effects. Called by an external turn manager; the frame
 ## loop never consumes turns.
 func advance_turn(turns: int = 1) -> void:
-	if can_accept_gameplay():
-		scheduler.advance_turn(turns)
+	_composition.advance_turn(turns)
 
 
 ## Used by scene-facing admission adapters, not by teardown publication.

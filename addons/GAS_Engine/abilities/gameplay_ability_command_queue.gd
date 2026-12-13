@@ -121,7 +121,8 @@ class TraceEntry extends RefCounted:
 var delivery_policy: GameplayAbilityCommandQueue.DeliveryPolicy = DeliveryPolicy.STRICT_FIFO
 
 var ingress: GameplayIngressLedger = GameplayIngressLedger.new()
-var _waiting: Array[Request] = []
+## Insertion-ordered sequence keys: deleting a delivered request shifts no other request.
+var _waiting: Dictionary[int, Request] = {}
 var _trace: Array[TraceEntry] = []
 var _clock: float = 0.0
 var _executing_sequence: int = 0
@@ -223,7 +224,7 @@ func _admit(request: Request, valid: bool, captured_epoch: int = -1) -> Receipt:
 		receipt._settle(Status.FULL)
 	else:
 		request.receipt = receipt
-		_waiting.append(request)
+		_waiting[receipt.sequence] = request
 		return receipt
 	_record(receipt)
 	return receipt
@@ -254,11 +255,11 @@ func flush_to(target: GameplayCommandExecutionPort, budget: int = FRAME_BUDGET) 
 		if not target.is_available() or target.entity_identity() != _owner_id:
 			cancel_pending()
 			break
-		var ready: int = _ready_index(cutoff)
+		var ready: int = _ready_sequence(cutoff)
 		if ready < 0:
 			break
 		var request: Request = _waiting[ready]
-		_waiting.remove_at(ready)
+		_waiting.erase(ready)
 		_executing_sequence = request.receipt.sequence
 		ingress.enter(request.receipt._causal)
 		_execute(request, target)
@@ -271,20 +272,20 @@ func flush_to(target: GameplayCommandExecutionPort, budget: int = FRAME_BUDGET) 
 	return executed
 
 
-func _ready_index(cutoff: int) -> int:
-	for index: int in _waiting.size():
-		var request: Request = _waiting[index]
-		if request.receipt.sequence > cutoff:
+func _ready_sequence(cutoff: int) -> int:
+	for sequence: int in _waiting:
+		var request: Request = _waiting[sequence]
+		if sequence > cutoff:
 			break
 		if request.due_at <= _clock:
-			return index
+			return sequence
 		if delivery_policy == DeliveryPolicy.STRICT_FIFO:
 			break
 	return -1
 
 
 func has_ready_work() -> bool:
-	return _ready_index(_sequence) >= 0
+	return _ready_sequence(_sequence) >= 0
 
 
 ## Demand, not capacity: sparse queues must not reserve unused slots.
@@ -292,7 +293,8 @@ func ready_count() -> int:
 	if _closed:
 		return 0
 	var count: int = 0
-	for request: Request in _waiting:
+	for sequence: int in _waiting:
+		var request: Request = _waiting[sequence]
 		if request.due_at <= _clock:
 			count += 1
 			if count == FRAME_BUDGET:
@@ -336,7 +338,8 @@ func pending_count() -> int:
 
 func cancel_pending() -> void:
 	_epoch += 1
-	for request: Request in _waiting:
+	for sequence: int in _waiting:
+		var request: Request = _waiting[sequence]
 		request.receipt._settle(Status.CANCELLED)
 		_record(request.receipt)
 	_waiting.clear()
