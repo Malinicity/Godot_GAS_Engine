@@ -1,5 +1,5 @@
 {
-  "baseline": "314013a13127d4156e8b1df707070ef1428f578a",
+  "baseline": "5815d8c4f1e0c9e917b21abdedfe7029ea2c8b77",
   "records": [
     {
       "kind": "behavioral",
@@ -1575,7 +1575,7 @@
     },
     {
       "kind": "behavioral",
-      "left": "addons/GAS_Engine/effects/gameplay_effect_spec.gd:228-235:resolve_capture",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_spec.gd:229-236:resolve_capture",
       "right": "test/unit/test_networking_identity.gd:171-185:_completeness",
       "reason": "Runtime: Resolves capture through distinct source and target Godot read adapters. Test: Enumerates expected completeness for grant, request, confirm, reject, delta and cue. Preserve independent typed production and test contracts."
     },
@@ -2253,7 +2253,7 @@
     },
     {
       "kind": "behavioral",
-      "left": "addons/GAS_Engine/components/ability_system_component/state_api.gd:87-100:init_ability_actor_info",
+      "left": "addons/GAS_Engine/components/ability_system_component/state_api.gd:87-102:init_ability_actor_info",
       "right": "test/unit/test_authoring_friction.gd:84-92:_scripts_in",
       "reason": "Runtime: Reinitializes actor info and notifies instances and signal of avatar change. Test: Enumerates GDScript filenames in fixture directory without runtime filtering or state mutation. Preserve separate production and fixture/oracle contracts."
     },
@@ -2361,7 +2361,7 @@
     },
     {
       "kind": "behavioral",
-      "left": "addons/GAS_Engine/effects/gameplay_effect_spec.gd:228-235:resolve_capture",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_spec.gd:229-236:resolve_capture",
       "right": "test/unit/test_editor_separation.gd:80-87:_separation_lines",
       "reason": "Runtime: Resolves capture through source and target native read adapters. Test: Provides lexical oracle for declaration, static call, prefix/suffix and comment. Preserve separate production and fixture/oracle contracts."
     },
@@ -2463,7 +2463,7 @@
     },
     {
       "kind": "behavioral",
-      "left": "addons/GAS_Engine/effects/gameplay_effect_spec.gd:228-235:resolve_capture",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_spec.gd:229-236:resolve_capture",
       "right": "test/unit/test_live_stack_scaling_and_purge.gd:98-108:_operations",
       "reason": "Runtime: Resolves capture through source and target native read adapters. Test: Lists numeric independent add/multiply/divide/override stack oracle. Preserve separate production and fixture/oracle contracts."
     },
@@ -2523,7 +2523,7 @@
     },
     {
       "kind": "behavioral",
-      "left": "addons/GAS_Engine/effects/gameplay_effect_spec.gd:228-235:resolve_capture",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_spec.gd:229-236:resolve_capture",
       "right": "test/unit/test_network_authority_requests.gd:85-96:_direction_cases",
       "reason": "Runtime: Resolves capture through source and target native read adapters. Test: Defines independent allowed client directions versus authority-only kinds. Preserve separate production and fixture/oracle contracts."
     },
@@ -2541,7 +2541,7 @@
     },
     {
       "kind": "behavioral",
-      "left": "addons/GAS_Engine/effects/gameplay_effect_spec.gd:228-235:resolve_capture",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_spec.gd:229-236:resolve_capture",
       "right": "test/unit/test_network_bit_stream.gd:174-182:_bad_text_cases",
       "reason": "Runtime: Resolves capture through source and target native read adapters. Test: Provides malformed UTF-8 and NUL wire oracle. Preserve separate production and fixture/oracle contracts."
     },
@@ -2559,7 +2559,7 @@
     },
     {
       "kind": "behavioral",
-      "left": "addons/GAS_Engine/effects/gameplay_effect_spec.gd:228-235:resolve_capture",
+      "left": "addons/GAS_Engine/effects/gameplay_effect_spec.gd:229-236:resolve_capture",
       "right": "test/unit/test_network_bit_stream.gd:57-64:_packed_cases",
       "reason": "Runtime: Resolves capture through source and target native read adapters. Test: Defines packed integer boundary values and byte counts. Preserve separate production and fixture/oracle contracts."
     },

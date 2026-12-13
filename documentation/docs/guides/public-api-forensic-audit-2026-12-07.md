@@ -411,3 +411,8 @@ Source: `addons/GAS_Engine/networking/gameplay_network_runtime.gd`.
 - `func send_generic_cancel(id: GameplayNetEntityId) -> GameplayNetMessage` — consumer/integration operation.
 - `func send_gameplay_event( id: GameplayNetEntityId, event: GameplayEventData ) -> GameplayNetMessage` — compatibility convenience.
 - `func send_input( id: GameplayNetEntityId, definition: Resource, input_id: int, pressed: bool ) -> GameplayNetMessage` — consumer/integration operation.
+
+
+### GF-06–07 terminal and target ownership follow-up
+
+Baseline CI #38 all lanes green; candidate 5815d8c4f1e0c9e917b21abdedfe7029ea2c8b77. Existing state/cue signatures remain unchanged. Terminal retirement refuses new tag holds, actor initialization and durable or replicated attribute mutation (typed INVALID_OPERATION), and creation of new cue playback. Teardown releases and removal publication remain legal until their existing lifecycle settles. Target hit getters return detached hit values; use target-data mutators rather than modifying a returned hit to change aim. Target-specific spec copies attach an independently copied aim to the already copied context, invoking each payload copy hook only once per application copy and retaining explicit refusal on failure. Native Node identity is deliberately not cloned. These changes do not guarantee recursive immutability of arbitrary extension code or direct internal-field access; live legacy views remain a documented compatibility boundary. New regressions require fresh CI.

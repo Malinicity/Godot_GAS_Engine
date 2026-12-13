@@ -772,5 +772,26 @@
       "5f993fd64fd278740f2952ef": "Network authoring validates authority and wire definition/entity identities before publishing a message; grant registration owns local semantic grant identity and membership rather than wire intent.",
       "29619730680bcdec569fed4a": "Equipment bridge refresh withdraws previous equipment effects, resolves an authored prototype and applies the selected catalog entry. Grant registration validates and claims a single existing semantic grant row and indexes its membership."
     }
+  },
+  {
+    "baseline": "5815d8c4f1e0c9e917b21abdedfe7029ea2c8b77",
+    "reasons": {
+      "1aa4328ca9287d7afce1d2c4": "Contribution removal erases application-owned modifiers and empty buckets; effect event dispatch emits captured tags subject to generation.",
+      "84051dd08932a9c782aa2c6d": "Actor task instantiates a scene and announces readiness; cue facade refuses retired entities, resolves a manager and publishes a cue event.",
+      "d7e7f3deb4d5317bd7814b7e": "Audio scene spawning uses 2D/3D playback; effect timing resolves duration and period magnitudes.",
+      "79962ff4d408b0ae183ad464": "Editor validates four query fields and returns findings; effect spec computes stack identity from definition and source.",
+      "a288b1e91473b61010f6794f": "Editor refresh updates widgets; spec computes stable stack grouping key.",
+      "012d8465ccd771e6fdee9089": "Composition start establishes entity identity, wires ports and initializes storage; Gloot refresh withdraws equipment contributions and applies a selected catalog grant.",
+      "f6208d95b9506c6ceb8d5c2e": "Policy unbind disconnects tag observers; cue execution refuses terminal admission, dispatches a manager and emits a cue event.",
+      "9e394ee85a897fcd7486a9ff": "Policy filing classifies immutable grant flags; actor initialization refuses a retired entity and installs owner/avatar state and informs consumers.",
+      "5670db00b10b45deb1ad2d5b": "Attribute index resolves storage from declaring set or fallback scan; persistent cue facade refuses terminal admission and resolves playback.",
+      "9623c06f5cdf134b6af5296e": "Persistent cue facade resolves target and manager only for an admitted entity; grant announcement resolves definition and emits grant/revoke signal.",
+      "6b7ab0ae732e63e5a8620711": "Effect application facade creates context/spec and submits a typed result; capture resolution selects source/target port by frozen capture actor.",
+      "938a8aae8439452336f45742": "Intent expiry reconciles and publishes timeout and activation answer; cue execution refuses terminal admission and emits cue-executed signal.",
+      "09ce342ec8de8037cff16928": "Actor-info initialization refuses terminal state and publishes avatar changes; expression freeze replaces arrays with read-only copies then freezes children.",
+      "c1e1ac8128ae428844397d3c": "Attachment transition recomposes and publishes state and attributes; timing resolution evaluates duration and period magnitudes from source reader.",
+      "6a06ef9b571c84bfd668a24b": "Cue execution resolves target and manager and publishes a cue-executed signal only for non-retired entities; component discard builds a session from prepared spec state and clears it.",
+      "94ec4ddefe92129155680f9a": "Effect event dispatch publishes authored and dynamic event tags under generation guard; generated tag scan extracts declarations from the file in order."
+    }
   }
 ]
