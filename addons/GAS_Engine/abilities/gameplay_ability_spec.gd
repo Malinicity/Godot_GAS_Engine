@@ -71,14 +71,8 @@ func policy_membership_flags() -> int:
 
 
 ## Consumer value reading, deliberately without a Node or definition reference.
-class Reading extends RefCounted:
-	var handle: GameplayAbilityHandle = null
-	var level: float = 1.0
-	var input_id: int = -1
-	var input_action: StringName = &""
-	var dynamic_tags: Array[StringName] = []
-	var active_count: int = 0
-	var pending_remove: bool = false
+class Reading extends GameplayAbilityGrantReading:
+	pass
 
 
 func reading() -> Reading:
