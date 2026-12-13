@@ -730,5 +730,37 @@
       "b227421cd07e610b3d7432e6": "Input binding changes an admitted grant and emits its spec notification. Debug trace checks watched entity validity and serializes a diagnostic message; it is observational rather than gameplay authority.",
       "abd3ef0575b9de07e02d1150": "Input binding admits and changes runtime grant routing. Inspector parse_property selects a property editor by type, hint and edited class, then installs that editor; no shared gameplay ownership."
     }
+  },
+  {
+    "baseline": "78e8c7405cdfd09503eb0f3a5bc2ba88b0f5a6ab",
+    "reasons": {
+      "d7feb938162f94d0051d1063": "Editor substring matching dispatches prefix/suffix/contains; magnitude selects base, bonus, channel or captured attribute readings.",
+      "7b6ac115a8ccbc502dd56a2b": "Event delivery ledger, indexed attribute storage fallback, and effect definition query dependencies are different contracts.",
+      "946ec34a800a3367f1e33b31": "Ability disposal unbinds grants, lifecycle and activation ports; effect disposal disconnects magnitudes, closes handles and tears down inhibition/stacking.",
+      "90a7ac7bf4d10a0d750542fe": "Event delivery ledger, indexed attribute storage fallback, and effect definition query dependencies are different contracts.",
+      "6bd3e18b2e87cf91d4e03012": "Commit status translates admission failures and success; capture status maps missing/invalid/non-finite readings into magnitude failures. Different enum contracts and fallbacks.",
+      "37092dff54e770452c8f6aa5": "Grant registration validates unique handles, claims immutable registered identity, inserts ordered policy membership and connects invalidation; debugger watch resets observation history and binds a component.",
+      "44ae07b6bd6d9a8b743f8abf": "Policy filing updates grant candidate index; effect context copy constructs per-application context preserving captured source data.",
+      "855e26d4010543d91c345090": "Policy snapshot selects registered grants by flags and conservative fallback; tag generator reads authored declarations in file order.",
+      "5b1b5fa51bd0e6248f403e99": "Ability activation checks admission and starts execution; effect checks tag requirements to decide attachment.",
+      "c0b2ad7510c30fb7405c6471": "Event trigger builds tag expression; ability grant builds typed grant options.",
+      "8cddf535cf59f79272493e7c": "Boolean tag logic reduces truth values with ALL/ANY/NONE; magnitude dispatch selects an attribute capture reading.",
+      "fc4dd58e32e61a400d3e476b": "Animation ownership claims mixer metadata for an activation; effect requirement detection checks frozen ongoing/removal query dependencies.",
+      "fd23b4728b7dd1ffb62ddfb7": "Policy filing classifies immutable grant flags into ordered buckets; actor initialization installs owner/avatar state and informs consumers.",
+      "e7e7b4168fc10499f4bc9d69": "Component editor checks duplicate policy and appends authored component; magnitude qualification checks captured source and live target requirements.",
+      "154e9d679609d67f1858049f": "Policy snapshot selects ordered grant candidates; tag inspector matches authored property name against configured text patterns.",
+      "427cc1875c79bb823bd11252": "Grant runtime prepares, commits and discards authored grants; authority message publication registers definition and sends wire intent.",
+      "c5ab13ecbbe3840a1bfcce74": "Cue autoload plan computes add/ownership/conflict decision; bonus magnitude subtracts base from current capture, propagating either failure.",
+      "c96200a96539b32a44cfabd8": "Effect duration lookup returns zero, infinity or remaining seconds by timing policy; capture registration stores detached definition and rejects missing attribute name.",
+      "542b7b67a60dd18bab575c2d": "Effect adapter constructs evaluation request, environment, mode and effect handle; runtime grant convenience builds typed options then delegates scene grant.",
+      "a6c1f7110951b683361440dc": "Bonus magnitude subtracts base from current capture, propagating either failure; input message construction carries definition, slot and pressed/released kind.",
+      "3d33f47b3f7c0255ed291a95": "Grant register validates handle uniqueness, claims immutable registered identity and classifies policy membership; effect stage calculates stack-scaled arithmetic.",
+      "7de8a98a1f370e19fb2d1726": "Attribute magnitude qualification evaluates captured source then configured live target predicate; network authority predicate checks completeness and allowed role/message kind.",
+      "12a8f64f2703943c51d3e534": "Sync task binds waiting party, timeout and prediction key; runtime grant convenience builds typed options then delegates scene grant.",
+      "5b50573f498eb273a64dad10": "Confirm/cancel task binds two input IDs; runtime grant convenience builds typed options then delegates scene grant.",
+      "59f0025f98a79ab2cf4dad26": "Dispatch session captures delivery generation, event, specs and owner-task inclusion; runtime grant convenience builds typed options then delegates scene grant.",
+      "f8a01fd4f17c69af9d6e8e3a": "Runtime grant convenience builds typed options then delegates scene grant; application failure result records status, spec, evaluation status and error attribute.",
+      "f3e49c7f28932f3df65ece85": "Source grant prepares, validates, commits and discards invalid prepared state; autoload identity resolves configured path or UID against canonical cue-manager path."
+    }
   }
 ]

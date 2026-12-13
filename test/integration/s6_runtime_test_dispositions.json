@@ -1,5 +1,5 @@
 {
-  "baseline": "e195045aa95f9e21113504d2a5028e8dfeb068f5",
+  "baseline": "78e8c7405cdfd09503eb0f3a5bc2ba88b0f5a6ab",
   "records": [
     {
       "kind": "behavioral",
@@ -369,7 +369,7 @@
     },
     {
       "kind": "behavioral",
-      "left": "addons/GAS_Engine/components/ability_runtime_grants.gd:128-138:give_ability",
+      "left": "addons/GAS_Engine/components/ability_runtime_grants.gd:131-141:give_ability",
       "right": "test/fixtures/test_effect_factory.gd:392-403:capture_definition",
       "reason": "Runtime: Builds scene grant options with level, slot and source and delegates admission. Test: Fixture authors capture actor, attribute, value selector and snapshot/live policy. Preserve the separately typed runtime and test responsibilities."
     },
@@ -669,13 +669,13 @@
     },
     {
       "kind": "behavioral",
-      "left": "addons/GAS_Engine/components/ability_runtime_grants.gd:128-138:give_ability",
+      "left": "addons/GAS_Engine/components/ability_runtime_grants.gd:131-141:give_ability",
       "right": "test/unit/test_attribute_reference.gd:243-251:_priced_against",
       "reason": "Runtime: Builds scene grant options and delegates real grant admission. Test: Fixture builds percent-of-current mana cost against a supplied typed reference. Preserve the separately typed runtime and test responsibilities."
     },
     {
       "kind": "behavioral",
-      "left": "addons/GAS_Engine/components/ability_runtime_grants.gd:128-138:give_ability",
+      "left": "addons/GAS_Engine/components/ability_runtime_grants.gd:131-141:give_ability",
       "right": "test/unit/test_entity_composition.gd:181-189:_event_listener",
       "reason": "Runtime: Builds scene grant options and delegates real grant admission. Test: Fixture builds an authored event listener spec with explicit owner and handle identity. Preserve the separately typed runtime and test responsibilities."
     },
@@ -885,13 +885,13 @@
     },
     {
       "kind": "behavioral",
-      "left": "addons/GAS_Engine/components/ability_runtime_grants.gd:128-138:give_ability",
+      "left": "addons/GAS_Engine/components/ability_runtime_grants.gd:131-141:give_ability",
       "right": "test/unit/test_typed_execution_output.gd:132-139:_evaluate",
       "reason": "Runtime: Builds scene grant options and delegates real grant admission. Test: Fixture constructs explicit evaluator request and invokes evaluator to inspect typed result. Preserve the separately typed runtime and test responsibilities."
     },
     {
       "kind": "behavioral",
-      "left": "addons/GAS_Engine/components/ability_runtime_grants.gd:128-138:give_ability",
+      "left": "addons/GAS_Engine/components/ability_runtime_grants.gd:131-141:give_ability",
       "right": "test/unit/test_typed_execution_output.gd:80-92:_write",
       "reason": "Runtime: Builds scene grant options and delegates real grant admission. Test: Fixture builds typed execution modifier output with qualified attribute, operation and numeric value. Preserve the separately typed runtime and test responsibilities."
     },
@@ -1281,7 +1281,7 @@
     },
     {
       "kind": "behavioral",
-      "left": "addons/GAS_Engine/components/ability_runtime_grants.gd:154-170:_give_source",
+      "left": "addons/GAS_Engine/components/ability_runtime_grants.gd:157-173:_give_source",
       "right": "test/unit/test_ability_tag_semantics.gd:295-303:_source_gated",
       "reason": "Runtime: Prepares, validates, commits or discards resource grant. Test: Authors event-triggered test ability with source required/blocked queries. Preserve independent typed production and test contracts."
     },
@@ -1875,7 +1875,7 @@
     },
     {
       "kind": "behavioral",
-      "left": "addons/GAS_Engine/components/ability_runtime_grants.gd:128-138:give_ability",
+      "left": "addons/GAS_Engine/components/ability_runtime_grants.gd:131-141:give_ability",
       "right": "test/unit/test_targeting_2d.gd:110-117:_sweep",
       "reason": "Runtime: Converts scene-grant arguments to options and delegates grant. Test: Authors 2D overlap request and executes targeting against test world. Preserve independent typed production and test contracts."
     },
@@ -1923,7 +1923,7 @@
     },
     {
       "kind": "behavioral",
-      "left": "addons/GAS_Engine/components/ability_runtime_grants.gd:128-138:give_ability",
+      "left": "addons/GAS_Engine/components/ability_runtime_grants.gd:131-141:give_ability",
       "right": "test/unit/test_targeting_3d.gd:109-116:_sweep",
       "reason": "Runtime: Converts scene-grant arguments to options and delegates grant. Test: Authors 3D overlap request and executes targeting against test world. Preserve independent typed production and test contracts."
     },
@@ -2019,7 +2019,7 @@
     },
     {
       "kind": "behavioral",
-      "left": "addons/GAS_Engine/components/ability_runtime_grants.gd:128-138:give_ability",
+      "left": "addons/GAS_Engine/components/ability_runtime_grants.gd:131-141:give_ability",
       "right": "test/unit/test_targeting_presets.gd:113-121:_enemies_only",
       "reason": "Runtime: Converts scene-grant arguments to options and delegates grant. Test: Authors ANY-enemy tag filter for targeting rather than event admission. Preserve independent typed production and test contracts."
     },
@@ -2379,7 +2379,7 @@
     },
     {
       "kind": "behavioral",
-      "left": "addons/GAS_Engine/components/ability_runtime_grants.gd:128-138:give_ability",
+      "left": "addons/GAS_Engine/components/ability_runtime_grants.gd:131-141:give_ability",
       "right": "test/unit/test_handle_facade.gd:54-63:_blocked_while_silenced",
       "reason": "Runtime: Converts scene grant parameters to grant options. Test: Authors ANY blocking-tag query and grants blocked probe. Preserve separate production and fixture/oracle contracts."
     },

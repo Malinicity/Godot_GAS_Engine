@@ -1,5 +1,5 @@
 {
-  "baseline": "97d4bb2c37f368e1e912a32ef3e6d14191ce6850",
+  "baseline": "78e8c7405cdfd09503eb0f3a5bc2ba88b0f5a6ab",
   "records": [
     {
       "kind": "masked",
@@ -10,7 +10,7 @@
     {
       "kind": "masked",
       "left": "addons/GAS_Engine/abilities/ability_lifecycle_runtime.gd:219-238:_translate",
-      "right": "addons/GAS_Engine/magnitudes/gameplay_attribute_based_magnitude.gd:240-249:_translate",
+      "right": "addons/GAS_Engine/magnitudes/gameplay_attribute_based_magnitude.gd:242-251:_translate",
       "reason": "Activation admission verdict maps to activation receipt status, including blocked/missing tag and pending removal codes. Capture status maps to magnitude result with missing-capture fallback. Preserve the separate typed or test contract."
     },
     {
@@ -304,7 +304,7 @@
     {
       "kind": "masked",
       "left": "addons/GAS_Engine/effects/gameplay_effect_evaluation_stages.gd:89-104:_translate_magnitude_status",
-      "right": "addons/GAS_Engine/magnitudes/gameplay_attribute_based_magnitude.gd:240-249:_translate",
+      "right": "addons/GAS_Engine/magnitudes/gameplay_attribute_based_magnitude.gd:242-251:_translate",
       "reason": "Magnitude status maps to attribute evaluation status with invalid-magnitude fallback. Capture status maps to magnitude result with missing-capture fallback. Preserve the separate typed or test contract."
     },
     {
