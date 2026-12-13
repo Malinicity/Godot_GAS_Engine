@@ -132,7 +132,6 @@ var _epoch: int = 0
 var _flushing: bool = false
 var _closed: bool = false
 
-
 func enqueue_activate(handle: GameplayAbilityHandle) -> Receipt:
 	return _enqueue(Kind.ACTIVATE, handle, AbilityRuntime.AbilityRemovalPolicy.CANCEL_IMMEDIATELY)
 
@@ -206,7 +205,6 @@ func _request_for(kind: GameplayAbilityCommandQueue.Kind, handle: GameplayAbilit
 		request.handle.id = handle.id
 	return request
 
-
 func _admit(request: Request, valid: bool, captured_epoch: int = -1) -> Receipt:
 	_sequence += 1
 	var receipt: Receipt = Receipt.new(_sequence, request.kind, _executing_sequence)
@@ -228,7 +226,6 @@ func _admit(request: Request, valid: bool, captured_epoch: int = -1) -> Receipt:
 		return receipt
 	_record(receipt)
 	return receipt
-
 
 ## Work submitted from callbacks belongs to the next flush. A recursive
 ## flush cannot drain it. A cleanup cancels the remaining epoch immediately.

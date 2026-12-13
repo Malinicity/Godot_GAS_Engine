@@ -92,18 +92,14 @@ static func _diff_lists(
 static func _diff_cues(
 	before: Array[StringName], after: Array[StringName], change: GameplayNetState
 ) -> void:
-	var previous: Dictionary[StringName, bool] = {}
-	var current: Dictionary[StringName, bool] = {}
-	for tag: StringName in before:
-		previous[tag] = true
+	var previous: Dictionary[StringName, bool] = _cue_membership(before)
+	var current: Dictionary[StringName, bool] = _cue_membership(after)
 	for tag: StringName in after:
-		current[tag] = true
 		if not previous.has(tag):
 			change.cues.append(tag)
 	for tag: StringName in before:
 		if not current.has(tag):
 			change.ended_cues.append(tag)
-
 
 ## An effect is news when it appeared or when any of its readings moved: one
 ## more stack, less time left, newly inhibited.
@@ -126,7 +122,6 @@ static func _diff_effects(
 	for one: GameplayNetEffectState in before.effects:
 		if not current.has(one.id):
 			change.ended_effects.append(one.id)
-
 
 static func apply_to(state: GameplayNetState, entity: GameplayReplicationEntityPort) -> bool:
 	if state == null or entity == null or not entity.is_available():
@@ -186,3 +181,11 @@ static func _tag_work_fits(desired: Dictionary[StringName, int], entity: Gamepla
 			return false
 		remaining -= work
 	return true
+
+
+## Membership only; never use dictionary iteration to decide wire order.
+static func _cue_membership(tags: Array[StringName]) -> Dictionary[StringName, bool]:
+	var found: Dictionary[StringName, bool] = {}
+	for tag: StringName in tags:
+		found[tag] = true
+	return found

@@ -113,14 +113,12 @@ func bind_ability_handle_to_input(
 		ability_spec_changed.emit(handle)
 	return bound
 
-
 ## Deprecated: use remove_ability_handle(). Kept for a caller holding the
 ## running instance, and holding nothing of its own - every one of these three
 ## resolves the grant behind the instance and asks the door above.
 ## Deprecated: use remove_ability_handle(): a grant outlives its instance
 func remove_ability(ability: GameplayAbility) -> void:
 	remove_ability_handle(ability.get_ability_handle() if ability != null else null)
-
 
 ## Deprecated: use can_activate_ability_handle(). The instance it was handed is
 ## the one a refusal names, because that is the one the caller is waiting to
