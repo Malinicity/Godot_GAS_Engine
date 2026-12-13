@@ -762,5 +762,15 @@
       "f8a01fd4f17c69af9d6e8e3a": "Runtime grant convenience builds typed options then delegates scene grant; application failure result records status, spec, evaluation status and error attribute.",
       "f3e49c7f28932f3df65ece85": "Source grant prepares, validates, commits and discards invalid prepared state; autoload identity resolves configured path or UID against canonical cue-manager path."
     }
+  },
+  {
+    "baseline": "314013a13127d4156e8b1df707070ef1428f578a",
+    "reasons": {
+      "d09c297323698d338fcf795e": "Effect inhibition removal checks an active effect's captured removal query and requests removal only when due; grant registration validates unique owned identity, claims the row, inserts ordered membership and connects policy invalidation.",
+      "23f015492654914a597ee944": "External event delivery registration tracks a live foreign-owner task by weak reference for event dispatch; grant registration owns a persistent semantic grant row, its sealed identity and policy membership.",
+      "7880bec81378a7fc2b03d640": "Cue playback matching resolves a live target and tag, then looks up matching playback using cue flags. Grant registration claims a new owned identity and publishes ordered registry membership; it does not match playback.",
+      "5f993fd64fd278740f2952ef": "Network authoring validates authority and wire definition/entity identities before publishing a message; grant registration owns local semantic grant identity and membership rather than wire intent.",
+      "29619730680bcdec569fed4a": "Equipment bridge refresh withdraws previous equipment effects, resolves an authored prototype and applies the selected catalog entry. Grant registration validates and claims a single existing semantic grant row and indexes its membership."
+    }
   }
 ]

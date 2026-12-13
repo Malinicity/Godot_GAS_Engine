@@ -1,8 +1,8 @@
 {
-  "baseline": "78e8c7405cdfd09503eb0f3a5bc2ba88b0f5a6ab",
-  "packet_sha256": "f6eb854ed3badb85ba56f0eae01f82a3e6fce806dc96ffe8579394fd3b777df6",
-  "pair_count": 191,
-  "unit_count": 205,
+  "baseline": "314013a13127d4156e8b1df707070ef1428f578a",
+  "packet_sha256": "d481d0006ea40d9a6f7c9809aabf85ed9a6b8806f0e39f58c19badeeebbc075d",
+  "pair_count": 193,
+  "unit_count": 207,
   "unit_contracts": [
     "Settles causal ingress receipt and records bounded value-only command trace",
     "Checks cooldown eligibility and returns typed commit preflight status",
@@ -17,6 +17,7 @@
     "Attaches persistent cues using captured binding and application params",
     "Rejects prediction and invalidates descendant pending intents",
     "Restores attribute through rollback receipt with expected identity and value",
+    "Disconnects each registered grant's policy invalidation signal, releases its claimed registry identity, then clears ordered grant, numeric identity and policy membership indexes without recycling issued handles.",
     "Selects ordered policy candidates with conservative unclassified fallback",
     "Copies causal span fields to detached reading",
     "Computes desired replication tags including removed entries",
@@ -169,6 +170,7 @@
     "Checks cost/cooldown ignore debug-only but cue/grant suppression not",
     "Packs named non-auto-destroy cue scene, frees template and checks pack result",
     "Asserts no-purge attribute publication retains the current-value transition and excludes a base-only mutation, preserving the previous current reading",
+    "Constructs a built-in attribute-based BONUS_MAGNITUDE definition and attempts to mutate the captured auxiliary BASE/CURRENT definitions, asserting the frozen reading preserves its original value selector and attribute name.",
     "Checks inventory bridge refuses node lacking slot contract",
     "Measures grant and handle retirement workload",
     "Constructs multiple isolated ASC fixtures for area load",
