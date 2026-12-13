@@ -793,5 +793,18 @@
       "6a06ef9b571c84bfd668a24b": "Cue execution resolves target and manager and publishes a cue-executed signal only for non-retired entities; component discard builds a session from prepared spec state and clears it.",
       "94ec4ddefe92129155680f9a": "Effect event dispatch publishes authored and dynamic event tags under generation guard; generated tag scan extracts declarations from the file in order."
     }
+  },
+  {
+    "baseline": "c4c9f7698f88f5e3ed1c84c6e7b55f768b8936c3",
+    "reasons": {
+      "914e8ec6a60587bb8af927a8": "ASC replicated attribute write refuses terminal admission, applies an authoritative attribute reading and emits a changed-current notification. Transport session configuration refuses inheriting an established replay window and resets session state when the required policy changes. Distinct storage/publication and transport session contracts.",
+      "729c327c096f410ec6489b91": "Attribute recomposition selects a dependency plan or evaluates declared attributes in order and collects mutation results. Actor-info initialization refuses terminal admission, swaps actor references and informs per-actor ability instances and listeners of avatar changes. Distinct attribute evaluation and entity lifecycle contracts.",
+      "fa1c7c0ddbf4234486426580": "Persistent cue activation checks entity lifecycle, suppression and target, then obtains a playback handle from the manager. Cue binding changes the authored tag-to-scene catalog, invalidates incompatible cached flags and dormant nodes, and initializes pool membership. Playback admission and catalog registration are distinct.",
+      "7488dbfdbc46f64795aa5f97": "One-shot cue execution refuses terminal or suppressed admission, resolves the playback target, delegates to the manager and emits a cue notification. Cue binding validates authored registration, invalidates obsolete catalog state and installs the scene and bucket. Distinct playback and catalog ownership.",
+      "99593817c1f0ad075f96da09": "Persistent cue activation checks local entity lifecycle and target then obtains a playback handle. Network entity naming locates an ASC for a live Node and resolves a valid registered wire identity. Distinct cosmetic admission and network identity lookup.",
+      "718363d796c6021496e4c922": "Cue parameter magnitude resolution selects effect level or a qualified attribute reading and normalizes it against the binding. One-shot cue execution refuses unavailable admission, resolves target and manager, delegates playback and emits a cue notification. Distinct numeric parameter preparation and playback lifecycle.",
+      "d2538b564ec7790221b5727b": "Attribute journal commit validates a dependency plan, commits its prepared batch and records committed values in execution data. Actor-info initialization guards terminal admission, swaps avatar references and informs granted instances and observers. Distinct atomic durable write and actor lifecycle contracts.",
+      "1757f12052761092bd6b66e9": "Contribution removal erases an application's indexed modifier rows, drops empty attribute buckets and updates total membership. Exact tag count mutation guards terminal admission, stages reference-count receipts and publishes them under generation and inhibition fences. Distinct contribution indexing and tag mutation/publication."
+    }
   }
 ]
