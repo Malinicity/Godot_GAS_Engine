@@ -426,3 +426,6 @@ Candidate 20ac975c2a2005bc21d90076c66cf3257ed2549a, prior baseline CI #40 green.
 ### GF residual consumer and built-in payload audit
 
 Baseline CI #44 passed all four lanes. The external strict consumer now includes the three additive detached reading APIs, mutation of returned attribute/ability/effect observations and arrays, and repeated reads to detect storage aliasing. Existing live accessors remain compatibility boundaries, not mutation authority. GameplayHitContextPayload previously shared its mutable GameplayTargetHit value across application copies; copies now detach value fields while preserving valid native collider identity. Null remains null. Custom payload hooks still own their arbitrary nested semantic state; no claim of recursive isolation across opaque extension internals. Fresh exact-revision execution required.
+
+
+CI #45 at e78b34c: isolated consumer and both Windows export configurations PASS with GF_PUBLIC_READINGS_OK=true (distribution artifact 16690254516). This verifies detached reading behavior from a real consumer, not every auxiliary public contract. The hit-payload GUT regression still requires execution because the Full Verifier stopped at the missing UID invariant; no blanket deep-copy guarantee for arbitrary custom payloads is claimed.
