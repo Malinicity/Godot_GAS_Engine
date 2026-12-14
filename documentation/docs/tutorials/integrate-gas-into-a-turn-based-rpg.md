@@ -6,7 +6,7 @@ description: How a complete turn-based RPG's combat was rebuilt on GAS_Engine - 
 
 # Integrate GAS_Engine into a Turn-Based RPG
 
-> **Integration contract:** Turn orchestration, choreography, AI and UI are game-owned. This tutorial retains optional scene-based loadouts and adds a direct script-grant route. A turn is advanced explicitly on each relevant ASC; do not advance it again from an ability. External tween continuations must verify the same activation identity before any gameplay mutation. A failed payment or target application needs its own outcome handling. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** Turn orchestration, choreography, AI and UI are game-owned. This tutorial retains optional scene-based loadouts and adds a direct script-grant route. A turn is advanced explicitly on each relevant ASC; do not advance it again from an ability. External tween continuations must verify the same activation identity before any gameplay mutation. A failed payment or target application needs its own outcome handling. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; see the [verification status](../verification-status.md) for exact-revision evidence.
 
 
 GAS_Engine's integration sandbox is a complete, playable turn-based RPG - the open-source *godot-open-rpg* - whose combat was **rebuilt** on GAS_Engine. This tutorial walks through that rebuild, so you can do the same in your own game.
@@ -478,3 +478,9 @@ The sandbox holds the engine to its word with headless probes that drive the sam
 - Tags set before the signals that announce the state they describe.
 - Every "can this happen?" asked of the engine.
 - Waits inside abilities done with tasks, and `is_active` checked after any other `await`.
+
+## Current integration checkpoint (2026-12-14)
+
+The actual updated OpenRPG branch is [godot-open-rpg_GAS_Engine](https://github.com/Malinicity/Godot_GAS_Engine/tree/godot-open-rpg_GAS_Engine). From that branch run `python tooling/gf08_verify.py --godot <Godot executable>`. Run 49363645930 used the exact frozen addon, preserved host resources and registries, and passed 47 gameplay, 16 overlay and 34 Dialogic checks plus two actual combat completions (both defeats). The clean-theme bootstrap and Dialogic ownership correction were consumer-side only. In new code prefer the public ASC facade and a captured activation scope, not just `is_active`, across tween awaits. Historical compatibility accessors in the playable consumer do not authorize writing live runtime rows.
+
+See [verification status](../verification-status.md) for scope and remaining acceptance work.

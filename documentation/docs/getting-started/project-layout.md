@@ -6,7 +6,7 @@ description: What lives in addons/GAS_Engine, what lives in res://gas_engine, an
 
 # Project Layout
 
-> **Integration contract:** The public ASC class now resides in `components/ability_system_component/ability_system_component.gd`; inherited API facets share one entity composition. The effect runtime resides in `effects/gameplay_effect_runtime/`. Do not preload removed flat script paths. Use class names and keep game scripts and tests outside the vendor directory. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** The public ASC class now resides in `components/ability_system_component/ability_system_component.gd`; inherited API facets share one entity composition. The effect runtime resides in `effects/gameplay_effect_runtime/`. Do not preload removed flat script paths. Use class names and keep game scripts and tests outside the vendor directory. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; see the [verification status](../verification-status.md) for exact-revision evidence.
 
 
 A project using GAS_Engine has three kinds of files: the engine, the project registries the engine maintains, and your game.
@@ -147,3 +147,9 @@ res://game/
 ## The action sample
 
 The engine repository also ships `examples/action_sample/`: a 3D character with three abilities, three targets and the runtime overlay, plus the same sample running across two processes. It is not part of the addon. See the [Action sample walkthrough](../tutorials/action-sample-walkthrough.md).
+
+## Current integration checkpoint (2026-12-14)
+
+The frozen runtime contains 933 tracked addon blobs. Keep game code, tests and integration adaptations outside that tree. The independent OpenRPG branch keeps its own code, resources, licensing, registries and CI; do not merge its history into main. The game adapts to the vendor contract, not the reverse.
+
+See [verification status](../verification-status.md) for scope and remaining acceptance work.

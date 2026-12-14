@@ -6,7 +6,7 @@ description: A tour of the engine repository's 3D action sample - a loadout, an 
 
 # Action Sample Walkthrough
 
-> **Integration contract:** The sample is a reference consumer, not a requirement to use scene-based authoring. Its scene grants can coexist with direct script grants; keep your own game implementation outside the addon. The snippets below illustrate the sample's mechanics with explicit cancellation checks, not a fresh executed sample run. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** The sample is a reference consumer, not a requirement to use scene-based authoring. Its scene grants can coexist with direct script grants; keep your own game implementation outside the addon. The snippets below illustrate the sample's mechanics with explicit cancellation checks, not a fresh executed sample run. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; see the [verification status](../verification-status.md) for exact-revision evidence.
 
 
 The engine repository ships `examples/action_sample/`: a 3D hero with three abilities, three dummies to hit, and the debug overlay. It is small enough to read in one sitting, and every ability in it adds one idea to the last.
@@ -233,3 +233,9 @@ func console(line: String) -> String:
 ## Over a network
 
 The three abilities carry different network policies - predicted strike and slam, and a channel only the authority may start - and the same sample runs as two processes over ENet. Continue with [Multiplayer across two processes](multiplayer-across-two-processes.md).
+
+## Current integration checkpoint (2026-12-14)
+
+Keep this sample distinct from GF-08 OpenRPG. The main suite and strict consumer are its reference evidence; the independent game demonstrates actual round orchestration. Verify adapted samples in your own project, including task cancellation and cue retirement.
+
+See [verification status](../verification-status.md) for scope and remaining acceptance work.

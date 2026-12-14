@@ -6,7 +6,7 @@ description: Turning quest announcements into gameplay events, and gameplay even
 
 # QuestSystem
 
-> **Integration contract:** This optional bridge requires the actual QuestSystem API listed below. Check binding success, use valid announced quest IDs, keep objective events game-owned and do not infer success of a quest or ability from event forwarding alone. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** This optional bridge requires the actual QuestSystem API listed below. Check binding success, use valid announced quest IDs, keep objective events game-owned and do not infer success of a quest or ability from event forwarding alone. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; see the [verification status](../../verification-status.md) for exact-revision evidence.
 
 
 `QuestSystemGasBridge` connects QuestSystem and an ability system in both directions:
@@ -79,3 +79,9 @@ Every gameplay event the component receives is matched, hierarchically, against 
 The bridge only acts on quests QuestSystem has announced to it - it never looks quests up by id on its own. An event the bridge is itself sending outward is never counted as progress, so a quest whose completion event matches its own objective does not complete itself again.
 
 Progress events come from anywhere: an effect's `event_tags`, a death event sent by an attribute set, a Dialogic timeline. See [Gameplay events](../gameplay-events.md).
+
+## Current integration checkpoint (2026-12-14)
+
+GF-08 does not independently certify QuestSystem. Recheck the installed version and binding result; verify objective transitions and resulting GAS listeners separately. A forwarded event is not quest completion.
+
+See [verification status](../../verification-status.md) for scope and remaining acceptance work.

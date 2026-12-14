@@ -6,7 +6,7 @@ description: Adding, finding and configuring the component every gameplay entity
 
 # The AbilitySystemComponent
 
-> **Integration contract:** Use the public `AbilitySystemComponent` class, not the abstract API facets or internal runtime classes. The split implementation is in `components/ability_system_component/`; it owns one composition. `cleanup()` is reusable, `dispose()` terminal; base attributes are not reset by cleanup. `can_accept_gameplay()` is an observation, not a reservation. Do not admit new work from teardown callbacks. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** Use the public `AbilitySystemComponent` class, not the abstract API facets or internal runtime classes. The split implementation is in `components/ability_system_component/`; it owns one composition. `cleanup()` is reusable, `dispose()` terminal; base attributes are not reset by cleanup. `can_accept_gameplay()` is an observation, not a reservation. Do not admit new work from teardown callbacks. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; see the [verification status](../verification-status.md) for exact-revision evidence.
 
 
 The `AbilitySystemComponent` (ASC) is the node that owns everything gameplay knows about one entity: its attributes, active effects, tags, granted abilities and running tasks. Characters, turrets, destructible props and even a level's weather controller can each have one.
@@ -178,3 +178,9 @@ Change signals describe actual changes; outcome and lifecycle signals describe a
 
 - `cleanup()` cancels every ability, removes every effect, retires every grant, clears tags and drops attribute contributions. The component stays usable - use it to reset an entity for reuse.
 - `dispose()` is the terminal teardown. It runs automatically when the component is freed, and calling it twice is safe.
+
+## Current integration checkpoint (2026-12-14)
+
+Prefer the public detached observations: `read_attribute(attribute_name: StringName) -> AttributeData.Reading`, `read_ability(handle: GameplayAbilityHandle) -> GameplayAbilitySpec.Reading`, `read_active_effect(handle: GameplayEffectHandle) -> ActiveGameplayEffect.Reading`. Missing entries return null. Their values can be edited locally without writing to the owner. Keep mutation on the ASC, and never treat `cleanup()` as a complete game-character reset or `dispose()` as reversible.
+
+See [verification status](../verification-status.md) for scope and remaining acceptance work.

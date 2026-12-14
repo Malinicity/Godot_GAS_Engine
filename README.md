@@ -9,7 +9,7 @@ GAS_Engine is a standalone Godot addon designed around explicit gameplay contrac
 [Installation](#installation) · [Quick start](#quick-start) · [AI integration master skill](llms.md) · [Features](#core-systems) · [Architecture](#runtime-architecture) · [Networking](#networking-and-replication) · [Documentation](#documentation) · [License](#license)
 
 > [!IMPORTANT]
-> The main branch is under active runtime hardening. The features below describe implemented capabilities, not a blanket production certification. Consult the [runtime verification backlog](documentation/docs/guides/runtime-forensic-backlog-2026-12-07.md) for remaining acceptance work. Historical test receipts do not certify the current checkout.
+> **Verified baseline (2026-12-14):** the frozen GF-01–07 runtime at `89d8295` passed all four CI lanes. An independent OpenRPG game then passed automated GF-08 consumer verification without changing the addon. These are scoped exact-revision results, not blanket production certification. See [verification status](documentation/docs/verification-status.md) and the [runtime backlog](documentation/docs/guides/runtime-forensic-backlog-2026-12-07.md).
 
 ## What is GAS_Engine for?
 
@@ -236,7 +236,11 @@ python tooling/gates/tests/hexagonal_dependency_report.py
 
 The local driver checks import and GUT results and invokes the sealed quality gates, including policy, project invariants, script UID pairing, product identity, parity receipts, size, duplication and working-tree checks. The dependency report is lexical evidence, not a proof of dynamic runtime isolation. Verification receipts are checkout/content-specific; a prior pass is not evidence for a later source revision.
 
-No hosted CI is required for the documented verification process. The [forensic backlog](documentation/docs/guides/runtime-forensic-backlog-2026-12-07.md) records remaining work and acceptance criteria. This README does not advertise a current all-gates-pass result or completed production certification.
+Local verification remains available without hosted CI. The repository also runs four independent Windows/Godot 4.7.2 lanes in GitHub Actions. [Main CI #49](https://github.com/Malinicity/Godot_GAS_Engine/actions/runs/49245399652) passed Full Verifier, Multiplayer, Distribution and Quality Audit at `89d8295`: 114,844 GUT assertions, zero failed/pending/orphans, and lexical native-boundary reachability 0/66. [OpenRPG CI](https://github.com/Malinicity/Godot_GAS_Engine/actions/runs/49363645930) passed 97 explicit contract/overlay/Dialogic checks plus both battle completions using an identical addon tree. Both battles ended in defeat; interactive acceptance, victory coverage, representative performance and GF-09/S7 remain open. See the [current status](documentation/docs/verification-status.md).
+
+## Independent playable consumer
+
+[OpenRPG integration branch](https://github.com/Malinicity/Godot_GAS_Engine/tree/godot-open-rpg_GAS_Engine) is a separate GDQuest-based game with game-owned combat, scene grants, actual Dialogic timelines and real turn orchestration. It has its own CI and license notices. The rule is that the game adapts to GAS_Engine, never the reverse. Replace the vendor directory as a complete tree and regenerate game-owned registries; do not merge the two branches. See the [turn-based RPG tutorial](documentation/docs/tutorials/integrate-gas-into-a-turn-based-rpg.md) and [agent skill](documentation/skills/gas-engine/SKILL.md).
 
 ## Support
 

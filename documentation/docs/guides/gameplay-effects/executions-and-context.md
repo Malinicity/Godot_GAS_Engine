@@ -6,7 +6,7 @@ description: Custom damage formulas with execution calculations, attribute captu
 
 # Executions and Context
 
-> **Integration contract:** Calculations are pure gameplay math: read captured values and return typed deltas/outputs. Do not apply other effects, change attributes, emit events or grant tags from evaluation. Declare required captures and output attributes; custom extension Resources retain their own behavior contract and do not acquire universal deep immutability. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** Calculations are pure gameplay math: read captured values and return typed deltas/outputs. Do not apply other effects, change attributes, emit events or grant tags from evaluation. Declare required captures and output attributes; custom extension Resources retain their own behavior contract and do not acquire universal deep immutability. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; see the [verification status](../../verification-status.md) for exact-revision evidence.
 
 
 Modifiers cover most arithmetic: add this, multiply that. When an effect needs a formula - damage equal to the attacker's attack minus the defender's armor, a heal that scales with missing health - it uses an **execution calculation**.
@@ -252,3 +252,9 @@ var crit: CriticalHitPayload = spec.context.find_payload(CriticalHitPayload) as 
 ```
 
 `create_application_copy()` is required: every target of an area effect receives its own copy of the context. Returning `null` refuses the copy, so a context is never handed out missing data. The engine ships one payload, `GameplayHitContextPayload`, which carries a single `GameplayTargetHit`.
+
+## Current integration checkpoint (2026-12-14)
+
+A per-target application copy attaches independently copied aim to an already copied context. Custom `create_application_copy` implementations must return distinct semantic payloads, not self-aliases. Native actor/collider identity is intentionally retained. Evaluation must not mutate ASC or external state; nested custom Resource isolation is an extension obligation.
+
+See [verification status](../../verification-status.md) for scope and remaining acceptance work.

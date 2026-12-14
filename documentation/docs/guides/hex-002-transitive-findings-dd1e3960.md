@@ -41,3 +41,7 @@ Validated source: dd1e39609ea46432edac1b31377dac2ca937a3b8. User supplied full l
 - New local Godot, GUT and complete dependency report mandatory. Remaining native grant/effect/authoring seams are not closed.
 
 The major remaining work is semantic separation of GameplayAbilitySpec and GameplayEffectSpec/ActiveGameplayEffect, and definition/callback separation. A lexical zero alone would not prove engine-independent semantics: inspect Resource/Node references, native ownership, dynamic callbacks, and compatibility paths. Graph Core and new UI remain blocked.
+
+## Subsequent verification — 2026-12-14
+
+This document records its original audit scope and findings; its historical measurements, dispositions and source references are not retroactively changed. The frozen GF-01–07 runtime at `89d8295` passed the four main CI lanes, and the independent OpenRPG host at `3a9fd2d` passed its automated GF-08 gate without modifying the addon. For current status, residual boundaries and exact evidence, use [Verification status](../verification-status.md) and the [master runtime backlog](runtime-forensic-backlog-2026-12-07.md). The historical audit is not a complete current API or production certification.

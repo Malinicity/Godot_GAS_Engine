@@ -6,7 +6,7 @@ description: GAS_Engine's project settings, failure tag overrides, the cue manag
 
 # Configuration and Export
 
-> **Integration contract:** Installation and export are consumer operations; preserve project-owned registries and do not copy repository-only tooling into a game. Include the complete runtime addon and resources referenced through its registries. Export-template availability and an actual exported run are needed for distribution acceptance. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** Installation and export are consumer operations; preserve project-owned registries and do not copy repository-only tooling into a game. Include the complete runtime addon and resources referenced through its registries. Export-template availability and an actual exported run are needed for distribution acceptance. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; see the [verification status](../verification-status.md) for exact-revision evidence.
 
 
 GAS_Engine needs no configuration to run. Everything on this page is optional.
@@ -89,3 +89,9 @@ python test/integration/run_s5_acceptance.py
 ```
 
 The independent runner tests the committed revision, not the developer's dirty working copy. It checks the original policy seal, builds an addon-only consumer with strict GDScript warnings enabled, loads the shipped scripts in an editor process, checks manual versus plugin-owned cue-manager lifecycle, runs a headless game, and exports then launches both Windows Desktop presets. The receipt records each required stage, code of exit and log. Both the executable and its PCK must exist and be nonempty. A missing export template, failed stage or missing runtime marker is a failure rather than a successful omission. Install the Windows export templates matching the exact Godot version before certification. The older distribution script remains an exploratory diagnostic; it is not sufficient evidence for S5/S7 acceptance.
+
+## Current integration checkpoint (2026-12-14)
+
+Main CI #49 passed the distribution lane, including the strict standalone consumer and Windows exports. OpenRPG is a separate game consumer, not an exported-game certification. Preserve game-specific export presets, registry bindings and UID files; a clean import with the actual theme and a launch of the exported build are distinct gates.
+
+See [verification status](../verification-status.md) for scope and remaining acceptance work.

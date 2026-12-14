@@ -6,7 +6,7 @@ description: Granting abilities, handles and specs, what is frozen at grant, gra
 
 # Granting and Loadouts
 
-> **Integration contract:** Use the direct script grant for code-first abilities; scene grants and scene-based loadout/effect descriptors remain supported where their actual contracts require them. A script grant uses a zero-argument constructor. Treat the definition snapshot as read-only; do not assume every custom Resource is deeply immutable. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** Use the direct script grant for code-first abilities; scene grants and scene-based loadout/effect descriptors remain supported where their actual contracts require them. A script grant uses a zero-argument constructor. Treat the definition snapshot as read-only; do not assume every custom Resource is deeply immutable. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; see the [verification status](../../verification-status.md) for exact-revision evidence.
 
 
 ## Granting an ability
@@ -174,3 +174,9 @@ var receipt: GameplayAbilitySetHandles = kit.grant(asc)
 ```
 
 The script must be a valid ability definition; the existing source adapter performs that check. The source must have a stable resource path and a corresponding effective grant to participate in strict network admission. Register the identical source on both peers; never instantiate an ungranted script merely to inspect a remote request.
+
+## Current integration checkpoint (2026-12-14)
+
+`read_ability(handle: GameplayAbilityHandle) -> GameplayAbilitySpec.Reading` returns a detached observation (or null), including level, input, tags and active count. Its handle represents the same logical identity, not authority to mutate a registry row. Keep `get_ability_spec` for compatibility inspection only; do not edit grant internals or reuse an issued handle's fields.
+
+See [verification status](../../verification-status.md) for scope and remaining acceptance work.

@@ -6,7 +6,7 @@ description: Test gameplay rules with GUT unit tests, and hold your real game to
 
 # Testing Your Gameplay
 
-> **Integration contract:** Game tests live outside the vendor addon. Prefer a zero-argument script grant in fixtures. Assert typed outcomes, state, cancellation and ownership; a successful admission is not proof of a completed ability. Use real process frames for tasks and test independent entities and teardown. The addon repository's local verifier is separate from a consumer project's tests. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** Game tests live outside the vendor addon. Prefer a zero-argument script grant in fixtures. Assert typed outcomes, state, cancellation and ownership; a successful admission is not proof of a completed ability. Use real process frames for tasks and test independent entities and teardown. The addon repository's local verifier is separate from a consumer project's tests. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; see the [verification status](../verification-status.md) for exact-revision evidence.
 
 
 GAS_Engine's rules are deterministic, which makes gameplay testable. Two kinds of test cover a game well:
@@ -214,3 +214,9 @@ godot --headless --path . res://test/combat_probe.tscn
 - `GasDebugOptions.set_switch(GasDebugOptions.IGNORE_COOLDOWNS, true)` lets a probe run one ability repeatedly; call `GasDebugOptions.forget()` at the end.
 
 See [Debugging](../guides/debugging.md).
+
+## Current integration checkpoint (2026-12-14)
+
+The independent OpenRPG verifier demonstrates a consumer gate: exact vendor tree, clean import, registry round-trip, startup, 47 gameplay checks, 16 overlay checks, 34 Dialogic checks and both arenas reaching `combat_finished`. Fail on missing markers, exit errors or timeouts; collect independent failures without weakening the gate. Both arenas ended in defeat, so add victory/manual play and representative performance acceptance rather than treating a green probe as a complete playthrough.
+
+See [verification status](../verification-status.md) for scope and remaining acceptance work.

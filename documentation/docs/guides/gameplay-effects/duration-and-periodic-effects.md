@@ -6,7 +6,7 @@ description: Timed, infinite, periodic and turn-based effects, inhibition, and r
 
 # Duration and Periodic Effects
 
-> **Integration contract:** Time and turn scheduling belong to the ASC; invoke `advance_turn` once per participating entity per intended logical turn. Instant effects change base state, ongoing non-periodic modifiers are contributions, and periodic effects write durable values. Remove through the owning ASC, not by adjusting timers or stack fields directly. Captured clock rules remain tied to admitted lifetime. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** Time and turn scheduling belong to the ASC; invoke `advance_turn` once per participating entity per intended logical turn. Instant effects change base state, ongoing non-periodic modifiers are contributions, and periodic effects write durable values. Remove through the owning ASC, not by adjusting timers or stack fields directly. Captured clock rules remain tied to admitted lifetime. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; see the [verification status](../../verification-status.md) for exact-revision evidence.
 
 
 Every effect that is not `INSTANT` becomes an `ActiveGameplayEffect` that lives on the target until it expires or is removed. While it lives, its modifiers contribute to current values and its tags stay granted. This page covers how long that is, how periodic effects tick, and how turn-based games age effects.
@@ -139,3 +139,9 @@ asc.set_active_effect_duration(handle, 3.0)
 ```
 
 The call returns a `GameplayEffectMutationResult`. Stacking policies can also restart a duration automatically; see [Stacking](stacking.md).
+
+## Current integration checkpoint (2026-12-14)
+
+OpenRPG advances one logical turn per participant and passed turn cooldown, buff withdrawal and energy bounds checks. A real-time delay task and turn-based clock are distinct. GF-05 exercised finite periodic/network workloads; no indefinite-session or per-frame latency guarantee follows.
+
+See [verification status](../../verification-status.md) for scope and remaining acceptance work.

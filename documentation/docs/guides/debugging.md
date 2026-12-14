@@ -6,7 +6,7 @@ description: The in-game debug overlay, console commands, debug switches, attrib
 
 # Debugging
 
-> **Integration contract:** Debug data and signals are observations, not mutable runtime ownership. Diagnose using typed activation, commit and effect receipts; a historical PASS or a quiet overlay is not a new verification result. The local verifier is repository tooling, not required in a consumer game. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** Debug data and signals are observations, not mutable runtime ownership. Diagnose using typed activation, commit and effect receipts; a historical PASS or a quiet overlay is not a new verification result. The local verifier is repository tooling, not required in a consumer game. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; see the [verification status](../verification-status.md) for exact-revision evidence.
 
 
 Most of GAS_Engine's debugging tools run **inside your game**, so they work in the editor, in a build on another machine, and while the game is paused. While the game runs from the editor, the same pages also appear in the editor's **Debugger** dock.
@@ -170,3 +170,9 @@ func _run() -> void:
 | `validate_components(components, effect)` / `validate_magnitude(…)` | One part at a time. |
 
 Each finding has a `severity` (`ERROR` or `WARNING`) and a `code` such as `MISSING_MAGNITUDE`, `UNDECLARED_ATTRIBUTE` or `STACKING_WITHOUT_STACK_COUNT_ANSWER`. The validator lives under `editor/` and is not available to a running game. The **Gameplay Effect** bottom panel shows the same findings for the effect it has open.
+
+## Current integration checkpoint (2026-12-14)
+
+Use detached observations for retained debug panels; `read_attribute`, `read_ability` and `read_active_effect` do not expose a live mutable registry row. The OpenRPG run passed 16 overlay checks including pause, theme and watched-entity teardown. Two ObjectDB instances were reported on each editor import exit; the runtime processes did not report the earlier retained-resource errors. Preserve that distinction.
+
+See [verification status](../verification-status.md) for scope and remaining acceptance work.

@@ -6,7 +6,7 @@ description: Sending tagged events to a component, what they carry, who receives
 
 # Gameplay Events
 
-> **Integration contract:** Use `try_send_gameplay_event(event)` when admission matters; its bool is not a count of listeners or successful activations. Source and target tag readings are captured before delivery, and runtime task/activation consumers receive isolated readings. Public broadcast observers may share their emitted copy; do not mutate it. Keep native actor/optional-object identity opaque. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** Use `try_send_gameplay_event(event)` when admission matters; its bool is not a count of listeners or successful activations. Source and target tag readings are captured before delivery, and runtime task/activation consumers receive isolated readings. Public broadcast observers may share their emitted copy; do not mutate it. Keep native actor/optional-object identity opaque. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; see the [verification status](../verification-status.md) for exact-revision evidence.
 
 
 A **gameplay event** is a tagged message sent to one component: "this character parried", "this character was hit by a critical", "the quest objective was reached". Events wake abilities that are listening for them and tasks that are waiting on them, without the sender knowing who listens.
@@ -97,3 +97,9 @@ For events that depend on the result, such as a death, send the event from `post
 Anything that can reach a component can send an event. The [Dialogic integration](integrations/dialogic.md) sends them from dialogue timelines, and the [QuestSystem integration](integrations/quest-system.md) forwards quest progress as events.
 
 On a networked game, send events through the network runtime so the authority receives them. See [Networking](networking.md).
+
+## Current integration checkpoint (2026-12-14)
+
+An event admission receipt does not prove a particular listener completed. Read the causal ledger for bounded local tracing; public observers must not mutate emitted payloads. OpenRPG's actual Dialogic timelines exercised tag operations, event magnitude, listener activation and malformed-message rejection, not network authority.
+
+See [verification status](../verification-status.md) for scope and remaining acceptance work.

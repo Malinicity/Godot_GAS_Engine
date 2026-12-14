@@ -6,7 +6,7 @@ description: How a GameplayAbility is authored, granted, activated, committed an
 
 # Abilities
 
-> **Integration contract:** Use the public ASC facade to grant, activate, remove and inspect abilities. Script and scene grants share the registry; the instance is shorter-lived than the grant. Custom behaviors and async tasks must respect activation identity. Successful admission does not establish that a subsequent commit or hit succeeded. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** Use the public ASC facade to grant, activate, remove and inspect abilities. Script and scene grants share the registry; the instance is shorter-lived than the grant. Custom behaviors and async tasks must respect activation identity. Successful admission does not establish that a subsequent commit or hit succeeded. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; see the [verification status](../../verification-status.md) for exact-revision evidence.
 
 
 A `GameplayAbility` is anything an entity can **do**: an attack, a spell, a dodge, a passive regeneration, an interaction. It is a `Node` script granted directly or through an optional scene to an `AbilitySystemComponent`, and activated through the component.
@@ -183,3 +183,9 @@ The six abilities in `addons/GAS_Engine/reference/` each add one idea to the exa
 - [Tag rules](tag-rules.md) - requirements, blocking, cancellation and the relationship table.
 - [Granting and loadouts](granting-and-loadouts.md) - grants, sources, removal and ability sets.
 - [Ability tasks](ability-tasks.md) - waiting, aiming, animating and listening inside an ability.
+
+## Current integration checkpoint (2026-12-14)
+
+Use `read_ability` for UI/inspection, and `activation_scope()` for asynchronous work. `GameplayAbility.completed()` waits for the ability lifecycle; the activation scope's bool result distinguishes success from termination. Real OpenRPG combat uses scene grants while the standalone strict consumer exercises code-first grants. Neither authoring style requires changing the addon.
+
+See [verification status](../../verification-status.md) for scope and remaining acceptance work.

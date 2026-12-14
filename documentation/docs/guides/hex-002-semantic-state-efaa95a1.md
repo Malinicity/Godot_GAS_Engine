@@ -14,3 +14,7 @@ Lifecycle commands now carry a GameplayEffectHandle and a canonical semantic rem
 Added four GUT regressions and two graph/ownership tests. Existing public ASC-facing methods remain unchanged. No sealed policy files, Graph Core or new UI changes.
 
 Remaining dependency families: native definition/commit validation, ability instancing and publication, effect active membership/index, requirement predicates, chain planning/submission, component context and prepared grants, evaluation/operations/purge publication. Some may disappear transitively in later migrations, but no complete closure or new test PASS is claimed. Full local validation and revised graph are required.
+
+## Subsequent verification — 2026-12-14
+
+This document records its original audit scope and findings; its historical measurements, dispositions and source references are not retroactively changed. The frozen GF-01–07 runtime at `89d8295` passed the four main CI lanes, and the independent OpenRPG host at `3a9fd2d` passed its automated GF-08 gate without modifying the addon. For current status, residual boundaries and exact evidence, use [Verification status](../verification-status.md) and the [master runtime backlog](runtime-forensic-backlog-2026-12-07.md). The historical audit is not a complete current API or production certification.

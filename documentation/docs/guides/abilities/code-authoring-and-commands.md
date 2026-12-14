@@ -1,6 +1,6 @@
 # Code authoring and queued ability commands
 
-> **Integration contract:** The queue supports activation, contextual activation, removal, self and captured events, scoped cancellation and scoped target-data delivery. Immediate and queued paths share gameplay semantics but a queue receipt is not a multi-command transaction. The normal frame drains work; manually driven games must not advance the same queue twice. Inspect status and activation receipt; cancellation or closure is terminal. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** The queue supports activation, contextual activation, removal, self and captured events, scoped cancellation and scoped target-data delivery. Immediate and queued paths share gameplay semantics but a queue receipt is not a multi-command transaction. The normal frame drains work; manually driven games must not advance the same queue twice. Inspect status and activation receipt; cancellation or closure is terminal. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; see the [verification status](../../verification-status.md) for exact-revision evidence.
 
 
 A local ability can be a GDScript extending GameplayAbility. Declare its exported configuration in code (including in a zero-argument constructor). Grant it directly:
@@ -46,3 +46,9 @@ Automatic command allocation reserves actual ready demand (up to 64 per entity, 
 Real-time effect debt has a per-effect cap of 64 ticks, a per-entity step cap of 256, and a shared automatic render-frame cap of 1024. Saturated local traversal rotates; automatic allocation reserves for previous outstanding debt before allocating spare work to new/late schedulers. Unused scheduler claims are returned after the step. Clocks and finite lifetime still advance when a scheduler receives zero work budget; only executed ticks consume debt, and expiry waits for pre-expiry debt. Explicit turn advancement remains a distinct synchronous simulation axis. Manual steps use the entity cap without a shared render-frame quota. `last_paid_ticks` and `last_tick_debt` expose observations for profiling, not game-time inputs.
 
 Activation readers return independent captures; the legacy mutable `current_context` is a distinct execution view. Custom payload copy implementations must return independent deterministic copies. Tasks expose read-only lifecycle observations; use `succeed()` and `cancel(reason)` rather than assigning state or cancel reason. A group's mode is fixed after start and the winner is observational. Raw authored callbacks that ignore scope/receipt ownership remain outside the isolation contract.
+
+## Current integration checkpoint (2026-12-14)
+
+GF-05–07 measured ready-first and delayed-release queues, scheduler paths and finite wire workloads. `recent()` and `recent_trace()` are bounded detached diagnostics, not a durable event store or distributed total order. Preserve FIFO/READY_FIRST semantics and use activation-scoped commands for late work; do not bypass them with a second drain or direct runtime mutation.
+
+See [verification status](../../verification-status.md) for scope and remaining acceptance work.

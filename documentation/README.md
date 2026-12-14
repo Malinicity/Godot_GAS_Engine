@@ -1,6 +1,6 @@
 # GAS_Engine Documentation
 
-> **Integration contract:** Start with the [master integration skill](../llms.md) for exact public signatures and vendor boundaries, then the code-first [Quickstart](docs/quickstart.md). The [public API audit](docs/guides/public-api-forensic-audit-2026-12-07.md) and [master runtime backlog](docs/guides/runtime-forensic-backlog-2026-12-07.md) distinguish historical verification from current acceptance. All consumer examples belong outside the vendor addon. See [Master LLM skill / public API](../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** Start with the [master integration skill](../llms.md) for exact public signatures and vendor boundaries, then the code-first [Quickstart](docs/quickstart.md). The [public API audit](docs/guides/public-api-forensic-audit-2026-12-07.md) and [master runtime backlog](docs/guides/runtime-forensic-backlog-2026-12-07.md) distinguish historical verification from current acceptance. All consumer examples belong outside the vendor addon. See [Master LLM skill / public API](../llms.md). Source declarations take precedence; use [verification status](docs/verification-status.md) for exact receipts and [the agent skill](skills/gas-engine/SKILL.md) for integration workflow.
 
 
 The user documentation for **GAS_Engine**, a native, code-first Gameplay Ability System for **Godot 4.7.2**. It covers the runtime API and how to build a game on top of it.
@@ -25,6 +25,7 @@ The user documentation for **GAS_Engine**, a native, code-first Gameplay Ability
 ```text
 docs/
 ├── quickstart.md
+├── verification-status.md
 ├── getting-started/
 │   ├── installation.md
 │   ├── core-concepts.md
@@ -46,7 +47,9 @@ docs/
 │   │   ├── costs-and-cooldowns.md
 │   │   ├── tag-rules.md
 │   │   ├── granting-and-loadouts.md
-│   │   └── ability-tasks.md
+│   │   ├── ability-tasks.md
+│   │   ├── code-authoring-and-commands.md
+│   │   └── p1-runtime-contracts.md
 │   ├── gameplay-tags.md
 │   ├── gameplay-events.md
 │   ├── gameplay-cues.md
@@ -70,5 +73,9 @@ docs/
 ## Conventions
 
 - **Code is strictly typed GDScript.** GAS_Engine promotes GDScript warnings to errors, so the samples declare every type and never use `:=`.
-- **Names are exact.** Every class, method, signal, enum value and project setting in these pages exists in the addon under that name.
+- **Names are exact.** Check the installed declarations and inherited facades before authoring. A documented example is not a substitute for a strict import and runtime result.
 - **Format.** The pages are Docusaurus-flavoured Markdown: front matter, `_category_.json` files for the sidebar, and `:::tip` / `:::warning` admonitions. They also read as plain Markdown on GitHub, and cross-links are relative.
+
+## Evidence and maintenance
+
+[Verification status](docs/verification-status.md) is the current source/consumer checkpoint; the historical forensic audit files and master backlog retain their original findings and receipts. The [agent skill](skills/gas-engine/SKILL.md) complements the full [llms.md](../llms.md) contract. OpenRPG is an independent consumer, not an alternate source of GAS runtime code.

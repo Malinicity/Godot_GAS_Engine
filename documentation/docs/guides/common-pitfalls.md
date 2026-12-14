@@ -6,7 +6,7 @@ description: The mistakes that most often make an ability free, an effect silent
 
 # Common Pitfalls
 
-> **Integration contract:** Before debugging a game integration, check the real installed signatures, the grant handle's liveness, the result status, and the correct owner/target. Do not edit vendor code to make an invented API work. A task's completion bool, not its stored success state alone, determines whether a continuation can proceed. A failed compensation is a consistency error, not a reason to retry blindly. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** Before debugging a game integration, check the real installed signatures, the grant handle's liveness, the result status, and the correct owner/target. Do not edit vendor code to make an invented API work. A task's completion bool, not its stored success state alone, determines whether a continuation can proceed. A failed compensation is a consistency error, not a reason to retry blindly. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; see the [verification status](../verification-status.md) for exact-revision evidence.
 
 
 Each entry is a symptom, why it happens, and what to do instead.
@@ -194,3 +194,9 @@ Each entry is a symptom, why it happens, and what to do instead.
 **Cause:** the project registries were written by the older engine and lack a newer declaration.
 
 **Fix:** re-render them. See [Updating GAS_Engine](../getting-started/installation.md#updating-gas_engine).
+
+## Current integration checkpoint (2026-12-14)
+
+After a redeploy, compare vendor tree identity, preserve and regenerate host registries, then distinguish clean-import failures from gameplay failures and exit-time resource diagnostics. In OpenRPG, the initial font-cache error and Dialogic's discarded subsystem instances were consumer defects. Fix the host; never silence runtime errors or modify GAS to pass a host test.
+
+See [verification status](../verification-status.md) for scope and remaining acceptance work.

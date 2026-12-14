@@ -6,7 +6,7 @@ description: Requirements, installing and enabling the plugin, verifying it work
 
 # Install GAS_Engine
 
-> **Integration contract:** Use the whole addon directory, including script UID sidecars and the reorganized ASC/effect runtime packages. Import the project before resolving global classes. Version 4.0.0 targets Godot 4.7.2; other versions require their own compatibility testing. Keep `res://gas_engine/` registries when upgrading. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** Use the whole addon directory, including script UID sidecars and the reorganized ASC/effect runtime packages. Import the project before resolving global classes. Version 4.0.0 targets Godot 4.7.2; other versions require their own compatibility testing. Keep `res://gas_engine/` registries when upgrading. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; see the [verification status](../verification-status.md) for exact-revision evidence.
 
 
 ## Requirements
@@ -109,3 +109,9 @@ With Godot's default export mode, **Export all resources in the project**, there
 GAS_Engine is **source-available**. The Community Use License lets you use the **unmodified** engine free of charge in any game, including commercial games, with no royalties. Modifying the engine itself, distributing a modified version or building a derivative framework requires a separate Commercial Modification License. The full terms are in `LICENSE` and `COMMERCIAL-LICENSE.md` at the root of the engine repository.
 
 In practice: extend GAS_Engine from your own code - subclasses, attribute sets, magnitude calculations, execution calculations, effect components, context payloads, cue notifies - and leave `addons/GAS_Engine/` untouched.
+
+## Current integration checkpoint (2026-12-14)
+
+For an existing project, replace the whole vendor directory, including removed paths, instead of overlay-copying it. Compare the addon Git tree or a full file manifest against the approved source; preserve project registries and their UIDs. Re-render registries with the deployed generators, import, and run real host gameplay before accepting the upgrade. A green addon CI alone is insufficient.
+
+See [verification status](../verification-status.md) for scope and remaining acceptance work.

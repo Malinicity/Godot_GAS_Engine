@@ -6,7 +6,7 @@ description: Declaring attribute sets, base and current values, clamping hooks, 
 
 # Attributes
 
-> **Integration contract:** Use typed `AttributeMutationResult` receipts for writes and observe actual base/current values. Avoid writing adopted AttributeData or contribution arrays directly. Attribute captures and modifiers are authored before spec creation; captured built-in math is detached, but custom Resources and callback behavior are not universally frozen. Attribute hooks must not initiate gameplay mutations during evaluation. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** Use typed `AttributeMutationResult` receipts for writes and observe actual base/current values. Avoid writing adopted AttributeData or contribution arrays directly. Attribute captures and modifiers are authored before spec creation; captured built-in math is detached, but custom Resources and callback behavior are not universally frozen. Attribute hooks must not initiate gameplay mutations during evaluation. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; see the [verification status](../verification-status.md) for exact-revision evidence.
 
 
 An **attribute** is a number an entity has: health, mana, attack, move speed. Attributes are declared in an `AttributeSet`, owned by an `AbilitySystemComponent`, and changed by [gameplay effects](gameplay-effects/index.md).
@@ -292,3 +292,9 @@ asc.compatibility_profile = profile
 The full formulas and every operation are on [Modifiers and magnitudes](gameplay-effects/modifiers-and-magnitudes.md#operations).
 
 Changing profiles will rebalance a game. Choose one profile per project and keep it: the same effect composes to different numbers under the two. The asset validator warns when an effect uses `MULTIPLY` or `DIVIDE`, or stacks without setting `factor_in_stack_count`, under `CHANNEL_FOLDED`.
+
+## Current integration checkpoint (2026-12-14)
+
+`read_attribute(attribute_name: StringName) -> AttributeData.Reading` returns a detached base/current value, meta flag and base/current revisions, or null. Prefer it over `get_attribute` for retained UI readings. Revisions are local observation/receipt metadata, not global synchronization clocks. GF-08 validated separate battler pools, clamped healing, energy and maximum decreases; no universal arbitrary-hook atomicity is implied.
+
+See [verification status](../verification-status.md) for scope and remaining acceptance work.

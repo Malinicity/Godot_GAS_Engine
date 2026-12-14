@@ -104,3 +104,7 @@ followed.
 
 A set produced after all three fixes has been checked this way and is clean:
 `artifacts/gates/source-fold-tests/`, 2026-09-03.
+
+## Current receipt boundary (2026-12-14)
+
+Do not rewrite the historical release receipts to reflect GF-01–08. Main CI #49 and independent consumer run 49363645930 have separate exact-source receipts; see [verification status](../documentation/docs/verification-status.md). The independent consumer uses its own verifier and logs; its documentation is not a substitute for the main sealed policy or for current execution evidence.

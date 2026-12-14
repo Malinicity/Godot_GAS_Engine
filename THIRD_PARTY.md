@@ -112,3 +112,7 @@ This is verification tooling, not an additional shipped runtime dependency.
 The local Steam build remains supported. GitHub Actions are pinned to immutable
 release commits; the checkout, Python setup and artifact upload actions now
 declare Node.js 24. The vendored GUT tree and its license are unchanged.
+
+## Independent game-consumer evidence (2026-12-14)
+
+OpenRPG contains its own GDQuest game assets and vendored Dialogic with separate notices. Its CI run 49363645930 passed 34 real Dialogic checks after a host-only accessor lifetime correction; GAS_Engine's addon tree stayed identical to the approved main source. This is evidence for that exact consumer, not a change to the pinned upstream compatibility targets above. GLoot and QuestSystem were not independently retested in OpenRPG. See [verification status](documentation/docs/verification-status.md).

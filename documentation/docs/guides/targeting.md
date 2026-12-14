@@ -6,7 +6,7 @@ description: Target data and hits, physics queries and filters, targeting preset
 
 # Targeting
 
-> **Integration contract:** Use typed target data and the canonical ASC locator. A point is not an implicit area query; the game chooses a provider, radius and filters. `apply_effect_to_targets` deduplicates by ASC and enforces ability target predicates. Check the task completion bool and per-target results; an accepted aim does not prove a successful hit. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** Use typed target data and the canonical ASC locator. A point is not an implicit area query; the game chooses a provider, radius and filters. `apply_effect_to_targets` deduplicates by ASC and enforces ability target predicates. Check the task completion bool and per-target results; an accepted aim does not prove a successful hit. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; see the [verification status](../verification-status.md) for exact-revision evidence.
 
 
 An ability applies effects to **target data**: the nodes and places it is aimed at. GAS_Engine offers four ways to produce target data, from the simplest to the most interactive:
@@ -258,3 +258,9 @@ owner_asc.register_ability_task(
 ```
 
 It instantiates the scene under the avatar's parent (or the `into` node you pass), moves it with every preview, and frees it when the provider finishes or the ability ends.
+
+## Current integration checkpoint (2026-12-14)
+
+`get_all_hits`, `get_hits_for_node` and `first_hit_for` return detached hit values; collider Node identity is preserved. Change target data through mutators instead of editing returned hits. After raw awaits verify the same activation scope before submission. OpenRPG's downed-target refusal is not a full test of every physics provider.
+
+See [verification status](../verification-status.md) for scope and remaining acceptance work.

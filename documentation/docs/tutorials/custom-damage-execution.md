@@ -6,7 +6,7 @@ description: Build a damage pipeline with an execution calculation, a meta attri
 
 # A Custom Damage Execution
 
-> **Integration contract:** Custom executions are read-only evaluation extensions: return typed deltas or outputs; never apply effects or write attributes directly inside the calculation. Build authored definitions before specs and declare captures. Use an explicit target result and distinguish a completed activation from an actual hit. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** Custom executions are read-only evaluation extensions: return typed deltas or outputs; never apply effects or write attributes directly inside the calculation. Build authored definitions before specs and declare captures. Use an explicit target result and distinguish a completed activation from an actual hit. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; see the [verification status](../verification-status.md) for exact-revision evidence.
 
 
 Modifiers cover "add 20". Real damage is a formula: the attacker's attack, the defender's armor, a shield that absorbs first, a critical against an exposed target, and a death event when health runs out. This tutorial builds that pipeline with an [execution calculation](../guides/gameplay-effects/executions-and-context.md) and a [meta attribute](../guides/attributes.md#meta-attributes).
@@ -249,3 +249,9 @@ An ability can react instead, with a trigger on `Event.Death`. See [Gameplay eve
 - **Scoped modifiers** adjust what one execution reads without buffing anyone: "against armor as if 20% stronger". See [Scoped modifiers](../guides/gameplay-effects/executions-and-context.md#scoped-modifiers).
 - **Conditional effects** let the execution decide to apply more: append a burning effect to `output.conditional_effects` on a critical.
 - **Invulnerability** belongs in `pre_gameplay_effect_execute`, which can change or refuse a write before anything commits. See [Execute hooks on the attribute set](../guides/gameplay-effects/executions-and-context.md#execute-hooks-on-the-attribute-set).
+
+## Current integration checkpoint (2026-12-14)
+
+Main's distribution acceptance executes the documented damage example under strict standalone import and runtime checks. Your own formulas, shields and custom callbacks still need testing. Treat captured definitions and detached attribute readings as observations; only the supported output application path may mutate gameplay state.
+
+See [verification status](../verification-status.md) for scope and remaining acceptance work.

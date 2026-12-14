@@ -104,3 +104,7 @@ are worth reading as three different answers:
 | Strike | `LOCAL_PREDICTED` | `CLIENT_OR_SERVER` | The ordinary predicted ability. |
 | Slam | `LOCAL_PREDICTED` | `CLIENT_OR_SERVER` | Predicted so the ring appears now; where it lands is still checked. |
 | Channel | `LOCAL_PREDICTED` | `SERVER_ONLY_EXECUTION` | Only the authority starts it, and it replicates while it runs. |
+
+## Verification checkpoint (2026-12-14)
+
+The frozen runtime at `89d8295` passed the four main CI lanes, including strict consumer and real ENet scenarios. The independent OpenRPG integration is a different game, not this sample. See [verification status](../../documentation/docs/verification-status.md) for the precise receipts. Re-run the sample after adapting it; do not modify the vendor addon or infer a new PASS from an old transcript.

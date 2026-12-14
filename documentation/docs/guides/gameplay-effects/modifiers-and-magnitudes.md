@@ -6,7 +6,7 @@ description: Modifier operations under both aggregation profiles, evaluation cha
 
 # Modifiers and Magnitudes
 
-> **Integration contract:** Use a typed GameplayMagnitude Resource rather than a raw number. Set caller values through `set_set_by_caller` before admission and check the bool; update a live effect through the owning ASC. Source and target captures and aggregation profiles determine how math is evaluated. Keep custom calculators side-effect-free. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** Use a typed GameplayMagnitude Resource rather than a raw number. Set caller values through `set_set_by_caller` before admission and check the bool; update a live effect through the owning ASC. Source and target captures and aggregation profiles determine how math is evaluated. Keep custom calculators side-effect-free. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; see the [verification status](../../verification-status.md) for exact-revision evidence.
 
 
 A `GameplayEffectModifier` says **which** attribute changes, **how** (the operation) and **by how much** (the magnitude).
@@ -230,3 +230,9 @@ When a stacking effect sets `factor_in_stack_count`, each modifier's magnitude i
 | Everything else | `magnitude × n`. |
 
 See [Stacking](stacking.md).
+
+## Current integration checkpoint (2026-12-14)
+
+Captured built-in magnitude twins are sealed; custom calculators and external dependencies are not recursively immutable. Observe actual results and recomputed current values after a write. Controlled GF A/B verified declaration-order recomposition with a conservative callback fallback; unchanged medians do not establish every callback workload is fast.
+
+See [verification status](../../verification-status.md) for scope and remaining acceptance work.

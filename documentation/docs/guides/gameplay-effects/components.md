@@ -6,7 +6,7 @@ description: The built-in effect components - tags, requirements, chance, immuni
 
 # Components
 
-> **Integration contract:** Build components before creating the spec. Built-in captured component parameters are detached in selected runtime paths; custom Resource identities and behavior remain compatibility boundaries. Preflight and preparation must be side-effect-free except for ephemeral owned preparation. Post-commit hooks cannot assume general atomic rollback across arbitrary callbacks. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** Build components before creating the spec. Built-in captured component parameters are detached in selected runtime paths; custom Resource identities and behavior remain compatibility boundaries. Preflight and preparation must be side-effect-free except for ephemeral owned preparation. Post-commit hooks cannot assume general atomic rollback across arbitrary callbacks. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; see the [verification status](../../verification-status.md) for exact-revision evidence.
 
 
 Everything an effect does beyond changing numbers is a **component**: a small `Resource` in the effect's `components` array. A stun is an effect with a target-tags component; an antidote is an effect with a remove-other-effects component; a cursed ring is an infinite effect with a grant-abilities component.
@@ -194,3 +194,9 @@ func on_effect_applied(context: GameplayEffectComponentRuntimeContext) -> void:
 ```
 
 `CombatLog` stands for whatever logging your game already has.
+
+## Current integration checkpoint (2026-12-14)
+
+GF-01–07 verified bounded retirement, captured definitions and strict consumer payload-copy contracts. Custom components still own callback behavior and external mutations. Preflight must not produce gameplay changes; built-in rollback tests do not authorize arbitrary side effects in a component.
+
+See [verification status](../../verification-status.md) for scope and remaining acceptance work.

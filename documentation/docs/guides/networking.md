@@ -6,7 +6,7 @@ description: The network runtime, transports, the wire format, entities and defi
 
 # Networking
 
-> **Integration contract:** Network integration is explicit: configure transport, attach identities and match definitions/grants on both peers. A script grant can be registered by its named GDScript resource path; scene definitions remain valid. Admission, authority answers, execution and reconciliation are separate. Supported prediction is not rollback of arbitrary game state; S4 acceptance is outstanding. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** Network integration is explicit: configure transport, attach identities and match definitions/grants on both peers. A script grant can be registered by its named GDScript resource path; scene definitions remain valid. Admission, authority answers, execution and reconciliation are separate. Supported prediction is not rollback of arbitrary game state; Finite S4 real-peer acceptance passed at the frozen source; wider production acceptance is not certified. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; see the [verification status](../verification-status.md) for exact-revision evidence.
 
 
 GAS_Engine's networking is one object per process: a `GameplayNetworkRuntime`. It decides what may be sent and what may be acted on, turns ability system state into messages, and applies what arrives. It does not choose how bytes travel.
@@ -272,3 +272,9 @@ python test/integration/run_s4_multiplayer.py
 ```
 
 The integration-test runner is deliberately separate from the sealed quality-policy tooling. It verifies the existing seal and runs against an isolated, temporary detached checkout of the exact committed revision, preserving any staged or unstaged edits in the caller's checkout. The temporary checkout is imported before the scenario; no branch is created. The runner selects the installed Godot executable (or takes `--godot`), starts an authority, owner and observer in separate OS processes on an ephemeral loopback port, injects logical packet faults at the carrier boundary, and tests terminal correlation, reconnect/replay isolation and ownership projection convergence. A fresh structured evidence receipt in `artifacts/gates/full/s4-*/` records the exact SHA, distinct process IDs, exit codes, final readings and faults. Both the full local verifier and this separate harness must pass. The harness does not replace the existing two-process sample or any unit acceptance tests.
+
+## Current integration checkpoint (2026-12-14)
+
+Main CI #49 passed both real ENet scene-first and code-first lanes, including finite S4 authority/peer scenarios. The extended soak exercised 1,000 active named effects and 101 measured rounds per scenario. Do not extrapolate to arbitrary loss, production populations, external state or unlimited sessions. OpenRPG is a local turn-based consumer, not a second multiplayer certificate. Observe admission, terminal receipt and reconciliation independently.
+
+See [verification status](../verification-status.md) for scope and remaining acceptance work.

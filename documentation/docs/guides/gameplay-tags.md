@@ -6,7 +6,7 @@ description: Declaring hierarchical tags, holding them on a component, listening
 
 # Gameplay Tags
 
-> **Integration contract:** Register tags in the game-owned registry; queries are recursive typed Resources and should be validated before use. Empty read queries match everything, while configured blocking/removal routes have distinct empty-query semantics. Cyclic expressions fail closed. A hold is reference counted; release your own count rather than clearing other owners' holds. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** Register tags in the game-owned registry; queries are recursive typed Resources and should be validated before use. Empty read queries match everything, while configured blocking/removal routes have distinct empty-query semantics. Cyclic expressions fail closed. A hold is reference counted; release your own count rather than clearing other owners' holds. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; see the [verification status](../verification-status.md) for exact-revision evidence.
 
 
 A **gameplay tag** is a hierarchical name: `State.Debuff.Stunned`, `Ability.Attack.Melee`, `Cue.Hit.Fire`. Tags are how GAS_Engine says what something **is** and what state it is **in**. Abilities, effects, cooldowns, events, cues and targeting all speak in tags.
@@ -185,3 +185,9 @@ const RESTRICTED: Dictionary[StringName, StringName] = {
 Adding `Vendor.Ability.Sprint` through the editor is refused with the owner named. The longest matching prefix decides the owner, and the boundary is a whole segment: `Vendor` owns `Vendor.Ability` but not `Vendors.Ability`.
 
 `COMMENTS` holds a note per tag, for people reading the file.
+
+## Current integration checkpoint (2026-12-14)
+
+Preserve project constants, redirects, restrictions, comments and UIDs. Run the deployed generator and compare against the host's tracked registry. OpenRPG retained 11 declared tags; it also uses runtime tag holds. A syntactically valid undeclared tag is not necessarily an authored registry entry.
+
+See [verification status](../verification-status.md) for scope and remaining acceptance work.

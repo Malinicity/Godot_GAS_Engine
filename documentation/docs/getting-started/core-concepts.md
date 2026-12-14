@@ -6,7 +6,7 @@ description: The mental model behind GAS_Engine - components, attributes, effect
 
 # Core Concepts
 
-> **Integration contract:** Grant scripts with `asc.give_ability_script(script, options)` or scenes with `asc.give_ability(scene, level, input_id, source)`. Use `try_activate_ability_handle` to start a grant; an accepted activation is not proof of payment, target success or completion. The entity composition owns runtime state; use ASC methods rather than its internal collaborators. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** Grant scripts with `asc.give_ability_script(script, options)` or scenes with `asc.give_ability(scene, level, input_id, source)`. Use `try_activate_ability_handle` to start a grant; an accepted activation is not proof of payment, target success or completion. The entity composition owns runtime state; use ASC methods rather than its internal collaborators. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; see the [verification status](../verification-status.md) for exact-revision evidence.
 
 
 GAS_Engine is built from a small number of ideas that every subsystem shares. Learn these once and the rest of the documentation reads as detail.
@@ -125,3 +125,9 @@ Abilities are authored in typed GDScript by extending `GameplayAbility`. The scr
 
 - Put these ideas to work in the [Quickstart](../quickstart.md).
 - See how the files are organised in [Project layout](project-layout.md).
+
+## Current integration checkpoint (2026-12-14)
+
+A grant, its live instance, an activation scope, and its terminal receipt have distinct lifetimes. Use `read_ability`, `read_attribute` and `read_active_effect` for detached inspection; the corresponding `get_*` compatibility accessors may expose live rows. Neither a read nor `can_accept_gameplay()` reserves an operation. Pay, apply, and observe the terminal outcome separately.
+
+See [verification status](../verification-status.md) for scope and remaining acceptance work.

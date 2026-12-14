@@ -6,7 +6,7 @@ description: Every way an ability starts - calls, activation policies, event and
 
 # Activation and Input
 
-> **Integration contract:** Script grants support the same options as scene grants. The immediate activation result describes admission; observe the immutable receipt and lifecycle signals to distinguish activation, commit and termination. Use context factories and do not retain an instance after its activation has ended. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** Script grants support the same options as scene grants. The immediate activation result describes admission; observe the immutable receipt and lifecycle signals to distinguish activation, commit and termination. Use context factories and do not retain an instance after its activation has ended. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; see the [verification status](../../verification-status.md) for exact-revision evidence.
 
 
 ## Ways to start an ability
@@ -195,3 +195,9 @@ Every refusal by a gate emits, on the component:
 | `BLOCKED_EXTERNALLY` | `Ability.Failed.BlockedExternally` |
 
 Override any of them with the project setting `gas_engine/failure_tags/<n>`, where `<n>` is the reason's integer value. See [Configuration and export](../configuration-and-export.md).
+
+## Current integration checkpoint (2026-12-14)
+
+For reusable PER_ACTOR instances capture the activation scope, not just `is_active`. A newly active instance can be a later activation. The scope supports `is_open()`, `completed()`, `end_if_current`, `commit_if_current` and `submit_if_current`. A refused admission, refused commit and cancelled terminal activation are separate outcomes.
+
+See [verification status](../../verification-status.md) for scope and remaining acceptance work.

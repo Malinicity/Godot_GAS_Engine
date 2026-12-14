@@ -6,7 +6,7 @@ description: Create a code-first Godot ability, grant its script, target an acto
 
 # GAS_Engine in 10 minutes
 
-> **Integration contract:** This is the preferred code-first walkthrough for the audited checkout. Check both the activation receipt and the actual effect outcome. For paid abilities, plan validation, commitment and failure handling separately. Run the example in the installed Godot version before treating the illustrative output as evidence. See [Master LLM skill / public API](../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** This is the preferred code-first walkthrough for the audited checkout. Check both the activation receipt and the actual effect outcome. For paid abilities, plan validation, commitment and failure handling separately. Run the example in the installed Godot version before treating the illustrative output as evidence. See [Master LLM skill / public API](../../llms.md). Source declarations take precedence; see the [verification status](verification-status.md) for exact-revision evidence.
 
 
 This example targets Godot 4.7.2 and GAS_Engine 4.0.0. It creates a local two-actor combat demonstration with no ability scene or serialized effect assets. The arena is the only scene you need to create. All code belongs to your game, outside the addon.
@@ -200,3 +200,9 @@ If the first cast fails, check plugin enabled, Godot version, class import, fres
 - [Duration and periodic effects](guides/gameplay-effects/duration-and-periodic-effects.md)
 - [Ability tasks and cancellation](guides/abilities/ability-tasks.md)
 - [Targeting](guides/targeting.md)
+
+## Current integration checkpoint (2026-12-14)
+
+The documented quickstart is exercised by the main distribution acceptance lane at the frozen source, independent of OpenRPG. Inspect the actual activation receipt and target state, and use detached `read_attribute`/`read_ability` observations for retained readings. Keep the four file-labeled scripts intact when extracting this example. Do not copy repository verification tooling into a game addon.
+
+See [verification status](verification-status.md) for scope and remaining acceptance work.

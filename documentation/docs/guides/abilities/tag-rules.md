@@ -6,7 +6,7 @@ description: Ability identity tags, activation requirements, blocking, cancellat
 
 # Tag Rules
 
-> **Integration contract:** Keep tag predicates acyclic and configure before grant. Target required/blocked queries are enforced through `GameplayAbility.apply_effect_to_targets`; direct ASC effect application does not substitute for ability-level target rules. Tag holds are reference counted; release only your own hold. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** Keep tag predicates acyclic and configure before grant. Target required/blocked queries are enforced through `GameplayAbility.apply_effect_to_targets`; direct ASC effect application does not substitute for ability-level target rules. Tag holds are reference counted; release only your own hold. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; see the [verification status](../../verification-status.md) for exact-revision evidence.
 
 
 Most "can this ability run right now?" questions in a game are about tags: stunned characters cannot attack, a silenced mage cannot cast, starting a dash cancels a reload. GAS_Engine expresses all of them as declarations on the ability, so the engine - and every UI that asks it - gives the same answer.
@@ -121,3 +121,9 @@ The table only ever **adds** restrictions. It runs after an ability's own declar
 ## Order of evaluation
 
 When several rules apply, the first failing gate decides the refusal. See [the gate order](index.md#2-activating).
+
+## Current integration checkpoint (2026-12-14)
+
+Tag hold publication and retirement are runtime-owned. When a target becomes downed after selection, recheck the ability's target predicate at application time; menu filtering is not sufficient. OpenRPG's actual battler contract exercises corpse rejection. A direct ASC application does not inherit an ability's targeting gate.
+
+See [verification status](../../verification-status.md) for scope and remaining acceptance work.

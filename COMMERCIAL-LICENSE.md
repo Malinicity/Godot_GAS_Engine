@@ -62,3 +62,7 @@ A Commercial Modification License issued by MaliciaInc can grant only rights tha
 
 **Community use:** free under `LICENSE`  
 **Modification / derivative framework rights:** separate paid written license required
+
+## Independent consumer example
+
+The [OpenRPG integration branch](https://github.com/Malinicity/Godot_GAS_Engine/tree/godot-open-rpg_GAS_Engine) illustrates game-owned adaptation around an unmodified GAS_Engine addon. This example does not extend the license grant or change any terms of `LICENSE`.

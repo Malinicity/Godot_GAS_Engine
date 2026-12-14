@@ -6,7 +6,7 @@ description: Pricing an ability with attribute costs, cost effects and custom co
 
 # Costs and Cooldowns
 
-> **Integration contract:** Commit uses staged payment and compensation, but ROLLBACK_FAILED is a distinct consistency failure. A later target rejection or cancellation does not automatically refund an already committed cost. Custom cost preparation must not write gameplay state; its prepared receipt must restore exactly its own committed mutation. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** Commit uses staged payment and compensation, but ROLLBACK_FAILED is a distinct consistency failure. A later target rejection or cancellation does not automatically refund an already committed cost. Custom cost preparation must not write gameplay state; its prepared receipt must restore exactly its own committed mutation. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; see the [verification status](../../verification-status.md) for exact-revision evidence.
 
 
 An ability pays and starts its cooldowns in one call:
@@ -274,3 +274,9 @@ The debug commands `gas.ignore_costs` and `gas.ignore_cooldowns` make every abil
 
 
 Attribute charges are restored from the actual base values recorded before payment, not from inverse effects. A failed compensation reports `ROLLBACK_FAILED`. A custom cost must not mutate during check or prepare, and must not publish irreversible side effects during commit. Rollback cannot undo external arbitrary game code. Nested commit attempts during commit callbacks are refused without emitting another commit signal.
+
+## Current integration checkpoint (2026-12-14)
+
+Attribute and effect-backed charges use the framework's staged receipts. Do not admit a custom cost through ambient mutable state or assume a payment is refunded after target refusal. OpenRPG verified paid/refused energy costs and turn cooldowns through actual battlers. Preserve separate game decisions about target eligibility, payment, animation and turn advancement.
+
+See [verification status](../../verification-status.md) for scope and remaining acceptance work.

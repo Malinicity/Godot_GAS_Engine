@@ -6,7 +6,7 @@ description: Sounds, particles and screen feedback triggered by tag - binding cu
 
 # Gameplay Cues
 
-> **Integration contract:** Cues never decide gameplay success. Keep cue handlers and bindings in game-owned code; an effect can succeed when no local cue plays. Persistent cues belong to their owning effect or activation, and their returned handle must be released through the supported lifecycle API. Replication intent is not the same as local playback. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** Cues never decide gameplay success. Keep cue handlers and bindings in game-owned code; an effect can succeed when no local cue plays. Persistent cues belong to their owning effect or activation, and their returned handle must be released through the supported lifecycle API. Replication intent is not the same as local playback. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; see the [verification status](../verification-status.md) for exact-revision evidence.
 
 
 A **gameplay cue** is the feedback for something that happened: the spark of a hit, the flames on a burning character, a camera shake, a line in a combat log. Gameplay code asks for a cue **by tag** and never knows what plays it.
@@ -257,3 +257,9 @@ func handle_gameplay_cue(tag: StringName, event: GameplayCueNotify.Event, _param
 | `get_pooled_count(tag)` | How many dormant instances a tag has. |
 | `is_cue_active(target, tag)` | Whether a persistent cue is running on a target. |
 | `remove_all_cues(target)` | Stop every persistent cue on a target. |
+
+## Current integration checkpoint (2026-12-14)
+
+GF-03 exercised indexed cue lifecycle, allocation and teardown. A persistent cue remains owned by its effect or activation; do not retain a handle as permission to replay or end another owner's cue. OpenRPG's registry probe preserved zero bindings and handlers, so it did not establish custom binding playback. Main's cue contracts and consumer exports are separate evidence.
+
+See [verification status](../verification-status.md) for scope and remaining acceptance work.

@@ -6,7 +6,7 @@ description: Granting abilities, passive effects and tags from equipped GLoot it
 
 # GLoot
 
-> **Integration contract:** This optional bridge's equipment catalog currently takes PackedScene abilities; direct script grants are supported by the ASC but do not change this particular catalog contract. Keep the catalog and item-specific behavior game-owned. Verify compensation and exact receipt ownership when replacing or removing equipment. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** This optional bridge's equipment catalog currently takes PackedScene abilities; direct script grants are supported by the ASC but do not change this particular catalog contract. Keep the catalog and item-specific behavior game-owned. Verify compensation and exact receipt ownership when replacing or removing equipment. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; see the [verification status](../../verification-status.md) for exact-revision evidence.
 
 
 `GlootGasBridge` keeps an ability system in step with one GLoot item slot. Equipping an item grants what the catalog says that item gives; unequipping takes back exactly what was granted.
@@ -85,3 +85,9 @@ Bind one bridge per slot.
 | `equipment_rejected(prototype_id)` | The item is not in the catalog, its grant is invalid, or a step failed and compensation was attempted. |
 
 Unequipping removes exactly what the equip recorded - the same handles and the same number of tag references - so a tag that a buff also grants stays held after the item comes off.
+
+## Current integration checkpoint (2026-12-14)
+
+GF-08 is an OpenRPG/Dialogic result, not new GLoot certification. Use the listed dependency target and actual catalog/receipt types; preserve each equipment grant/effect owner. Test repeated equip, failed replacement and removal on the installed revision.
+
+See [verification status](../../verification-status.md) for scope and remaining acceptance work.

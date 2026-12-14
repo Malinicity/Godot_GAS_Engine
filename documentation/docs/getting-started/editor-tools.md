@@ -6,7 +6,7 @@ description: Everything the GAS_Engine plugin adds to the Godot editor, and wher
 
 # Editor Tools
 
-> **Integration contract:** The editor tools are optional authoring and diagnostics surfaces. Code-first projects do not need to create effect assets or ability scenes. Use the actual tag/attribute/query pickers and effect panel; do not modify editor scripts to implement game rules. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** The editor tools are optional authoring and diagnostics surfaces. Code-first projects do not need to create effect assets or ability scenes. Use the actual tag/attribute/query pickers and effect panel; do not modify editor scripts to implement game rules. See [Master LLM skill / public API](../../../llms.md). Source declarations take precedence; see the [verification status](../verification-status.md) for exact-revision evidence.
 
 
 Enabling the GAS_Engine plugin adds a small, focused set of tools to the Godot editor. None of them is required at runtime, and nothing under `addons/GAS_Engine/editor/` can be reached by a running game.
@@ -82,3 +82,9 @@ Every component reports on its own; nothing has to be attached, and an exported 
 - **`GasDebugOptions`** switches costs and cooldowns off in debug builds.
 
 See [Debugging](../guides/debugging.md).
+
+## Current integration checkpoint (2026-12-14)
+
+A fresh consumer with a custom project theme may attempt to load an imported font before its cache exists. Open/import the assets first (temporarily unset only the theme if needed, restore the original setting, then re-import strictly). Preserve Dialogic and other plugin settings. This was a host import-order issue in OpenRPG, not an addon patch. Editor exit warnings are distinct from runtime errors.
+
+See [verification status](../verification-status.md) for scope and remaining acceptance work.

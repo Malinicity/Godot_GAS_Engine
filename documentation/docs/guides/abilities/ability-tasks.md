@@ -6,7 +6,7 @@ description: Awaitable, cancellable steps inside an ability - delays, input, eve
 
 # Ability Tasks
 
-> **Integration contract:** `completed()` is a bool, not just a wait: it can be false even if the task's stored state says SUCCEEDED because the activation has expired. Branch on the return value before reading task payloads. Task groups compose already-started tasks from the same activation; create with `GameplayAbilityTaskGroup.create` and register once. Do not manually call internal start/finish helpers. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** `completed()` is a bool, not just a wait: it can be false even if the task's stored state says SUCCEEDED because the activation has expired. Branch on the return value before reading task payloads. Task groups compose already-started tasks from the same activation; create with `GameplayAbilityTaskGroup.create` and register once. Do not manually call internal start/finish helpers. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; see the [verification status](../../verification-status.md) for exact-revision evidence.
 
 
 A **task** is one awaitable step inside an ability: wait half a second, wait for the button to be released, wait for health to drop below 30%, play an animation.
@@ -246,3 +246,9 @@ if not await landed.completed():
 
 End the task with `succeed()` or `cancel(reason)`. `register_ability_task()` returns `null` for a task with no `owner_ability`.
 
+
+## Current integration checkpoint (2026-12-14)
+
+`GameplayAbilityTask.completed() -> bool` checks success for the same activation; `GameplayAbility.completed() -> void` is a different method. Capture `activation_scope()` before raw awaits or tweens, and check the scope before applying gameplay. The scope's `completed() -> bool` is a terminal outcome. Avoid interpreting the task state alone as permission to continue. The indexed task-retirement paths passed the bounded GF verification.
+
+See [verification status](../../verification-status.md) for scope and remaining acceptance work.

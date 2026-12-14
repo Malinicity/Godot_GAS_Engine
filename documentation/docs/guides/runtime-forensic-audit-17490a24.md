@@ -159,3 +159,7 @@ Para la fase de calidad, leer el reporte de duplicación de artifacts/gates/full
 ## 7. Estado final de la auditoría
 
 No utilizar el número de hallazgos como porcentaje de avance. El inventario de IDs es la unidad de seguimiento, con estado, SHA, pruebas y recibos por cierre. Esta revisión es estática y dirigida; no certifica los GAP restantes. El siguiente trabajo de implementación debe comenzar por FA-ARCH-01 y las reproducciones P0, con prioridad inmediata para integridad de replicación y transacciones. Cualquier hallazgo nuevo se agrega sin perder los requisitos originales GAS-001–012 y GAP-01–15. No iniciar Graph Core o nueva UI.
+
+## Subsequent verification — 2026-12-14
+
+This document records its original audit scope and findings; its historical measurements, dispositions and source references are not retroactively changed. The frozen GF-01–07 runtime at `89d8295` passed the four main CI lanes, and the independent OpenRPG host at `3a9fd2d` passed its automated GF-08 gate without modifying the addon. For current status, residual boundaries and exact evidence, use [Verification status](../verification-status.md) and the [master runtime backlog](runtime-forensic-backlog-2026-12-07.md). The historical audit is not a complete current API or production certification.

@@ -6,7 +6,7 @@ description: Sending gameplay events and adding or removing tags from Dialogic t
 
 # Dialogic
 
-> **Integration contract:** This is an optional bridge, not a runtime dependency. The version below is a historical integration target, not a fresh test result for this checkout. Bind from game-owned code and check the bind result. A forwarded event does not prove that an ability started or completed. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** This is an optional bridge, not a runtime dependency. The version below is a pinned historical integration target; the independent OpenRPG host has a separate exact-revision receipt. Bind from game-owned code and check the bind result. A forwarded event does not prove that an ability started or completed. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; see the [verification status](../../verification-status.md) for exact-revision evidence.
 
 
 `DialogicGasBridge` lets a Dialogic timeline talk to an ability system: send a gameplay event, add a tag, remove a tag. A dialogue cannot activate an ability directly - an event wakes whatever ability is triggered on it, through the ordinary gates.
@@ -100,3 +100,9 @@ func _activate_ability() -> bool:
 	# accepted.magnitude is the number the timeline sent
 	return true
 ```
+
+## Current integration checkpoint (2026-12-14)
+
+OpenRPG run 49363645930 passed 34/34 bridge checks using actual vendored Dialogic and GAS tree `e66601a`. The game-side accessor/generator fix removed unused Node allocations without changing GAS. This is a specific host result, not certification of every Dialogic release. Bind/unbind from game code and release timeline/bridge ownership on teardown.
+
+See [verification status](../../verification-status.md) for scope and remaining acceptance work.

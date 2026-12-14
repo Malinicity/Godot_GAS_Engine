@@ -6,7 +6,7 @@ description: How repeated applications of one effect combine into a stack, and w
 
 # Stacking
 
-> **Integration contract:** Stack identity uses the original effect Resource and, for source aggregation, the source identity. Lifetime and compatible captured predicates constrain joins. Configure limits, clock, modifiers and requirements before constructing specs. Do not use a display name or edit active stack counts. Query receipts after any callback that may remove or replace a row. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** Stack identity uses the original effect Resource and, for source aggregation, the source identity. Lifetime and compatible captured predicates constrain joins. Configure limits, clock, modifiers and requirements before constructing specs. Do not use a display name or edit active stack counts. Query receipts after any callback that may remove or replace a row. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; see the [verification status](../../verification-status.md) for exact-revision evidence.
 
 
 By default every application of an effect is its own independent active effect. Ten poison darts create ten poisons. **Stacking** makes repeated applications join one active effect with a stack count instead.
@@ -93,3 +93,9 @@ Every joined application is still an application, so `EXECUTED_ON_APPLICATION` c
 | `asc.set_active_effect_stack_count(handle, count)` | Set the count directly. |
 | `asc.remove_active_effect_stacks(handle, count)` | Take some stacks off. |
 | `AbilityTaskFactory.wait_gameplay_effect_stack_change(self, handle)` | Wait for a count change inside an ability. |
+
+## Current integration checkpoint (2026-12-14)
+
+Use `read_active_effect` to inspect stack count, inhibition and time without retaining a live row. Removing effects in a different order must withdraw the right contributions, not restore a stale saved total. OpenRPG verified stacking and return to base; source-keyed stacks and detailed policies remain covered by their own runtime tests.
+
+See [verification status](../../verification-status.md) for scope and remaining acceptance work.

@@ -6,7 +6,7 @@ description: What a GameplayEffect is, how to author one, and how to apply, quer
 
 # Gameplay Effects
 
-> **Integration contract:** Use typed application results, distinguish compatibility instant receipts from persistent handles, and use ASC mutation APIs. Built-in lifetime capture protects selected authoring fields; do not edit definitions or admitted specs. Evaluation, staging, rollback and publication are distinct; full cross-callback transactional guarantees remain an open acceptance item. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; examples are not newly executed verification evidence.
+> **Integration contract:** Use typed application results, distinguish compatibility instant receipts from persistent handles, and use ASC mutation APIs. Built-in lifetime capture protects selected authoring fields; do not edit definitions or admitted specs. Evaluation, staging, rollback and publication are distinct; full cross-callback transactional guarantees remain an open acceptance item. See [Master LLM skill / public API](../../../../llms.md). Source declarations take precedence; see the [verification status](../../verification-status.md) for exact-revision evidence.
 
 
 A `GameplayEffect` is the only way gameplay changes attributes and grants tags. Damage, healing, a mana cost, a poison, a haste buff, a stun, a cooldown, the stats a sword gives while it is worn - every one of them is an effect.
@@ -238,3 +238,9 @@ These methods change an active effect in place and return a `GameplayEffectMutat
 - [Stacking](stacking.md) - how repeated applications combine.
 - [Components](components.md) - tags, requirements, immunity, cleansing, chained effects and granted abilities.
 - [Executions and context](executions-and-context.md) - custom calculations and the data an effect carries.
+
+## Current integration checkpoint (2026-12-14)
+
+Use `read_active_effect(handle: GameplayEffectHandle) -> ActiveGameplayEffect.Reading` for retained observation, or null if absent. Readings carry detached scalar values, copied tags and a logical identity reading. Apply/remove/change through ASC methods; compatibility getters can still return live rows. GF-01–07 verified ordered membership and rollback paths, not arbitrary cross-callback atomicity. GF-08 exercised real damage, healing, costs, cooldowns, stacking and cancellation.
+
+See [verification status](../../verification-status.md) for scope and remaining acceptance work.
