@@ -46,10 +46,25 @@ def main() -> None:
         raise RuntimeError(f"Unexpected engine version: {version}")
     print(f"GF08_PROVENANCE: host={git('rev-parse', 'HEAD')} source={SOURCE} addon={actual} Godot={version}")
     (LOG / "provenance.txt").write_text(f"host={git('rev-parse', 'HEAD')}\nsource={SOURCE}\naddon={actual}\nGodot={version}\n", encoding="utf-8")
-    run(args.godot, "01-import", ["--editor", "--import"], timeout=600)
-    # The existing sandbox documents Dialogic's first-import rewrite. Restore
-    # only the tracked host settings, not the imported class/resource cache.
-    subprocess.run(["git", "restore", "--source=HEAD", "--", "project.godot"], cwd=ROOT, check=True)
+    # A clean Godot cache cannot load the host's imported custom font yet.
+    # Bootstrap the assets without the theme, then verify the complete project.
+    # Restore the original bytes even if either import fails; never ignore errors.
+    settings = ROOT / "project.godot"
+    original = settings.read_bytes()
+    config = original.decode("utf-8")
+    bootstrap, removed = re.subn(r"(?m)^theme/custom=[^\r\n]*\r?\n", "", config)
+    if removed != 1:
+        raise RuntimeError("Expected exactly one custom project theme setting")
+    try:
+        settings.write_bytes(bootstrap.encode("utf-8"))
+        run(args.godot, "01a-cache-bootstrap", ["--editor", "--import"], timeout=600)
+    finally:
+        settings.write_bytes(original)
+    try:
+        run(args.godot, "01b-full-theme-import", ["--editor", "--import"], timeout=600)
+    finally:
+        # Dialogic may rewrite its directories on first import.
+        settings.write_bytes(original)
     run(args.godot, "02-registries", ["res://test/gf08_registry_probe.tscn"], "GF08_REGISTRY_RESULT: PASS")
     if git("status", "--porcelain", "--", "gas_engine"):
         raise RuntimeError("Registry regeneration changed tracked host files; review and commit the generated sources")

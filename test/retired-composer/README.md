@@ -1,1 +1,0 @@
-Historical host probes for the removed Ability Composer. Preserved verbatim from b3bc15888bbfddb1da597ccdb72d8c3551542075 for provenance only. They are not runnable or included in GF-08 acceptance; the deployed addon no longer provides this subsystem. No current runtime probe was removed.

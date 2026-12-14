@@ -1,8 +1,7 @@
 ## The runtime debug overlay, instantiated inside this game.
 ##
 ## The overlay is the one piece of the addon a game puts in its own tree and
-## draws over its own art, in its own theme. The Composer met this game's theme
-## once and came out unusable (GAS-008), so the question is not academic: does
+## draws over its own art, in its own theme. The question is: does
 ## the overlay show what the engine knows about a battler of this game, keep
 ## showing it while the game is paused, and survive the battler it is watching
 ## being freed?

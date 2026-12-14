@@ -28,16 +28,11 @@ run again.
 
 # Open — GAS_Engine
 
-Nothing. Every defect this sandbox found in the addon is fixed on `main`,
-re-deployed here and re-run - the last were GAS-011 to GAS-013, closed
-2026-09-14 and moved below, beside GAS-014 to GAS-024, which had no repro in
-this game to re-run and are closed by their regression tests on `main`. A finding is only allowed to leave this section by being
-re-measured here, never by a fix existing somewhere else.
+The frozen addon is undergoing independent consumer verification. Findings in the sections below are historical evidence for retained runtime contracts, not fresh GF-08 acceptance. New engine defects must be reproduced and recorded here; no change to the frozen addon or main is authorized.
 
 ## Open questions - for a decision, not defects
 
-Found by the same sweep, and left alone on purpose: each is a choice about what
-the engine should be, and fixing either one would be deciding it.
+An unresolved design question, not an established defect:
 
 1. **A tag nobody declared.** The Dialogic bridge checks that a tag is spelled
    like a tag and deliberately does not repair it; it does not check that the
@@ -45,136 +40,6 @@ the engine should be, and fixing either one would be deciding it.
    is granted as a new tag that nothing listens for, and nothing says so. Whether
    the runtime refuses, warns, or allows an undeclared tag decides what a game may
    do at runtime, so it is not a bug fix.
-2. **Abilities written as a base class with hooks.** Five of this game's six
-   abilities open read-only in the Composer. They extend `BattlerAbility` and
-   fill in `_perform()` and `_payload()`, and the Composer draws an ability's own
-   body. That is the structure this game chose, and a common one. Whether the
-   Composer should draw a hook override is a question about its scope.
-
-## GAS-006 — a call from the palette was written after the return · **FIXED ON MAIN**
-
-**Status:** `FIXED ON MAIN 8fe0919+` — regression tests first, re-deployed here, repro re-run
-**Severity:** high - the first thing anybody does with a new ability
-**Where:** `addons/GAS_Engine/editor/composer/composer_document.gd:after()`
-
-### Repro
-
-Composer → New Ability, then click any call in the palette with nothing
-selected. `test/composer_smoke.gd` case 3 does exactly this.
-
-The body that came out:
-
-```gdscript
-func _activate_ability() -> bool:
-	# @composer-virtual-position __composer_entry 160.00 220.00
-	return true
-	await wait_delay(0.0)
-```
-
-### Expected / Actual
-
-**Expected:** the call is written where it runs - above the return - and the
-graph draws `Entry → Wait Delay → End`.
-
-**Actual:** it was written after the return, where nothing runs. The graph drew
-`Entry → End` with the new card hanging off nothing, and the smoke reported
-`fed by nothing, feeding nothing; wires: Entry->End`.
-
-`ComposerDocument.after()` answered "the line something new goes in after" with
-the last line of the *body* when nothing was picked. The end of the body and the
-end of the ability are different lines, and everything between them is
-unreachable. `ComposerCreation._plain()` - the path a context menu uses - had
-this right all along and said so in its own comment; the palette path did not
-go through it.
-
-### Impact
-
-A call that never ran, in a file that still compiled, with a card on the canvas
-that looked no different from a working one. Picking the End card and adding a
-call had the same result.
-
-### The class, not just this instance
-
-`after()` now never answers past the End, whatever is picked - so the same
-mistake cannot be made by any future caller either.
-
----
-
-## GAS-007 — a card made from a menu landed wherever the layout put it · **FIXED ON MAIN**
-
-**Status:** `FIXED ON MAIN 8fe0919+` — regression tests first, re-deployed here, repro re-run
-**Severity:** medium
-**Where:** `composer_canvas.gd` (the two `connection_*_empty` signals),
-`composer_menus.gd`, `composer_wiring_routes.gd:create_and_connect()`
-
-### Repro
-
-Right-click empty canvas, search a call, create it - or drag a cable into empty
-space and pick one. `test/composer_smoke.gd` cases 9 and 10.
-
-### Expected / Actual
-
-**Expected:** the card appears roughly where the click was, and that position is
-written into the ability so reopening puts it back there.
-
-**Actual:** the card went wherever the automatic layout put it, and nothing was
-written. Underneath were two separate faults:
-
-1. `ComposerCanvas` declared `connection_to_empty_requested` and
-   `connection_from_empty_requested` with three parameters and emitted three,
-   although the phase document declares four. The graph position - the whole
-   point of knowing where the cable was let go - was never emitted.
-2. What *was* emitted was the screen position, and `ComposerMenus` read it into
-   a handler whose third parameter it treated as the point to open the menu at.
-   Godot allows a three-argument handler on a four-argument signal silently, so
-   after (1) was fixed the menu would have opened at a graph coordinate - a
-   point in a scrolled, zoomed space, rarely anywhere near the pointer.
-
-### Impact
-
-Every card made from a menu appeared somewhere the person did not choose, and
-nothing in the file said otherwise, so closing and reopening put it there again.
-
----
-
-## GAS-008 — the widget's own toolbar covered the graph and ate every click on it · **FIXED ON MAIN**
-
-**Status:** `FIXED ON MAIN 8fe0919+` — regression tests first, re-deployed here, repro re-run
-**Severity:** was a blocker in this project - the Composer could not be used at all
-**Where:** `addons/GAS_Engine/editor/composer/composer_canvas.gd:_ready()`
-
-### Repro
-
-Draw the Composer in this game rather than in the Godot editor - which is what
-`test/composer_smoke.gd` does - and click any card near the top-left.
-
-### Expected / Actual
-
-**Expected:** the click picks the card.
-
-**Actual:** nothing happened. The hovered control at that point was
-`GraphEdit/@Control/@PanelContainer/@HBoxContainer/@SpinBox` - GraphEdit's own
-zoom row and grid-snap box, drawn at this project's theme size (96) rather than
-the Composer's, large enough to cover the first several cards. Every click on
-them went into the toolbar.
-
-Two things were wrong and both are fixed:
-
-- the canvas took its chrome's font from the ambient theme, so it looked right
-  in the editor by accident and enormous here;
-- that row floats over the top-left corner, which is exactly where the layout
-  puts the first card. Even at the right size it covered the Entry card's title
-  bar - the strip somebody grabs it by - and its output pin, in the editor as
-  much as here. The Composer has a bar of its own, zoom is on the wheel, and the
-  snap box is a second opinion about where a card lands, so the row is off.
-
-### Impact
-
-In the editor: the first card of every ability was partly unusable. Here: the
-Composer was unusable, and no test could have seen it - the suite runs headless
-and the editor's own theme hides it.
-
----
 
 ## GAS-001 — a file-local enum loses its name to a host project's autoload · **BLOCKER**
 
@@ -519,47 +384,6 @@ fight - the combat loop's own timing, not the probe's - and that is a change to
 the game rather than to the harness. Left undone deliberately, and written down
 here so the next person does not rediscover it by mistaking noise for a defect.
 
-## SBX-006 — the Composer smoke swept half of what it made · **FIXED**
-
-`ComposerAbilityTemplate.create()` writes a pair - the script and the scene
-beside it, because `give_ability()` takes a PackedScene and an ability is a Node
-with authored state on it. `test/composer_smoke.gd` removed the script and left
-the scene, both before the run and after it.
-
-The engine is right to refuse the second run: `create()` stops if **either**
-file exists, so the next run failed at `2 · New Ability writes a file` and every
-check standing on it fell with it - six failures where there were two. The
-teardown's own check, `13 · and the ability this run made is cleared away`,
-asserted only that the script was gone and passed over the litter beside it.
-
-Found on a re-deploy: the run before had left
-`src/combat/abilities/_smoke_new_ability.tscn` in the tree, untracked.
-`src/combat/new_ability.gd` and its `.uid` were the same litter from an editor
-session on 2026-09-04.
-
-Fixed here, in the harness: one place says what a run makes - the script, its
-`.uid` and the scene path the engine itself computes - the setup and the
-teardown both clear all of it, and the final check names what is left rather
-than asserting about one file.
-
-## SBX-007 — the smoke aimed at a card that was off the canvas · **FIXED**
-
-The canvas is a window onto a graph larger than it. A card the layout puts near
-the right edge is drawn mostly outside, and a press aimed at a pin on the sliver
-that is left arrives at nothing - no card, no canvas, no control. From the
-outside that is indistinguishable from the Composer ignoring the gesture, and it
-is what GAS-009 turned out to be.
-
-`bring_into_view()` scrolls the card somewhere a pointer can reach before the
-aim is taken, and answers where the view was so it can be put back. Putting it
-back is not tidiness: cases 11 and 12 aim at cards where the layout left them,
-and a view left somewhere else made all seven of their checks miss - which is
-the same failure one step along, and it appeared the moment the scroll was
-added without the restore.
-
-With it, the Composer smoke is green for the first time: **82 checks, 82
-passed**.
-
 # Milestones
 
 ## SBX-008 — the re-deploy copied the addon and left the generated half behind · **FIXED**
@@ -612,11 +436,7 @@ stays correct for whatever declaration the next phase adds.
 
 ### Fix
 
-Re-rendered here with the deployed generators. The result is byte for byte
-`main`'s content with this project's `.uid`s untouched. All four probes green
-afterwards: `gas_probe` both arenas to `combat_finished`, `composer_probe`
-`8 nodes, 7 wires, 0 notes, byte for byte`, `composer_harness` 58/58,
-`composer_smoke` `PASS passed=82 failed=0`.
+Re-rendered here with the deployed generators. The host registries were re-rendered using the deployed generators while preserving the project-owned UIDs. Both battle arenas reached `combat_finished` in the historical run. GF-08 requires a fresh registry round-trip.
 
 ### Noticed on the way - fixed on main at `76958eb`
 
@@ -639,41 +459,6 @@ skips that one and loads the rest.
 
 ---
 
-
-## SBX-009 — a case that stopped part way left the smoke saying PASS · **FIXED**
-
-Found by tripping it rather than by reading: a check written against
-`_it.refusal()`, which does not exist, made case 6 stop three checks early. The
-run reported `SMOKE_RESULT: PASS passed=87 failed=0` and looked completely
-healthy. The only reason it was noticed is that seven checks had just been added
-and the total went up by five.
-
-### Why it is silent
-
-A GDScript runtime error - a call to something that is not there - aborts the
-function it happens in and resumes the caller. The `await` in the runner
-returns normally, the next case starts, and every check after the error simply
-never runs. The result line counts what ran, so fewer checks is not fewer
-passes: it is a smaller, still-green run.
-
-That is the worst shape a harness can have. It does not fail when it breaks; it
-quietly asks less, and it asks least exactly when somebody has just changed
-something.
-
-### Fix
-
-Each case says so as its last line, and the run checks that all thirteen did:
-
-```text
-FAIL every case ran to its last line    stopped part way: 6
-SMOKE_RESULT: FAIL passed=88 failed=1
-```
-
-Proved by breaking case 6 on purpose - a call to a function that is not there,
-in front of its marker - and confirming the run names it and fails. Restored
-afterwards.
-
----
 
 ## SBX-010 — a cancelled swing left the caster standing out there · **FIXED**
 
@@ -917,69 +702,9 @@ applies, and not through its wire: this game runs in one process.
 
 # Checked and not defects
 
-## GAS-009 — Alt over a data argument's pin does nothing · **NOT A DEFECT**
-
-**Status:** `NOT A DEFECT` (of GAS_Engine). Re-measured against `main` at
-`6187444`; the smoke was aiming at a card that was not on the canvas.
-
-This was written up as an engine defect and it was not one. The write-up is kept
-rather than deleted, because the way it went wrong is worth more than the entry
-was.
-
-### What was reported
-
-`test/composer_smoke.gd` case 7 Alt-clicked a data argument's pin and nothing
-happened - not the disconnect, and not even an event on the canvas:
-
-```text
-ok    7 · the argument's pin is the one the engine finds there   aimed at n36.arg_1, engine finds n36.arg_1
-FAIL  7 · and the canvas heard the gesture                        0 events reached it
-FAIL  7 · Alt over the argument's pin takes the cable off         14 -> 14
-```
-
-The cause written down was a hypothesis: `ComposerCard` is a `GraphNode`, a
-press inside its rectangle is the node's, and the execution pins that do work
-sit on the outer edge. It reads well and it was wrong.
-
-### What it actually was
-
-The card was not on the canvas. The layout had put it at `x = 1607` and the
-canvas ends at `x = 1630`; the pin was on the 23-pixel sliver still drawn, and
-the press landed on nothing at all. Measured by walking the tree at the point
-and by pressing at the card's own centre - `x = 1658`, past the edge - which
-was received by nobody either:
-
-```text
-canvas rect=[P: (251, 54), S: (1379, 894)]
-card   rect=[P: (1607, 442), S: (102, 107)]
-```
-
-Scrolling the card into view first makes the whole case pass, with the engine
-unchanged. That is the check now: `bring_into_view()` before aiming, and the
-view put back afterwards so the cases that follow still find their cards where
-the layout left them. SBX-007.
-
-### What it cost, and what it bought
-
-An engine change was written for the hypothesis before it was measured - a card
-that hands a press on one of its own controls back to the canvas - and it is on
-`main` at `6187444`. It is a real fix for a real case: a host theme that sets
-`port_h_offset` draws the port dots inside the card, on rows that are
-`MOUSE_FILTER_STOP`, and every modifier gesture on every pin then does nothing.
-That case is proved red and green in the engine's own suite. **It is not what
-GAS-009 was**, and the smoke passes with it disabled - which is how this was
-settled rather than assumed.
-
-The lesson is the cheap one and it was skipped: the entry said "the canvas never
-receives the event" and never asked *what did*. Nothing did.
-
-Recorded because a question asked and answered is worth as much as a bug found,
-and because the next person to wonder should not have to re-measure.
-
 ## A wait begun inside a long frame is charged for that frame · **NOT A DEFECT**
 
-**Status:** `NOT A DEFECT` (of GAS_Engine). Measured 2026-09-14, after GAS-011 was
-re-deployed and the half-second wait ended after 256 ms of wall time.
+**Status:** `NOT A DEFECT` (of GAS_Engine). Historical measurement: 2026-09-14.
 
 It looked like a clock running double. It was not: the probe reloaded the
 script, packed the scene and granted the ability in one long frame, and
@@ -1063,89 +788,7 @@ cooldown, and a buff's contribution withdrawn on expiry lands "exactly back to
 base, no float drift". What a playtest would add is confirmation that this game
 wires them correctly - not evidence about the engine.
 
-## The smoke's paste checks, on a machine whose clipboard would not open · **NOT A DEFECT**
-
-**Status:** `NOT A DEFECT` - of GAS_Engine; measured 2026-09-14 at the re-deploy
-of `main`'s `9a26ef6`
-
-`composer_smoke` ran 87 of 89 twice in a row. The two red checks were
-`12 · Ctrl+V puts it back` and `12 · Ctrl+C then Ctrl+V adds one`, each after
-`ERROR: Unable to open clipboard.`
-
-Measured rather than reasoned:
-
-- No file under `addons/GAS_Engine/editor/composer/` changed in that deploy.
-- A script that does nothing but `DisplayServer.clipboard_get()` failed the same
-  way - three times at start-up, and twice more five frames after its window was
-  up.
-- On the same machine, .NET's single attempt to open the clipboard failed as
-  well, while PowerShell's `Get-Clipboard`, which retries, got through.
-
-Something outside Godot held the clipboard open often enough that a single
-attempt to open it lost, and Godot makes a single attempt. Before writing up a
-paste failure here, run a one-line `clipboard_get()` script first: if that fails
-too, the machine is the subject, not the Composer.
-
-Later the same day, with nothing contending for the clipboard - 120 single
-attempts to open it in six seconds, none refused - the same script read it, and
-the smoke ran 89 of 89 on the same deploy.
-
----
-
 # Closed
-
-## GAS-011 — a wait the Composer wrote did not wait · **VERIFIED IN SANDBOX**
-
-**Status:** `VERIFIED IN SANDBOX` — fixed on `main` at `4bbfca0`, re-deployed here
-2026-09-14 and re-run: `COMPOSER_GAME_RESULT: PASS passed=28 failed=0`, the wait
-holding the ability 517 ms
-**Severity:** high - every wait, and every other ability task, the palette puts down
-**Where:** `addons/GAS_Engine/editor/composer/composer_statement_factory.gd:_invocation()`,
-`composer_writer.gd:render_with_field_overrides()`
-
-### Repro
-
-`test/composer_game_probe.gd`, case `run`: a new ability made through the
-Composer's own document and statement operations, `Wait Delay` put in from the
-palette and given half a second, saved, granted to Baloo and activated.
-
-```text
-FAIL  run · the ability is still waiting when the call that started it returns
-FAIL  run · and waits the half second                     ended after 0 ms
-```
-
-### Expected / Actual
-
-**Expected:** the wait holds the ability for its seconds.
-
-**Actual:** the palette wrote `await wait_delay(0.5)`. `wait_delay()` hands back
-an `AbilityTaskWaitDelay`, which is neither a signal nor a coroutine, and
-GDScript's `await` on such a value returns it straight away. The ability ran its
-whole body inside `try_activate()` and ended after 0 ms. Every test on `main`
-read the text the palette wrote and agreed with it; running it is what did not.
-
-### Fix
-
-- A call whose result is a `GameplayAbilityTask` is written
-  `await wait_delay(0.5).completed()` - `completed()` is the engine's own wait
-  that returns at once for a task already finished.
-- The reader keeps what follows the call's closing bracket, so editing a wait's
-  seconds keeps `.completed()`, and editing a wait written the old way repairs it.
-- A file that already holds a bare `await` on a task opens and draws as before,
-  with a warning on that card (`gas.await_without_waiting`) saying it does not
-  wait. A call a game registers as suspending is a coroutine and is left alone.
-- The README says which form waits.
-
-Regression on `main`: `test/unit/test_composer_waits.gd` runs the body - a wait
-of one second still holds the ability at 0.4 and has let it go at 1.0.
-
-### Impact
-
-A windup, a channel, a pause before the hit - anything put together in the
-Composer with a wait did all of it in one frame, and looked right on the canvas
-and in the file.
-
----
 
 ## GAS-012 — the runtime overlay drew its text at the game's size · **VERIFIED IN SANDBOX**
 
@@ -1169,8 +812,7 @@ FAIL  theme · heading 96, table 96; the table 1248 px wide and about 8 rows tal
 **Expected:** an overlay anchored to half the screen fits in it, at a size of its own.
 
 **Actual:** none of its controls said how big their text was, so every one took
-the game's size. GAS-008 again, one folder over: the Composer learned this, the
-overlay did not, and in the editor both looked right because its theme is quiet.
+the game's size. In the editor the overlay looked right because its theme is quiet.
 
 ### Fix
 
@@ -1183,46 +825,6 @@ Regression on `main`: `test/unit/test_gas_debug_overlay_in_a_themed_game.gd`
 raises Godot's fallback theme to 96 and proves the raise on a bystander Label
 before measuring the overlay - a theme set on the root window does not reach a
 CanvasLayer's controls, and the first version of that test passed against nothing.
-
----
-
-## GAS-013 — the Composer answered "done" for things it did not do · **VERIFIED IN SANDBOX**
-
-**Status:** `VERIFIED IN SANDBOX` — fixed on `main` at `4bbfca0`, re-deployed here
-2026-09-14 and re-run: the unknown key and the call into a read-only file are
-both refused with their reason, inside the 28 of 28 above
-**Severity:** medium - a click that does nothing and says nothing
-**Where:** `addons/GAS_Engine/editor/composer/composer_statement_ops.gd`
-
-### Repro
-
-`test/composer_game_probe.gd`, cases `author` and `read`:
-
-```text
-FAIL  author · a call the catalog does not have is refused                  null
-FAIL  read   · a palette call into a file drawn read-only says why           null
-ok    read   · and a paste into it is refused     that would leave a file the Composer cannot read
-```
-
-### Expected / Actual
-
-**Expected:** an operation that changes nothing says why.
-
-**Actual:** `insert_call()` and `insert_call_at()` with a key the catalog no
-longer has, or into a file the Composer draws read-only, returned null - which
-the screen redraws as success. Paste was refused, but for the wrong reason: the
-edit was attempted first and then refused as one that "would leave a file the
-Composer cannot read", so a person looks for something wrong with what they pasted.
-
-### Fix
-
-Every operation that writes asks first whether anything can be written - nothing
-open, a file drawn read-only (with that file's own reason), a key no longer in
-the catalog, nothing to paste - and refuses with the answer. Remove and repeat
-with nothing selected still do nothing quietly: that is not a refusal.
-
-Regression on `main`: `test/unit/test_composer_statement_ops.gd`, region
-"Refusing, and saying why".
 
 ---
 
@@ -1386,8 +988,7 @@ waits on the grant's action as well as its slot. Regression on `main`:
 
 ## GAS-022 — a refused commit was never announced · **FIXED ON MAIN**
 
-**Status:** `FIXED ON MAIN 9a26ef6` — deployed here; `composer_game_probe`, which
-counts the commits of the ability it runs, still counts one
+**Status:** `FIXED ON MAIN 9a26ef6` — historical engine fix
 **Severity:** low - a debugger never showed the commit somebody was debugging
 **Where:** `addons/GAS_Engine/abilities/gameplay_ability.gd:commit_ability()`
 
@@ -1402,8 +1003,7 @@ still wakes only on a commit that paid. Regression on `main`:
 
 ## GAS-023 — the reference abilities awaited a signal a task may already have fired · **FIXED ON MAIN**
 
-**Status:** `FIXED ON MAIN 9a26ef6` — `composer_game_probe` reads them back byte for
-byte here
+**Status:** `FIXED ON MAIN 9a26ef6` — historical engine fix
 **Severity:** low - the examples a reader copies taught the unsafe wait
 **Where:** `addons/GAS_Engine/reference/`
 
@@ -1420,10 +1020,7 @@ inside its own `start()` - the trap `GameplayAbilityTask.completed()` exists for
 **Severity:** low
 **Where:** `README.md`; `examples/action_sample/README.md` and two of its scripts
 
-The README said the Composer opens anything it cannot draw read-only (it keeps
-the statement and leaves the rest editable), that every public method is on the
-palette (only those marked `@composer`), and that effects have no authored-resource
-alternative (`.tres` effect assets exist). The action sample told a project to
+The README incorrectly described effects as having no authored-resource alternative (`.tres` effect assets exist). The action sample told a project to
 list its cues where the `registry_file` setting points - a setting that now only
 says where a registry from before the generated file used to live, so its
 bindings can be folded in once - and named an effect editor by a phase number.
@@ -1451,66 +1048,6 @@ holds, and it held all of them.
 **Fix:** the page and what happened side by side, in a split. Checked by the
 editor probe's screenshot rather than by a test, because the defect was the
 room on a screen.
-
----
-
-## GAS-010 — Ctrl-drag between two argument pins refuses with the wrong reason · **VERIFIED IN SANDBOX**
-
-**Status:** `VERIFIED IN SANDBOX` — fixed on `main`, re-run here 2026-09-11 and
-it does what section 2.4 says. The entry below is what was reproduced; what
-follows the rule is what closed it.
-**Severity:** low - one direction of one gesture, and it refuses rather than damages
-**Where:** `addons/GAS_Engine/editor/composer/composer_connection_controller.gd:move_connections()`
-
-### Repro
-
-Two statements taking the same kind of value, one of them fed by a local.
-Ctrl+LMB drag from the fed argument's pin onto the other argument's pin. The
-smoke aims with the engine's own arithmetic and both ends check out, so the
-gesture lands where it says it does.
-
-```text
-refused: Target Data is declared after this statement, so it does not exist here yet
-```
-
-### Expected / Actual
-
-**Expected**, from section 2.4: "Ctrl+LMB y drag desde un pin conectado mueve
-sus conexiones a otro pin de la misma dirección, familia y compatibilidad." An
-argument's pin is a connected pin, and two argument pins are the same direction.
-
-**Actual:** the data half of `move_connections()` is written for the *other*
-direction - output to output, re-sourcing every consumer to a different local.
-It reads the destination's `label` as the name of a local (`named = to_port.label`)
-and checks `_in_scope(destination, consumer)`. Handed two inputs it passes the
-direction check, then reasons about them as if they were producers, and refuses
-with a message about declaration order that has nothing to do with what was
-asked.
-
-### Impact
-
-The supported direction works and the smoke covers it (case 6). This one refuses
-safely, so nothing is damaged - but the reason given is wrong, and a person
-reading it would go looking for a scope problem that is not there.
-
-### How it closed
-
-`main` grew the consuming half - `ComposerConnectionMoves._data_input()`, with
-`test/unit/test_composer_data_moves.gd` covering both destinations and all three
-refusals, including the scope one this was mistaken for. Reading that test is
-not what closes a finding here, though: the smoke said in a comment that the
-direction "is not implemented" and asserted nothing, so nothing in this branch
-could have told the difference.
-
-Case 6 asserts it now. The fixture grew a second statement reading a value, and
-the case drags one argument's pin onto the other's: the value arrives, the slot
-it left goes back to a valid default, and it is one undo step.
-
-    6 · two statements read a value                       2
-    6 · one of them is fed and the other is not           found /
-    6 · the value moved to the other argument             found
-    6 · and the slot it left is valid rather than empty
-    6 · the consuming move is one step too                0 -> 1
 
 ---
 
@@ -1573,3 +1110,7 @@ and the tag editor property - all validate clean here.
 
 Suite on `main`: 30192 assertions, 0 failures, 0 orphans. Unchanged, as expected
 - qualifying an annotation changes no behaviour.
+
+## GF08-SBX-001 — clean import attempts the custom theme before the font cache exists
+
+**Status:** host verification correction pending fresh CI. Run [49361009172](https://github.com/Malinicity/Godot_GAS_Engine/actions/runs/49361009172) verified the exact addon tree and Godot version, then failed on first import with six resource errors rooted in missing `Kenney Pixel.ttf` imported fontdata. The process itself returned zero; the strict log check correctly refused it. No runtime contract probe was reached. The next candidate bootstraps the cache with only `theme/custom` temporarily unset, restores the full original project settings even on failure, and performs a second strict import with the real theme. The game's theme, font, assets and source remain intact. Both imports retain strict error detection. The original editor exit reported two ObjectDB instances; retain the logs and distinguish this editor observation from runtime leaks.
