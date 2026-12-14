@@ -8,6 +8,13 @@ This branch is a playable turn-based RPG based on [GDQuest's Godot Open RPG](htt
 
 [Framework README](GAS_ENGINE_README.md) · [Manual](documentation/README.md) · [Agent skill](documentation/skills/gas-engine/SKILL.md) · [Full AI contract](llms.md) · [Consumer instructions](SANDBOX.md) · [GF-08 evidence](GF08-FORENSIC.md)
 
+> [!IMPORTANT]
+> **The game must adapt to GAS_Engine. GAS_Engine must never be modified to adapt to a game.**
+>
+> Treat `res://addons/GAS_Engine/` as read-only vendor code. All game-specific behavior, integrations, adapters, subclasses, scenes, resources and tests belong outside the addon and must use its supported public contracts and extension points. This rule applies equally to human developers and AI coding agents, including agents using MCP tools.
+>
+> Never patch, fork, shadow, bypass or rewrite the framework to make a game work. If a genuine framework defect or missing capability is found, report it for independent maintainer review; do not fix it inside the consuming project. An authorized whole-addon upgrade is a dependency replacement, not a game-specific modification. See the [mandatory integration contract](llms.md).
+
 ## Run the game
 
 Clone this branch or [download its ZIP](https://github.com/Malinicity/Godot_GAS_Engine/archive/refs/heads/godot-open-rpg_GAS_Engine.zip), import `project.godot` with Godot 4.7.2 and run the main scene. For a Git checkout, use the independent verifier:

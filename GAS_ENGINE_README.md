@@ -9,7 +9,13 @@ GAS_Engine is a standalone Godot addon designed around explicit gameplay contrac
 [Installation](#installation) · [Quick start](#quick-start) · [AI integration master skill](llms.md) · [Features](#core-systems) · [Architecture](#runtime-architecture) · [Networking](#networking-and-replication) · [Documentation](#documentation) · [License](#license)
 
 > [!IMPORTANT]
-> **Verified baseline (2026-12-14):** the frozen GF-01–07 runtime at `89d8295` passed all four CI lanes. An independent OpenRPG game then passed automated GF-08 consumer verification without changing the addon. These are scoped exact-revision results, not blanket production certification. See [verification status](documentation/docs/verification-status.md) and the [runtime backlog](documentation/docs/guides/runtime-forensic-backlog-2026-12-07.md).
+> **The game must adapt to GAS_Engine. GAS_Engine must never be modified to adapt to a game.**
+>
+> Treat `res://addons/GAS_Engine/` as read-only vendor code. All game-specific behavior, integrations, adapters, subclasses, scenes, resources and tests belong outside the addon and must use its supported public contracts and extension points. This rule applies equally to human developers and AI coding agents, including agents using MCP tools.
+>
+> Never patch, fork, shadow, bypass or rewrite the framework to make a game work. If a genuine framework defect or missing capability is found, report it for independent maintainer review; do not fix it inside the consuming project. An authorized whole-addon upgrade is a dependency replacement, not a game-specific modification. See the [mandatory integration contract](llms.md).
+
+**Verified baseline (2026-12-14):** the frozen GF-01–07 runtime at `89d8295` passed all four CI lanes. An independent OpenRPG game then passed automated GF-08 consumer verification without changing the addon. These are scoped exact-revision results, not blanket production certification. See [verification status](documentation/docs/verification-status.md) and the [runtime backlog](documentation/docs/guides/runtime-forensic-backlog-2026-12-07.md).
 
 ## What is GAS_Engine for?
 
