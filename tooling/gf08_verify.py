@@ -38,9 +38,18 @@ def main() -> None:
     actual = git("rev-parse", "HEAD:addons/GAS_Engine")
     if actual != ADDON or git("rev-parse", SOURCE + ":addons/GAS_Engine") != ADDON:
         raise RuntimeError("The deployed addon is not byte-identical to the frozen source")
-    for path in ("assets", "combat", "overworld", "src", "media", "addons/dialogic"):
+    for path in ("assets", "combat", "overworld", "src", "media"):
         if git("rev-parse", "HEAD:" + path) != git("rev-parse", BASELINE + ":" + path):
             raise RuntimeError(f"Unexpected change to host tree: {path}")
+    # Only the two reviewed consumer-side Dialogic files may differ from
+    # the original host. The entire GAS tree remains strictly immutable.
+    allowed_dialogic = {
+        "addons/dialogic/Core/DialogicGameHandler.gd",
+        "addons/dialogic/Core/DialogicUtil.gd",
+    }
+    changed_dialogic = set(git("diff", "--name-only", BASELINE, "HEAD", "--", "addons/dialogic").splitlines())
+    if changed_dialogic != allowed_dialogic:
+        raise RuntimeError(f"Unexpected Dialogic changes: {changed_dialogic ^ allowed_dialogic}")
     version = subprocess.check_output([args.godot, "--version"], text=True).strip()
     if not version.startswith("4.7.2.stable."):
         raise RuntimeError(f"Unexpected engine version: {version}")
@@ -65,16 +74,28 @@ def main() -> None:
     finally:
         # Dialogic may rewrite its directories on first import.
         settings.write_bytes(original)
-    run(args.godot, "02-registries", ["res://test/gf08_registry_probe.tscn"], "GF08_REGISTRY_RESULT: PASS")
-    if git("status", "--porcelain", "--", "gas_engine"):
-        raise RuntimeError("Registry regeneration changed tracked host files; review and commit the generated sources")
-    run(args.godot, "03-startup", ["--quit-after", "180"], timeout=120)
-    run(args.godot, "04-contracts", ["res://test/gas_contract_probe.tscn"], "GAS_CONTRACT_RESULT: PASS")
-    run(args.godot, "05-overlay", ["res://test/gas_overlay_probe.tscn"], "GAS_OVERLAY_RESULT: PASS")
-    run(args.godot, "06-dialogic", ["res://test/dialogic_bridge_probe.tscn"], "DIALOGIC_BRIDGE_RESULT: PASS")
-    run(args.godot, "07-real-battles", ["res://test/gas_probe.tscn", "--", "--seed=8"], "GAS_BATTLE_RESULT: PASS arenas=2/2", timeout=300)
-    if git("diff", "--name-only", "--", "addons/GAS_Engine"):
-        raise RuntimeError("Addon mutated during consumer verification")
+    # Each game process is independent. Collect all failing probes instead of
+    # obscuring the remaining integration errors behind the first one.
+    failures: list[str] = []
+    cases = [
+        ("02-registries", ["--verbose", "res://test/gf08_registry_probe.tscn"], "GF08_REGISTRY_RESULT: PASS", 300),
+        ("03-startup", ["--verbose", "--quit-after", "180"], "", 120),
+        ("04-contracts", ["--verbose", "res://test/gas_contract_probe.tscn"], "GAS_CONTRACT_RESULT: PASS", 300),
+        ("05-overlay", ["--verbose", "res://test/gas_overlay_probe.tscn"], "GAS_OVERLAY_RESULT: PASS", 300),
+        ("06-dialogic", ["--verbose", "res://test/dialogic_bridge_probe.tscn"], "DIALOGIC_BRIDGE_RESULT: PASS", 300),
+        ("07-real-battles", ["--verbose", "res://test/gas_probe.tscn", "--", "--seed=8"], "GAS_BATTLE_RESULT: PASS arenas=2/2", 300),
+    ]
+    for name, arguments, marker, timeout in cases:
+        try:
+            run(args.godot, name, arguments, marker, timeout)
+        except RuntimeError as error:
+            failures.append(str(error))
+        if name == "02-registries" and git("status", "--porcelain", "--", "gas_engine"):
+            failures.append("Registry regeneration changed host files; review and commit the generated sources")
+    if git("diff", "--name-only", "--", "addons/GAS_Engine", "addons/dialogic"):
+        failures.append("A tracked addon file mutated during consumer verification")
+    if failures:
+        raise RuntimeError("; ".join(failures))
     print("GF08_AUTOMATED_RESULT: PASS")
 
 if __name__ == "__main__":

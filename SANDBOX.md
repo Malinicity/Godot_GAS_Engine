@@ -40,3 +40,5 @@ Godot needs to import the custom theme's font dependency before loading the them
 ## Licensing
 
 The base game's MIT license and credits are preserved at the root. Dialogic and assets retain their own notices. GAS_Engine's Community Use License and accompanying notices are under `licenses/GAS_Engine/`. Main and this branch remain independent.
+
+The host's vendored Dialogic has a narrowly scoped lifetime correction in its generated subsystem accessors and their editor generator. Only those two Dialogic files are permitted to differ from the original host; the GAS addon is immutable. See FINDINGS.md for evidence. Runtime probes execute independently and aggregate all failures without relaxing error detection.
