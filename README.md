@@ -6,7 +6,7 @@ This branch is a playable turn-based RPG based on [GDQuest's Godot Open RPG](htt
 
 **Godot 4.7.2 stable · GL Compatibility · GAS_Engine 4.0.0**
 
-[Framework README](GAS_ENGINE_README.md) · [Manual](documentation/README.md) · [Agent skill](documentation/skills/gas-engine/SKILL.md) · [Full AI contract](llms.md) · [Consumer instructions](SANDBOX.md) · [GF-08 evidence](GF08-FORENSIC.md)
+[Framework README](GAS_ENGINE_README.md) · [Manual](documentation/README.md) · [Agent skill](documentation/skills/gas-engine/SKILL.md) · [Full AI contract](llms.md) · [Consumer instructions](SANDBOX.md)
 
 > [!IMPORTANT]
 > **The game must adapt to GAS_Engine. GAS_Engine must never be modified to adapt to a game.**
@@ -17,12 +17,7 @@ This branch is a playable turn-based RPG based on [GDQuest's Godot Open RPG](htt
 
 ## Run the game
 
-Clone this branch or [download its ZIP](https://github.com/Malinicity/Godot_GAS_Engine/archive/refs/heads/godot-open-rpg_GAS_Engine.zip), import `project.godot` with Godot 4.7.2 and run the main scene. For a Git checkout, use the independent verifier:
-
-```powershell
-$godot = 'C:\Program Files (x86)\Steam\steamapps\common\Godot Engine\godot.windows.opt.tools.64.exe'
-python tooling/gf08_verify.py --godot $godot
-```
+Clone this branch or [download its ZIP](https://github.com/Malinicity/Godot_GAS_Engine/archive/refs/heads/godot-open-rpg_GAS_Engine.zip), import `project.godot` with Godot 4.7.2 and run the main scene. For a Git checkout, follow the [consumer verification instructions](SANDBOX.md).
 
 The verifier checks the exact vendor tree, clean theme import, project-owned registry regeneration, real startup and gameplay. See [SANDBOX.md](SANDBOX.md) for first-import details and the graphical editor probe.
 

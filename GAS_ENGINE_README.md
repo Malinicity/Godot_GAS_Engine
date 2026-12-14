@@ -15,8 +15,6 @@ GAS_Engine is a standalone Godot addon designed around explicit gameplay contrac
 >
 > Never patch, fork, shadow, bypass or rewrite the framework to make a game work. If a genuine framework defect or missing capability is found, report it for independent maintainer review; do not fix it inside the consuming project. An authorized whole-addon upgrade is a dependency replacement, not a game-specific modification. See the [mandatory integration contract](llms.md).
 
-**Verified baseline (2026-12-14):** the frozen GF-01–07 runtime at `89d8295` passed all four CI lanes. An independent OpenRPG game then passed automated GF-08 consumer verification without changing the addon. These are scoped exact-revision results, not blanket production certification. See [verification status](documentation/docs/verification-status.md) and the [runtime backlog](documentation/docs/guides/runtime-forensic-backlog-2026-12-07.md).
-
 ## What is GAS_Engine for?
 
 Use GAS_Engine as the gameplay foundation of a 2D or 3D game:
@@ -173,7 +171,7 @@ GameplayEffectSpec captures built-in authored modifier layouts, timing rules and
 
 Effects use durable contributions for lasting modifiers instead of reversing arithmetic deltas. Admission and evaluation are designed to reject invalid operations before commitment. Full deep immutability, cross-callback transaction guarantees and complete network acceptance remain explicit hardening obligations.
 
-Read the [architecture audit](documentation/docs/guides/hexagonal-architecture-audit.md) and [current forensic backlog](documentation/docs/guides/runtime-forensic-backlog-2026-12-07.md).
+Read the [architecture audit](documentation/docs/guides/hexagonal-architecture-audit.md) for implementation details.
 
 ## Networking and replication
 
@@ -216,7 +214,7 @@ The separate integration branch is a historical integration reference, not the c
 | Gameplay math | [Attributes](documentation/docs/guides/attributes.md), [Effects](documentation/docs/guides/gameplay-effects/index.md), [Magnitudes](documentation/docs/guides/gameplay-effects/modifiers-and-magnitudes.md), [Stacking](documentation/docs/guides/gameplay-effects/stacking.md) |
 | Gameplay flow | [Tags](documentation/docs/guides/gameplay-tags.md), [Events](documentation/docs/guides/gameplay-events.md), [Tasks](documentation/docs/guides/abilities/ability-tasks.md) |
 | World interaction | [Targeting](documentation/docs/guides/targeting.md), [Cues](documentation/docs/guides/gameplay-cues.md) |
-| Quality and support | [Common pitfalls](documentation/docs/guides/common-pitfalls.md), [Testing your gameplay](documentation/docs/tutorials/testing-your-gameplay.md), [Runtime verification backlog](documentation/docs/guides/runtime-forensic-backlog-2026-12-07.md) |
+| Quality and support | [Common pitfalls](documentation/docs/guides/common-pitfalls.md), [Testing your gameplay](documentation/docs/tutorials/testing-your-gameplay.md) |
 
 ## Repository layout
 
@@ -233,7 +231,7 @@ The separate integration branch is a historical integration reference, not the c
 
 ## Verification and project status
 
-> This is the framework README mirrored from main's documentation revision. The maintainer verifier, example sources and GUT suite described below belong to main; for this game use [SANDBOX.md](SANDBOX.md) and `tooling/gf08_verify.py`. The root game license is separate from the framework license.
+> This is the framework README mirrored from main's documentation revision. The maintainer verifier, example sources and GUT suite described below belong to main; for this game follow the [consumer verification instructions](SANDBOX.md). The root game license is separate from the framework license.
 
 The main branch is the active development and verification baseline. Run the existing local checks from a clean checkout with Godot installed and the editor closed:
 
@@ -244,7 +242,7 @@ python tooling/gates/tests/hexagonal_dependency_report.py
 
 The local driver checks import and GUT results and invokes the sealed quality gates, including policy, project invariants, script UID pairing, product identity, parity receipts, size, duplication and working-tree checks. The dependency report is lexical evidence, not a proof of dynamic runtime isolation. Verification receipts are checkout/content-specific; a prior pass is not evidence for a later source revision.
 
-Local verification remains available without hosted CI. The repository also runs four independent Windows/Godot 4.7.2 lanes in GitHub Actions. [Main CI #49](https://github.com/Malinicity/Godot_GAS_Engine/actions/runs/49245399652) passed Full Verifier, Multiplayer, Distribution and Quality Audit at `89d8295`: 114,844 GUT assertions, zero failed/pending/orphans, and lexical native-boundary reachability 0/66. [OpenRPG CI](https://github.com/Malinicity/Godot_GAS_Engine/actions/runs/49363645930) passed 97 explicit contract/overlay/Dialogic checks plus both battle completions using an identical addon tree. Both battles ended in defeat; interactive acceptance, victory coverage, representative performance and GF-09/S7 remain open. See the [current status](documentation/docs/verification-status.md).
+Local verification remains available without hosted CI. GitHub Actions also runs independent Windows/Godot 4.7.2 checks for the full verifier, real multiplayer, distribution and quality audit. The [OpenRPG consumer](https://github.com/Malinicity/Godot_GAS_Engine/tree/godot-open-rpg_GAS_Engine) exercises the unmodified framework in a playable game. See the [verification evidence](documentation/docs/verification-status.md) for exact-revision results and their limits.
 
 ## Independent playable consumer
 
