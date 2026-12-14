@@ -1,0 +1,8 @@
+{
+  "label": "Integrations",
+  "position": 12,
+  "link": {
+    "type": "generated-index",
+    "description": "Optional game-owned bridges; verify the installed third-party version, explicit binding, and receipt ownership."
+  }
+}

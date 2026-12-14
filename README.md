@@ -1,44 +1,34 @@
-# Godot 4 Open RPG
+# OpenRPG — GAS_Engine independent game consumer
 
 ![Godot Open RPG banner](media/Open-RPG.png)
 
-OpenRPG is a a demo showing how to create a classical turn-based RPG in Godot 4. It's currently a work-in-progress.
+This branch is a playable turn-based RPG based on [GDQuest's Godot Open RPG](https://github.com/gdquest-demos/godot-open-rpg), adapted to the native GAS_Engine gameplay runtime. It is an independent consumer and integration sandbox, not the framework's distribution branch.
 
-**You need to use Godot 4.6.2 to open the project!** You can find Godot 4.6.2 on the [Godot website](https://godotengine.org/).
+**Godot 4.7.2 stable · GL Compatibility · GAS_Engine 4.0.0**
 
-➡ Follow us on [Twitter](https://twitter.com/NathanGDQuest) and [YouTube](https://www.youtube.com/c/gdquest/) for Godot tips and tutorials! Get one of our [Godot game creation courses](https://www.gdquest.com/product/) to support our work on Free Software.
+[Framework README](GAS_ENGINE_README.md) · [Manual](documentation/README.md) · [Agent skill](documentation/skills/gas-engine/SKILL.md) · [Full AI contract](llms.md) · [Consumer instructions](SANDBOX.md) · [GF-08 evidence](GF08-FORENSIC.md)
 
-## Project Goal
+## Run the game
 
-The goal of this project is to provide the gamedev community with a demo that shows one solid way to create and structure the code for a 2D RPG in Godot 4. You can reuse the code in your own projects, and also learn from the project's codebase.
+Clone this branch or [download its ZIP](https://github.com/Malinicity/Godot_GAS_Engine/archive/refs/heads/godot-open-rpg_GAS_Engine.zip), import `project.godot` with Godot 4.7.2 and run the main scene. For a Git checkout, use the independent verifier:
 
-As we're teachers, our focus is on providing a learning resource that is both practical and educational. We're not trying to build a framework.
+```powershell
+$godot = 'C:\Program Files (x86)\Steam\steamapps\common\Godot Engine\godot.windows.opt.tools.64.exe'
+python tooling/gf08_verify.py --godot $godot
+```
 
-We're putting heavy emphasis on code that:
+The verifier checks the exact vendor tree, clean theme import, project-owned registry regeneration, real startup and gameplay. See [SANDBOX.md](SANDBOX.md) for first-import details and the graphical editor probe.
 
-- Is updated to take advantage of what GDScript 4 has to offer.
-- Is accessible to users with solid code foundations. It should be a good starting point and reference for those diving into an RPG project.
-- Follows our [GDScript guidelines](https://gdquest.gitbook.io/gdquests-guidelines/godot-gdscript-guidelines).
+## What is verified
 
-## Our Mission
+[CI run 49363645930](https://github.com/Malinicity/Godot_GAS_Engine/actions/runs/49363645930) passed at game source `3a9fd2d`: 47 gameplay, 16 overlay and 34 Dialogic checks; both real battle arenas reached combat_finished (both defeats). The addon is identical to frozen main source `89d8295`. Two editor exit ObjectDB warnings remain; runtime probes reported no previous retained-resource errors. Manual play, victory coverage and representative sustained performance are still open. See [verification status](documentation/docs/verification-status.md) for scope.
 
-Together, we're creating a codebase and tools to show you some good Godot practices to create:
+## Design and ownership
 
-- Turn-based games.
-- A combat system.
-- An inventory system.
-- Character progression.
-- Maps with transitions, dialogues, grid-based movement, and more.
-- User interface with multiple menus.
+The game owns turn orchestration, AI, presentation, maps, inventory and dialogue. GAS_Engine owns the gameplay runtime. Adapt the game to GAS_Engine, not the reverse. Do not modify the vendor addon, merge this orphan branch into main or overwrite game-specific registries with another project's declarations. The documentation snapshot is from main `f8d900817635d73f74049fe381928cf262ac52f5`; main's runtime tests and sample source are not installed in this game branch.
 
-And more! Do you want to contribute and improve your programming skills with Godot? Check out the open issues, suggest improvements and report bugs by opening new ones, and be sure to check the contributing guidelines below.
+## Credits and licenses
 
-## Credits
+The original educational RPG by GDQuest remains MIT licensed under [LICENSE](LICENSE); its contributors and asset notices are preserved in [CREDITS.md](CREDITS.md), including the [Tiny Town asset pack by Kenney](https://kenney.nl/assets/tiny-town). Original upstream history remains in [CHANGELOG.md](CHANGELOG.md). Visit [GDQuest](https://www.gdquest.com/) for the original educational project and courses.
 
-The project uses the asset pack [Tiny Town by Kenney](https://kenney.nl/assets/tiny-town).
-
-## Contributing Guidelines
-
-All contributors are welcome 🙂. To ensure a smooth and a productive experience for everyone working together, we came up with some guidelines we all follow here.
-
-Check our [Contributors Guide](https://gdquest.gitbook.io/gdquests-guidelines/contributing-to-gdquest-projects/) for more information 😄
+GAS_Engine is separately governed by its [Community Use License](licenses/GAS_Engine/LICENSE), [commercial modification program](licenses/GAS_Engine/COMMERCIAL-LICENSE.md) and [third-party notices](licenses/GAS_Engine/THIRD_PARTY.md). The root MIT license does not relicense the addon. Dialogic and the game's assets retain their respective terms.

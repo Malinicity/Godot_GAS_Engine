@@ -1,5 +1,9 @@
 # Changelog
 
+## GAS_Engine integration checkpoint — 2026-12-14
+
+This independent host redeployed the exact frozen GAS_Engine 4.0.0 tree from main, preserved game content and registries, and fixed host-only theme import and Dialogic lifetime issues. Automated GF-08 run 49363645930 passed 97 explicit checks plus two actual battle completions. Both were defeats; manual, victory and performance acceptance remain open. See [GF08-FORENSIC.md](GF08-FORENSIC.md). The following entries are preserved upstream game history, not new GAS releases.
+
 ## v0.3.4 Combat Rework 🛡️
 
 ### Classic turn-based combat

@@ -1,0 +1,8 @@
+{
+  "label": "Tutorials",
+  "position": 4,
+  "link": {
+    "type": "generated-index",
+    "description": "Game-owned, code-first integration walkthroughs and optional scene examples with explicit result and verification contracts."
+  }
+}
