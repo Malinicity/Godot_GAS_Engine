@@ -434,3 +434,8 @@ CI #45 at e78b34c: isolated consumer and both Windows export configurations PASS
 ### GF strict extension and declaration acceptance
 
 The external consumer now additionally exercises independently copied nested RefCounted payloads and explicit refusal of a payload returning itself. The existing distribution acceptance emits gf-api-inventory.json from the complete shipped script tree, including named inner classes, declaration locations, exact file hashes, public callable differences and internal/hook candidates. This is a lexical evidence surface, not proof of arbitrary third-party behavior. The controlled A/B evidence and fresh exact-revision CI are prerequisites to certification.
+
+
+### GF-07 executed consumer and API inventory evidence (CI #48)
+
+At product source `e1f8d0d9ac3307f4bd49e7fe6eefce730e3a0cbd`, distribution artifact 16693688975 confirms 444 shipped scripts and 2,756 lexical public callable declarations against 442 scripts and 2,734 declarations at pre-GF baseline: 22 additions and zero removed/changed callable declarations. Strict detached observations, nested custom payload independence, alias refusal, consumer and Windows export acceptance PASS. Full Verifier also PASS with 114,844 assertions. The only CI #48 failure is the relocated other/test review reference, corrected separately without product changes. Existing live compatibility accessors and arbitrary third-party mutable callback state remain explicit boundaries; neither the lexical inventory nor the finite consumer test proves all possible extension behavior. GF-08 independent consumer validation remains separate; GF-09/S7 final semantic certification is not asserted.

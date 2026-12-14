@@ -1,5 +1,5 @@
 {
-  "baseline": "e78b34ca229a3ca27d3311b78f7e17f5994e6b81",
+  "baseline": "e1f8d0d9ac3307f4bd49e7fe6eefce730e3a0cbd",
   "records": [
     {
       "kind": "behavioral",
@@ -699,7 +699,7 @@
     },
     {
       "kind": "behavioral",
-      "left": "test/integration/s6_source_review.py:392-405:authored_declaration_lines",
+      "left": "test/integration/s6_source_review.py:401-414:authored_declaration_lines",
       "right": "tooling/seal_policy.py:66-73:sealed_files",
       "reason": "Extracts and normalizes exported and signal declarations for facade comparison. Enumerates policy glob matches as sorted relative file paths. Retain distinct authored or independently verified contracts."
     },
