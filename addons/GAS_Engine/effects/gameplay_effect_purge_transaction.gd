@@ -25,15 +25,10 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayEffectPurgeTransaction extends RefCounted
 
-## What removing one grant of one tag, from one purged effect, found. Captured
-## at detach time because the tag registry may have moved again by the time
-## commit() or rollback() runs.
-class TagRemoval extends RefCounted:
-	var tag: StringName = &""
-	var change: GameplayTagRuntime.Change = GameplayTagRuntime.Change.NONE
-	var count_after: int = 0
-
-var _runtime: GameplayEffectRuntime = null
+var _membership: GameplayEffectActiveRegistry = null
+var _handles: GameplayEffectHandleRegistry = null
+var _tags: GameplayTagRuntime = null
+var _attributes: GameplayAttributeRuntime = null
 
 ## The effects removed, and the index each was removed from - so a rollback
 ## reinserts in the order that reconstructs the original array, not merely one
@@ -48,12 +43,18 @@ var _removed_at: Array[int] = []
 ## effect might still legitimately hold.
 var _was_attached: Array[bool] = []
 
-var _tag_removals: Array[TagRemoval] = []
+var _tag_removals: Array[GameplayTagState.ChangeReceipt] = []
+var _tag_removal_ends: Array[int] = []
 var _attribute_mutations: Array[AttributeMutationResult] = []
 
 ## True once commit() or rollback() has run, or immediately for a transaction
 ## that had nothing to purge. Guards both against running twice.
+enum Settlement { OPEN, NO_WORK, COMMITTED, RESTORED, RESTORE_FAILED }
+
 var _resolved: bool = false
+var _staged: bool = false
+var _settlement: GameplayEffectPurgeTransaction.Settlement = Settlement.OPEN
+var _stage_ok: bool = true
 
 
 #region Begin
@@ -62,98 +63,199 @@ var _resolved: bool = false
 ## what matched at this moment - an effect applied after this runs, even by
 ## the same incoming application, is never touched by it.
 static func begin(
-	runtime: GameplayEffectRuntime, query: GameplayEffectQuery
+	membership: GameplayEffectActiveRegistry, handles: GameplayEffectHandleRegistry,
+	tags: GameplayTagRuntime, attributes: GameplayAttributeRuntime, query: GameplayEffectQuery
 ) -> GameplayEffectPurgeTransaction:
-	var transaction: GameplayEffectPurgeTransaction = GameplayEffectPurgeTransaction.new()
-	transaction._runtime = runtime
-	if query == null or query.is_empty():
-		transaction._resolved = true
-		return transaction
-
-	var live: Array[ActiveGameplayEffect] = runtime.live_active_effects()
-	for index: int in range(live.size() - 1, -1, -1):
-		var active: ActiveGameplayEffect = live[index]
-		if not query.matches(active, runtime.owner_asc):
-			continue
-		transaction._removed.append(active)
-		transaction._removed_at.append(index)
-		var was_attached: bool = active.state_attached
-		transaction._was_attached.append(was_attached)
-		if was_attached:
-			for tag: StringName in active.granted_tags:
-				transaction._tag_removals.append(_remove_one_tag(runtime, tag))
-			runtime.attributes.remove_contributions_of(active.application_order)
-		runtime.extract_active(active)
-		runtime.handles.forget(active)
-
-	if transaction._removed.is_empty():
-		transaction._resolved = true
-		return transaction
-
-	# Recomposed now, not merely staged: an evaluation that reads current_value
-	# right after this - the whole reason the purge runs before the incoming is
-	# evaluated - has to see the post-purge numbers, whether or not this
-	# transaction is ultimately kept.
-	transaction._attribute_mutations = runtime.attributes.recompose_all()
+	var transaction: GameplayEffectPurgeTransaction = open(membership, handles, tags, attributes)
+	transaction.stage(query)
 	return transaction
 
 
-static func _remove_one_tag(runtime: GameplayEffectRuntime, tag: StringName) -> TagRemoval:
-	var removal: TagRemoval = TagRemoval.new()
-	removal.tag = tag
-	removal.change = runtime.tags.remove(tag)
-	removal.count_after = runtime.tags.count_exact(tag)
-	return removal
+## Allocate separately so the runtime owns the transaction before callbacks.
+static func open(
+	membership: GameplayEffectActiveRegistry, handles: GameplayEffectHandleRegistry,
+	tags: GameplayTagRuntime, attributes: GameplayAttributeRuntime
+) -> GameplayEffectPurgeTransaction:
+	var transaction: GameplayEffectPurgeTransaction = GameplayEffectPurgeTransaction.new()
+	transaction._membership = membership
+	transaction._handles = handles
+	transaction._tags = tags
+	transaction._attributes = attributes
+	return transaction
+
+
+func stage(query: GameplayEffectQuery) -> void:
+	if _resolved or _staged:
+		return
+	_staged = true
+	var empty: bool = query == null or query.is_empty()
+	if _resolved:
+		return
+	if empty:
+		_settlement = Settlement.NO_WORK
+		_resolved = true
+		_release()
+		return
+
+	var live: Array[ActiveGameplayEffect] = _membership.snapshot()
+	live.reverse()
+	for active: ActiveGameplayEffect in live:
+		if _resolved:
+			return
+		if not _membership.contains(active) or not query.matches_with_tags(active, _tags):
+			continue
+		if _resolved:
+			return
+		if not _membership.contains(active):
+			continue
+		var at_index: int = _membership.extract(active)
+		_removed.append(active)
+		_removed_at.append(at_index)
+		_was_attached.append(active.state_attached)
+		if active.state_attached:
+			for tag: StringName in active.granted_tags:
+				_tag_removals.append(_tags.change_one(tag, false))
+			_attributes.remove_contributions_of(active.application_order)
+		_tag_removal_ends.append(_tag_removals.size())
+		_handles.forget(active)
+
+	if _resolved:
+		return
+	if _removed.is_empty():
+		_settlement = Settlement.NO_WORK
+		_resolved = true
+		_release()
+		return
+
+	# A clamp hook may reset the entity during recomposition.
+	var mutations: Array[AttributeMutationResult] = _attributes.recompose_all(true)
+	if not _resolved:
+		_attribute_mutations = mutations
+		for mutation: AttributeMutationResult in mutations:
+			if not mutation.is_ok():
+				_stage_ok = false
+
+
+func is_ready() -> bool:
+	return _staged and _stage_ok and (_settlement == Settlement.OPEN or _settlement == Settlement.NO_WORK)
+
+
+func settlement() -> GameplayEffectPurgeTransaction.Settlement:
+	return _settlement
+
+
 #endregion
 
 
 #region Resolve
+## Merge the provisional current changes with the incoming committed state.
+## Only a net transition is published; no observer sees the temporary purge.
+func take_attribute_changes(final: Array[AttributeMutationResult]) -> Array[AttributeMutationResult]:
+	var merged: Array[AttributeMutationResult] = merge_attribute_changes(_attribute_mutations, final)
+	_attribute_mutations.clear()
+	return merged
+
+
+## Also used when admission has no purge query: publication retains the exact
+## same filtering, order and coalescing without allocating a transaction.
+static func merge_attribute_changes(
+	before: Array[AttributeMutationResult], final: Array[AttributeMutationResult]
+) -> Array[AttributeMutationResult]:
+	var combined: Dictionary[StringName, AttributeMutationResult] = {}
+	for mutation: AttributeMutationResult in before:
+		if mutation.current_changed:
+			combined[mutation.attribute_name] = mutation
+	for mutation: AttributeMutationResult in final:
+		if not mutation.current_changed:
+			continue
+		var previous: AttributeMutationResult = combined.get(mutation.attribute_name)
+		if previous != null:
+			mutation.old_current_value = previous.old_current_value
+			mutation.current_changed = not is_equal_approx(mutation.old_current_value, mutation.new_current_value)
+		combined[mutation.attribute_name] = mutation
+	return combined.values()
+
+
 ## The incoming effect succeeded, by refresh or by full application. Announce
 ## exactly what detaching already decided, once each, in the order it
 ## happened - the same notifications and signals an ordinary `remove()` of
 ## each effect would have produced, reason CLEANSE.
-func commit() -> void:
-	if _resolved:
+func commit(publication: GameplayPurgePublicationPort) -> void:
+	if _resolved or not is_ready():
 		return
 	_resolved = true
+	_settlement = Settlement.COMMITTED
 
-	var owner_asc: AbilitySystemComponent = _runtime.owner_asc
-	for removal: TagRemoval in _tag_removals:
-		if owner_asc != null:
-			owner_asc.emit_tag_change(removal.tag, removal.change, removal.count_after)
-	for mutation: AttributeMutationResult in _attribute_mutations:
-		if mutation.current_changed and owner_asc != null:
-			owner_asc.emit_attribute_changed(mutation, null)
+	if publication != null:
+		for removal: GameplayTagState.ChangeReceipt in _tag_removals:
+			publication.publish_tag_receipt(removal)
+		for mutation: AttributeMutationResult in _attribute_mutations:
+			if mutation.current_changed:
+				publication.publish_attribute_mutation(mutation)
 	for active: ActiveGameplayEffect in _removed:
-		_runtime.inhibition.finalize_purged(active)
-		_runtime.components.notify_removed(active.spec, active, owner_asc)
-		_runtime.chain.fire_on_removal(active, ActiveGameplayEffect.RemovalReason.CLEANSE)
-		if owner_asc != null:
-			owner_asc.active_effect_removed.emit(active)
-			owner_asc.gameplay_effect_removal_finished.emit(active, ActiveGameplayEffect.RemovalReason.CLEANSE)
-		# After the announcement, for the reason GameplayEffectRuntime
-		# .discard_receipts() gives: a subscriber is handed an effect that
-		# still knows what it granted.
-		_runtime.discard_receipts(active)
+		if publication != null:
+			publication.publish_purged_effect(active)
+		active.clear_removal_receipts()
+	_release()
 
 
 ## The incoming effect failed. Put every purged effect back exactly as found -
 ## the same objects, holding the same tag and contribution lists they were
 ## never actually cleared of, at the same position - then recompose silently.
 ## Nothing this transaction did is observable.
-func rollback() -> void:
-	if _resolved:
-		return
-	_resolved = true
+func rollback() -> GameplayEffectPurgeTransaction.Settlement:
+	return _restore(true)
 
-	for removal: TagRemoval in _tag_removals:
-		_runtime.tags.add(removal.tag)
+
+## Reset owns recomposition and removal publication after restoring the rows.
+func rollback_for_reset() -> GameplayEffectPurgeTransaction.Settlement:
+	return _restore(false)
+
+
+func _restore(recompose: bool) -> GameplayEffectPurgeTransaction.Settlement:
+	if _resolved:
+		return _settlement
+	_resolved = true
+	var restored: bool = true
+
 	for i: int in range(_removed.size() - 1, -1, -1):
 		var active: ActiveGameplayEffect = _removed[i]
+		if _membership.contains(active) or _handles.resolve(active.handle) != null:
+			restored = false
+			continue
+		_membership.restore(active, _removed_at[i])
+		_handles.register(active)
+		if not _membership.contains(active) or _handles.resolve(active.handle) != active:
+			restored = false
+			continue
 		if _was_attached[i]:
-			_runtime.attributes.add_contributions(active.contributed_modifiers)
-		_runtime.restore_active(active, _removed_at[i])
-		_runtime.handles.register(active)
-	if not _removed.is_empty():
-		_runtime.attributes.recompose_all()
+			_attributes.add_contributions(active.contributed_modifiers)
+		# Only restore a tag reference for the row whose ownership was restored.
+		var start: int = 0 if i == 0 else _tag_removal_ends[i - 1]
+		for index: int in range(start, _tag_removal_ends[i]):
+			var receipt: GameplayTagState.ChangeReceipt = _tag_removals[index]
+			if receipt.change != GameplayTagState.Change.NONE:
+				if _tags.add(receipt.tag) == GameplayTagRuntime.Change.NONE:
+					restored = false
+	if recompose and not _removed.is_empty():
+		for mutation: AttributeMutationResult in _attributes.recompose_all():
+			if not mutation.is_ok():
+				restored = false
+	_settlement = Settlement.RESTORED if restored else Settlement.RESTORE_FAILED
+	_release()
+	return _settlement
 #endregion
+
+
+## Do not keep the provisional rows and their source data alive after resolution.
+func _release() -> void:
+	_membership = null
+	_handles = null
+	_tags = null
+	_attributes = null
+	_removed.clear()
+	_removed_at.clear()
+	_was_attached.clear()
+	_tag_removals.clear()
+	_tag_removal_ends.clear()
+	_attribute_mutations.clear()

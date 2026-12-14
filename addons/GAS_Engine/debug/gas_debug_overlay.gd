@@ -91,7 +91,7 @@ func _ready() -> void:
 ##
 ## Each type named outright rather than only a default size: the lookup walks the
 ## chain by type, so a game theme naming Label beats a default set nearer the
-## label. Built here rather than borrowed from the Composer's, because a running
+## label. Built here rather than borrowing editor styles, because a running
 ## game must name nothing under `editor/`.
 func _own_theme() -> Theme:
 	var own: Theme = Theme.new()

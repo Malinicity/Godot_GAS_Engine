@@ -11,11 +11,31 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayNetActivationRuntime extends RefCounted
 
-var net: GameplayNetworkRuntime = null
+var exchange: GameplayNetCommandPort = GameplayNetCommandPort.new()
+var requests: GameplayNetRequestRuntime = null
 
 ## The authority's count of runs per entity, which is what an activation id
 ## is made of.
 var _runs: Dictionary[int, int] = {}
+## Opt-in strict authority contract; legacy games still own the start callback.
+var require_effective_grants: bool = false
+const INTENT_WINDOW: int = 1024
+const MAX_INTENT_PEERS: int = 256
+var _intent_highest: Dictionary[int, int] = {}
+var _intents: Dictionary[int, Dictionary] = {}
+
+class IntentResult extends RefCounted:
+	var entity: int = 0
+	var definition: int = 0
+	var assigned: int = 0
+	var accepted: bool = false
+	var settled: bool = false
+	var outcome: GameplayNetActorPort.RunOutcome = GameplayNetActorPort.RunOutcome.new()
+
+
+func forget_peer(peer: int) -> void:
+	_intent_highest.erase(peer)
+	_intents.erase(peer)
 
 
 ## Forget one entity's run count. An id reused by a different character
@@ -25,8 +45,14 @@ func forget(id: GameplayNetEntityId) -> void:
 
 
 ## Forget every entity's run count, for a runtime being torn down whole.
+func clear_intents() -> void:
+	_intent_highest.clear()
+	_intents.clear()
+
+
 func clear() -> void:
 	_runs.clear()
+	clear_intents()
 
 
 #region What the authority says
@@ -46,16 +72,15 @@ func revoke(id: GameplayNetEntityId, definition: Resource) -> bool:
 func _author(
 	kind: GameplayNetMessage.Kind, id: GameplayNetEntityId, definition: Resource
 ) -> bool:
-	if not GameplayNetAuthority.may_author(net.role):
+	if not exchange.is_authority():
 		return false
-	var named: GameplayNetDefinitionId = net.registry.register_definition(definition)
-	if not named.is_valid() or net.registry.asc_for(id) == null:
+	var named: GameplayNetDefinitionId = exchange.register_definition(definition)
+	if not named.is_valid() or exchange.actor_for(id) == null:
 		return false
 
 	var message: GameplayNetMessage = GameplayNetMessage.of(kind, id)
 	message.definition = named
-	net.publish(message)
-	return true
+	return exchange.publish(message)
 #endregion
 
 
@@ -65,19 +90,18 @@ func _author(
 ## Answers what was done rather than whether it worked, because "run it here"
 ## and "ask and wait" are both success and a caller that could not tell them
 ## apart would have to guess whether anything had happened yet.
-func start(asc: AbilitySystemComponent, definition: Resource) -> GameplayNetAuthority.Start:
-	var spec_policy: GameplayAbility.NetExecutionPolicy = (
-		GameplayNetAbilityPolicy.execution_of(definition)
-	)
-	var decided: GameplayNetAuthority.Start = (
-		GameplayNetAuthority.authority_start(spec_policy) if net.is_authority()
-		else GameplayNetAuthority.client_start(spec_policy)
-	)
+func start(actor: GameplayNetActorPort, definition: Resource) -> GameplayNetAuthority.Start:
+	if actor == null:
+		return GameplayNetAuthority.Start.REFUSED
+	var spec_policy: GameplayNetworkRules.Execution = actor.execution_of(definition)
+	var decided: GameplayNetAuthority.Start = int(
+		GameplayNetworkRules.start_for(exchange.is_authority(), spec_policy)
+	) as GameplayNetAuthority.Start
 	if decided == GameplayNetAuthority.Start.RUN_NOW or decided == GameplayNetAuthority.Start.REFUSED:
 		return decided
 
-	var id: GameplayNetEntityId = net.registry.entity_for(asc)
-	var named: GameplayNetDefinitionId = net.registry.register_definition(definition)
+	var id: GameplayNetEntityId = actor.identity()
+	var named: GameplayNetDefinitionId = exchange.register_definition(definition)
 	if not id.is_valid() or not named.is_valid():
 		return GameplayNetAuthority.Start.REFUSED
 
@@ -89,8 +113,10 @@ func start(asc: AbilitySystemComponent, definition: Resource) -> GameplayNetAuth
 	# activated. The press crosses instead and the authority decides what
 	# activating it means, which is the only arrangement in which letting go
 	# can end the run the press started.
-	if GameplayNetAbilityPolicy.replicates_input_directly(definition):
-		net.requests.press(asc, id, definition)
+	if actor.replicates_input(definition):
+		if requests == null:
+			return GameplayNetAuthority.Start.REFUSED
+		requests.press(actor, id, definition)
 		return decided
 	# A request carries a key whichever way it was started. The predicting
 	# client needs it to unwind by; the waiting one needs it because the
@@ -104,7 +130,9 @@ func start(asc: AbilitySystemComponent, definition: Resource) -> GameplayNetAuth
 	# leaving the two guesses looking unrelated (GAP-02) - which matters the
 	# moment the outer one comes back rejected, since rejecting it unwinds
 	# whatever stood on it too.
-	asking.prediction_key = net.journal.next_key_in_window(net.peer)
+	if require_effective_grants and not exchange.can_open_prediction():
+		return GameplayNetAuthority.Start.REFUSED
+	asking.prediction_key = exchange.next_prediction()
 	# A guess this machine is about to act on gets its window opened here, so
 	# that a game predicting under it records what it did without first
 	# having to ask which guess it was. Whichever answer arrives closes it -
@@ -117,8 +145,12 @@ func start(asc: AbilitySystemComponent, definition: Resource) -> GameplayNetAuth
 	# reject unwind the new occupant's own debt, or find none and do nothing
 	# where there was something to put back.
 	if decided == GameplayNetAuthority.Start.PREDICT_AND_ASK:
-		net.journal.open_window(asking.prediction_key, id)
-	net.publish(asking)
+		if not exchange.try_open_prediction(asking.prediction_key, id):
+			return GameplayNetAuthority.Start.REFUSED
+	var sent: bool = exchange.publish(asking)
+	if require_effective_grants and not sent:
+		exchange.discard_prediction(asking.prediction_key)
+		return GameplayNetAuthority.Start.REFUSED
 	return decided
 #endregion
 
@@ -134,26 +166,115 @@ func start(asc: AbilitySystemComponent, definition: Resource) -> GameplayNetAuth
 ## to prevent: a request judged mid-batch that turns out to sit next to a
 ## member the batch as a whole cannot honour.
 func honour_request(
-	message: GameplayNetMessage, from_peer: int = GameplayNetRegistry.NO_PEER,
+	message: GameplayNetMessage, from_peer: int = GameplayNetRegistrationLedger.NO_PEER,
 	apply: bool = true
 ) -> bool:
-	var definition: Resource = net.registry.definition_for(message.definition)
-	if definition == null:
+	var definition: Resource = exchange.definition_for(message.definition)
+	if definition == null and not require_effective_grants:
 		if apply:
-			net._refuse(message, GameplayNetworkRuntime.REASON_UNKNOWN_DEFINITION)
+			exchange.refuse(message, GameplayNetCommandPort.REASON_UNKNOWN_DEFINITION)
 		return false
 
 	var refusal: StringName = _why_not(message, from_peer, definition)
+	if require_effective_grants and refusal != GameplayNetCommandPort.REASON_PEER_MISMATCH:
+		return _honour_effective(message, from_peer, definition, apply, refusal)
 	if refusal != &"":
 		if apply:
-			net._refuse(message, refusal)
-			answer(GameplayNetMessage.Kind.ACTIVATION_REJECT, message)
+			exchange.refuse(message, refusal)
+			answer(GameplayNetMessage.Kind.ACTIVATION_REJECT, message, from_peer)
 		return false
 	if not apply:
 		return true
-	var assigned: GameplayNetActivationId = answer(GameplayNetMessage.Kind.ACTIVATION_CONFIRM, message)
-	net.activation_requested.emit(message.entity, definition, message.prediction_key, assigned)
+	var assigned: GameplayNetActivationId = answer(GameplayNetMessage.Kind.ACTIVATION_CONFIRM, message, from_peer)
+	exchange.notify_activation(message.entity, definition, message.prediction_key, assigned)
 	return true
+
+
+## Reserve semantic intent before authored code; packet sequence changes do not
+## permit a second start. Keep a bounded terminal answer for retries.
+func _honour_effective(message: GameplayNetMessage, peer: int, definition: Resource, apply: bool, refusal: StringName) -> bool:
+	var actor: GameplayNetActorPort = exchange.actor_for(message.entity)
+	var sender: int = message.prediction_key.peer if peer <= 0 else peer
+	var key: int = message.prediction_key.value
+	var highest: int = _intent_highest.get(sender, 0)
+	if sender <= 0 or key <= 0 or (not _intents.has(sender) and _intents.size() >= MAX_INTENT_PEERS):
+		return false
+	var remembered: Dictionary = _intents.get(sender, {})
+	if key <= maxi(0, highest - INTENT_WINDOW):
+		if apply:
+			exchange.refuse(message, GameplayNetCommandPort.REASON_POLICY)
+		return false
+	var existing: IntentResult = remembered.get(key)
+	if existing != null:
+		if not existing.settled or existing.entity != message.entity.value or existing.definition != message.definition.value:
+			return false
+		var still_allowed: bool = existing.accepted and refusal == &""
+		if apply:
+			_publish_result(message, sender, existing, still_allowed)
+		return still_allowed
+	if not apply:
+		return refusal == &"" and actor != null and definition != null and actor.effective_start_allowed(definition)
+	var entry: IntentResult = IntentResult.new()
+	entry.entity = message.entity.value
+	entry.definition = message.definition.value
+	entry.assigned = _issue_run(message.entity)
+	remembered[key] = entry
+	highest = maxi(highest, key)
+	for old_key: int in remembered.keys():
+		if old_key <= highest - INTENT_WINDOW:
+			remembered.erase(old_key)
+	_intents[sender] = remembered
+	_intent_highest[sender] = highest
+	# Snapshot the request before authored activation code can mutate it.
+	var asked: GameplayNetMessage = GameplayNetMessage.of(GameplayNetMessage.Kind.ACTIVATION_REQUEST, GameplayNetEntityId.of(entry.entity))
+	asked.definition = GameplayNetDefinitionId.from_wire(entry.definition)
+	asked.prediction_key = GameplayPredictionKey.of(sender, key)
+	entry.accepted = refusal == &"" and actor != null and definition != null and actor.effective_start_allowed(definition) and actor.start_effective(definition, GameplayNetActivationId.of(asked.entity, entry.assigned), entry.outcome)
+	if not _current_intent(sender, key, entry):
+		return false
+	entry.settled = true
+	var accepted: bool = entry.accepted and exchange.is_owned_by(asked.entity, sender)
+	if not accepted:
+		exchange.refuse(message, refusal if refusal != &"" else GameplayNetCommandPort.REASON_POLICY)
+	_publish_result(asked, sender, entry, accepted)
+	return accepted
+
+
+## Re-read the live ledger after authored callbacks; the original row may
+## have been retired or replaced, even if its key is unchanged.
+func _current_intent(sender: int, key: int, expected: IntentResult) -> bool:
+	var remembered: Dictionary = _intents.get(sender, {})
+	var current: IntentResult = remembered.get(key)
+	return current == expected
+
+
+## Confirmation is admission, never a terminal success. Repeated requests
+## retrieve the same admission and the actual completion, when available.
+func _publish_result(asked: GameplayNetMessage, sender: int, entry: IntentResult, accepted: bool) -> void:
+	var entity: int = asked.entity.value
+	var key: int = asked.prediction_key.value
+	var definition: int = asked.definition.value
+	_publish_answer(asked, sender, entry.assigned, accepted)
+	if not accepted or not _current_intent(sender, key, entry) or not exchange.is_owned_by(GameplayNetEntityId.of(entity), sender):
+		return
+	var status: GameplayNetActorPort.RunOutcome.Status = entry.outcome.status()
+	if status == GameplayNetActorPort.RunOutcome.Status.RUNNING:
+		return
+	var terminal: GameplayNetMessage = GameplayNetMessage.of(GameplayNetMessage.Kind.ACTIVATION_REQUEST, GameplayNetEntityId.of(entity))
+	terminal.definition = GameplayNetDefinitionId.from_wire(definition)
+	terminal.prediction_key = GameplayPredictionKey.of(sender, key)
+	var kind: GameplayNetMessage.Kind = GameplayNetMessage.Kind.ACTIVATION_FINISHED if status == GameplayNetActorPort.RunOutcome.Status.FINISHED else GameplayNetMessage.Kind.ACTIVATION_CANCELLED
+	_send_answer(kind, terminal, sender, GameplayNetActivationId.of(terminal.entity, entry.assigned))
+
+
+func _issue_run(id: GameplayNetEntityId) -> int:
+	_runs[id.value] = _runs.get(id.value, 0) + 1
+	return _runs[id.value]
+
+
+func _publish_answer(asked: GameplayNetMessage, peer: int, run: int, accepted: bool) -> void:
+	var kind: GameplayNetMessage.Kind = GameplayNetMessage.Kind.ACTIVATION_CONFIRM if accepted else GameplayNetMessage.Kind.ACTIVATION_REJECT
+	_send_answer(kind, asked, peer, GameplayNetActivationId.of(asked.entity, run))
 
 
 ## Why this request will not be honoured, or nothing when it will.
@@ -174,34 +295,35 @@ func _why_not(
 	message: GameplayNetMessage, from_peer: int, definition: Resource
 ) -> StringName:
 	if (
-		from_peer != GameplayNetRegistry.NO_PEER
+		from_peer != GameplayNetRegistrationLedger.NO_PEER
 		and message.is_predicted()
 		and message.prediction_key.peer != from_peer
 	):
-		return GameplayNetworkRuntime.REASON_PEER_MISMATCH
+		return GameplayNetCommandPort.REASON_PEER_MISMATCH
 	# The transport's own word for who asked, when there is one. Falling back
 	# to what the message claims is what every direct call in this addon's own
 	# suite does - there is no transport in that path to have an opinion - and
 	# it is exactly the claim the check above has already made sure agrees
 	# with reality whenever there is a transport to check it against.
 	var asking: int = (
-		from_peer if from_peer != GameplayNetRegistry.NO_PEER
+		from_peer if from_peer != GameplayNetRegistrationLedger.NO_PEER
 		else message.prediction_key.peer if message.is_predicted()
-		else net.registry.owner_of(message.entity)
+		else exchange.owner_of(message.entity)
 	)
-	if not net.registry.is_owned_by(message.entity, asking):
-		return GameplayNetworkRuntime.REASON_NOT_OWNED
-	var where: GameplayAbility.NetExecutionPolicy = (
-		GameplayNetAbilityPolicy.execution_of(definition)
-	)
-	if not GameplayNetAuthority.honours_request(true, where):
-		return GameplayNetworkRuntime.REASON_POLICY
+	if not exchange.is_owned_by(message.entity, asking):
+		return GameplayNetCommandPort.REASON_NOT_OWNED
+	var actor: GameplayNetActorPort = exchange.actor_for(message.entity)
+	if actor == null:
+		return GameplayNetCommandPort.REASON_POLICY
+	if require_effective_grants:
+		return &""
+	var where: GameplayNetworkRules.Execution = actor.execution_of(definition)
+	if not GameplayNetworkRules.honours_request(true, where):
+		return GameplayNetCommandPort.REASON_POLICY
 	# And what this ability accepts from somebody else, which is a different
 	# question from where it runs.
-	if not GameplayNetAuthority.accepts_remote_start(
-		GameplayNetAbilityPolicy.security_of(definition)
-	):
-		return GameplayNetworkRuntime.REASON_POLICY
+	if not GameplayNetworkRules.accepts_remote_start(actor.security_of(definition)):
+		return GameplayNetCommandPort.REASON_POLICY
 	return &""
 
 
@@ -213,13 +335,20 @@ func _why_not(
 ## The key is echoed rather than looked up: the machine that asked is the
 ## one holding the journal, and an answer that did not name the guess would
 ## leave a client with two casts in flight unwinding the wrong one.
-func answer(kind: GameplayNetMessage.Kind, asked: GameplayNetMessage) -> GameplayNetActivationId:
-	var id: GameplayNetEntityId = asked.entity
-	_runs[id.value] = _runs.get(id.value, 0) + 1
-	var made: GameplayNetMessage = GameplayNetMessage.of(kind, id)
-	made.activation = GameplayNetActivationId.of(id, _runs[id.value])
+func answer(
+	kind: GameplayNetMessage.Kind, asked: GameplayNetMessage,
+	from_peer: int = GameplayNetRegistrationLedger.NO_PEER
+) -> GameplayNetActivationId:
+	var assigned: GameplayNetActivationId = GameplayNetActivationId.of(asked.entity, _issue_run(asked.entity))
+	_send_answer(kind, asked, from_peer, assigned)
+	return assigned
+
+
+func _send_answer(kind: GameplayNetMessage.Kind, asked: GameplayNetMessage, peer: int, assigned: GameplayNetActivationId) -> void:
+	var made: GameplayNetMessage = GameplayNetMessage.of(kind, asked.entity)
+	made.activation = assigned
 	made.definition = asked.definition
 	made.prediction_key = asked.prediction_key
-	net.publish(made)
-	return made.activation
+	made.to_peer = peer if peer > 0 else (asked.prediction_key.peer if asked.prediction_key != null else exchange.owner_of(asked.entity))
+	exchange.publish(made)
 #endregion

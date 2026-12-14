@@ -16,7 +16,7 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayNetRequestRuntime extends RefCounted
 
-var net: GameplayNetworkRuntime = null
+var exchange: GameplayNetCommandPort = GameplayNetCommandPort.new()
 
 
 ## What this machine aimed at, on its way to be checked.
@@ -37,8 +37,8 @@ func target_data(
 	)
 	message.activation = activation
 	message.prediction_key = key
-	message.aim = GameplayTargetDataTranslator.to_aim(data, net.registry)
-	net.publish(message)
+	message.aim = exchange.encode_aim(data)
+	exchange.publish(message)
 	return message
 
 
@@ -59,14 +59,14 @@ func generic_cancel(id: GameplayNetEntityId) -> GameplayNetMessage:
 func gameplay_event(
 	id: GameplayNetEntityId, event: GameplayEventData
 ) -> GameplayNetMessage:
-	var said: GameplayEventWire = GameplayEventTranslator.to_wire(event, net.registry)
+	var said: GameplayEventWire = exchange.encode_event(event)
 	if said == null:
 		return null
 	var message: GameplayNetMessage = GameplayNetMessage.of(
 		GameplayNetMessage.Kind.GAMEPLAY_EVENT, id
 	)
 	message.event = said
-	net.publish(message)
+	exchange.publish(message)
 	return message
 
 
@@ -79,7 +79,7 @@ func gameplay_event(
 func input(
 	id: GameplayNetEntityId, definition: Resource, input_id: int, pressed: bool
 ) -> GameplayNetMessage:
-	var named: GameplayNetDefinitionId = net.registry.register_definition(definition)
+	var named: GameplayNetDefinitionId = exchange.register_definition(definition)
 	if not named.is_valid():
 		return null
 	var message: GameplayNetMessage = GameplayNetMessage.of(
@@ -89,7 +89,7 @@ func input(
 	)
 	message.definition = named
 	message.input_id = input_id
-	net.publish(message)
+	exchange.publish(message)
 	return message
 
 
@@ -103,36 +103,27 @@ func input(
 ## the authority resolves the input against the grant it made, and a handle
 ## is a number the client invented.
 func press(
-	asc: AbilitySystemComponent, id: GameplayNetEntityId, definition: Resource
+	actor: GameplayNetActorPort, id: GameplayNetEntityId, definition: Resource
 ) -> GameplayNetMessage:
-	return input(id, definition, _slot_for(asc, definition), true)
+	return input(id, definition, actor.input_slot(definition), true)
 
 
 ## Answers whether anything was sent. Nothing is, for an ability that does
 ## not replicate its input, because there is no release for it to have.
-func release(asc: AbilitySystemComponent, definition: Resource) -> bool:
-	if net.is_authority() or not GameplayNetAbilityPolicy.replicates_input_directly(
-		definition
-	):
+func release(actor: GameplayNetActorPort, definition: Resource) -> bool:
+	if actor == null or exchange.is_authority() or not actor.replicates_input(definition):
 		return false
-	var id: GameplayNetEntityId = net.registry.entity_for(asc)
+	var id: GameplayNetEntityId = actor.identity()
 	if not id.is_valid():
 		return false
-	return input(id, definition, _slot_for(asc, definition), false) != null
-
-
-static func _slot_for(asc: AbilitySystemComponent, definition: Resource) -> int:
-	var spec: GameplayAbilitySpec = asc.ability_runtime.queries.spec_for_scene(
-		definition as PackedScene
-	)
-	return spec.input_id if spec != null else GameplayNetMessage.NO_INPUT
+	return input(id, definition, actor.input_slot(definition), false) != null
 
 
 func _bare(
 	kind: GameplayNetMessage.Kind, id: GameplayNetEntityId
 ) -> GameplayNetMessage:
 	var message: GameplayNetMessage = GameplayNetMessage.of(kind, id)
-	net.publish(message)
+	exchange.publish(message)
 	return message
 ## An aim a client made, checked before anything is done with it.
 ##
@@ -148,102 +139,85 @@ func _bare(
 ## is what keeps that answer from ever disagreeing with what honouring for
 ## real then does.
 func honour_target_data(message: GameplayNetMessage, apply: bool = true) -> bool:
-	var asc: AbilitySystemComponent = net.registry.asc_for(message.entity)
-	var aim: GameplayAbilityTargetData = GameplayTargetDataTranslator.from_aim(
-		message.aim, net.registry
-	)
+	var actor: GameplayNetActorPort = exchange.actor_for(message.entity)
+	var aim: GameplayAbilityTargetData = exchange.decode_aim(message.aim)
 	if aim == null:
-		if apply:
-			net._refuse(message, GameplayNetworkRuntime.REASON_TARGET_INVALID)
-		return false
-
-	# A claim that named somebody and resolved to nobody. It is not a place -
-	# a place never had an identity to be unknown - so it is a client naming an
-	# entity this machine has never registered. Asked of what arrived rather
-	# than of what came back, because a hit on an unknown entity comes back as
-	# a place: that somebody was named is in the claim and nowhere else.
+		return _refuse_request(message, GameplayNetCommandPort.REASON_TARGET_INVALID, apply)
+	# A named target must resolve to an entity, not silently become a place.
 	if aim.get_target_nodes().is_empty() and message.aim.names_somebody():
-		if apply:
-			net._refuse(message, GameplayNetworkRuntime.REASON_TARGET_UNKNOWN)
-		return false
-
-	var waiting: GameplayTargetProvider = asc.ability_runtime.queries.provider_for_activation(
-		message.activation
-	)
-	if waiting == null:
-		if apply:
-			var anybody_aiming: bool = not asc.ability_runtime.queries.previewing_providers().is_empty()
-			net._refuse(
-				message,
-				GameplayNetworkRuntime.REASON_ACTIVATION_UNKNOWN if anybody_aiming
-				else GameplayNetworkRuntime.REASON_TARGET_UNREACHABLE
-			)
-		return false
-	if not waiting.validate_authoritative(aim, asc):
-		if apply:
-			net._refuse(message, GameplayNetworkRuntime.REASON_TARGET_INVALID)
-		return false
-
-	if apply:
-		waiting.confirmed.emit(aim)
+		return _refuse_request(message, GameplayNetCommandPort.REASON_TARGET_UNKNOWN, apply)
+	if actor == null:
+		return _refuse_request(message, GameplayNetCommandPort.REASON_TARGET_UNREACHABLE, apply)
+	var reason: StringName = actor.accept_aim(message.activation, aim, apply)
+	if reason != &"":
+		return _refuse_request(message, reason, apply)
 	return true
 
 
-## An event a client sent, in the one shape events cross a wire in.
-##
-## `apply` false decodes and stops there - R7-01 - so a batch can ask whether
-## this member would be honoured without sending it anywhere.
+func _refuse_request(message: GameplayNetMessage, reason: StringName, apply: bool) -> bool:
+	if apply:
+		exchange.refuse(message, reason)
+	return false
+
+
+## Server-owned allowlist. A client may request a named self-event; it
+## cannot author damage, source tags, target tags or arbitrary objects.
+var _remote_events: Dictionary[StringName, float] = {}
+
+
+func allow_remote_event(tag: StringName, magnitude: float = 0.0) -> bool:
+	if tag == &"" or not is_finite(magnitude):
+		return false
+	_remote_events[tag] = magnitude
+	return true
+
+
+func disallow_remote_event(tag: StringName) -> void:
+	_remote_events.erase(tag)
+
+
 func honour_event(message: GameplayNetMessage, apply: bool = true) -> bool:
-	var event: GameplayEventData = GameplayEventTranslator.from_wire(message.event, net.registry)
-	if event == null:
-		if apply:
-			net._refuse(message, GameplayNetworkRuntime.REASON_INCOMPLETE)
-		return false
-	if apply:
-		net.registry.asc_for(message.entity).send_gameplay_event(event)
-	return true
-
-
-## An input a client sent, resolved to the grant the authority actually made.
-##
-## By stable definition rather than by the client own handle, which is the whole
-## reason the input crosses instead of the activation it would cause: an
-## authority resolving a client handle would be trusting a number that client
-## invented.
-##
-## `apply` false asks the same two questions - a known definition, a policy
-## that allows this peer to say so - and delivers nothing - R7-01.
-func honour_input(message: GameplayNetMessage, apply: bool = true) -> bool:
-	var definition: Resource = net.registry.definition_for(message.definition)
-	if definition == null:
-		if apply:
-			net._refuse(message, GameplayNetworkRuntime.REASON_UNKNOWN_DEFINITION)
-		return false
-
-	# A press starts and a release ends, so the two ask the security policy
-	# different questions. An ability the authority alone may start still
-	# accepts being let go of, and one the authority alone may end still
-	# accepts being pressed - which is why there are two answers and not one.
-	var pressed: bool = message.kind == GameplayNetMessage.Kind.INPUT_PRESSED
-	var allowed: bool = (
-		GameplayNetAuthority.accepts_remote_start(
-			GameplayNetAbilityPolicy.security_of(definition)
-		) if pressed
-		else GameplayNetAuthority.accepts_remote_end(
-			GameplayNetAbilityPolicy.security_of(definition),
-			GameplayNetAbilityPolicy.respects_remote_cancellation(definition)
-		)
-	)
-	if not allowed:
-		if apply:
-			net._refuse(message, GameplayNetworkRuntime.REASON_POLICY)
-		return false
-
+	var actor: GameplayNetActorPort = exchange.actor_for(message.entity)
+	var wire: GameplayEventWire = message.event
+	if actor == null or wire == null or not _remote_events.has(wire.event_tag):
+		return _refuse_event(message, apply)
+	if not _self_or_unspecified(wire.instigator, message.entity):
+		return _refuse_event(message, apply)
+	if not _self_or_unspecified(wire.target, message.entity):
+		return _refuse_event(message, apply)
+	if wire.optional_definition != null or wire.optional_definition2 != null:
+		return _refuse_event(message, apply)
+	if not is_finite(wire.magnitude):
+		return _refuse_event(message, apply)
 	if not apply:
 		return true
-	var asc: AbilitySystemComponent = net.registry.asc_for(message.entity)
-	if pressed:
-		asc.ability_local_input_pressed(message.input_id)
-	else:
-		asc.ability_local_input_released(message.input_id)
+	actor.deliver_self_event(wire.event_tag, _remote_events[wire.event_tag])
+	return true
+
+
+static func _self_or_unspecified(claimed: GameplayNetEntityId, entity: GameplayNetEntityId) -> bool:
+	return claimed == null or claimed.same_as(entity)
+
+
+func _refuse_event(message: GameplayNetMessage, apply: bool) -> bool:
+	return _refuse_request(message, GameplayNetCommandPort.REASON_POLICY, apply)
+
+
+## Resolve the exact granted scene and slot, never dispatch globally by
+## a client-supplied binding. Ambiguous grants are refused.
+func honour_input(message: GameplayNetMessage, apply: bool = true) -> bool:
+	var definition: Resource = exchange.definition_for(message.definition)
+	if definition == null:
+		return _refuse_request(message, GameplayNetCommandPort.REASON_UNKNOWN_DEFINITION, apply)
+	var actor: GameplayNetActorPort = exchange.actor_for(message.entity)
+	if actor == null:
+		return _refuse_request(message, GameplayNetCommandPort.REASON_POLICY, apply)
+	var selected: GameplayRemoteInputGrant = GameplayRemoteInputGrant.unique_for_slot(
+		actor.input_grants(definition), message.input_id
+	)
+	var pressed: bool = message.kind == GameplayNetMessage.Kind.INPUT_PRESSED
+	if selected == null or not selected.permits(pressed):
+		return _refuse_request(message, GameplayNetCommandPort.REASON_POLICY, apply)
+	if apply:
+		actor.deliver_input(selected.handle(), pressed)
 	return true

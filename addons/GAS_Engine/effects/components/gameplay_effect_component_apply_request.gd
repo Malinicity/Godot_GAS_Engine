@@ -11,6 +11,7 @@ class_name GameplayEffectComponentApplyRequest extends RefCounted
 
 var spec: GameplayEffectSpec = null
 var target_asc: AbilitySystemComponent = null
+var target_port: GameplayEffectComponentTargetPort = null
 var source_asc: AbilitySystemComponent = null
 
 ## The one RNG every ChanceToApply/random-dependent component reads from.
@@ -26,3 +27,7 @@ var rng: RandomNumberGenerator = null
 ## once per active effect, never once per stack join - reads this to skip
 ## preparing again.
 var existing_active_effect: ActiveGameplayEffect = null
+
+
+func target_access() -> GameplayEffectComponentTargetPort:
+	return target_port if target_port != null else GodotEffectComponentTarget.new(target_asc if is_instance_valid(target_asc) else null)

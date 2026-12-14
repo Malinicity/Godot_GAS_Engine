@@ -7,7 +7,10 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayScalableMagnitude extends GameplayMagnitude
 
-@export var value: GameplayScalableFloat = null
+@export var value: GameplayScalableFloat = null:
+	set(next):
+		if not _definition_frozen:
+			value = next
 
 
 func resolve(context: GameplayMagnitudeContext) -> GameplayMagnitudeResult:

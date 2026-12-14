@@ -1,0 +1,70 @@
+"""GF-08 game-consumer gate, not a replacement for the frozen main suite."""
+from pathlib import Path
+import argparse
+import re
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = "89d829527a036e6b4610966087f993c6e98172b6"
+ADDON = "e66601a3dd13114a1e38df31a0b09a1f830f66b8"
+BASELINE = "b3bc15888bbfddb1da597ccdb72d8c3551542075"
+LOG = ROOT / "artifacts" / "gf08"
+ERROR = re.compile(r"(?im)^\s*(?:SCRIPT ERROR|ERROR|Parse Error|Failed to load script)\s*:")
+
+def git(*args: str) -> str:
+    return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
+
+def run(godot: str, name: str, args: list[str], marker: str = "", timeout: int = 300) -> None:
+    path = LOG / (name + ".log")
+    print(f"GF08: {name}", flush=True)
+    with path.open("w", encoding="utf-8") as stream:
+        try:
+            result = subprocess.run([godot, "--headless", "--path", str(ROOT), *args],
+                                    cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT,
+                                    timeout=timeout, check=False)
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError(f"{name}: timeout; see {path}") from exc
+    output = path.read_text(encoding="utf-8", errors="replace")
+    print(output, flush=True)
+    if result.returncode or ERROR.search(output) or (marker and marker not in output):
+        raise RuntimeError(f"{name}: failed; exit={result.returncode}, marker={marker!r}")
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--godot", required=True)
+    args = parser.parse_args()
+    LOG.mkdir(parents=True, exist_ok=True)
+    actual = git("rev-parse", "HEAD:addons/GAS_Engine")
+    if actual != ADDON or git("rev-parse", SOURCE + ":addons/GAS_Engine") != ADDON:
+        raise RuntimeError("The deployed addon is not byte-identical to the frozen source")
+    for path in ("assets", "combat", "overworld", "src", "media", "addons/dialogic"):
+        if git("rev-parse", "HEAD:" + path) != git("rev-parse", BASELINE + ":" + path):
+            raise RuntimeError(f"Unexpected change to host tree: {path}")
+    version = subprocess.check_output([args.godot, "--version"], text=True).strip()
+    if not version.startswith("4.7.2.stable."):
+        raise RuntimeError(f"Unexpected engine version: {version}")
+    print(f"GF08_PROVENANCE: host={git('rev-parse', 'HEAD')} source={SOURCE} addon={actual} Godot={version}")
+    (LOG / "provenance.txt").write_text(f"host={git('rev-parse', 'HEAD')}\nsource={SOURCE}\naddon={actual}\nGodot={version}\n", encoding="utf-8")
+    run(args.godot, "01-import", ["--editor", "--import"], timeout=600)
+    # The existing sandbox documents Dialogic's first-import rewrite. Restore
+    # only the tracked host settings, not the imported class/resource cache.
+    subprocess.run(["git", "restore", "--source=HEAD", "--", "project.godot"], cwd=ROOT, check=True)
+    run(args.godot, "02-registries", ["res://test/gf08_registry_probe.tscn"], "GF08_REGISTRY_RESULT: PASS")
+    if git("status", "--porcelain", "--", "gas_engine"):
+        raise RuntimeError("Registry regeneration changed tracked host files; review and commit the generated sources")
+    run(args.godot, "03-startup", ["--quit-after", "180"], timeout=120)
+    run(args.godot, "04-contracts", ["res://test/gas_contract_probe.tscn"], "GAS_CONTRACT_RESULT: PASS")
+    run(args.godot, "05-overlay", ["res://test/gas_overlay_probe.tscn"], "GAS_OVERLAY_RESULT: PASS")
+    run(args.godot, "06-dialogic", ["res://test/dialogic_bridge_probe.tscn"], "DIALOGIC_BRIDGE_RESULT: PASS")
+    run(args.godot, "07-real-battles", ["res://test/gas_probe.tscn", "--", "--seed=8"], "GAS_BATTLE_RESULT: PASS arenas=2/2", timeout=300)
+    if git("diff", "--name-only", "--", "addons/GAS_Engine"):
+        raise RuntimeError("Addon mutated during consumer verification")
+    print("GF08_AUTOMATED_RESULT: PASS")
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (RuntimeError, subprocess.SubprocessError, OSError) as error:
+        print(f"GF08_AUTOMATED_RESULT: FAIL: {error}", file=sys.stderr)
+        sys.exit(1)

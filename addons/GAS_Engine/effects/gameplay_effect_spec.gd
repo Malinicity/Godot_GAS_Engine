@@ -4,7 +4,7 @@
 ## Fixes an upstream defect: runtime magnitudes were keyed by attribute name,
 ## so `Attack ADD +10` and `Attack MULTIPLY 2` shared one slot and the second
 ## overwrote the first - the key is now the modifier's index inside
-## `effect_def.modifiers`, stable for the spec's life. `create_application_copy()`
+## the captured modifier layout, stable for the spec's life. `create_application_copy()`
 ## gives each AoE target its own spec, sharing only the immutable definition -
 ## see that method for what a copy shares and what it does not.
 ##
@@ -13,106 +13,7 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 
 @icon("res://addons/GAS_Engine/icons/gas_engine_asc.svg")
-class_name GameplayEffectSpec extends RefCounted
-
-## The immutable definition. Shared between copies on purpose: it is a designer
-## asset and nothing may write to it at runtime.
-var effect_def: GameplayEffect = null
-
-## The runtime context. Never shared between applications - it is mutable.
-var context: GameplayEffectContext = null
-
-## Who caused this application. Runtime state, resolved once and carried into
-## every application copy - never authoring, never serialized. A SOURCE
-## capture reads whichever ASC this names, not whatever Node the evaluator
-## happens to be standing on when it asks.
-var source_asc: AbilitySystemComponent = null
-
-## The ability or effect level authored magnitudes resolve at.
-var level: float = 1.0
-
-## When this application happened, in seconds.
-var application_time: float = 0.0
-
-## Tags injected at runtime by an execution calculation or an ability.
-var dynamic_tags: Array[StringName] = []
-
-## Tags whoever built this application handed it, for its executions to
-## read.
-##
-## Not dynamic_tags: those are granted, queried and matched against by the
-## whole runtime. These are an argument - the ability saying this one was a
-## critical, the weapon saying which element it arrived as - and nothing but
-## an execution ever looks at them.
-var passed_in_tags: Array[StringName] = []
-
-## The source's tags when source_asc was resolved, for
-## GameplayEffectQuery.source_tags - "what did the caster have when cast"
-## must not drift as the caster changes afterward.
-var source_tags_snapshot: Array[StringName] = []
-
-## Whether the snapshot above was already taken.
-##
-## Asked instead of `source_asc == null`, which answered a different
-## question: an application with no source has no tags to snapshot and was
-## therefore re-snapshotted on every later capture, while one whose source
-## was resolved late never captured at all.
-var _source_tags_captured: bool = false
-
-## Runtime duration, mutable by an execution calculation before application.
-var duration: float = 0.0
-
-## Runtime turn count, mutable the same way.
-var remaining_turns: int = 0
-
-## Runtime period, mutable the same way.
-var period: float = 0.0
-
-## Synchronized with the ActiveGameplayEffect stack it joins, if any - always
-## 1 outside GameplayEffectStackingRuntime, the only writer.
-var stack_count: int = 1
-
-## Overflow_effects hops that produced this application: 0 for a normal cast,
-## parent+1 for an overflow child. Refused past
-## GameplayEffectRuntime.MAX_EFFECT_CHAIN_DEPTH so a cycle cannot recurse forever.
-var chain_depth: int = 0
-
-## Runtime override per modifier index, set by an execution calculation
-## during evaluation. Private and generic: the public contract is
-## get_magnitude/set_magnitude, so the storage shape can change freely.
-## Always wins over authored resolution (`_evaluation_magnitude_cache`
-## below) - an override is the runtime overruling the authoring.
-var _runtime_magnitude_overrides: Dictionary[int, float] = {}
-
-## Every authored modifier magnitude resolved for the evaluation in progress,
-## keyed by modifier index. Rebuilt each evaluation (`_begin_evaluation_cache`)
-## so a LIVE magnitude never answers with a stale, previously-resolved value.
-var _evaluation_magnitude_cache: Dictionary[int, float] = {}
-
-## Whether an evaluation is currently resolving this spec. Gates reading
-## `_evaluation_magnitude_cache`: outside evaluation, a value the last run
-## resolved is exactly the staleness `get_magnitude()` must not hand back.
-var _evaluation_active: bool = false
-
-## Values the caster supplied at cast time for this spec's
-## GameplaySetByCallerMagnitudes, keyed by data tag.
-var _set_by_caller: Dictionary[StringName, float] = {}
-
-## Set once evaluation has begun. `set_set_by_caller()` refuses after this -
-## it is pre-application input, not something a running evaluation sees change.
-var _sealed: bool = false
-
-## Set when anything asked for a modifier index this effect does not have -
-## the evaluator turns this into INVALID_MODIFIER_INDEX and fails the whole
-## application, rather than letting a typo ship as a silently weaker ability.
-var _invalid_magnitude_access: bool = false
-
-## Every capture this spec's execution calculations declared, keyed by the
-## definition Resource itself. Not exposed directly: the public contract is
-## register/capture/resolve, so two definitions that happen to describe the
-## same attribute stay two separate slots, never accidentally merged.
-var _captures: Dictionary[GameplayAttributeCaptureDefinition, GameplayCapturedAttribute] = {}
-
+class_name GameplayEffectSpec extends GameplayEffectSpecState
 
 #region Initialization
 func _init(
@@ -128,111 +29,8 @@ func _init(
 	duration = in_effect.duration
 	period = in_effect.period
 	remaining_turns = in_effect.duration_turns
+	_lifetime_definition = GameplayEffectLifetimeDefinition.new(in_effect)
 #endregion
-
-
-#region Runtime magnitudes
-func modifier_count() -> int:
-	return effect_def.modifiers.size() if effect_def != null else 0
-
-
-func _is_valid_index(modifier_index: int) -> bool:
-	return modifier_index >= 0 and modifier_index < modifier_count()
-
-
-## The runtime magnitude of one modifier:
-##
-##   1. a runtime override, if an execution calculation set one;
-##   2. this evaluation's already-resolved authored value, if one is
-##      currently being prepared;
-##   3. for a GameplayScalableMagnitude, resolved fresh from just the
-##      level - it needs no capture or ASC, so asking outside evaluation
-##      still answers honestly;
-##   4. anything else asked outside evaluation - a capture or SetByCaller
-##      magnitude with no evaluation in progress to resolve it against -
-##      flags the access and answers 0.0, the same way an out-of-range
-##      index always has, rather than inventing a number.
-##
-## An out-of-range index flags the spec rather than returning a quiet zero, and
-## the evaluator refuses the whole application. The policy lives here, not at
-## each call site.
-func get_magnitude(modifier_index: int) -> float:
-	if not _is_valid_index(modifier_index):
-		_invalid_magnitude_access = true
-		return 0.0
-	if _runtime_magnitude_overrides.has(modifier_index):
-		return _runtime_magnitude_overrides[modifier_index]
-	if _evaluation_active and _evaluation_magnitude_cache.has(modifier_index):
-		return _evaluation_magnitude_cache[modifier_index]
-
-	var modifier: GameplayEffectModifier = effect_def.modifiers[modifier_index]
-	if modifier != null:
-		var scalable: GameplayScalableMagnitude = modifier.magnitude as GameplayScalableMagnitude
-		if scalable != null:
-			var context: GameplayMagnitudeContext = GameplayMagnitudeContext.of(self, null, null)
-			var resolved: GameplayMagnitudeResult = scalable.resolve(context)
-			if resolved.is_ok():
-				return resolved.value
-
-	_invalid_magnitude_access = true
-	return 0.0
-
-
-func set_magnitude(modifier_index: int, value: float) -> void:
-	if not _is_valid_index(modifier_index):
-		_invalid_magnitude_access = true
-		push_error(
-			"GAS_Engine: modifier index " + str(modifier_index)
-			+ " is out of range for this effect; the application will be refused."
-		)
-		return
-	_runtime_magnitude_overrides[modifier_index] = value
-
-
-func had_invalid_magnitude_access() -> bool:
-	return _invalid_magnitude_access
-#endregion
-
-
-#region Evaluation cache
-## Begin one evaluation. The authored-magnitude cache starts empty, rebuilt
-## fresh so a LIVE magnitude never reads an earlier evaluation, and this
-## spec seals against further `set_set_by_caller()` calls.
-func _begin_evaluation_cache() -> void:
-	_evaluation_magnitude_cache.clear()
-	_evaluation_active = true
-	_sealed = true
-
-
-func _end_evaluation_cache() -> void:
-	_evaluation_active = false
-
-
-func _cache_evaluation_magnitude(modifier_index: int, value: float) -> void:
-	_evaluation_magnitude_cache[modifier_index] = value
-#endregion
-
-
-#region SetByCaller
-## Supply a caster value for a GameplaySetByCallerMagnitude tagged `tag`.
-## Refused once evaluation has begun, for a bad tag, or a non-finite value.
-func set_set_by_caller(tag: StringName, value: float) -> bool:
-	if _sealed or tag == &"" or not is_finite(value):
-		return false
-	_set_by_caller[tag] = value
-	return true
-
-
-func has_set_by_caller(tag: StringName) -> bool:
-	return _set_by_caller.has(tag)
-
-
-func get_set_by_caller(tag: StringName) -> GameplayMagnitudeResult:
-	if not _set_by_caller.has(tag):
-		return GameplayMagnitudeResult.failure(GameplayMagnitudeResult.Status.MISSING_SET_BY_CALLER)
-	return GameplayMagnitudeResult.ok(_set_by_caller[tag])
-#endregion
-
 
 #region Application copy
 ## A spec for one more target, sharing only what is immutable.
@@ -299,7 +97,8 @@ func create_application_copy_for(data: GameplayAbilityTargetData) -> GameplayEff
 	var copy: GameplayEffectSpec = create_application_copy()
 	if copy == null or data == null or context == null:
 		return copy
-	copy.context = context.derive_for_target(data)
+	# The application already owns its copied payloads; never copy them twice.
+	copy.context.target_data = data.copied()
 	return copy
 
 
@@ -310,6 +109,7 @@ func create_application_copy() -> GameplayEffectSpec:
 
 	var copy: GameplayEffectSpec = GameplayEffectSpec.new()
 	copy.effect_def = effect_def
+	copy._lifetime_definition = lifetime_definition()
 	copy.level = level
 	copy.application_time = application_time
 	copy.duration = duration
@@ -338,70 +138,11 @@ func create_application_copy() -> GameplayEffectSpec:
 	# reads identically everywhere; a TARGET snapshot does not exist yet and
 	# each target takes its own before its own evaluation.
 	copy.source_asc = source_asc
-	for definition: GameplayAttributeCaptureDefinition in _captures:
-		var original: GameplayCapturedAttribute = _captures[definition]
-		var captured: GameplayCapturedAttribute = GameplayCapturedAttribute.new()
-		captured.definition = definition
-		captured.has_snapshot = original.has_snapshot
-		captured.snapshot_value = original.snapshot_value
-		copy._captures[definition] = captured
+	copy._capture_ledger = _capture_ledger.copied()
 	# Deliberately NOT copied: the invalid-access flag belongs to the evaluation
 	# that raised it, not to a fresh application of the same effect.
 	return copy
 #endregion
-
-
-#region Context Helpers
-func get_target_nodes() -> Array[Node]:
-	if context == null:
-		return []
-	return context.get_target_nodes()
-
-
-## Whether the spec carries a tag: granted, static asset, or dynamic asset.
-## New code should ask the specific getter instead - get_granted_tags() or
-## get_asset_tags() - this is an ambiguous union kept for old F2 call sites.
-func has_tag(tag: StringName) -> bool:
-	return get_granted_tags().has(tag) or get_asset_tags().has(tag)
-
-
-## Inject a tag, for an execution calculation marking a hit as Critical, Dodged
-## and so on. Documented as a dynamic ASSET tag: it describes this
-## application, the same as a static GameplayEffectAssetTagsComponent entry,
-## so SetByCaller/event injections do not create a third, ownerless category.
-func inject_tag(tag: StringName) -> void:
-	if not dynamic_tags.has(tag):
-		dynamic_tags.append(tag)
-
-
-## Every asset tag this application carries: the effect's own static asset
-## tags plus whatever was injected at runtime.
-func get_asset_tags() -> Array[StringName]:
-	var tags: Array[StringName] = effect_def.get_asset_tags() if effect_def != null else []
-	tags.append_array(dynamic_tags)
-	return tags
-
-
-## Every tag this application grants to its target.
-func get_granted_tags() -> Array[StringName]:
-	return effect_def.get_granted_tags() if effect_def != null else []
-#endregion
-
-
-#region Component states
-## Prepared component state for the application currently in flight, indexed
-## the same as effect_def.components. Temporary: GameplayEffectRuntime clears
-## it once the application commits (states moved to the ActiveGameplayEffect)
-## or is refused (each component already told to discard_prepared()).
-var _prepared_component_states: Array[GameplayEffectComponentState] = []
-
-func set_prepared_component_states(states: Array[GameplayEffectComponentState]) -> void:
-	_prepared_component_states = states
-
-func prepared_component_states() -> Array[GameplayEffectComponentState]:
-	return _prepared_component_states
-#endregion
-
 
 #region Attribute captures
 ## Declare that this spec should track `definition`. Idempotent - asking
@@ -409,13 +150,8 @@ func prepared_component_states() -> Array[GameplayEffectComponentState]:
 ## calculation on an effect can register its own captures without needing to
 ## know what the others already asked for.
 func register_capture(definition: GameplayAttributeCaptureDefinition) -> bool:
-	if definition == null or definition.resolved_attribute_name() == &"":
-		return false
-	if not _captures.has(definition):
-		var captured: GameplayCapturedAttribute = GameplayCapturedAttribute.new()
-		captured.definition = definition
-		_captures[definition] = captured
-	return true
+	var reading: GameplayEffectLifetimeDefinition = lifetime_definition()
+	return _capture_ledger.register(reading.capture_for(definition) if reading != null else definition)
 
 
 ## Register every capture this spec's execution calculations AND modifier
@@ -426,8 +162,11 @@ func register_capture(definition: GameplayAttributeCaptureDefinition) -> bool:
 func prepare_captures(resolved_source_asc: AbilitySystemComponent) -> bool:
 	if source_asc == null:
 		source_asc = resolved_source_asc
+	return prepare_captures_from(GodotEvaluationRead.new(source_asc))
 
-	resolve_authored_timing()
+
+func prepare_captures_from(reader: GameplayEvaluationReadPort) -> bool:
+	_resolve_timing_from(reader)
 
 	if not _source_tags_captured:
 		# The empty case is spelled as a typed local, not as `[]`. A bare literal
@@ -435,23 +174,24 @@ func prepare_captures(resolved_source_asc: AbilitySystemComponent) -> bool:
 		# runtime error - reached by any application whose instigator has no
 		# component of its own, which is every trap, hazard and script that
 		# applies an effect without being an entity.
-		var untagged: Array[StringName] = []
-		source_tags_snapshot = (
-			source_asc.tags.active_tags() if source_asc != null else untagged
-		)
+		var captured_tags: Array[StringName] = []
+		if reader != null:
+			captured_tags.assign(reader.held_tags())
+		source_tags_snapshot = captured_tags
 		_source_tags_captured = true
 	if effect_def != null:
-		for execution: GameplayExecutionCalculation in effect_def.executions:
+		for execution: GameplayExecutionCalculation in lifetime_definition().execution_slots():
 			if execution == null:
 				continue
 			for definition: GameplayAttributeCaptureDefinition in execution.required_captures():
 				register_capture(definition)
-		for modifier: GameplayEffectModifier in effect_def.modifiers:
+		for index: int in modifier_count():
+			var modifier: GameplayEffectModifier = lifetime_definition().modifier_at(index)
 			if modifier == null or modifier.magnitude == null:
 				continue
 			for definition: GameplayAttributeCaptureDefinition in modifier.magnitude.required_captures():
 				register_capture(definition)
-	return capture_source_attributes(source_asc)
+	return capture_source_from(reader)
 
 
 ## Snapshot every registered SOURCE+SNAPSHOT capture from `source_asc`. Called
@@ -459,31 +199,22 @@ func prepare_captures(resolved_source_asc: AbilitySystemComponent) -> bool:
 ## snapshotted is left alone, so a later call on an application copy that
 ## inherited it cannot overwrite a value the whole AoE is meant to share.
 func capture_source_attributes(from_asc: AbilitySystemComponent) -> bool:
-	return _capture_all(GameplayAttributeCaptureDefinition.Actor.SOURCE, from_asc)
+	return capture_source_from(GodotEvaluationRead.new(from_asc))
 
 
 ## Snapshot every registered TARGET+SNAPSHOT capture from `target_asc`. Called
 ## on this application copy alone, immediately before evaluating it - never
 ## shared with another target the same spec was also copied for.
 func capture_target_attributes(target_asc: AbilitySystemComponent) -> bool:
-	return _capture_all(GameplayAttributeCaptureDefinition.Actor.TARGET, target_asc)
+	return capture_target_from(GodotEvaluationRead.new(target_asc))
 
 
-func _capture_all(actor: GameplayAttributeCaptureDefinition.Actor, asc: AbilitySystemComponent) -> bool:
-	var ok: bool = true
-	for definition: GameplayAttributeCaptureDefinition in _captures:
-		if definition.actor != actor or definition.policy != GameplayAttributeCaptureDefinition.Policy.SNAPSHOT:
-			continue
-		var captured: GameplayCapturedAttribute = _captures[definition]
-		if captured.has_snapshot:
-			continue
-		var result: AttributeCaptureResult = _read_attribute(definition, asc)
-		if not result.is_ok():
-			ok = false
-			continue
-		captured.has_snapshot = true
-		captured.snapshot_value = result.value
-	return ok
+func capture_source_from(reader: GameplayEvaluationReadPort) -> bool:
+	return _capture_ledger.snapshot(GameplayAttributeCaptureDefinition.Actor.SOURCE, reader)
+
+
+func capture_target_from(reader: GameplayEvaluationReadPort) -> bool:
+	return _capture_ledger.snapshot(GameplayAttributeCaptureDefinition.Actor.TARGET, reader)
 
 
 ## Resolve one capture's current value: the frozen SNAPSHOT taken earlier if
@@ -500,52 +231,22 @@ func resolve_capture(
 	from_source_asc: AbilitySystemComponent,
 	from_target_asc: AbilitySystemComponent
 ) -> AttributeCaptureResult:
-	if definition == null:
-		var missing: AttributeCaptureResult = AttributeCaptureResult.new()
-		missing.status = AttributeCaptureResult.Status.INVALID_DEFINITION
-		return missing
-
-	if definition.policy == GameplayAttributeCaptureDefinition.Policy.SNAPSHOT:
-		var captured: GameplayCapturedAttribute = _captures.get(definition)
-		if captured != null and captured.has_snapshot:
-			var resolved: AttributeCaptureResult = AttributeCaptureResult.new()
-			resolved.value = captured.snapshot_value
-			return resolved
-
-	var live_asc: AbilitySystemComponent = (
-		from_source_asc if definition.actor == GameplayAttributeCaptureDefinition.Actor.SOURCE
-		else from_target_asc
+	return resolve_capture_from(
+		definition, GodotEvaluationRead.new(from_source_asc), GodotEvaluationRead.new(from_target_asc)
 	)
-	return _read_attribute(definition, live_asc)
 
 
-func _read_attribute(
-	definition: GameplayAttributeCaptureDefinition, asc: AbilitySystemComponent
+func resolve_capture_from(
+	definition: GameplayAttributeCaptureDefinition,
+	source: GameplayEvaluationReadPort, target: GameplayEvaluationReadPort
 ) -> AttributeCaptureResult:
-	var result: AttributeCaptureResult = AttributeCaptureResult.new()
-	if definition == null or definition.resolved_attribute_name() == &"":
-		result.status = AttributeCaptureResult.Status.INVALID_DEFINITION
-		return result
-	if asc == null:
-		result.status = (
-			AttributeCaptureResult.Status.SOURCE_MISSING
-			if definition.actor == GameplayAttributeCaptureDefinition.Actor.SOURCE
-			else AttributeCaptureResult.Status.TARGET_MISSING
-		)
-		return result
-	var read: AttributeData = asc.attributes.find_by_ref(definition.attribute_ref())
-	if read == null:
-		result.status = AttributeCaptureResult.Status.ATTRIBUTE_NOT_FOUND
-		return result
-
-	var base: bool = definition.value == GameplayAttributeCaptureDefinition.Value.BASE
-	var value: float = read.base_value if base else read.current_value
-	if not is_finite(value):
-		result.status = AttributeCaptureResult.Status.NON_FINITE_VALUE
-		return result
-
-	result.value = value
-	return result
+	var captured: GameplayEffectLifetimeDefinition = lifetime_definition()
+	var key: GameplayAttributeCaptureDefinition = captured.capture_for(definition) if captured != null else definition
+	var reading: GameplayAttributeCaptureDefinition = _capture_ledger.reading_for(key)
+	var reader: GameplayEvaluationReadPort = source
+	if reading != null and reading.actor == GameplayAttributeCaptureDefinition.Actor.TARGET:
+		reader = target
+	return _capture_ledger.resolve(key, reader)
 #endregion
 
 
@@ -561,17 +262,20 @@ func _read_attribute(
 ## writing a wrong one. `is_applicable()` still refuses a non-finite result, so
 ## a broken magnitude cannot quietly become a permanent effect.
 func resolve_authored_timing() -> void:
+	_resolve_timing_from(GodotEvaluationRead.new(source_asc))
+
+
+func _resolve_timing_from(reader: GameplayEvaluationReadPort) -> void:
 	if effect_def == null:
 		return
 
 	# No target: timing is resolved before this application knows who it is
 	# landing on, which is the whole reason a duration cannot capture from one.
-	var context: GameplayMagnitudeContext = GameplayMagnitudeContext.of(
-		self, source_asc, null
-	)
+	var context: GameplayMagnitudeContext = GameplayMagnitudeContext.of(self, source_asc, null)
+	context.source_reader = reader
 
-	duration = _resolved_or(effect_def.duration_magnitude, context, duration)
-	period = _resolved_or(effect_def.period_magnitude, context, period)
+	duration = _resolved_or(lifetime_definition().duration_magnitude(), context, duration)
+	period = _resolved_or(lifetime_definition().period_magnitude(), context, period)
 
 
 static func _resolved_or(
@@ -596,3 +300,19 @@ static func _resolved_or(
 func is_applicable() -> bool:
 	return effect_def != null and is_finite(duration) and is_finite(period)
 #endregion
+
+
+## Local stack discrimination only; this value is never a wire identity.
+func source_identity() -> int:
+	return source_asc.get_instance_id() if is_instance_valid(source_asc) else 0
+
+
+## The native definition and source identities are projected once per lookup.
+func stack_identity() -> String:
+	if effect_def == null:
+		return ""
+	return GameplayEffectIndexedRow.stack_key(
+		effect_def.get_instance_id(), int(lifetime_definition().stack_type()),
+		lifetime_definition().stack_type() == GameplayEffect.StackingType.AGGREGATE_BY_SOURCE,
+		source_identity()
+	)

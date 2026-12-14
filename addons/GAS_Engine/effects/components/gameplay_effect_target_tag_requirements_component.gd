@@ -24,15 +24,16 @@ class_name GameplayEffectTargetTagRequirementsComponent extends GameplayEffectCo
 
 
 func can_apply(request: GameplayEffectComponentApplyRequest) -> GameplayEffectComponentDecision:
-	if request.target_asc == null:
+	var target: GameplayEffectComponentTargetPort = request.target_access()
+	if not target.is_available():
 		if _is_restrictive():
 			return GameplayEffectComponentDecision.deny("no target to evaluate the tag requirement against")
 		return GameplayEffectComponentDecision.allow()
-	if removal_query != null and not removal_query.is_empty() and removal_query.matches_runtime(request.target_asc.tags):
+	if removal_query != null and not removal_query.is_empty() and target.matches(removal_query):
 		return GameplayEffectComponentDecision.deny("target already satisfies this effect's own removal query")
 	if application_query == null or application_query.is_empty():
 		return GameplayEffectComponentDecision.allow()
-	if application_query.matches_runtime(request.target_asc.tags):
+	if target.matches(application_query):
 		return GameplayEffectComponentDecision.allow()
 	return GameplayEffectComponentDecision.deny("target does not satisfy the application tag query")
 

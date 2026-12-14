@@ -226,7 +226,7 @@ static func _abilities_of(component: AbilitySystemComponent) -> Array[Ability]:
 		# the moment it failed.
 		if spec.last_activation_result != null:
 			one.last_result = GasDebugMessage.key_of(
-				GameplayAbilityActivationResult.Status.keys(),
+				GameplayAbilityActivationReceipt.Status.keys(),
 				int(spec.last_activation_result.status)
 			)
 		found.append(one)

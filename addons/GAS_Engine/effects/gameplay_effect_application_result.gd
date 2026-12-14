@@ -24,6 +24,8 @@ enum Status {
 	## - an overflow_effects (or, from Task 13, Additional Effects) cycle
 	## refused before recursing forever.
 	CHAIN_DEPTH_EXCEEDED,
+	## The attempted application was refused but compensation could not restore every receipt.
+	ROLLBACK_FAILED,
 }
 
 var status: GameplayEffectApplicationResult.Status = Status.SUCCESS

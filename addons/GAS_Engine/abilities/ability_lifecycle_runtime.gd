@@ -9,7 +9,11 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name AbilityLifecycleRuntime extends RefCounted
 
-var ability_runtime: AbilityRuntime = null
+var ingress: GameplayIngressLedger = null
+var publication: GameplayActivationPublicationPort = null
+var registry: GameplayAbilityGrantRegistry = null
+var gate: AbilityActivationGate = null
+var instancing: GameplayAbilityInstancingPort = null
 
 ## How many activations this runtime has started, ever.
 ##
@@ -18,6 +22,48 @@ var ability_runtime: AbilityRuntime = null
 ## round again would let a task believe it still owns something a later
 ## activation took.
 var _activations: int = 0
+
+
+func next_activation_id() -> int:
+	_activations += 1
+	return _activations
+
+
+## Godot adapter for one body invocation. Unlike the PER_ACTOR ability, this
+## internal Node is never reused. The parent owns it even across suspension.
+## Retirement revokes completion synchronously and releases the Node at the
+## frame boundary. The authored body may still return, but cannot publish
+## completion through a retired owner.
+class ActivationExecution extends Node:
+	var _ability: GameplayAbility = null
+	var _identity: int = 0
+	var _retired: bool = false
+	var _started: bool = false
+
+
+	func configure(ability: GameplayAbility, identity: int) -> void:
+		if _started or _retired or _ability != null:
+			return
+		_ability = ability
+		_identity = identity
+
+
+	func execute() -> void:
+		if _started or _retired or not is_instance_valid(_ability):
+			return
+		_started = true
+		var outcome: Variant = await _ability._activate_ability()
+		if not _retired and is_instance_valid(_ability):
+			_ability._finish_runtime_activation(self, _identity, outcome)
+		retire()
+
+
+	func retire() -> void:
+		if _retired:
+			return
+		_retired = true
+		_ability = null
+		queue_free()
 
 
 #region Canonical activation
@@ -54,30 +100,61 @@ func try_activate_from_event(
 func try_activate_with(
 	handle: GameplayAbilityHandle, activation: GameplayAbilityActivationContext
 ) -> GameplayAbilityActivationResult:
-	var context: GameplayEffectContext = (
-		activation.effect_context if activation != null else null
-	)
+	var ledger: GameplayIngressLedger = ingress
+	var span: GameplayIngressLedger.Span = ledger.begin(GameplayIngressLedger.Kind.ACTIVATE, handle.id if handle != null else 0) if ledger != null else null
+	var result: GameplayAbilityActivationResult = _try_activate_with(handle, activation)
+	if ledger != null:
+		ledger.finish(span, result.is_ok(), result.activation_id)
+	return result
+
+
+func _try_activate_with(
+	handle: GameplayAbilityHandle, activation: GameplayAbilityActivationContext
+) -> GameplayAbilityActivationResult:
 	var result: GameplayAbilityActivationResult = GameplayAbilityActivationResult.new()
 	result.handle = handle
-	var spec: GameplayAbilitySpec = ability_runtime.get_spec(handle)
+	var spec: GameplayAbilitySpec = registry.resolve(handle) as GameplayAbilitySpec if registry != null else null
 	if spec == null:
 		result.status = GameplayAbilityActivationResult.Status.SPEC_NOT_FOUND
+		result.capture_receipt()
 		return result
 
-	var error: AbilityRuntime.ActivationError = ability_runtime.activation_error(spec)
-	if error == AbilityRuntime.ActivationError.NONE and activation != null:
+	var captured: GameplayAbilityActivationContext = activation.copied() if activation != null else null
+	if activation != null and captured == null:
+		result.status = GameplayAbilityActivationResult.Status.ACTIVATION_FAILED
+		spec.last_activation_result = result.receipt()
+		return result
+	if registry == null or gate == null or instancing == null or registry.resolve(handle) != spec:
+		result.status = GameplayAbilityActivationResult.Status.SPEC_NOT_FOUND
+		result.capture_receipt()
+		return result
+	var context: GameplayEffectContext = captured.effect_context if captured != null else null
+	var event: GameplayEventData = captured.gameplay_event.copied() if captured != null and captured.gameplay_event != null else null
+	if captured != null and captured.gameplay_event != null and event == null:
+		result.status = GameplayAbilityActivationResult.Status.ACTIVATION_FAILED
+		result.capture_receipt()
+		return result
+	if registry == null or registry.resolve(handle) != spec:
+		result.status = GameplayAbilityActivationResult.Status.SPEC_NOT_FOUND
+		result.capture_receipt()
+		return result
+	var error: GameplayAbilityActivationVerdict.Code = gate.activation_error(spec)
+	if error == GameplayAbilityActivationVerdict.Code.NONE and captured != null:
 		# Only an activation carrying an event can answer the source gates, and
 		# only after the ordinary gates have had their say - a spec that is on
 		# cooldown is on cooldown whoever asked.
-		error = ability_runtime.source_gate_error(spec, activation.gameplay_event)
-	if error != AbilityRuntime.ActivationError.NONE:
+		error = gate.source_gate_error(spec, event)
+	if registry == null or registry.resolve(handle) != spec or instancing == null:
+		result.status = GameplayAbilityActivationResult.Status.SPEC_NOT_FOUND
+		result.capture_receipt()
+		return result
+	if error == GameplayAbilityActivationVerdict.Code.NONE and spec.pending_remove:
+		error = GameplayAbilityActivationVerdict.Code.PENDING_REMOVAL
+	if error != GameplayAbilityActivationVerdict.Code.NONE:
 		result.status = _translate(error)
-		spec.last_activation_result = result
-		if ability_runtime.owner_asc != null:
-			ability_runtime.owner_asc.ability_activation_failed.emit(spec.per_actor_instance, error)
-			ability_runtime.owner_asc.ability_activation_failed_with_tag.emit(
-				handle, error, AbilityFailureTags.of(error)
-			)
+		spec.last_activation_result = result.receipt()
+		if publication != null:
+			publication.publish_refused(instance_identity(spec.per_actor_instance), handle, error)
 		return result
 
 	# Retriggering replaces rather than stacks: the activation in flight is
@@ -91,78 +168,76 @@ func try_activate_with(
 		and spec.definition.retrigger_while_active
 	):
 		running.end_ability(false)
+		# End listeners may revoke the grant or start a different run.
+		if registry == null or registry.resolve(handle) != spec or spec.pending_remove:
+			result.status = GameplayAbilityActivationResult.Status.SPEC_NOT_FOUND
+			result.capture_receipt()
+			return result
+		if not is_instance_valid(running) or running.is_active or running.is_lifecycle_busy():
+			result.status = GameplayAbilityActivationResult.Status.ALREADY_ACTIVE
+			result.capture_receipt()
+			return result
 
-	var instance: GameplayAbility = ability_runtime.instancing.instance_for_activation(spec)
-	if instance == null:
+	var instance: GameplayAbility = instancing.instance_for_activation(spec)
+	if not is_instance_valid(instance) or registry == null or registry.resolve(handle) != spec or instance.current_spec != spec or instance.is_lifecycle_busy() or instance.is_active:
 		result.status = GameplayAbilityActivationResult.Status.ACTIVATION_FAILED
-		spec.last_activation_result = result
+		spec.last_activation_result = result.receipt()
 		return result
 
 	result.instance = instance
-	instance._prepare_runtime_activation(context)
-	instance._activation_context = activation
-	_activations += 1
-	instance.activation_id = _activations
+	var previous: int = instance.activation_id
+	instance._prepare_runtime_activation(context, captured)
+	var started: int = instance.activation_id if is_instance_valid(instance) else 0
+	if started <= previous:
+		if is_instance_valid(instance) and instance != spec.per_actor_instance and spec.active_instances.has(instance) and not instance.is_active and instancing != null:
+			spec.active_instances.erase(instance)
+			instancing.retire_instance(instance)
+		result.instance = null
+		result.status = GameplayAbilityActivationResult.Status.ACTIVATION_FAILED
+		result.capture_receipt()
+		return result
+	result.activation_id = started
+	# Pin the scope before any start observer or authored body can end it.
+	var scope: GameplayAbilityActivationScope = instance.activation_scope()
+	if scope != null and scope.identity() == started:
+		result._completion_scope = scope
 
 	result.status = GameplayAbilityActivationResult.Status.SUCCESS
-	spec.last_activation_result = result
+	spec.last_activation_result = result.receipt()
 
-	if ability_runtime.owner_asc != null:
-		ability_runtime.owner_asc.ability_activated.emit(handle, instance)
+	if publication != null:
+		publication.publish_started(handle, instance_identity(instance), started)
 
 	# The activation callback may have cancelled or removed the instance.
-	if is_instance_valid(instance) and instance.is_active:
+	if is_instance_valid(instance) and instance.is_activation_current(started):
 		instance._execute_runtime_activation()
 
+	result.capture_receipt()
 	return result
 
 
-static func _translate(error: AbilityRuntime.ActivationError) -> GameplayAbilityActivationResult.Status:
+static func _translate(error: GameplayAbilityActivationVerdict.Code) -> GameplayAbilityActivationResult.Status:
 	match error:
-		AbilityRuntime.ActivationError.ALREADY_ACTIVE:
+		GameplayAbilityActivationVerdict.Code.ALREADY_ACTIVE:
 			return GameplayAbilityActivationResult.Status.ALREADY_ACTIVE
-		AbilityRuntime.ActivationError.ON_COOLDOWN:
+		GameplayAbilityActivationVerdict.Code.ON_COOLDOWN:
 			return GameplayAbilityActivationResult.Status.ON_COOLDOWN
-		AbilityRuntime.ActivationError.BLOCKED_TAG:
+		GameplayAbilityActivationVerdict.Code.BLOCKED_TAG:
 			return GameplayAbilityActivationResult.Status.BLOCKED_BY_TAGS
-		AbilityRuntime.ActivationError.MISSING_TAG:
+		GameplayAbilityActivationVerdict.Code.MISSING_TAG:
 			return GameplayAbilityActivationResult.Status.MISSING_REQUIRED_TAGS
-		AbilityRuntime.ActivationError.BLOCKED_BY_ACTIVE_ABILITY:
+		GameplayAbilityActivationVerdict.Code.BLOCKED_BY_ACTIVE_ABILITY:
 			return GameplayAbilityActivationResult.Status.BLOCKED_BY_ACTIVE_ABILITY
-		AbilityRuntime.ActivationError.BLOCKED_EXTERNALLY:
+		GameplayAbilityActivationVerdict.Code.BLOCKED_EXTERNALLY:
 			return GameplayAbilityActivationResult.Status.BLOCKED_EXTERNALLY
-		AbilityRuntime.ActivationError.INSUFFICIENT_RESOURCES:
+		GameplayAbilityActivationVerdict.Code.INSUFFICIENT_RESOURCES:
 			return GameplayAbilityActivationResult.Status.INSUFFICIENT_RESOURCES
-		AbilityRuntime.ActivationError.PENDING_REMOVAL:
+		GameplayAbilityActivationVerdict.Code.PENDING_REMOVAL:
 			return GameplayAbilityActivationResult.Status.PENDING_REMOVAL
 		_:
 			return GameplayAbilityActivationResult.Status.INVALID_DEFINITION
 #endregion
 
 
-#region Give and activate once
-## Give, activate, and retire: never started -> retired immediately; started
-## -> retired once active_count returns to 0. Never leaves a dead spec behind
-## either way, and PENDING_REMOVAL (set the instant activation starts, before
-## this even returns) refuses any second activation of the same handle -
-## PER_EXECUTION included, so this spec can only ever run the one execution
-## this call launched.
-func give_and_activate_once(
-	ability_scene: PackedScene,
-	level: float = 1.0,
-	source: GameplayAbilitySource = null,
-	context: GameplayEffectContext = null
-) -> GameplayAbilityActivationResult:
-	var handle: GameplayAbilityHandle = ability_runtime.give_ability(ability_scene, level, -1, source)
-	if not handle.is_valid():
-		var refused: GameplayAbilityActivationResult = GameplayAbilityActivationResult.new()
-		refused.status = GameplayAbilityActivationResult.Status.INVALID_DEFINITION
-		return refused
-
-	var result: GameplayAbilityActivationResult = try_activate(handle, context)
-	if result.is_ok():
-		ability_runtime.remove_ability(handle, AbilityRuntime.AbilityRemovalPolicy.AFTER_ACTIVE_END)
-	else:
-		ability_runtime.remove_ability(handle)
-	return result
-#endregion
+static func instance_identity(instance: GameplayAbility) -> int:
+	return instance.get_instance_id() if is_instance_valid(instance) else 0

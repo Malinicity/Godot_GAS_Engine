@@ -10,12 +10,21 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplaySetByCallerMagnitude extends GameplayMagnitude
 
-@export var data_tag: StringName = &""
-@export var default_value: float = 0.0
+@export var data_tag: StringName = &"":
+	set(next):
+		if not _definition_frozen:
+			data_tag = next
+@export var default_value: float = 0.0:
+	set(next):
+		if not _definition_frozen:
+			default_value = next
 
 ## When true, a caller that never set this tag refuses the whole evaluation.
 ## When false, `default_value` stands in instead.
-@export var require_value: bool = true
+@export var require_value: bool = true:
+	set(next):
+		if not _definition_frozen:
+			require_value = next
 
 
 func resolve(context: GameplayMagnitudeContext) -> GameplayMagnitudeResult:

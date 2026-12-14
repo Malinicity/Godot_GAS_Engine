@@ -107,3 +107,16 @@ static func try_from_physics_hit(hit: Dictionary) -> GameplayTargetHit:
 		return result
 
 	return null
+
+
+## Copy value fields; the collider is a native identity, not a cloned Node.
+func copied() -> Hit:
+	var result: Hit = Hit.new()
+	result.collider = collider if is_instance_valid(collider) else null
+	result.space_kind = space_kind
+	result.has_position = has_position
+	result.position_2d = position_2d
+	result.normal_2d = normal_2d
+	result.position_3d = position_3d
+	result.normal_3d = normal_3d
+	return result

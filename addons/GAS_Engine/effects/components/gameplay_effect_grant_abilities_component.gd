@@ -24,13 +24,14 @@ class_name GameplayEffectGrantAbilitiesComponent extends GameplayEffectComponent
 func prepare_application(request: GameplayEffectComponentApplyRequest) -> GameplayEffectComponentPreparationResult:
 	if grants.is_empty() or request.existing_active_effect != null:
 		return GameplayEffectComponentPreparationResult.ok()
-	if request.target_asc == null or request.target_asc.ability_runtime == null:
+	var target: GameplayEffectComponentTargetPort = request.target_access()
+	if not target.is_available():
 		return GameplayEffectComponentPreparationResult.rejected("no ability runtime on the target")
 
 	var state: GameplayEffectGrantAbilitiesState = GameplayEffectGrantAbilitiesState.new()
 	for grant: GameplayEffectAbilityGrant in grants:
 		if not _prepare_one(grant, request, state):
-			_discard_all(state, request.target_asc)
+			_discard_all(state, target)
 			return GameplayEffectComponentPreparationResult.rejected("a granted ability failed preflight")
 	return GameplayEffectComponentPreparationResult.ok(state)
 
@@ -40,18 +41,20 @@ func _prepare_one(
 	request: GameplayEffectComponentApplyRequest,
 	state: GameplayEffectGrantAbilitiesState
 ) -> bool:
-	if grant == null or grant.ability_scene == null:
+	if grant == null or (grant.ability_scene != null) == (grant.ability_script != null):
 		return false
 	var level: float = grant.level.evaluate(request.spec.level) if grant.level != null else request.spec.level
 	if not is_finite(level) or level <= 0.0:
 		return false
 
 	var source: GameplayAbilityEffectSource = GameplayAbilityEffectSource.new()
-	var prepared: PreparedAbilityGrant = request.target_asc.ability_runtime.prepare_ability_grant(
-		grant.ability_scene, level, grant.input_id, source
+	var target: GameplayEffectComponentTargetPort = request.target_access()
+	var prepared: PreparedAbilityGrant = (
+		target.prepare_script_grant(grant.ability_script, level, grant.input_id, source)
+		if grant.ability_script != null else target.prepare_grant(grant.ability_scene, level, grant.input_id, source)
 	)
 	if not prepared.validation.is_ok():
-		request.target_asc.ability_runtime.discard_prepared_grant(prepared)
+		request.target_access().discard_grant(prepared)
 		return false
 
 	state.prepared_grants.append(prepared)
@@ -60,40 +63,36 @@ func _prepare_one(
 	return true
 
 
-func _discard_all(state: GameplayEffectGrantAbilitiesState, target_asc: AbilitySystemComponent) -> void:
+func _discard_all(state: GameplayEffectGrantAbilitiesState, target: GameplayEffectComponentTargetPort) -> void:
 	for prepared: PreparedAbilityGrant in state.prepared_grants:
-		target_asc.ability_runtime.discard_prepared_grant(prepared)
+		target.discard_grant(prepared)
 
 
-## Frees a still-unconsumed probe directly rather than through
-## `discard_prepared_grant()` - this hook is not handed the ability runtime
-## that call needs, and freeing a never-treed probe is exactly what it does.
+## Resolve each unused preparation through its single disposal path.
 func discard_prepared(state: GameplayEffectComponentState) -> void:
 	var grant_state: GameplayEffectGrantAbilitiesState = state as GameplayEffectGrantAbilitiesState
 	if grant_state == null:
 		return
 	for prepared: PreparedAbilityGrant in grant_state.prepared_grants:
-		if prepared != null and not prepared.consumed:
-			prepared.consumed = true
-			if prepared.probe != null:
-				prepared.probe.free()
+		if prepared != null:
+			prepared.discard()
 
 
 func on_effect_applied(context: GameplayEffectComponentRuntimeContext) -> void:
 	var state: GameplayEffectGrantAbilitiesState = context.component_state as GameplayEffectGrantAbilitiesState
 	if state == null or state.committed:
 		return
-	if context.target_asc == null or context.target_asc.ability_runtime == null:
+	var target: GameplayEffectComponentTargetPort = context.target_access()
+	if not target.is_available():
 		return
 	state.committed = true
 
-	var runtime: AbilityRuntime = context.target_asc.ability_runtime
 	var committed_handles: Array[GameplayAbilityHandle] = []
 	for i: int in state.prepared_grants.size():
 		state.sources[i].effect_handle = context.active_effect.handle
-		var handle: GameplayAbilityHandle = runtime.commit_prepared_grant(state.prepared_grants[i])
+		var handle: GameplayAbilityHandle = target.commit_grant(state.prepared_grants[i])
 		if not handle.is_valid():
-			_unwind_finalization_failure(context, runtime, committed_handles, state, i)
+			_unwind_finalization_failure(context, target, committed_handles, state, i)
 			return
 		committed_handles.append(handle)
 		context.active_effect.granted_ability_handles.append(handle)
@@ -107,31 +106,26 @@ func on_effect_applied(context: GameplayEffectComponentRuntimeContext) -> void:
 ## above it.
 func _unwind_finalization_failure(
 	context: GameplayEffectComponentRuntimeContext,
-	runtime: AbilityRuntime,
+	target: GameplayEffectComponentTargetPort,
 	already_committed: Array[GameplayAbilityHandle],
 	state: GameplayEffectGrantAbilitiesState,
 	failed_at: int
 ) -> void:
 	push_error("GAS_Engine: ability grant finalization failed after a validated prepare; retiring the granting effect.")
 	for handle: GameplayAbilityHandle in already_committed:
-		runtime.remove_ability(handle)
+		target.retire_grant(handle)
 	for i: int in range(failed_at, state.prepared_grants.size()):
 		var prepared: PreparedAbilityGrant = state.prepared_grants[i]
-		if prepared != null and not prepared.consumed:
-			prepared.consumed = true
-			if prepared.probe != null:
-				prepared.probe.free()
-	if context.target_asc != null:
-		context.target_asc.effects.call_deferred(
-			"remove", context.active_effect, ActiveGameplayEffect.RemovalReason.GRANT_FINALIZATION_FAILED
-		)
+		if prepared != null:
+			prepared.discard()
+	target.retire_failed_effect(context.active_effect)
 
 
 func on_effect_removed(context: GameplayEffectComponentRemovalContext) -> void:
 	var state: GameplayEffectGrantAbilitiesState = context.component_state as GameplayEffectGrantAbilitiesState
-	if state == null or context.target_asc == null or context.target_asc.ability_runtime == null:
+	var target: GameplayEffectComponentTargetPort = context.target_access()
+	if state == null or not target.is_available():
 		return
-	var runtime: AbilityRuntime = context.target_asc.ability_runtime
 	for i: int in context.active_effect.granted_ability_handles.size():
 		var handle: GameplayAbilityHandle = context.active_effect.granted_ability_handles[i]
 		var policy: GameplayEffectAbilityGrant.RemovalPolicy = (
@@ -140,8 +134,8 @@ func on_effect_removed(context: GameplayEffectComponentRemovalContext) -> void:
 		)
 		match policy:
 			GameplayEffectAbilityGrant.RemovalPolicy.CANCEL_AND_REMOVE_ON_EFFECT_END:
-				runtime.remove_ability(handle)
+				target.retire_grant(handle)
 			GameplayEffectAbilityGrant.RemovalPolicy.REMOVE_ON_ACTIVE_END:
-				runtime.remove_ability_on_end(handle)
+				target.retire_grant(handle, true)
 			GameplayEffectAbilityGrant.RemovalPolicy.KEEP_AFTER_EFFECT_END:
 				pass

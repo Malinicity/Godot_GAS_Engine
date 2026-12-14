@@ -19,7 +19,6 @@ const COLLIDER_KEY: StringName = GameplayTargetHit.COLLIDER_KEY
 
 
 #region Traces
-## @composer
 static func raycast_2d(
 	source_asc: AbilitySystemComponent, world: World2D, request: GameplayRaycastRequest2D
 ) -> GameplayAbilityTargetData:
@@ -37,7 +36,6 @@ static func raycast_2d(
 	return found
 
 
-## @composer
 static func raycast_3d(
 	source_asc: AbilitySystemComponent, world: World3D, request: GameplayRaycastRequest3D
 ) -> GameplayAbilityTargetData:
@@ -57,7 +55,6 @@ static func raycast_3d(
 
 
 #region Sweeps
-## @composer
 static func overlap_2d(
 	source_asc: AbilitySystemComponent, world: World2D, request: GameplayOverlapRequest2D
 ) -> GameplayAbilityTargetData:
@@ -82,7 +79,6 @@ static func overlap_2d(
 	return found
 
 
-## @composer
 static func overlap_3d(
 	source_asc: AbilitySystemComponent, world: World3D, request: GameplayOverlapRequest3D
 ) -> GameplayAbilityTargetData:
@@ -145,7 +141,7 @@ static func _take_sweep(
 	filter: GameplayTargetFilter
 ) -> void:
 	var limit: int = filter.max_targets if filter != null else 0
-	var reached: Array[int] = []
+	var reached: Dictionary[int, bool] = {}
 
 	for entry: Dictionary in results:
 		if limit > 0 and reached.size() >= limit:
@@ -161,8 +157,11 @@ static func _take_sweep(
 		# Two shapes on one actor are one target. A sweep across a character with
 		# a torso and a head collider must not count it twice.
 		var target_asc: AbilitySystemComponent = AbilitySystemLocator.find_for_node(collider)
-		if target_asc == null or reached.has(target_asc.get_instance_id()):
+		if target_asc == null:
 			continue
-		reached.append(target_asc.get_instance_id())
+		var identity: int = target_asc.get_instance_id()
+		if reached.has(identity):
+			continue
+		reached[identity] = true
 		found.append_node(collider)
 #endregion

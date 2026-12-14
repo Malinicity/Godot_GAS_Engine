@@ -42,7 +42,7 @@ const FOCUS: String = "Focus"
 ## What Godot calls the display server when there is not one.
 const HEADLESS: String = "headless"
 
-const MAX_ROUNDS: int = 9
+const MAX_ROUNDS: int = 30
 const SETTLE: float = 2.5
 ## Wall-clock only. Turns are counted, so nothing about the fight changes.
 const HASTE: float = 6.0
@@ -62,6 +62,8 @@ var _notes: PackedStringArray = PackedStringArray()
 ## How many pictures were not taken because there was nothing to photograph.
 var _shots_skipped: int = 0
 var _finished: bool = false
+var _arena_completed: bool = false
+var _completed_arenas: int = 0
 var _victory: bool = false
 ## Set once, the first time the punched enemy is seen below full health.
 var _isolation_verdict: String = ""
@@ -95,7 +97,9 @@ func _ready() -> void:
 		# like a run that took them, and the difference matters to whoever
 		# asked for them as evidence.
 		print("[probe] note: %d screenshots skipped - no renderer" % _shots_skipped)
-	get_tree().quit(0)
+	var passed: bool = _completed_arenas == 2 and _isolation_verdict != "SHARED POOL"
+	print("GAS_BATTLE_RESULT: %s arenas=%d/2 isolation=%s" % ["PASS" if passed else "FAIL", _completed_arenas, _isolation_verdict])
+	get_tree().quit(0 if passed else 1)
 
 
 ## Fix the dice.
@@ -126,6 +130,8 @@ func _on_timeline_started() -> void:
 func _run(arena: String, label: String) -> void:
 	_seen_round = 0
 	_finished = false
+	_arena_completed = false
+	_victory = false
 	_log.clear()
 	print("\n===== %s =====" % label)
 
@@ -154,9 +160,11 @@ func _run(arena: String, label: String) -> void:
 	_record(label)
 	await _shoot("%s_end" % label)
 	Engine.time_scale = 1.0
+	if _arena_completed:
+		_completed_arenas += 1
 	_notes.append("%s: ended=%s victory=%s rounds=%d reason=%s" % [
-		label, _finished, _victory, _combat.round_count,
-		"combat_finished" if _finished else "hit the round cap"
+		label, _arena_completed, _victory, _combat.round_count,
+		"combat_finished" if _arena_completed else "no combat_finished signal"
 	])
 
 
@@ -180,6 +188,7 @@ func _stalled(label: String) -> void:
 
 
 func _on_finished(is_player_victory: bool) -> void:
+	_arena_completed = true
 	_finished = true
 	_victory = is_player_victory
 #endregion

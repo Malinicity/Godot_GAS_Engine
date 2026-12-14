@@ -21,14 +21,14 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayNetRegistry extends RefCounted
 
-const NO_PEER: int = -1
+const NO_PEER: int = GameplayNetRegistrationLedger.NO_PEER
 
 ## What an entity registered without an opinion is: whatever the runtime says.
 ##
 ## Its own value rather than one of the modes, because "no opinion" and "MIXED"
 ## are different things - an entity that asked for MIXED keeps it when the
 ## runtime's default changes, and one that asked for nothing follows.
-const RUNTIME_DEFAULT: int = -1
+const RUNTIME_DEFAULT: int = GameplayNetRegistrationLedger.RUNTIME_DEFAULT
 
 const COLLISION: String = (
 	"GAS_Engine: net definition id %d is claimed by both %s and %s. "
@@ -38,17 +38,15 @@ const COLLISION: String = (
 
 ## Keyed by the id's value rather than by the id object, because two ids for
 ## one entity are two objects and a dictionary would keep both.
-var _asc_by_entity: Dictionary[int, AbilitySystemComponent] = {}
+var _bindings: GodotNetEntityBindings = GodotNetEntityBindings.new()
 
-## Keyed by the component itself rather than by its ObjectID, which is
-## the id nothing in this folder is allowed to name. A local table wanting
-## a local key does not need one: the object is the key.
-var _entity_by_asc: Dictionary[AbilitySystemComponent, int] = {}
-var _owner_by_entity: Dictionary[int, int] = {}
+## Scene bindings are local; the ledger owns all identity and routing decisions.
+var _registration: GameplayNetRegistrationLedger = GameplayNetRegistrationLedger.new()
+var _routing_epoch: int = 0
 
-## How much is said about one entity, for the ones that asked for something
-## other than the runtime's default. Absent means no opinion.
-var _mode_by_entity: Dictionary[int, int] = {}
+
+func routing_epoch() -> int:
+	return _routing_epoch
 var _definition_by_id: Dictionary[int, Resource] = {}
 
 ## What a local effect handle is called on the wire.
@@ -56,9 +54,16 @@ var _definition_by_id: Dictionary[int, Resource] = {}
 ## Mapped and not converted, which is the difference the phase draws: a
 ## handle names an application in one process, this names it on every
 ## machine that heard about it, and a number counted here is the one thing
-## that can be both. Keyed by the handle object because a local table wanting
-## a local key already has one.
-var _net_effect_by_handle: Dictionary[GameplayEffectHandle, int] = {}
+## that can be both. Local hash buckets preserve object identity without
+## keeping the retired handle itself alive.
+class EffectAlias extends RefCounted:
+	var reference: WeakRef = null
+	var wire_id: int = 0
+
+# Local hash buckets only; collisions are resolved by the actual weak reference.
+# Neither the hash nor a native identity crosses the wire.
+var _net_effect_by_handle: Dictionary[int, Array] = {}
+const ALIAS_SWEEP_INTERVAL: int = 128
 var _effects_named: int = 0
 
 
@@ -86,24 +91,13 @@ func register_entity(
 	owner_peer: int = NO_PEER,
 	replication_mode: int = RUNTIME_DEFAULT
 ) -> bool:
-	if id == null or not id.is_valid() or asc == null:
+	if id == null or not id.is_valid() or not is_instance_valid(asc):
 		return false
-	var taken: AbilitySystemComponent = _asc_by_entity.get(id.value)
-	if taken != null and taken != asc:
+	var token: int = _bindings.propose_token(asc)
+	if not _registration.register_entity(id.value, token, owner_peer, replication_mode):
 		return false
-	if _entity_by_asc.has(asc) and _entity_by_asc[asc] != id.value:
-		return false
-	if taken == asc:
-		if owner_of(id) != owner_peer:
-			return false
-		if replication_mode != RUNTIME_DEFAULT and _mode_by_entity.get(id.value, RUNTIME_DEFAULT) != replication_mode:
-			return false
-
-	_asc_by_entity[id.value] = asc
-	_entity_by_asc[asc] = id.value
-	_owner_by_entity[id.value] = owner_peer
-	if replication_mode != RUNTIME_DEFAULT:
-		_mode_by_entity[id.value] = replication_mode
+	_bindings.bind(id.value, asc, token)
+	_routing_epoch += 1
 	return true
 
 
@@ -111,9 +105,9 @@ func register_entity(
 ## registered: setting ownership on an entity that names nothing is a mistake
 ## worth learning about, the same reason `set_replication_mode` refuses one.
 func set_owner(id: GameplayNetEntityId, new_owner_peer: int) -> bool:
-	if id == null or not _asc_by_entity.has(id.value):
+	if id == null or not _registration.set_owner(id.value, new_owner_peer):
 		return false
-	_owner_by_entity[id.value] = new_owner_peer
+	_routing_epoch += 1
 	return true
 
 
@@ -128,9 +122,9 @@ func set_owner(id: GameplayNetEntityId, new_owner_peer: int) -> bool:
 func set_replication_mode(
 	id: GameplayNetEntityId, mode: GameplayNetReplication.Mode
 ) -> bool:
-	if id == null or not _asc_by_entity.has(id.value):
+	if id == null or not _registration.set_mode(id.value, int(mode)):
 		return false
-	_mode_by_entity[id.value] = int(mode)
+	_routing_epoch += 1
 	return true
 
 
@@ -142,16 +136,16 @@ func set_replication_mode(
 func replication_mode_for(
 	id: GameplayNetEntityId, fallback: GameplayNetReplication.Mode
 ) -> GameplayNetReplication.Mode:
-	if id == null or not _mode_by_entity.has(id.value):
+	if id == null:
 		return fallback
-	return _mode_by_entity[id.value] as GameplayNetReplication.Mode
+	return _registration.mode_for(id.value, int(fallback)) as GameplayNetReplication.Mode
 
 
 ## Forget what this entity asked for, so it follows the runtime again.
 func clear_replication_mode(id: GameplayNetEntityId) -> bool:
-	if id == null or not _mode_by_entity.has(id.value):
+	if id == null or not _registration.clear_mode(id.value):
 		return false
-	_mode_by_entity.erase(id.value)
+	_routing_epoch += 1
 	return true
 #endregion
 
@@ -161,23 +155,17 @@ func clear_replication_mode(id: GameplayNetEntityId) -> bool:
 ## under the same id afterward, the next occupant starts from nothing rather
 ## than inheriting an opinion this registry formed about whoever had it before.
 func forget_entity(id: GameplayNetEntityId) -> void:
-	if id == null or not _asc_by_entity.has(id.value):
+	if id == null:
 		return
-	var asc: AbilitySystemComponent = _asc_by_entity[id.value]
-	_asc_by_entity.erase(id.value)
-	_owner_by_entity.erase(id.value)
-	_mode_by_entity.erase(id.value)
-	if asc != null:
-		_entity_by_asc.erase(asc)
+	_bindings.forget(id.value)
+	_registration.forget_entity(id.value)
+	_routing_epoch += 1
 
 
 ## Every component this registry currently names, for a runtime tearing itself
 ## down that has to tell each one it is no longer theirs.
 func registered_ascs() -> Array[AbilitySystemComponent]:
-	var found: Array[AbilitySystemComponent] = []
-	for asc: AbilitySystemComponent in _asc_by_entity.values():
-		found.append(asc)
-	return found
+	return _bindings.owners()
 
 
 ## The component an id names here, or null when this machine has none.
@@ -188,14 +176,13 @@ func registered_ascs() -> Array[AbilitySystemComponent]:
 func asc_for(id: GameplayNetEntityId) -> AbilitySystemComponent:
 	if id == null or not id.is_valid():
 		return null
-	var found: AbilitySystemComponent = _asc_by_entity.get(id.value)
-	return found if is_instance_valid(found) else null
+	return _bindings.resolve(id.value)
 
 
 func entity_for(asc: AbilitySystemComponent) -> GameplayNetEntityId:
-	if asc == null or not _entity_by_asc.has(asc):
+	if not is_instance_valid(asc):
 		return GameplayNetEntityId.new()
-	return GameplayNetEntityId.of(_entity_by_asc[asc])
+	return GameplayNetEntityId.of(_registration.entity_of(_bindings.existing_token(asc)))
 
 
 ## Which peer owns an entity, or NO_PEER when nobody does.
@@ -203,9 +190,7 @@ func entity_for(asc: AbilitySystemComponent) -> GameplayNetEntityId:
 ## An entity nobody owns is ordinary - a monster, a door, anything the
 ## authority drives - and it is not the same as an entity owned by peer zero.
 func owner_of(id: GameplayNetEntityId) -> int:
-	if id == null or not _owner_by_entity.has(id.value):
-		return NO_PEER
-	return _owner_by_entity[id.value]
+	return _registration.owner_of(id.value) if id != null else NO_PEER
 
 
 func is_owned_by(id: GameplayNetEntityId, by_peer: int) -> bool:
@@ -213,7 +198,7 @@ func is_owned_by(id: GameplayNetEntityId, by_peer: int) -> bool:
 
 
 func entity_count() -> int:
-	return _asc_by_entity.size()
+	return _bindings.count()
 #endregion
 
 
@@ -228,9 +213,8 @@ func register_definition(definition: Resource) -> GameplayNetDefinitionId:
 	if not id.is_valid():
 		return id
 
-	var taken: Resource = _definition_by_id.get(id.value)
-	if taken != null and taken.resource_path != definition.resource_path:
-		push_error(COLLISION % [id.value, taken.resource_path, definition.resource_path])
+	if not _registration.claim_definition(id.value, definition.resource_path):
+		push_error(COLLISION % [id.value, _registration.path_for(id.value), definition.resource_path])
 		return GameplayNetDefinitionId.new()
 
 	_definition_by_id[id.value] = definition
@@ -259,11 +243,20 @@ func definition_count() -> int:
 func net_effect_id(handle: GameplayEffectHandle) -> int:
 	if handle == null:
 		return GameplayNetEffectState.NONE
-	if _net_effect_by_handle.has(handle):
-		return _net_effect_by_handle[handle]
+	var key: int = hash(handle)
+	var bucket: Array = _net_effect_by_handle.get(key, [])
+	for alias: EffectAlias in bucket:
+		if alias.reference.get_ref() == handle:
+			return alias.wire_id
 	_effects_named += 1
-	_net_effect_by_handle[handle] = _effects_named
-	return _effects_named
+	var entry: EffectAlias = EffectAlias.new()
+	entry.reference = weakref(handle)
+	entry.wire_id = _effects_named
+	bucket.append(entry)
+	_net_effect_by_handle[key] = bucket
+	if _effects_named % ALIAS_SWEEP_INTERVAL == 0:
+		_sweep_effect_aliases()
+	return entry.wire_id
 #endregion
 
 
@@ -272,9 +265,21 @@ func net_effect_id(handle: GameplayEffectHandle) -> int:
 ## A registry holding components is a registry keeping a whole scene's worth of
 ## nodes reachable, which is the leak this addon has already had once.
 func clear() -> void:
-	_asc_by_entity.clear()
-	_entity_by_asc.clear()
-	_owner_by_entity.clear()
-	_mode_by_entity.clear()
+	_routing_epoch += 1
+	_bindings.clear()
+	_registration.clear()
 	_definition_by_id.clear()
 	_net_effect_by_handle.clear()
+
+
+## Retired handles must not be kept alive by an observation registry. Keep
+## aliases stable while a handle is reachable, and sweep dead entries in batches.
+func _sweep_effect_aliases() -> void:
+	for key: int in _net_effect_by_handle.keys():
+		var bucket: Array = _net_effect_by_handle[key]
+		for index: int in range(bucket.size() - 1, -1, -1):
+			var entry: EffectAlias = bucket[index]
+			if entry.reference.get_ref() == null:
+				bucket.remove_at(index)
+		if bucket.is_empty():
+			_net_effect_by_handle.erase(key)

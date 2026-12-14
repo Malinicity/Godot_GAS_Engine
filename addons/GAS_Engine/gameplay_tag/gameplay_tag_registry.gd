@@ -19,7 +19,7 @@ class_name GameplayTagRegistry extends Resource
 
 ## A tag is one or more dot-separated segments, each starting with an uppercase
 ## letter. Compiled once, lazily, rather than per call.
-const TAG_PATTERN: String = "^([A-Z][a-zA-Z0-9]*)(\\.[A-Z][a-zA-Z0-9]*)*$"
+const TAG_PATTERN: String = GameplayTagGrammar.PATTERN
 
 const SEGMENT_SEPARATOR: String = "."
 const ERROR_PREFIX: String = "Error: "
@@ -41,7 +41,6 @@ var speaks_for_project: bool = false
 ## registry itself, and the Dialogic bridge parsing a message from outside -
 ## asks the same compiled expression. A second copy of the pattern is how two
 ## parts of a project end up disagreeing about what a tag is.
-static var _shared_validator: RegEx = null
 
 
 #region Tag Management
@@ -79,12 +78,10 @@ func add_tag(
 	if prefix_owner != GameplayTagRestrictions.NOBODY:
 		return ERROR_PREFIX + GameplayTagRestrictions.refusal(prefix_owner, new_tag)
 
-	var previous_tags: Array[StringName] = tags.duplicate()
-	tags.append(new_tag)
-	tags.sort_custom(_compare_tags)
-	emit_changed()
-
-	if not _persist(previous_tags):
+	var candidate: Array[StringName] = tags.duplicate()
+	candidate.append(new_tag)
+	candidate.sort_custom(_compare_tags)
+	if not _publish(candidate):
 		return ERROR_PREFIX + "Could not persist tag '" + formatted_tag + "'."
 	return formatted_tag
 
@@ -111,12 +108,6 @@ func format_tag(tag_string: String) -> String:
 	return SEGMENT_SEPARATOR.join(formatted_parts)
 
 
-static func _tag_validator() -> RegEx:
-	if _shared_validator == null:
-		_shared_validator = RegEx.new()
-		var compile_error: Error = _shared_validator.compile(TAG_PATTERN)
-		assert(compile_error == OK, "GameplayTagRegistry TAG_PATTERN must compile")
-	return _shared_validator
 
 
 ## Whether this string is already a legal tag, exactly as written.
@@ -126,7 +117,7 @@ static func _tag_validator() -> RegEx:
 ## project is not typed by a designer, and silently correcting it would let a
 ## sender believe it addressed a tag it did not.
 static func is_valid_tag_string(candidate: String) -> bool:
-	return _tag_validator().search(candidate) != null
+	return GameplayTagGrammar.is_valid(candidate)
 
 
 func _matches_tag_grammar(candidate: String) -> bool:
@@ -137,45 +128,26 @@ func _compare_tags(left: StringName, right: StringName) -> bool:
 	return String(left) < String(right)
 
 
-## Write the registry and the constants it generates, in that order.
-##
-## Returns whether both landed. The generator used to be called and its answer
-## dropped, so a failed write left the tag in memory, no constant on disk, and
-## the caller believing it had succeeded.
-## Write the project's tags.
-##
-## One file, so one write and one rollback. This used to save a resource and
-## then generate a script from it, which is two places a tag could live and one
-## chance for them to disagree - and they did, the moment anybody edited the
-## resource by hand. The script is the registry now.
-##
-## A working copy writes nothing. Doing so would replace every tag in the
-## project with whatever that copy happened to hold.
-func _persist(previous_tags: Array[StringName]) -> bool:
-	if not speaks_for_project:
-		return true
-	if GameplayTagGenerator.generate_tags_file(tags):
-		# The file that was just written is the one the redirects were read from.
-		# Without this a rename saved in the editor is not in force until the
-		# project is reopened, which is exactly when somebody tests it.
+## Persist the candidate before publishing any change to the live registry.
+## The staged writer leaves the existing file intact on failure; a second
+## write would only repeat the failure. Observers see committed state only.
+func _publish(candidate: Array[StringName]) -> bool:
+	if speaks_for_project:
+		if not GameplayTagGenerator.generate_tags_file(candidate):
+			return false
 		GameplayTagRedirects.forget()
-		return true
-
-	tags.assign(previous_tags)
+	tags.assign(candidate)
 	emit_changed()
-	if not GameplayTagGenerator.generate_tags_file(tags):
-		push_error("GameplayTagRegistry: rollback failed after a failed write.")
-	return false
+	return true
 
 
 ## Remove an exact tag.
 func remove_tag(tag_name: StringName) -> bool:
 	if not has_tag(tag_name):
 		return false
-	var previous_tags: Array[StringName] = tags.duplicate()
-	tags.erase(tag_name)
-	emit_changed()
-	return _persist(previous_tags)
+	var candidate: Array[StringName] = tags.duplicate()
+	candidate.erase(tag_name)
+	return _publish(candidate)
 #endregion
 
 

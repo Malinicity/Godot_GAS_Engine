@@ -1,9 +1,6 @@
 ## Every script in a project whose base chain reaches a named class.
 ##
-## Two tools need this and neither needs the other: the Composer wants the
-## abilities, and the attribute picker wants the attribute sets. Written twice
-## it would be two answers to one question, and the second one is where a
-## project with an unusual `extends` line stops being found.
+## The attribute picker uses this to discover attribute sets through inheritance.
 ##
 ## Found by reading rather than by loading. `load()` on every script in a
 ## project compiles every script in a project, which is a visible pause on a

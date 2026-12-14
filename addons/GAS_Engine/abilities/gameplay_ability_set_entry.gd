@@ -5,6 +5,11 @@
 class_name GameplayAbilitySetEntry extends Resource
 
 @export var ability_scene: PackedScene = null
+@export var ability_script: GDScript = null
+
+
+func has_source() -> bool:
+	return (ability_scene != null) != (ability_script != null)
 
 ## The level this entry is granted at, before the set's own multiplier.
 @export var level: float = 1.0

@@ -26,7 +26,6 @@ class_name GameplayTargetingPreset extends Resource
 ## Starts from an empty aim rather than from null, so the first step is handed
 ## the same kind of thing every other step is - a selecting step that had to
 ## handle null as well as empty would be handling two spellings of nothing.
-## @composer
 func execute(source_asc: AbilitySystemComponent) -> GameplayAbilityTargetData:
 	var carried: GameplayAbilityTargetData = GameplayAbilityTargetData.new()
 	for task: GameplayTargetingTask in tasks:

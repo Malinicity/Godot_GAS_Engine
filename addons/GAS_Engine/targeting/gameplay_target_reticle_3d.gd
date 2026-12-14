@@ -40,7 +40,6 @@ var radius: float = 0.0
 ## The first located hit is where the reticle goes, because that is the point
 ## the aim is about; an aim with nothing located leaves it where it was, which
 ## is what a person expects when they sweep past the edge of the world.
-## @composer
 func follow(data: GameplayAbilityTargetData) -> void:
 	aimed = data
 	if data == null:
@@ -52,19 +51,16 @@ func follow(data: GameplayAbilityTargetData) -> void:
 	_redraw()
 
 
-## @composer
 func set_valid(value: bool) -> void:
 	valid = value
 	_redraw()
 
 
-## @composer
 func face_source(value: bool) -> void:
 	faces_source = value
 	_redraw()
 
 
-## @composer
 func set_radius(value: float) -> void:
 	radius = value
 	_redraw()

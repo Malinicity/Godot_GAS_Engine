@@ -18,16 +18,6 @@ const FONT_COLOR: String = "font_color"
 const SUCCESS_COLOR: String = "success_color"
 const ERROR_COLOR: String = "error_color"
 const WARNING_COLOR: String = "warning_color"
-const PANEL_STYLEBOX: String = "panel"
-const NORMAL_STYLEBOX: String = "normal"
-const SEPARATION: String = "separation"
-const FONT_SIZE: String = GASThemeNames.FONT_SIZE
-
-## GraphNode draws its own title, out of its own theme items rather than the
-## ones above. Named here so a card can say how its title looks instead of
-## taking whatever the host happens to say.
-const TITLE_FONT_SIZE: String = "title_font_size"
-const TITLE_COLOR: String = "title_color"
 
 ## Icons Godot ships. Used where drawing our own would be a second picture of
 ## something the editor already has one for.

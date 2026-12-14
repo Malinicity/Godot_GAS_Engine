@@ -59,9 +59,10 @@ func grant(
 		receipt.published(GameplayAbilitySetHandles.Kind.EFFECT, applied.handle)
 
 	for entry: GameplayAbilitySetEntry in abilities:
-		var handle: GameplayAbilityHandle = asc.give_ability(
-			entry.ability_scene, entry.level * level_multiplier, entry.input_id
-		)
+		var options: GameplayAbilityGrantOptions = GameplayAbilityGrantOptions.new()
+		options.level = entry.level * level_multiplier
+		options.input_id = entry.input_id
+		var handle: GameplayAbilityHandle = asc.give_ability_script(entry.ability_script, options) if entry.ability_script != null else asc.give_ability_with_options(entry.ability_scene, options)
 		if handle == null or not handle.is_valid():
 			receipt.take_back()
 			return receipt
@@ -90,8 +91,8 @@ static func _may_publish(asc: AbilitySystemComponent) -> bool:
 ## because half a kit is worse than none of it.
 func _is_well_formed() -> bool:
 	for entry: GameplayAbilitySetEntry in abilities:
-		if entry == null or entry.ability_scene == null:
-			push_error("GAS_Engine: an ability set entry names no scene.")
+		if entry == null or not entry.has_source():
+			push_error("GAS_Engine: an ability set entry must name exactly one ability source.")
 			return false
 	for effect: GameplayEffect in effects:
 		if effect == null:

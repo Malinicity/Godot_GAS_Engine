@@ -1,5 +1,7 @@
 # GAS_Engine Sandbox — godot-open-rpg
 
+> GF-08 redeploy: see [GF08-FORENSIC.md](GF08-FORENSIC.md) for the current immutable source, branch-only CI and acceptance commands. The historical Composer commands and results below describe the previous sandbox only; the retired probes are archived and are not part of current runtime acceptance. Main is frozen. No addon fix may be made here.
+
 This branch is **not** the GAS_Engine addon. It is the integration sandbox: a
 real, playable game that GAS_Engine is wired into, so the engine is exercised by
 gameplay rather than only by its unit suite.

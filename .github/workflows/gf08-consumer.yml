@@ -1,0 +1,56 @@
+name: GF-08 OpenRPG consumer verification
+
+on:
+  push:
+    branches: [godot-open-rpg_GAS_Engine]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  consumer:
+    if: github.ref == 'refs/heads/godot-open-rpg_GAS_Engine'
+    name: Windows / Godot 4.7.2 / real game
+    runs-on: windows-2025
+    timeout-minutes: 35
+    steps:
+      - name: Checkout exact game revision
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Setup Python
+        uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c
+        with:
+          python-version: '3.13'
+      - name: Install exact Godot 4.7.2
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP 'gf08-godot'
+          New-Item -ItemType Directory -Force -Path $root | Out-Null
+          $zip = Join-Path $root 'Godot_v4.7.2-stable_win64.exe.zip'
+          curl.exe --fail --location --retry 3 --connect-timeout 30 --output $zip https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_win64.exe.zip
+          if ($LASTEXITCODE -ne 0) { throw 'Godot download failed' }
+          if ((Get-FileHash -Algorithm SHA256 -Path $zip).Hash.ToLowerInvariant() -ne '731980f9608d61333e5baf54a2ef17210acc7a538446c0cb9969f002aca1e953') { throw 'Godot digest mismatch' }
+          Expand-Archive -LiteralPath $zip -DestinationPath $root -Force
+          $exe = Join-Path $root 'Godot_v4.7.2-stable_win64_console.exe'
+          if (-not (Test-Path -LiteralPath $exe)) { throw 'Godot console missing' }
+          "GODOT_EXE=$exe" >> $env:GITHUB_ENV
+      - name: Exact addon, registries, game startup, gameplay contracts and battles
+        shell: pwsh
+        run: |
+          $head = (git rev-parse HEAD).Trim()
+          if ($head -ne $env:GITHUB_SHA) { throw 'Checkout SHA mismatch' }
+          python tooling/gf08_verify.py --godot "$env:GODOT_EXE"
+          exit $LASTEXITCODE
+      - name: Preserve GF-08 evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: gf08-consumer-${{ github.sha }}-${{ github.run_attempt }}
+          path: artifacts/gf08/
+          if-no-files-found: warn
+          retention-days: 14

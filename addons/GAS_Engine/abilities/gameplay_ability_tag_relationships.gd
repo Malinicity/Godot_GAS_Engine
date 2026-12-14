@@ -18,15 +18,21 @@ class_name GameplayAbilityTagRelationships extends Resource
 func refusal_for(
 	carried: Array[StringName], owned: GameplayTagRuntime
 ) -> AbilityRuntime.ActivationError:
+	return int(verdict_for(carried, owned)) as AbilityRuntime.ActivationError
+
+
+func verdict_for(
+	carried: Array[StringName], owned: GameplayTagRuntime
+) -> GameplayAbilityActivationVerdict.Code:
 	for row: GameplayAbilityTagRelationship in relationships:
 		if not _is_about(row, carried):
 			continue
-		if AbilityRuntime.query_matches_runtime(row.blocked_by_query, owned):
-			return AbilityRuntime.ActivationError.BLOCKED_TAG
+		if GameplayTagQuery.matches_configured(row.blocked_by_query, owned):
+			return GameplayAbilityActivationVerdict.Code.BLOCKED_TAG
 		var required: GameplayTagQuery = row.requires_query
 		if required != null and not required.is_empty() and not required.matches_runtime(owned):
-			return AbilityRuntime.ActivationError.MISSING_TAG
-	return AbilityRuntime.ActivationError.NONE
+			return GameplayAbilityActivationVerdict.Code.MISSING_TAG
+	return GameplayAbilityActivationVerdict.Code.NONE
 
 
 ## What starting this ability cancels, and what it blocks while it runs, as one

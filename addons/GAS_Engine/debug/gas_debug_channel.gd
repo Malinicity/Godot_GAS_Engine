@@ -29,9 +29,18 @@ const SNAPSHOT_INTERVAL: float = 0.25
 
 var _watched: AbilitySystemComponent = null
 
-## Which watch a pending resend belongs to, so a timer started for an earlier
-## watch never keeps a second chain of resends running beside the current one.
-var _generation: int = 0
+## The timer belongs to the watched Node, not the SceneTree's timer list.
+## Freeing the ASC frees it synchronously, even during a same-frame churn.
+var _snapshot_timer: Timer = null
+
+
+func _listener_active() -> bool:
+	return EngineDebugger.is_active()
+
+
+func _send_debug_message(message: String, data: Array) -> void:
+	if EngineDebugger.is_active():
+		EngineDebugger.send_message(message, data)
 
 
 ## Start reporting on `component`, if anything is listening.
@@ -40,10 +49,12 @@ var _generation: int = 0
 ## "attached and the entity is quiet" - which look the same from the far end and
 ## are the first thing somebody wonders about.
 func watch(component: AbilitySystemComponent) -> bool:
-	if component == null or not EngineDebugger.is_active():
+	if not is_instance_valid(component) or not _listener_active():
+		stop()
 		return false
-
-	_generation += 1
+	if _watched == component and is_instance_valid(_snapshot_timer):
+		return true
+	stop()
 	_watched = component
 	component.ability_granted.connect(_on_ability_granted)
 	component.ability_committed.connect(_on_ability_committed)
@@ -57,8 +68,14 @@ func watch(component: AbilitySystemComponent) -> bool:
 	component.gameplay_effect_removal_finished.connect(_on_effect_removed)
 	component.tag_count_changed.connect(_on_tag_count_changed)
 	component.attribute_changed.connect(_on_attribute_changed)
+	_snapshot_timer = Timer.new()
+	_snapshot_timer.wait_time = SNAPSHOT_INTERVAL
+	_snapshot_timer.process_mode = Node.PROCESS_MODE_ALWAYS
+	_snapshot_timer.ignore_time_scale = true
+	_snapshot_timer.autostart = true
+	_snapshot_timer.timeout.connect(_on_snapshot_due)
+	component.add_child(_snapshot_timer, false, Node.INTERNAL_MODE_BACK)
 	send_snapshot()
-	_schedule_snapshot(_generation)
 	return true
 
 
@@ -66,7 +83,13 @@ func watch(component: AbilitySystemComponent) -> bool:
 ## outlives the channel and still holds callables into it is the shape of leak
 ## the whole dispose() work in F5.1.2 was about.
 func stop() -> void:
-	if _watched == null:
+	if is_instance_valid(_snapshot_timer):
+		_snapshot_timer.stop()
+		_snapshot_timer.timeout.disconnect(_on_snapshot_due)
+		_snapshot_timer.queue_free()
+	_snapshot_timer = null
+	if not is_instance_valid(_watched):
+		_watched = null
 		return
 	_watched.ability_granted.disconnect(_on_ability_granted)
 	_watched.ability_committed.disconnect(_on_ability_committed)
@@ -81,7 +104,6 @@ func stop() -> void:
 	_watched.tag_count_changed.disconnect(_on_tag_count_changed)
 	_watched.attribute_changed.disconnect(_on_attribute_changed)
 	_watched = null
-	_generation += 1
 
 
 #region What an entity looks like right now
@@ -91,31 +113,17 @@ func stop() -> void:
 ## from events is a debugger that is wrong for as long as it was not listening,
 ## which includes every moment before somebody opened it.
 func send_snapshot() -> void:
-	if _watched == null:
+	if not is_instance_valid(_watched):
 		return
-	EngineDebugger.send_message(GasDebugMessage.SNAPSHOT, [snapshot_of(_watched)])
+	_send_debug_message(GasDebugMessage.SNAPSHOT, [snapshot_of(_watched)])
 
 
-## Send the entity again in a moment, for as long as this watch lasts.
-##
-## A timer on the tree rather than a node of ours: the channel is not in the
-## tree, and a game should not have to add something to it for the Debugger tab
-## to stay current. Processed always and on the real clock, so a paused or
-## slowed fight keeps reporting.
-func _schedule_snapshot(generation: int) -> void:
-	var tree: SceneTree = Engine.get_main_loop() as SceneTree
-	if tree == null:
-		return
-	tree.create_timer(SNAPSHOT_INTERVAL, true, false, true).timeout.connect(
-		_on_snapshot_due.bind(generation)
-	)
-
-
-func _on_snapshot_due(generation: int) -> void:
-	if generation != _generation or not is_instance_valid(_watched):
+## The owned Timer uses real time and runs even while the tree is paused.
+func _on_snapshot_due() -> void:
+	if not is_instance_valid(_watched) or not _listener_active():
+		stop()
 		return
 	send_snapshot()
-	_schedule_snapshot(generation)
 
 
 ## One component, as a plain Dictionary.
@@ -210,9 +218,9 @@ static func _effects_of(taken: GasRuntimeSnapshot) -> Array:
 ## a custom task, an integration's own step - rather than being told the
 ## debugger only understands the engine.
 func trace(kind: GasDebugMessage.Kind, subject: String, detail: String = "") -> void:
-	if _watched == null:
+	if not is_instance_valid(_watched):
 		return
-	EngineDebugger.send_message(GasDebugMessage.TRACE, [{
+	_send_debug_message(GasDebugMessage.TRACE, [{
 		GasDebugMessage.KIND: int(kind),
 		GasDebugMessage.ASC_ID: _watched.get_instance_id(),
 		GasDebugMessage.SUBJECT: subject,

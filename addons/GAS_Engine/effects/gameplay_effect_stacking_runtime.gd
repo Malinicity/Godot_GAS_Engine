@@ -9,7 +9,13 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayEffectStackingRuntime extends RefCounted
 
-var effects: GameplayEffectRuntime = null
+var membership: GameplayEffectActiveRegistry = null
+var attributes: GameplayAttributeRuntime = null
+var live_magnitudes: GameplayLiveMagnitudeRegistry = null
+var refusal_log: GameplayEffectRefusalLog = null
+var chain: GameplayEffectChainRuntime = null
+var operations: GameplayEffectOperationsPort = null
+var commands: GameplayEffectLifecyclePort = null
 
 
 ## The active effect `spec` joins under its effect_def's stacking_type, or
@@ -18,16 +24,19 @@ var effects: GameplayEffectRuntime = null
 ## no source never aggregates by source, since there is no identity to match.
 func find_candidate(spec: GameplayEffectSpec) -> ActiveGameplayEffect:
 	var effect: GameplayEffect = spec.effect_def
-	if effect.stacking_type == GameplayEffect.StackingType.NONE:
+	var definition: GameplayEffectLifetimeDefinition = spec.lifetime_definition()
+	if definition.stack_type() == GameplayEffect.StackingType.NONE:
 		return null
 	# The bucket rather than the whole list: everything in it already shares the
 	# definition and, where the rule says so, the source. The checks below stay
 	# because the bucket is an index over what an effect says it is, and an
 	# effect whose spec was swapped since is answered from what it says now.
-	for active: ActiveGameplayEffect in effects.index.stack_candidates(spec):
+	for active: ActiveGameplayEffect in membership.index.stack_candidates(spec):
 		if active.get_effect_def() != effect:
 			continue
-		if effect.stacking_type == GameplayEffect.StackingType.AGGREGATE_BY_SOURCE:
+		if active.is_periodic() != (spec.period > 0.0) or not active.lifetime_definition().can_share_stack(definition):
+			continue
+		if definition.stack_type() == GameplayEffect.StackingType.AGGREGATE_BY_SOURCE:
 			if spec.source_asc == null or active.spec.source_asc != spec.source_asc:
 				continue
 		return active
@@ -37,7 +46,7 @@ func find_candidate(spec: GameplayEffectSpec) -> ActiveGameplayEffect:
 ## True if `existing` has room for one more application under its effect's
 ## stack_limit_count. <= 0 is unlimited.
 func can_grow(existing: ActiveGameplayEffect) -> bool:
-	var limit: int = existing.get_effect_def().stack_limit_count
+	var limit: int = existing.lifetime_definition().stack_limit()
 	return limit <= 0 or existing.stack_count < limit
 
 
@@ -54,16 +63,20 @@ func replace_stack_state(
 	existing: ActiveGameplayEffect,
 	spec: GameplayEffectSpec,
 	evaluation: GameplayEffectEvaluationResult,
-	new_count: int
-) -> void:
+	new_count: int, defer_bindings: bool = false
+) -> bool:
+	if attributes.has_dependent_bounds():
+		var projected: GameplayAttributeDependencyPlan = GameplayAttributeDependencyPlan.prepare(attributes, evaluation.base_mutations, evaluation.contributions, existing.application_order)
+		if projected == null:
+			return false
+		if spec.period <= 0.0 and not evaluation.base_mutations.is_empty() and not GameplayAttributeWriteJournal.commit_plan(attributes, projected):
+			return false
+	elif spec.period <= 0.0 and not GameplayAttributeWriteJournal.commit_batch(attributes, evaluation.base_mutations):
+		return false
 	var was_attached: bool = existing.state_attached
 	if was_attached:
-		effects.attributes.remove_contributions_of(existing.application_order)
-		effects.live_magnitudes.disconnect_bindings_for(existing)
-	if spec.period <= 0.0:
-		for staged: AttributeBaseMutation in evaluation.base_mutations:
-			effects.attributes.commit_base_write(staged)
-
+		attributes.remove_contributions_of(existing.application_order)
+		live_magnitudes.disconnect_bindings_for(existing)
 	existing.spec = spec
 	existing.stack_count = new_count
 	existing.contributed_modifiers = evaluation.contributions
@@ -71,9 +84,10 @@ func replace_stack_state(
 	existing.component_states = _merged_component_states(existing.component_states, spec.prepared_component_states())
 
 	if was_attached:
-		effects.attributes.add_contributions(evaluation.contributions)
-		if GameplayEffectRuntime._mode_for(spec) == GameplayEffectEvaluator.Mode.CONTRIBUTION:
-			effects.live_magnitudes.create_bindings_for(existing)
+		attributes.add_contributions(evaluation.contributions)
+		if not defer_bindings and GameplayEffectOperationsPort.mode_for(spec) == GameplayEffectEvaluator.Mode.CONTRIBUTION:
+			live_magnitudes.create_bindings_for(existing)
+	return true
 
 
 ## A component that opts out of re-preparing on a stack reapplication (see
@@ -94,14 +108,14 @@ func _merged_component_states(
 ## stack_duration_refresh_policy/stack_period_reset_policy - the successful-
 ## reapplication path only.
 func refresh_clocks_on_reapplication(existing: ActiveGameplayEffect) -> void:
-	var effect: GameplayEffect = existing.get_effect_def()
+	var definition: GameplayEffectLifetimeDefinition = existing.lifetime_definition()
 	if (
-		effect.stack_duration_refresh_policy == GameplayEffect.StackDurationRefreshPolicy.ON_SUCCESSFUL_APPLICATION
-		and effect.policy == GameplayEffect.DurationPolicy.DURATION
+		definition.duration_refresh() == GameplayEffect.StackDurationRefreshPolicy.ON_SUCCESSFUL_APPLICATION
+		and existing.duration_policy() == GameplayEffectTimingState.Policy.DURATION
 	):
 		existing.time_remaining = existing.spec.duration
 	if (
-		effect.stack_period_reset_policy == GameplayEffect.StackPeriodResetPolicy.ON_SUCCESSFUL_APPLICATION
+		definition.period_reset() == GameplayEffect.StackPeriodResetPolicy.ON_SUCCESSFUL_APPLICATION
 		and existing.is_periodic()
 	):
 		existing.restart_period_clock()
@@ -112,25 +126,12 @@ func refresh_clocks_on_reapplication(existing: ActiveGameplayEffect) -> void:
 ## Grows the stack if there is room, otherwise hands off to overflow
 ## handling. Called from GameplayEffectRuntime.apply(), between the purge
 ## and the normal fresh-application path.
-func apply_to_existing(existing: ActiveGameplayEffect, spec: GameplayEffectSpec) -> GameplayEffectApplicationResult:
+func apply_to_existing(
+	existing: ActiveGameplayEffect, spec: GameplayEffectSpec, purge: GameplayEffectPurgeTransaction = null
+) -> GameplayEffectApplicationResult:
 	if can_grow(existing):
-		return _grow(existing, spec)
-	return _handle_overflow(existing, spec)
-
-
-func _grow(existing: ActiveGameplayEffect, spec: GameplayEffectSpec) -> GameplayEffectApplicationResult:
-	var old_count: int = existing.stack_count
-	var new_count: int = old_count + 1
-	var evaluation: GameplayEffectEvaluationResult = _evaluate_at(spec, existing, new_count)
-	if not evaluation.is_ok():
-		return _evaluation_failure(spec, evaluation)
-
-	replace_stack_state(existing, spec, evaluation, new_count)
-	refresh_clocks_on_reapplication(existing)
-	_finish_reapplication(existing, spec, evaluation)
-	if effects.owner_asc != null and existing.handle != null:
-		effects.owner_asc.active_effect_stack_changed.emit(existing.handle, old_count, new_count)
-	return GameplayEffectApplicationResult.ok(spec, existing)
+		return _apply_stack_reapplication(existing, spec, true, purge)
+	return _handle_overflow(existing, spec, purge)
 
 
 ## `existing` is already at its stack_limit_count. Overflow always signals
@@ -138,38 +139,70 @@ func _grow(existing: ActiveGameplayEffect, spec: GameplayEffectSpec) -> Gameplay
 ## application outright instead of accepting it as a non-growing refresh;
 ## clear_stack_on_overflow removes the whole stack afterward, independently
 ## of that decision.
-func _handle_overflow(existing: ActiveGameplayEffect, spec: GameplayEffectSpec) -> GameplayEffectApplicationResult:
-	var effect: GameplayEffect = spec.effect_def
-	if effects.owner_asc != null and existing.handle != null:
-		effects.owner_asc.active_effect_stack_overflowed.emit(existing.handle)
-	_apply_overflow_effects(effect, spec)
+func _handle_overflow(
+	existing: ActiveGameplayEffect, spec: GameplayEffectSpec, purge: GameplayEffectPurgeTransaction
+) -> GameplayEffectApplicationResult:
+	var definition: GameplayEffectLifetimeDefinition = existing.lifetime_definition()
+	var original: GameplayEffectSpec = existing.spec
+	operations.publish_overflow(existing.handle)
+	if _still_current(existing, original):
+		_apply_overflow_effects(definition.overflow_effects(), spec)
 
 	var result: GameplayEffectApplicationResult
-	if effect.deny_overflow_application:
+	if definition.denies_overflow() or not _still_current(existing, original):
 		result = GameplayEffectApplicationResult.failure(GameplayEffectApplicationResult.Status.STACK_OVERFLOW_DENIED, spec)
-		effects.refusal_log.record(result)
+		if refusal_log != null:
+			refusal_log.record(result)
 	else:
-		result = _refresh_without_growing(existing, spec)
+		result = _apply_stack_reapplication(existing, spec, false, purge)
 
-	if effect.clear_stack_on_overflow and effects.active_effects().has(existing):
-		effects.remove(existing, ActiveGameplayEffect.RemovalReason.STACK_OVERFLOW)
+	if definition.clears_overflow() and operations != null and membership.contains(existing):
+		commands.remove_effect(existing.handle, GameplayEffectRemovalReason.Code.STACK_OVERFLOW)
 	return result
 
 
 ## Accepted at the ceiling: the receipt/clocks still update per policy, the
 ## count does not. Emits `active_effect_refreshed`, never a stack-changed
 ## pair with an unchanged count.
-func _refresh_without_growing(existing: ActiveGameplayEffect, spec: GameplayEffectSpec) -> GameplayEffectApplicationResult:
-	var count: int = existing.stack_count
-	var evaluation: GameplayEffectEvaluationResult = _evaluate_at(spec, existing, count)
+func _apply_stack_reapplication(
+	existing: ActiveGameplayEffect, spec: GameplayEffectSpec, grow: bool, purge: GameplayEffectPurgeTransaction
+) -> GameplayEffectApplicationResult:
+	var old_count: int = existing.stack_count
+	var new_count: int = old_count + 1 if grow else old_count
+	var original: GameplayEffectSpec = existing.spec
+	var evaluation: GameplayEffectEvaluationResult = _evaluate_at(spec, existing, new_count)
+	if not _still_current(existing, original) or existing.stack_count != old_count:
+		return GameplayEffectApplicationResult.failure(GameplayEffectApplicationResult.Status.INVALID_SPEC, spec)
 	if not evaluation.is_ok():
 		return _evaluation_failure(spec, evaluation)
 
-	replace_stack_state(existing, spec, evaluation, count)
+	if not replace_stack_state(existing, spec, evaluation, new_count, true):
+		evaluation.status = AttributeEvaluationResult.Status.INVALID_OPERATION
+		return _evaluation_failure(spec, evaluation)
 	refresh_clocks_on_reapplication(existing)
+	var mutations: Array[AttributeMutationResult] = attributes.recompose_all()
+	if not _still_current(existing, spec):
+		return GameplayEffectApplicationResult.ok(spec, existing)
+	if purge != null:
+		mutations = purge.take_attribute_changes(mutations)
+		purge.commit(operations)
+	else:
+		mutations = GameplayEffectPurgeTransaction.merge_attribute_changes([], mutations)
+	if not _still_current(existing, spec):
+		return GameplayEffectApplicationResult.ok(spec, existing)
+	if existing.state_attached and GameplayEffectOperationsPort.mode_for(spec) == GameplayEffectEvaluator.Mode.CONTRIBUTION:
+		live_magnitudes.create_bindings_for(existing)
+	if not _still_current(existing, spec):
+		return GameplayEffectApplicationResult.ok(spec, existing)
+	operations.publish_attribute_changes(mutations, spec)
+	if not _still_current(existing, spec):
+		return GameplayEffectApplicationResult.ok(spec, existing)
 	_finish_reapplication(existing, spec, evaluation)
-	if effects.owner_asc != null:
-		effects.owner_asc.active_effect_refreshed.emit(existing)
+	if _still_current(existing, spec):
+		if grow:
+			operations.publish_stack_changed(existing.handle, old_count, new_count)
+		else:
+			operations.publish_refreshed(existing)
 	return GameplayEffectApplicationResult.ok(spec, existing)
 
 
@@ -178,17 +211,17 @@ func _refresh_without_growing(existing: ActiveGameplayEffect, spec: GameplayEffe
 ## same fallback GameplayEffectChainRuntime._build_child() uses. A child's
 ## own failure - refusal, or CHAIN_DEPTH_EXCEEDED once nesting runs too deep
 ## - never corrupts the stack that overflowed.
-func _apply_overflow_effects(effect: GameplayEffect, incoming_spec: GameplayEffectSpec) -> void:
-	if effects.owner_asc == null:
-		return
-	for overflow_effect: GameplayEffect in effect.overflow_effects:
+func _apply_overflow_effects(overflow_effects: Array[GameplayEffect], incoming_spec: GameplayEffectSpec) -> void:
+	for overflow_effect: GameplayEffect in overflow_effects:
+		if operations == null or not operations.can_admit():
+			return
 		if overflow_effect == null:
 			continue
 		var context: GameplayEffectContext = GameplayEffectContext.derive_child_context(incoming_spec.context)
 		var child: GameplayEffectSpec = GameplayEffectSpec.new(overflow_effect, context, incoming_spec.level)
 		child.source_asc = incoming_spec.source_asc
 		child.chain_depth = incoming_spec.chain_depth + 1
-		effects.owner_asc.apply_effect_spec_result(child)
+		operations.submit_child(child)
 #endregion
 
 
@@ -198,16 +231,16 @@ func _apply_overflow_effects(effect: GameplayEffect, incoming_spec: GameplayEffe
 ## (gameplay code, or a removal query), which always takes the whole stack
 ## down regardless of stack_expiration_policy.
 func expire(active: ActiveGameplayEffect) -> void:
-	var effect: GameplayEffect = active.get_effect_def()
-	if effect.stacking_type == GameplayEffect.StackingType.NONE:
-		effects.remove(active, ActiveGameplayEffect.RemovalReason.NATURAL_EXPIRATION)
+	var definition: GameplayEffectLifetimeDefinition = active.lifetime_definition()
+	if definition.stack_type() == GameplayEffect.StackingType.NONE:
+		commands.remove_effect(active.handle, GameplayEffectRemovalReason.Code.NATURAL_EXPIRATION)
 		return
-	match effect.stack_expiration_policy:
+	match definition.expiration():
 		GameplayEffect.StackExpirationPolicy.CLEAR_ENTIRE_STACK:
-			effects.remove(active, ActiveGameplayEffect.RemovalReason.NATURAL_EXPIRATION)
+			commands.remove_effect(active.handle, GameplayEffectRemovalReason.Code.NATURAL_EXPIRATION)
 		GameplayEffect.StackExpirationPolicy.REMOVE_SINGLE_STACK_AND_REFRESH_DURATION:
 			if active.stack_count <= 1:
-				effects.remove(active, ActiveGameplayEffect.RemovalReason.NATURAL_EXPIRATION)
+				commands.remove_effect(active.handle, GameplayEffectRemovalReason.Code.NATURAL_EXPIRATION)
 			else:
 				_settle_expiring(active, active.stack_count - 1)
 		GameplayEffect.StackExpirationPolicy.REFRESH_DURATION:
@@ -221,7 +254,11 @@ func expire(active: ActiveGameplayEffect) -> void:
 ## stack survived" means.
 func _settle_expiring(active: ActiveGameplayEffect, new_count: int) -> void:
 	var old_count: int = active.stack_count
-	var evaluation: GameplayEffectEvaluationResult = _evaluate_at(active.spec, active, new_count)
+	var original: GameplayEffectSpec = active.spec
+	var evaluation: GameplayEffectEvaluationResult = _evaluate_at(original, active, new_count)
+	if not _still_current(active, original) or active.stack_count != old_count:
+		original.stack_count = active.stack_count if active.spec == original else old_count
+		return
 	if not evaluation.is_ok():
 		# The stack survives exactly as it was found - `_evaluate_at` put the
 		# count back - and its clock is restarted anyway.
@@ -234,17 +271,30 @@ func _settle_expiring(active: ActiveGameplayEffect, new_count: int) -> void:
 		# down. One refusal per duration is a signal somebody can read. One per
 		# frame is a log nobody can.
 		_restart_clocks(active)
-		effects.report_refusal(evaluation)
+		operations.report_refusal(evaluation)
 		return
 
-	replace_stack_state(active, active.spec, evaluation, new_count)
+	if not replace_stack_state(active, active.spec, evaluation, new_count, true):
+		active.spec.stack_count = old_count
+		evaluation.status = AttributeEvaluationResult.Status.INVALID_OPERATION
+		operations.report_refusal(evaluation)
+		_restart_clocks(active)
+		return
 	_restart_clocks(active)
-
-	effects.recompose_and_emit(active.spec)
-	if active.spec.period <= 0.0:
-		effects.notify_execute_hooks(evaluation.base_mutations)
-	if new_count != old_count and effects.owner_asc != null and active.handle != null:
-		effects.owner_asc.active_effect_stack_changed.emit(active.handle, old_count, new_count)
+	var mutations: Array[AttributeMutationResult] = attributes.recompose_all()
+	if not _still_current(active, original):
+		return
+	if active.state_attached and GameplayEffectOperationsPort.mode_for(original) == GameplayEffectEvaluator.Mode.CONTRIBUTION:
+		live_magnitudes.create_bindings_for(active)
+	if not _still_current(active, original):
+		return
+	operations.publish_attribute_changes(mutations, original)
+	if not _still_current(active, original):
+		return
+	if original.period <= 0.0:
+		operations.notify_execute_hooks(evaluation.base_mutations)
+	if new_count != old_count and _still_current(active, original):
+		operations.publish_stack_changed(active.handle, old_count, new_count)
 #endregion
 
 
@@ -256,11 +306,10 @@ func _settle_expiring(active: ActiveGameplayEffect, new_count: int) -> void:
 ## and the stack is still here" has to mean the clock starts again, or the
 ## scheduler asks the same question on the next frame.
 func _restart_clocks(active: ActiveGameplayEffect) -> void:
-	var effect: GameplayEffect = active.get_effect_def()
-	if effect.policy == GameplayEffect.DurationPolicy.DURATION:
+	if active.duration_policy() == GameplayEffectTimingState.Policy.DURATION:
 		active.time_remaining = active.spec.duration
-	elif effect.policy == GameplayEffect.DurationPolicy.TURN_BASED:
-		active.spec.remaining_turns = effect.duration_turns
+	elif active.duration_policy() == GameplayEffectTimingState.Policy.TURN_BASED:
+		active.spec.remaining_turns = active.clock_rules().initial_turns()
 	if active.is_periodic():
 		active.restart_period_clock()
 
@@ -270,7 +319,7 @@ func _restart_clocks(active: ActiveGameplayEffect) -> void:
 ## at - grown, unchanged at the ceiling, or one fewer after expiration.
 ##
 ## Put back when the evaluation refuses, and that matters for exactly one of
-## the callers. `_grow` and `_refresh_without_growing` are handed the incoming
+## the callers. Reapplications are handed the incoming
 ## spec, which is discarded on a refusal, so nothing keeps the mutation.
 ## `_settle_expiring` is handed `active.spec` - the living spec of an effect
 ## that stays on the component - and a refusal after this point left the
@@ -279,10 +328,14 @@ func _restart_clocks(active: ActiveGameplayEffect) -> void:
 ##
 ## Undone here rather than at that one call site, because the trap is the
 ## helper: the next caller to pass a living spec would walk into it again.
+func _still_current(active: ActiveGameplayEffect, original: GameplayEffectSpec) -> bool:
+	return operations != null and operations.can_admit() and membership.contains(active) and active.spec == original
+
+
 func _evaluate_at(spec: GameplayEffectSpec, existing: ActiveGameplayEffect, count: int) -> GameplayEffectEvaluationResult:
 	var found: int = spec.stack_count
 	spec.stack_count = count
-	var evaluation: GameplayEffectEvaluationResult = effects.evaluate_spec(
+	var evaluation: GameplayEffectEvaluationResult = operations.evaluate_spec(
 		spec, existing.application_order, existing.handle
 	)
 	if not evaluation.is_ok():
@@ -293,7 +346,7 @@ func _evaluate_at(spec: GameplayEffectSpec, existing: ActiveGameplayEffect, coun
 func _evaluation_failure(
 	spec: GameplayEffectSpec, evaluation: GameplayEffectEvaluationResult
 ) -> GameplayEffectApplicationResult:
-	effects.report_refusal(evaluation)
+	operations.report_refusal(evaluation)
 	return GameplayEffectApplicationResult.failure(
 		GameplayEffectApplicationResult.Status.EVALUATION_FAILED,
 		spec, evaluation.status, evaluation.error_attribute_name
@@ -303,17 +356,27 @@ func _evaluation_failure(
 func _finish_reapplication(
 	existing: ActiveGameplayEffect, spec: GameplayEffectSpec, evaluation: GameplayEffectEvaluationResult
 ) -> void:
-	effects.recompose_and_emit(spec)
+	if not _still_current(existing, spec):
+		return
 	if spec.period <= 0.0:
-		effects.notify_execute_hooks(evaluation.base_mutations)
-	effects.components.notify_applied(spec, existing, effects.owner_asc)
+		operations.notify_execute_hooks(evaluation.base_mutations)
+	if not _still_current(existing, spec):
+		return
+	operations.component_applied(spec, existing)
+	if not _still_current(existing, spec):
+		return
 	if _reapplication_plays_cues(spec, evaluation):
-		effects.play_cues(
-			spec.effect_def.get_application_cue_bindings(), spec, existing.handle
+		operations.play_cues(
+			spec.lifetime_definition().application_cues(), spec, existing.handle
 		)
-	effects.dispatch_events(spec)
-	effects.notify_received(spec)
-	effects.chain.fire_on_application(spec)
+	if not _still_current(existing, spec):
+		return
+	operations.dispatch_events(spec)
+	if not _still_current(existing, spec):
+		return
+	operations.notify_received(spec)
+	if _still_current(existing, spec):
+		chain.fire_on_application(spec)
 
 
 ## Whether the cues of a stack join play.
@@ -331,7 +394,7 @@ func _finish_reapplication(
 func _reapplication_plays_cues(
 	spec: GameplayEffectSpec, evaluation: GameplayEffectEvaluationResult
 ) -> bool:
-	if not evaluation.plays_cues_for(spec.effect_def):
+	if not evaluation.plays_cues_for_spec(spec):
 		return false
-	return not spec.effect_def.suppress_stacking_cues
+	return not spec.lifetime_definition().suppresses_stack_cues()
 #endregion

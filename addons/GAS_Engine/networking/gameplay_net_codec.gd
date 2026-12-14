@@ -9,8 +9,8 @@
 ## packet opens with the schema version it speaks and a byte of flags; when any
 ## name in it was written as a position in the shared table, the table's
 ## fingerprint follows, and a peer holding a different table refuses a protocol
-## mismatch instead of reading every tag as some other tag. Then the kind in four
-## bits, the entity, six presence bits, and only the fields and the body those
+## mismatch instead of reading every tag as some other tag. Then the kind in five
+## bits, the entity, eight presence bits, and only the fields and the body those
 ## bits vouch for. A bare confirm is a handful of bytes.
 ##
 ## Nothing here decodes an object. Godot can put one in a packet and take it out
@@ -30,7 +30,7 @@ class_name GameplayNetCodec extends RefCounted
 
 ## What this codec speaks. Bumped whenever a bit changes meaning: a bit stream
 ## has no field an older reader can skip, so every change to the layout is one.
-const SCHEMA_VERSION: int = 2
+const SCHEMA_VERSION: int = 4
 
 ## Why a packet was not turned into a message. Named rather than logged: a
 ## caller that has to parse a sentence to find out is a caller that stops
@@ -47,12 +47,12 @@ const REASON_PROTOCOL_MISMATCH: StringName = &"protocol_mismatch"
 const VERSION_BITS: int = 8
 const FLAGS_BITS: int = 8
 const FLAG_SHARED_NAMES: int = 1
-const KIND_BITS: int = 4
+const KIND_BITS: int = 5
 
 ## Which of a message's optional fields it carries, one bit each, in this order.
-enum Carries { DEFINITION, ACTIVATION, PREDICTION, SEQUENCE, BODY, PAYLOAD }
+enum Carries { DEFINITION, ACTIVATION, PREDICTION, SEQUENCE, BODY, PAYLOAD, BASELINE, RESYNC_TICKET }
 
-const CARRIES_BITS: int = 6
+const CARRIES_BITS: int = 8
 
 ## Why the last decode answered null. Empty when it answered a message.
 ##
@@ -86,7 +86,7 @@ static func encode(message: GameplayNetMessage, names: GameplayNetNames = null) 
 		header.write_u32(names.fingerprint)
 	var packet: PackedByteArray = header.finish()
 	packet.append_array(written)
-	return packet
+	return packet if packet.size() <= GameplayNetBitWriter.MAX_BYTES else PackedByteArray()
 
 
 ## One message into a stream that is already open.
@@ -96,9 +96,10 @@ static func encode(message: GameplayNetMessage, names: GameplayNetNames = null) 
 static func write_message(
 	writer: GameplayNetBitWriter, message: GameplayNetMessage, inside_batch: bool = false
 ) -> void:
-	if message == null or (inside_batch and message.kind == GameplayNetMessage.Kind.BATCH):
+	if message == null or not message.is_complete() or (inside_batch and message.kind == GameplayNetMessage.Kind.BATCH):
 		writer.fail()
 		return
+	message.ensure_sequence()
 	writer.write_bits(int(message.kind), KIND_BITS)
 	writer.write_signed(message.entity.value if message.entity != null else GameplayNetEntityId.NONE)
 
@@ -109,6 +110,8 @@ static func write_message(
 		message.sequence != 0,
 		_carries_body(message),
 		not message.payload.is_empty(),
+		message.baseline_sequence != 0,
+		message.resync_ticket != 0,
 	]
 	var mask: int = 0
 	for index: int in carries.size():
@@ -127,6 +130,10 @@ static func write_message(
 		writer.write_signed(message.prediction_key.value)
 	if carries[Carries.SEQUENCE]:
 		writer.write_signed(message.sequence)
+	if carries[Carries.BASELINE]:
+		writer.write_signed(message.baseline_sequence)
+	if carries[Carries.RESYNC_TICKET]:
+		writer.write_signed(message.resync_ticket)
 	if carries[Carries.BODY]:
 		_write_body(writer, message)
 	if carries[Carries.PAYLOAD]:
@@ -189,7 +196,7 @@ static func _write_batch(writer: GameplayNetBitWriter, batch: GameplayNetBatch) 
 ## what its own kind requires.
 static func decode(bytes: PackedByteArray, names: GameplayNetNames = null) -> GameplayNetMessage:
 	last_refusal = &""
-	if bytes.is_empty():
+	if bytes.is_empty() or bytes.size() > GameplayNetBitWriter.MAX_BYTES:
 		return _refused(REASON_MALFORMED)
 
 	var reader: GameplayNetBitReader = GameplayNetBitReader.new(bytes)
@@ -253,6 +260,11 @@ static func read_message(
 		made.prediction_key = GameplayPredictionKey.of(peer, guess)
 	if _has(mask, Carries.SEQUENCE):
 		made.sequence = reader.read_signed()
+	if _has(mask, Carries.BASELINE):
+		made.baseline_sequence = reader.read_signed()
+	if _has(mask, Carries.RESYNC_TICKET):
+		made.resync_ticket = reader.read_signed()
+		_refuse_nothing(reader, made.resync_ticket, 0)
 	if _has(mask, Carries.BODY):
 		_read_body(reader, made)
 	if _has(mask, Carries.PAYLOAD):
@@ -288,7 +300,8 @@ static func _read_batch(reader: GameplayNetBitReader) -> GameplayNetBatch:
 		return made
 	for _member: int in count:
 		var member: GameplayNetMessage = read_message(reader, true)
-		if member == null:
+		# Validate each member before exposing a partially valid batch.
+		if member == null or not member.is_complete():
 			reader.fail()
 			return made
 		made.messages.append(member)

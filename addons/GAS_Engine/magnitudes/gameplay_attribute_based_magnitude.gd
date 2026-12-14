@@ -9,7 +9,7 @@
 ##
 ## @meta_addon: GAS_Engine
 ## @meta_license: GAS_Engine Community Use License 1.0
-class_name GameplayAttributeBasedMagnitude extends GameplayMagnitude
+class_name GameplayAttributeBasedMagnitude extends GameplayShapedMagnitude
 
 ## Which reading of the captured attribute this magnitude is about.
 enum Calculation {
@@ -28,20 +28,25 @@ enum Calculation {
 	MAGNITUDE_UP_TO_CHANNEL,
 }
 
-@export var capture: GameplayAttributeCaptureDefinition = null
+@export var capture: GameplayAttributeCaptureDefinition = null:
+	set(next):
+		if not _definition_frozen:
+			capture = next
 
 ## Which of the four readings is taken. Not a second capture field: SOURCE or
 ## TARGET and SNAPSHOT or LIVE are still the capture's to say.
-@export var calculation: GameplayAttributeBasedMagnitude.Calculation = Calculation.MAGNITUDE
+@export var calculation: GameplayAttributeBasedMagnitude.Calculation = Calculation.MAGNITUDE:
+	set(next):
+		if not _definition_frozen:
+			calculation = next
 
 ## For MAGNITUDE_UP_TO_CHANNEL, the last channel that counts. Ignored by every
 ## other calculation, and meaningless under the native aggregation profile,
 ## which is one pass with no channels in it.
-@export_range(0, 9, 1) var final_channel: int = 0
-
-@export var coefficient: GameplayScalableFloat = null
-@export var pre_add: GameplayScalableFloat = null
-@export var post_add: GameplayScalableFloat = null
+@export_range(0, 9, 1) var final_channel: int = 0:
+	set(next):
+		if not _definition_frozen:
+			final_channel = next
 
 ## Applied last, to the finished number.
 ##
@@ -49,7 +54,15 @@ enum Calculation {
 ## "and then bend it" - a diminishing return on the total, a threshold. A curve
 ## applied to the reading would be a different statement, and the capture is
 ## the place for that one.
-@export var attribute_curve: Curve = null
+var _attribute_curve: Curve = null
+@export var attribute_curve: Curve:
+	get:
+		if _definition_frozen and _attribute_curve != null:
+			return _attribute_curve.duplicate(true) as Curve
+		return _attribute_curve
+	set(next):
+		if not _definition_frozen:
+			_attribute_curve = next
 
 ## This magnitude counts for nothing unless both sides match.
 ##
@@ -57,8 +70,14 @@ enum Calculation {
 ## targets" is one modifier that is worth zero the rest of the time, and an
 ## effect that failed to apply instead would be an effect that does not land on
 ## anybody who is not on fire.
-@export var source_requirements: GameplayTagQuery = null
-@export var target_requirements: GameplayTagQuery = null
+@export var source_requirements: GameplayTagQuery = null:
+	set(next):
+		if not _definition_frozen:
+			source_requirements = next
+@export var target_requirements: GameplayTagQuery = null:
+	set(next):
+		if not _definition_frozen:
+			target_requirements = next
 
 ## The same capture, read the other way, built once and kept.
 ##
@@ -87,9 +106,7 @@ func resolve(context: GameplayMagnitudeContext) -> GameplayMagnitudeResult:
 	# The capture is resolved first even when the reading does not come from it,
 	# so a magnitude naming an attribute nobody has says so rather than quietly
 	# counting for nothing.
-	var captured: AttributeCaptureResult = context.spec.resolve_capture(
-		capture, context.source_asc, context.target_asc
-	)
+	var captured: AttributeCaptureResult = context.captured(capture)
 	if not captured.is_ok():
 		return GameplayMagnitudeResult.failure(_translate(captured.status))
 
@@ -104,8 +121,8 @@ func resolve(context: GameplayMagnitudeContext) -> GameplayMagnitudeResult:
 	var pre: float = pre_add.evaluate(context.level) if pre_add != null else 0.0
 	var post: float = post_add.evaluate(context.level) if post_add != null else 0.0
 	var resolved: float = ((reading.value + pre) * coeff) + post
-	if attribute_curve != null:
-		resolved = attribute_curve.sample(resolved)
+	if _attribute_curve != null:
+		resolved = _attribute_curve.sample(resolved)
 
 	if not is_finite(resolved):
 		return GameplayMagnitudeResult.failure(GameplayMagnitudeResult.Status.NON_FINITE_VALUE)
@@ -119,15 +136,13 @@ func resolve(context: GameplayMagnitudeContext) -> GameplayMagnitudeResult:
 ## is read live, because the effect is landing on it now and there is no earlier
 ## moment to prefer.
 func _requirements_hold(context: GameplayMagnitudeContext) -> bool:
-	if source_requirements != null and not source_requirements.is_empty():
-		if not source_requirements.matches_tags(context.spec.source_tags_snapshot):
-			return false
-	if target_requirements != null and not target_requirements.is_empty():
-		if context.target_asc == null:
-			return false
-		if not target_requirements.matches_runtime(context.target_asc.tags):
-			return false
-	return true
+	if not GameplayMagnitudeContext.source_requirements_match(
+		source_requirements, context.spec.source_tags_snapshot
+	):
+		return false
+	if target_requirements == null or target_requirements.is_empty():
+		return true
+	return GameplayMagnitudeContext.target_requirements_match(target_requirements, context.target_reads())
 
 
 ## The number this calculation is about.
@@ -170,23 +185,18 @@ func _bonus(context: GameplayMagnitudeContext) -> AttributeCaptureResult:
 ## else was applied.
 func _up_to_channel(context: GameplayMagnitudeContext) -> AttributeCaptureResult:
 	var made: AttributeCaptureResult = AttributeCaptureResult.new()
-	var asc: AbilitySystemComponent = _actor_asc(context)
-	if asc == null:
+	var reader: GameplayEvaluationReadPort = context.reader_for(capture.actor)
+	if not reader.is_available():
 		made.status = _missing_status()
 		return made
-	var reference: GameplayAttributeRef = capture.attribute_ref()
-	if asc.attributes.find_by_ref(reference) == null:
-		made.status = AttributeCaptureResult.Status.ATTRIBUTE_NOT_FOUND
-		return made
-	made.value = asc.attributes.value_up_to_channel(reference.attribute_name, final_channel, reference)
-	return made
+	return reader.read_channel(capture.attribute_ref(), final_channel)
 
 
 ## One of the two twins, resolved through the spec so a snapshot is honoured.
 func _twin_reading(
 	context: GameplayMagnitudeContext, value: GameplayAttributeCaptureDefinition.Value
 ) -> AttributeCaptureResult:
-	return context.spec.resolve_capture(_twin(value), context.source_asc, context.target_asc)
+	return context.captured(_twin(value))
 
 
 ## The capture this one names, read as BASE or as CURRENT instead.
@@ -203,17 +213,13 @@ func _twin(
 	made.attribute_name = capture.attribute_name
 	made.policy = capture.policy
 	made.value = value
+	if _definition_frozen:
+		made = made.detached_reading()
 	if wants_base:
 		_base_twin = made
 	else:
 		_current_twin = made
 	return made
-
-
-func _actor_asc(context: GameplayMagnitudeContext) -> AbilitySystemComponent:
-	if capture.actor == GameplayAttributeCaptureDefinition.Actor.SOURCE:
-		return context.source_asc
-	return context.target_asc
 
 
 func _missing_status() -> AttributeCaptureResult.Status:

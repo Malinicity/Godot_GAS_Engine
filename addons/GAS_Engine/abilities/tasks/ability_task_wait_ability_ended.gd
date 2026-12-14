@@ -63,7 +63,5 @@ func _on_ended(
 
 
 func _matches(handle: GameplayAbilityHandle) -> bool:
-	if query != null:
-		var spec: GameplayAbilitySpec = target_asc.ability_runtime.get_spec(handle)
-		return query.matches_tags(AbilityTagSemanticsRuntime.effective_ability_tags(spec))
-	return watched_handle != null and handle != null and handle.same_as(watched_handle)
+	var spec: GameplayAbilitySpec = target_asc.ability_runtime.get_spec(handle) if query != null else null
+	return AbilityTagSemanticsRuntime.matches_observed_grant(spec, handle, watched_handle, query)

@@ -25,6 +25,24 @@ class_name GameplayNetState extends RefCounted
 ## it, and a delta that happens to be empty is nothing having happened.
 enum Kind { SNAPSHOT, DELTA }
 
+## Reference count replication limits; local gameplay tag storage is unaffected.
+const MAX_TAG_COUNT: int = 1023
+const MAX_TAG_MUTATIONS: int = 8192
+const MAX_LIST_ENTRIES: int = 1023
+const MAX_TOTAL_ENTRIES: int = 8192
+
+
+static func valid_tag_counts(counts: Dictionary[StringName, int]) -> bool:
+	var total: int = 0
+	for tag: StringName in counts:
+		var count: int = counts[tag]
+		if tag == &"" or count < 0 or count > MAX_TAG_COUNT:
+			return false
+		total += count
+		if total > MAX_TAG_MUTATIONS:
+			return false
+	return true
+
 var kind: GameplayNetState.Kind = Kind.SNAPSHOT
 
 ## Attribute base values.
@@ -127,6 +145,44 @@ func effect(id: int) -> GameplayNetEffectState:
 ## A snapshot is kept as "what the peer was last told" and compared against the
 ## next one; sharing the effect objects between the two would leave the
 ## comparison asking whether an object equals itself.
+## Bound direct calls and merged readings as well as serialized lists.
+func fits_limits() -> bool:
+	if not valid_tag_counts(tags) or not _finite_values(attributes) or not _finite_values(current_attributes):
+		return false
+	var lengths: Array[int] = _list_lengths()
+	var total: int = 0
+	for length: int in lengths:
+		if length > MAX_LIST_ENTRIES:
+			return false
+		total += length
+		if total > MAX_TOTAL_ENTRIES:
+			return false
+	var seen: Dictionary[int, bool] = {}
+	for reading: GameplayNetEffectState in effects:
+		if reading == null or not reading.is_valid() or seen.has(reading.id) or not is_finite(reading.time_remaining):
+			return false
+		seen[reading.id] = true
+	return true
+
+
+static func _finite_values(values: Dictionary[StringName, float]) -> bool:
+	for name: StringName in values:
+		if name == &"" or not is_finite(values[name]) or absf(values[name]) > 3.4028234663852886e38:
+			return false
+	return true
+
+
+func _list_lengths() -> Array[int]:
+	return [attributes.size(), current_attributes.size(), tags.size(), abilities.size(), running_abilities.size(), effects.size(), cues.size(), removed_tags.size(), revoked_abilities.size(), stopped_abilities.size(), ended_effects.size(), ended_cues.size()] as Array[int]
+
+
+func entry_count() -> int:
+	var total: int = 0
+	for length: int in _list_lengths():
+		total += length
+	return total
+
+
 func copied() -> GameplayNetState:
 	var theirs: GameplayNetState = GameplayNetState.new()
 	theirs.kind = kind
@@ -144,3 +200,41 @@ func copied() -> GameplayNetState:
 	for one: GameplayNetEffectState in effects:
 		theirs.effects.append(one.copied())
 	return theirs
+
+
+static func merge_readings(before: GameplayNetState, change: GameplayNetState) -> GameplayNetState:
+	if not change.is_delta():
+		return change.copied()
+	if before == null:
+		return null
+	var result: GameplayNetState = before.copied()
+	result.attributes.merge(change.attributes, true)
+	result.current_attributes.merge(change.current_attributes, true)
+	result.tags.merge(change.tags, true)
+	for tag: StringName in change.removed_tags:
+		result.tags.erase(tag)
+	_merge_ids(result.abilities, change.abilities, change.revoked_abilities)
+	_merge_ids(result.running_abilities, change.running_abilities, change.stopped_abilities)
+	for tag: StringName in change.ended_cues:
+		result.cues.erase(tag)
+	for tag: StringName in change.cues:
+		if not result.cues.has(tag):
+			result.cues.append(tag)
+	for effect_id: int in change.ended_effects:
+		var ended: GameplayNetEffectState = result.effect(effect_id)
+		if ended != null:
+			result.effects.erase(ended)
+	for effect: GameplayNetEffectState in change.effects:
+		var replaced: GameplayNetEffectState = result.effect(effect.id)
+		if replaced != null:
+			result.effects.erase(replaced)
+		result.effects.append(effect.copied())
+	return result
+
+
+static func _merge_ids(into: Array[int], added: Array[int], removed: Array[int]) -> void:
+	for value: int in removed:
+		into.erase(value)
+	for value: int in added:
+		if not into.has(value):
+			into.append(value)

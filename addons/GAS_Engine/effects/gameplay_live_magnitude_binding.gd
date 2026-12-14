@@ -50,3 +50,14 @@ var attribute_changed_handler: Callable = Callable()
 ## it, so an actor that is merely moved keeps feeding what reads it.
 var tree_exiting_handler: Callable = Callable()
 var tree_entered_handler: Callable = Callable()
+
+
+## Only after disconnection. Clearing the closures breaks their self-capture
+## cycle without changing the authored effect or its magnitude.
+func release_handlers() -> void:
+	external_handler = Callable()
+	attribute_changed_handler = Callable()
+	tree_exiting_handler = Callable()
+	tree_entered_handler = Callable()
+	external = Signal()
+	observed_asc = null

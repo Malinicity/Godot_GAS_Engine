@@ -21,6 +21,7 @@ var _sets: Array[AttributeSet] = []
 var _names: Array[StringName] = []
 var _declaring: Dictionary[StringName, AttributeSet] = {}
 var _declared_twice: Dictionary[StringName, bool] = {}
+var _bounds: Dictionary[StringName, StringName] = {}
 
 
 ## Hold these sets instead of whatever was held, and read them.
@@ -85,6 +86,28 @@ func declaring(attribute_name: StringName) -> AttributeSet:
 	return GameplayAttributeLookup.first_declaring(_sets, attribute_name)
 
 
+## One lookup per indexed name; still consult live storage, never a cached
+## AttributeData that a script may have replaced since registration.
+func storage(name: StringName) -> AttributeData:
+	var declared: AttributeSet = _declaring.get(name)
+	if declared == null:
+		return null
+	var found: AttributeData = declared.attribute_named(name)
+	if found != null:
+		return found
+	var fallback: AttributeSet = GameplayAttributeLookup.first_declaring(_sets, name)
+	return fallback.attribute_named(name) if fallback != null else null
+
+
+func storage_snapshot() -> Dictionary[StringName, AttributeData]:
+	var result: Dictionary[StringName, AttributeData] = {}
+	for name: StringName in _names:
+		var found: AttributeData = storage(name)
+		if found != null:
+			result[name] = found
+	return result
+
+
 ## Whether more than one set declares that attribute.
 ##
 ## Only a name met twice when the sets were read can mean two attributes now, so
@@ -95,10 +118,19 @@ func is_ambiguous(attribute_name: StringName) -> bool:
 	return GameplayAttributeLookup.is_ambiguous(_sets, attribute_name)
 
 
+func dependent_bounds() -> Dictionary[StringName, StringName]:
+	return _bounds.duplicate()
+
+
+func has_dependent_bounds() -> bool:
+	return not _bounds.is_empty()
+
+
 func _read() -> void:
 	_names.clear()
 	_declaring.clear()
 	_declared_twice.clear()
+	_bounds.clear()
 	for attribute_set: AttributeSet in _sets:
 		if attribute_set == null:
 			continue
@@ -108,3 +140,6 @@ func _read() -> void:
 				continue
 			_declaring[name] = attribute_set
 			_names.append(name)
+		var declared_bounds: Dictionary[StringName, StringName] = attribute_set.dependent_upper_bounds()
+		for name: StringName in declared_bounds:
+			_bounds[name] = declared_bounds[name]

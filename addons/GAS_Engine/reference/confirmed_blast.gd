@@ -14,13 +14,11 @@ extends GameplayAbility
 
 func _activate_ability() -> bool:
 	var pick: AbilityTaskWaitTargetData = wait_target_data()
-	await pick.completed()
-	if pick.target_data == null:
+	if pick == null or not (await pick.completed()) or pick.target_data == null:
 		return false
 
 	var confirm: AbilityTaskWaitInput = wait_input_pressed()
-	await confirm.completed()
-	if confirm.state != GameplayAbilityTask.State.SUCCEEDED:
+	if confirm == null or not (await confirm.completed()):
 		return false
 
 	if not commit_ability().is_ok():

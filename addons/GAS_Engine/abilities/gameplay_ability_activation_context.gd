@@ -26,3 +26,21 @@ static func from_gameplay_event(event: GameplayEventData) -> GameplayAbilityActi
 	result.gameplay_event = event
 	result.effect_context = event.context if event != null else null
 	return result
+
+
+## Factories retain their compatibility behavior. The runtime takes ownership
+## at admission so a reusable caller envelope cannot rewrite a running cast.
+func copied() -> GameplayAbilityActivationContext:
+	var result: GameplayAbilityActivationContext = GameplayAbilityActivationContext.new()
+	if gameplay_event != null:
+		result.gameplay_event = gameplay_event.copied()
+		if result.gameplay_event == null:
+			return null
+	if effect_context != null:
+		if gameplay_event != null and effect_context == gameplay_event.context:
+			result.effect_context = result.gameplay_event.context
+		else:
+			result.effect_context = effect_context.copied_for_activation()
+			if result.effect_context == null:
+				return null
+	return result

@@ -17,38 +17,42 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 
 @icon("res://addons/GAS_Engine/icons/gas_engine_asc.svg")
-class_name ActiveGameplayEffect extends RefCounted
+class_name ActiveGameplayEffect extends GameplayEffectIndexedRow
 
 ## Why an active effect stopped being active. Natural (the clock ran out on
 ## its own) fires on_natural_expiration; every other gameplay-caused removal
 ## is premature and fires on_premature_removal; both fire on_any_removal.
 ## ASC_CLEANUP fires neither - see GameplayEffectAdditionalEffectsComponent.
 enum RemovalReason {
-	NATURAL_EXPIRATION,
-	EXPLICIT,
-	CLEANSE,
-	SOURCE_REMOVED,
-	STACK_OVERFLOW,
-	ASC_CLEANUP,
+	NATURAL_EXPIRATION = GameplayEffectRemovalReason.Code.NATURAL_EXPIRATION,
+	EXPLICIT = GameplayEffectRemovalReason.Code.EXPLICIT,
+	CLEANSE = GameplayEffectRemovalReason.Code.CLEANSE,
+	SOURCE_REMOVED = GameplayEffectRemovalReason.Code.SOURCE_REMOVED,
+	STACK_OVERFLOW = GameplayEffectRemovalReason.Code.STACK_OVERFLOW,
+	ASC_CLEANUP = GameplayEffectRemovalReason.Code.ASC_CLEANUP,
 	## An invariant violation, not a gameplay branch: GameplayEffectGrant-
 	## AbilitiesComponent's post-commit finalization failed after its own
 	## prepare already validated everything. Fires no chain, same as
 	## ASC_CLEANUP - this is the runtime unwinding its own failure, not
 	## something gameplay decided.
-	GRANT_FINALIZATION_FAILED,
+	GRANT_FINALIZATION_FAILED = GameplayEffectRemovalReason.Code.GRANT_FINALIZATION_FAILED,
 }
 
 ## This application's own spec. Never shared with another target.
 var spec: GameplayEffectSpec = null
 
+var _clock_rules: GameplayEffectClockRules = GameplayEffectClockRules.new()
+var _stack_key: String = ""
+var _lifetime_definition: GameplayEffectLifetimeDefinition = null
+
 ## The stable public identity a caller keeps instead of this object itself.
 ## Null for INSTANT - it never persists to be referenced later.
-var handle: GameplayEffectHandle = null
+var _identity_registry: int = 0
+var handle: GameplayEffectHandle = null:
+	set(next):
+		if _identity_registry == 0:
+			handle = next
 
-## Monotonic order in which this effect was applied to its ASC. Identifies this
-## application's contributions inside the aggregator and decides which OVERRIDE
-## wins.
-var application_order: int = -1
 
 ## How many applications this stack represents. Always 1 for
 ## `stacking_type == NONE`. Kept synchronized with `spec.stack_count` -
@@ -59,10 +63,6 @@ var stack_count: int = 1
 ## effects, which mutate the base instead.
 var contributed_modifiers: Array[AttributeModifierContribution] = []
 
-## The logical receipt of tags this effect grants - kept even while
-## inhibited. Whether it is actually applied to the tag runtime right now is
-## `state_attached`, owned by GameplayEffectInhibitionRuntime alone.
-var granted_tags: Array[StringName] = []
 
 ## False while an ongoing-requirement failure has detached this effect's
 ## contributions/tags without removing it. It stays registered in `_active`,
@@ -70,11 +70,6 @@ var granted_tags: Array[StringName] = []
 ## again - see GameplayEffectInhibitionRuntime.
 var inhibited: bool = false
 
-## Whether `granted_tags`/`contributed_modifiers` are currently applied to
-## the tag runtime/aggregator. False exactly when `inhibited` is true, plus
-## the brief window during removal after they have been dropped but before
-## the receipt itself is cleared.
-var state_attached: bool = true
 
 ## Prepared state for each of this application's components, indexed the
 ## same as spec.effect_def.components - null where a component prepared
@@ -92,8 +87,6 @@ var granted_ability_handles: Array[GameplayAbilityHandle] = []
 ## pool each other's handle.
 var persistent_cue_handles: Array[GameplayCueHandle] = []
 
-## Seconds left, for a DURATION effect.
-var time_remaining: float = 0.0
 
 ## Seconds this effect has been active. The periodic clock reads this rather
 ## than a countdown, so ticks cannot drift.
@@ -119,7 +112,10 @@ func _init(in_spec: GameplayEffectSpec = null, in_application_order: int = -1) -
 	application_order = in_application_order
 	if in_spec == null or in_spec.effect_def == null:
 		return
-	if in_spec.effect_def.policy == GameplayEffect.DurationPolicy.DURATION:
+	_lifetime_definition = in_spec.lifetime_definition()
+	_clock_rules = _lifetime_definition.clock_rules()
+	_stack_key = in_spec.stack_identity()
+	if duration_policy() == GameplayEffectTimingState.Policy.DURATION:
 		time_remaining = in_spec.duration
 #endregion
 
@@ -203,3 +199,94 @@ func get_target_nodes() -> Array[Node]:
 func has_contributions() -> bool:
 	return not contributed_modifiers.is_empty()
 #endregion
+
+
+## Called after removal notification, never during provisional detachment.
+func clear_removal_receipts() -> void:
+	granted_tags.clear()
+	component_states.clear()
+	contributed_modifiers.clear()
+
+
+func clock_rules() -> GameplayEffectClockRules:
+	return _clock_rules
+
+
+func duration_policy() -> GameplayEffectTimingState.Policy:
+	return _clock_rules.policy()
+
+
+func turns_remaining() -> int:
+	return spec.remaining_turns if spec != null else 0
+
+
+static func timing_views(active_effects: Array[ActiveGameplayEffect]) -> Array[GameplayEffectTimingState]:
+	var views: Array[GameplayEffectTimingState] = []
+	views.assign(active_effects)
+	return views
+
+
+func stack_identity() -> String:
+	return _stack_key
+
+
+func lifetime_definition() -> GameplayEffectLifetimeDefinition:
+	if _lifetime_definition == null and spec != null:
+		_lifetime_definition = spec.lifetime_definition()
+	return _lifetime_definition
+
+
+func grants_immunity() -> bool:
+	return lifetime_definition() != null and lifetime_definition().has_immunity()
+
+
+func requirement_tags() -> Array[StringName]:
+	var ongoing: GameplayTagQuery = lifetime_definition().ongoing_query()
+	var removal: GameplayTagQuery = lifetime_definition().removal_query()
+	return GameplayEffectRequirementDependencies.of(
+		ongoing.root if ongoing != null else null,
+		removal.root if removal != null else null
+	)
+
+
+func has_requirements() -> bool:
+	var definition: GameplayEffectLifetimeDefinition = lifetime_definition()
+	if definition == null:
+		return false
+	var ongoing: GameplayTagQuery = definition.ongoing_query()
+	var removal: GameplayTagQuery = definition.removal_query()
+	return GameplayEffectRequirementDependencies.has_requirements(
+		ongoing.root if ongoing != null else null,
+		removal.root if removal != null else null
+	)
+
+
+## An active application owns one lifetime identity, including while a
+## provisional purge has temporarily removed it from the registry.
+func claim_identity(registry_id: int) -> bool:
+	if registry_id == 0 or handle == null or (_identity_registry != 0 and _identity_registry != registry_id):
+		return false
+	handle.seal_identity()
+	_identity_registry = registry_id
+	return true
+
+
+## Detached consumer observation, without the mutable spec or component state.
+class Reading extends GameplayActiveEffectReading:
+	pass
+
+
+func reading() -> Reading:
+	var value: Reading = Reading.new()
+	if handle != null:
+		value.handle = GameplayEffectHandle.new()
+		value.handle.owner_instance_id = handle.owner_instance_id
+		value.handle.id = handle.id
+		value.handle.seal_identity()
+	value.level = spec.level if spec != null else 0.0
+	value.stack_count = stack_count
+	value.inhibited = inhibited
+	value.time_remaining = time_remaining
+	value.remaining_turns = turns_remaining()
+	value.granted_tags = granted_tags.duplicate()
+	return value

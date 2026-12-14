@@ -1,6 +1,6 @@
 ## A frozen reading of what an ability scene declares, taken once at grant time.
 ##
-## The `PackedScene` stays the one authoring source, but nothing after the
+## A PackedScene or GDScript supplies the authoring source, but nothing after the
 ## grant may keep a template Node around to answer it: holding one risks an
 ## orphan, and instantiating the scene fresh for every cooldown or event-
 ## routing query is wasted work for a question that does not need a live
@@ -13,94 +13,188 @@
 ## @meta_license: GAS_Engine Community Use License 1.0
 class_name GameplayAbilityDefinitionSnapshot extends RefCounted
 
-var ability_scene: PackedScene = null
-var ability_name: String = ""
-var instancing_policy: GameplayAbility.InstancingPolicy = GameplayAbility.InstancingPolicy.PER_ACTOR
+## Scalar values and membership are sealed. Built-in costs, query trees and
+## event triggers are also frozen on their detached copies. Effects and custom
+## costs retain native authoring identity and their existing copy contract.
+var _sealed: bool = false
 
-## Whether returning from `_activate_ability()` ends the ability, and
-## whether activating it again while it runs replaces the activation in
-## flight. Frozen with everything else the runtime decides by: an author
-## who changed either of these after the grant would be changing what a
-## running ability does, from outside it.
-var auto_end_on_activate_return: bool = true
-var retrigger_while_active: bool = false
-var activation_policy: GameplayAbility.ActivationPolicy = GameplayAbility.ActivationPolicy.MANUAL
-## The action this grant answers, frozen with everything else it is decided by.
-var input_action: StringName = &""
-
-## Where this grant is allowed to run. Frozen with the rest, so what a client
-## may ask for is decided at grant time rather than by whatever the scene on
-## disk says while a match is in progress.
-## What the authority accepts from a remote machine, frozen with the rest.
+var ability_scene: PackedScene = null:
+	set(value):
+		if not _sealed:
+			ability_scene = value
+var ability_script: GDScript = null:
+	set(value):
+		if not _sealed:
+			ability_script = value
+var ability_name: String = "":
+	set(value):
+		if not _sealed:
+			ability_name = value
+var instancing_policy: GameplayAbility.InstancingPolicy = GameplayAbility.InstancingPolicy.PER_ACTOR:
+	set(value):
+		if not _sealed:
+			instancing_policy = value
+var auto_end_on_activate_return: bool = true:
+	set(value):
+		if not _sealed:
+			auto_end_on_activate_return = value
+var retrigger_while_active: bool = false:
+	set(value):
+		if not _sealed:
+			retrigger_while_active = value
+var activation_policy: GameplayAbility.ActivationPolicy = GameplayAbility.ActivationPolicy.MANUAL:
+	set(value):
+		if not _sealed:
+			activation_policy = value
+var input_action: StringName = &"":
+	set(value):
+		if not _sealed:
+			input_action = value
 var net_security_policy: GameplayAbility.NetSecurityPolicy = (
 	GameplayAbility.NetSecurityPolicy.CLIENT_OR_SERVER
-)
-
-## Whether this activation's own state reaches the peer that owns it.
+):
+	set(value):
+		if not _sealed:
+			net_security_policy = value
 var replication_policy: GameplayAbility.ReplicationPolicy = (
 	GameplayAbility.ReplicationPolicy.REPLICATE_NO
-)
-
-## Whether a remote request to call it off is honoured.
-var server_respects_remote_cancellation: bool = false
-
-## Whether the input crosses rather than the activation it would cause.
-var replicate_input_directly: bool = false
-
+):
+	set(value):
+		if not _sealed:
+			replication_policy = value
+var server_respects_remote_cancellation: bool = false:
+	set(value):
+		if not _sealed:
+			server_respects_remote_cancellation = value
+var replicate_input_directly: bool = false:
+	set(value):
+		if not _sealed:
+			replicate_input_directly = value
 var net_execution_policy: GameplayAbility.NetExecutionPolicy = (
 	GameplayAbility.NetExecutionPolicy.LOCAL_ONLY
-)
+):
+	set(value):
+		if not _sealed:
+			net_execution_policy = value
+var ability_tags: Array[StringName] = []:
+	set(value):
+		if not _sealed:
+			ability_tags = value
+var activation_required_query: GameplayTagQuery = null:
+	set(value):
+		if not _sealed:
+			activation_required_query = value
+var activation_blocked_query: GameplayTagQuery = null:
+	set(value):
+		if not _sealed:
+			activation_blocked_query = value
+var activation_owned_tags: Array[StringName] = []:
+	set(value):
+		if not _sealed:
+			activation_owned_tags = value
+var cancel_abilities_query: GameplayTagQuery = null:
+	set(value):
+		if not _sealed:
+			cancel_abilities_query = value
+var allow_self_cancel: bool = false:
+	set(value):
+		if not _sealed:
+			allow_self_cancel = value
+var block_abilities_query: GameplayTagQuery = null:
+	set(value):
+		if not _sealed:
+			block_abilities_query = value
+var source_required_query: GameplayTagQuery = null:
+	set(value):
+		if not _sealed:
+			source_required_query = value
+var source_blocked_query: GameplayTagQuery = null:
+	set(value):
+		if not _sealed:
+			source_blocked_query = value
+var target_required_query: GameplayTagQuery = null:
+	set(value):
+		if not _sealed:
+			target_required_query = value
+var target_blocked_query: GameplayTagQuery = null:
+	set(value):
+		if not _sealed:
+			target_blocked_query = value
+var gameplay_event_triggers: Array[GameplayAbilityEventTrigger] = []:
+	set(value):
+		if not _sealed:
+			gameplay_event_triggers = value
+var costs: Array[GameplayAbilityCost] = []:
+	set(value):
+		if not _sealed:
+			costs = value
+var cost_effect: GameplayEffect = null:
+	set(value):
+		if not _sealed:
+			cost_effect = value
+var custom_costs: Array[GameplayAbilityCustomCost] = []:
+	set(value):
+		if not _sealed:
+			custom_costs = value
+var cooldown_effect: GameplayEffect = null:
+	set(value):
+		if not _sealed:
+			cooldown_effect = value
+var shared_cooldown_effects: Array[GameplayEffect] = []:
+	set(value):
+		if not _sealed:
+			shared_cooldown_effects = value
+var shared_cooldown_tags: Array[StringName] = []:
+	set(value):
+		if not _sealed:
+			shared_cooldown_tags = value
 
-## Task 15's complete tag semantics - see GameplayAbility for what each means.
-var ability_tags: Array[StringName] = []
-var activation_required_query: GameplayTagQuery = null
-var activation_blocked_query: GameplayTagQuery = null
-var activation_owned_tags: Array[StringName] = []
-var cancel_abilities_query: GameplayTagQuery = null
-var allow_self_cancel: bool = false
-var block_abilities_query: GameplayTagQuery = null
-## Frozen with the rest: an author who edited these after the grant would be
-## changing who is allowed to trigger a running grant, from outside it.
-var source_required_query: GameplayTagQuery = null
-var source_blocked_query: GameplayTagQuery = null
-var target_required_query: GameplayTagQuery = null
-var target_blocked_query: GameplayTagQuery = null
 
-## Only consulted for ON_GAMEPLAY_EVENT. See GameplayAbilityEventTrigger.
-var gameplay_event_triggers: Array[GameplayAbilityEventTrigger] = []
+## Classification can rely on this snapshot only after all its fields and
+## trigger membership have been frozen.
+func is_sealed() -> bool:
+	return _sealed
 
-var costs: Array[GameplayAbilityCost] = []
-## The two other ways a price can be written. Frozen with everything else:
-## an author who swapped the cost effect after the grant would be changing
-## what a running ability charges, from outside it.
-var cost_effect: GameplayEffect = null
-var custom_costs: Array[GameplayAbilityCustomCost] = []
-var cooldown_effect: GameplayEffect = null
-var shared_cooldown_effects: Array[GameplayEffect] = []
-var shared_cooldown_tags: Array[StringName] = []
+
+func source_resource() -> Resource:
+	if ability_scene != null:
+		return ability_scene
+	return ability_script
+
+
+func _seal() -> void:
+	var queries: Array[GameplayTagQuery] = [
+		activation_required_query, activation_blocked_query, cancel_abilities_query,
+		block_abilities_query, source_required_query, source_blocked_query,
+		target_required_query, target_blocked_query
+	]
+	for query: GameplayTagQuery in queries:
+		if query != null:
+			query.freeze_definition()
+	for cost: GameplayAbilityCost in costs:
+		if cost != null:
+			cost.freeze_definition()
+	for trigger: GameplayAbilityEventTrigger in gameplay_event_triggers:
+		if trigger != null:
+			trigger.freeze_definition()
+	ability_tags.make_read_only()
+	activation_owned_tags.make_read_only()
+	gameplay_event_triggers.make_read_only()
+	costs.make_read_only()
+	custom_costs.make_read_only()
+	shared_cooldown_effects.make_read_only()
+	shared_cooldown_tags.make_read_only()
+	_sealed = true
 
 
 ## Read a snapshot from a validated probe instance. The probe is only read,
 ## never mutated or freed by this.
 static func _duplicate_resource(value: Resource) -> Resource:
-	return value.duplicate(true) if value != null else null
-
-
-## Every Resource in an untyped array, copied; everything else passed through.
-##
-## The `as` the strict typing pass will not take is written as an assignment
-## after the `is` instead: a cast from Variant is unchecked, and this file is
-## depended on by most of the addon, so one unsafe cast here fails to compile a
-## hundred other scripts.
-static func _duplicate_resource_array(values: Array) -> Array:
-	var result: Array = []
-	for value: Variant in values:
-		if value is Resource:
-			var resource: Resource = value
-			result.append(resource.duplicate(true))
-		else:
-			result.append(value)
-	return result
+	if value == null:
+		return null
+	if value is GameplayAbilityCost or value is GameplayTagQuery or value is GameplayAbilityEventTrigger:
+		return value.duplicate_deep(Resource.DEEP_DUPLICATE_ALL)
+	return value.duplicate(true)
 
 
 ## Whether a remote machine ending this activation is honoured.
@@ -117,6 +211,9 @@ func accepts_remote_termination() -> bool:
 static func from_probe(scene: PackedScene, probe: GameplayAbility) -> GameplayAbilityDefinitionSnapshot:
 	var snapshot: GameplayAbilityDefinitionSnapshot = GameplayAbilityDefinitionSnapshot.new()
 	snapshot.ability_scene = scene
+	var script: Variant = probe.get_script()
+	if script is GDScript:
+		snapshot.ability_script = script
 	snapshot.ability_name = probe.ability_name
 	snapshot.instancing_policy = probe.instancing_policy
 	snapshot.auto_end_on_activate_return = probe.auto_end_on_activate_return
@@ -195,6 +292,7 @@ static func from_probe(scene: PackedScene, probe: GameplayAbility) -> GameplayAb
 			copied_cooldowns[effect] = copy
 		snapshot.shared_cooldown_effects.append(copy)
 	snapshot.shared_cooldown_tags = probe.shared_cooldown_tags.duplicate()
+	snapshot._seal()
 	return snapshot
 
 #: Every field this snapshot copies off the probe, and therefore every field a

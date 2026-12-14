@@ -2,7 +2,7 @@
 ## back to where it came from.
 ##
 ## The editing half of the Gameplay Effect editor, with no Control in it at all.
-## Split the way the Composer is split, and for the same reason: what an edit
+## Kept independent of the window: what an edit
 ## means is a question with a right answer, and a question with a right answer
 ## should be answerable without standing up a window. The screen is a projection
 ## of this.
@@ -88,7 +88,6 @@ func is_open() -> bool:
 
 
 #region Timing
-## @composer
 func set_policy(policy: GameplayEffect.DurationPolicy) -> void:
 	if effect == null or effect.policy == policy:
 		return
@@ -101,7 +100,6 @@ func set_policy(policy: GameplayEffect.DurationPolicy) -> void:
 ## Clamped at zero rather than refused: a negative duration is a typo, and an
 ## editor that refused the keystroke would be an editor somebody cannot type a
 ## minus sign into on the way to a valid number.
-## @composer
 func set_duration(seconds: float) -> void:
 	if effect == null:
 		return
@@ -109,7 +107,6 @@ func set_duration(seconds: float) -> void:
 	changed.emit()
 
 
-## @composer
 func set_period(seconds: float) -> void:
 	if effect == null:
 		return
@@ -125,7 +122,6 @@ func set_period(seconds: float) -> void:
 ## the scalable float the magnitude reads - is what a person had to build four
 ## Resources for, and a row that arrived half-built would leave them building
 ## the other half.
-## @composer
 func add_modifier() -> GameplayEffectModifier:
 	if effect == null:
 		return null
@@ -140,7 +136,6 @@ func add_modifier() -> GameplayEffectModifier:
 	return modifier
 
 
-## @composer
 func remove_modifier(index: int) -> bool:
 	if effect == null or index < 0 or index >= effect.modifiers.size():
 		return false
@@ -150,7 +145,6 @@ func remove_modifier(index: int) -> bool:
 
 
 ## Which attribute one modifier changes, said so it cannot mean two of them.
-## @composer
 func set_modifier_attribute(index: int, reference: GameplayAttributeRef) -> bool:
 	var modifier: GameplayEffectModifier = modifier_at(index)
 	if modifier == null or reference == null:
@@ -164,7 +158,6 @@ func set_modifier_attribute(index: int, reference: GameplayAttributeRef) -> bool
 	return true
 
 
-## @composer
 func set_modifier_operation(
 	index: int, operation: GameplayEffectModifier.Operation
 ) -> bool:
@@ -180,7 +173,6 @@ func set_modifier_operation(
 ##
 ## Written onto the scalable float the row was built with rather than replacing
 ## the magnitude, so a curve somebody authored on it survives being retyped.
-## @composer
 func set_modifier_amount(index: int, amount: float) -> bool:
 	var scalable: GameplayScalableMagnitude = magnitude_at(index)
 	if scalable == null or scalable.value == null:
@@ -190,7 +182,6 @@ func set_modifier_amount(index: int, amount: float) -> bool:
 	return true
 
 
-## @composer
 func set_modifier_channel(index: int, channel: int) -> bool:
 	var modifier: GameplayEffectModifier = modifier_at(index)
 	if modifier == null:
@@ -221,7 +212,6 @@ func magnitude_at(index: int) -> GameplayScalableMagnitude:
 ##
 ## Asked of the component rather than of a list kept here, so the editor and
 ## the runtime cannot disagree about which kind it is.
-## @composer
 func add_component(component: GameplayEffectComponent) -> bool:
 	if effect == null or component == null:
 		return false
@@ -232,7 +222,6 @@ func add_component(component: GameplayEffectComponent) -> bool:
 	return true
 
 
-## @composer
 func remove_component(index: int) -> bool:
 	if effect == null or index < 0 or index >= effect.components.size():
 		return false
@@ -256,7 +245,6 @@ func holds_kind_of(like: GameplayEffectComponent) -> GameplayEffectComponent:
 
 
 #region Stacking and cues
-## @composer
 func set_stacking(
 	stacking: GameplayEffect.StackingType, limit: int = 0
 ) -> void:
@@ -268,7 +256,6 @@ func set_stacking(
 
 
 ## Bind a cue tag to one of the three moments an effect can play one.
-## @composer
 func add_cue(tag: StringName, type: GameplayCueBinding.Type) -> GameplayCueBinding:
 	if effect == null:
 		return null
@@ -280,7 +267,6 @@ func add_cue(tag: StringName, type: GameplayCueBinding.Type) -> GameplayCueBindi
 	return binding
 
 
-## @composer
 func remove_cue(index: int) -> bool:
 	if effect == null or index < 0 or index >= effect.cues.size():
 		return false

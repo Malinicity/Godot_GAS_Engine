@@ -215,34 +215,14 @@ static func _named_entries_in(
 
 ## The lines inside one declared body, and nothing else in the file.
 static func _body_of(declaration_name: String) -> Array[String]:
-	var body: Array[String] = []
-	var path: String = GASEngineProjectSettings.get_generated_tag_script_path()
-	if not FileAccess.file_exists(path):
-		return body
-
-	var inside: bool = false
-	for line: String in FileAccess.get_file_as_string(path).split(NEWLINE):
-		var trimmed: String = line.strip_edges()
-		if not inside:
-			inside = trimmed.begins_with(declaration_name)
-			continue
-		if trimmed.begins_with(CLOSING_LINE):
-			break
-		if trimmed.begins_with(TAG_OPEN):
-			body.append(trimmed)
-	return body
+	return GDScriptSource.declaration_entries(
+		GASEngineProjectSettings.get_generated_tag_script_path(), declaration_name, CLOSING_LINE, TAG_OPEN
+	)
 
 
 ## What one entry line holds between two markers, or nothing.
 static func _between(line: String, opens: String, closes: String) -> String:
-	var from: int = line.find(opens)
-	if from < 0:
-		return ""
-	from += opens.length()
-	var to: int = line.find(closes, from)
-	if to <= from:
-		return ""
-	return line.substr(from, to - from)
+	return GDScriptSource.delimited_field(line, opens, closes)
 
 
 ## Everything past the tag, which is where the value of an entry begins.

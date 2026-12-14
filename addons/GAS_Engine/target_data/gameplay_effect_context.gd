@@ -25,7 +25,7 @@ const Context = preload("res://addons/GAS_Engine/target_data/gameplay_effect_con
 
 const TargetData = preload("res://addons/GAS_Engine/target_data/gameplay_ability_target_data.gd")
 const Payload = preload("res://addons/GAS_Engine/target_data/gameplay_effect_context_payload.gd")
-const AbilityHandle = preload("res://addons/GAS_Engine/abilities/gameplay_ability_handle.gd")
+const AbilityHandle = preload("res://addons/GAS_Engine/domain/abilities/gameplay_ability_handle.gd")
 
 ## The three actors a context names, kept behind their reading.
 ##
@@ -107,7 +107,7 @@ func create_application_copy() -> GameplayEffectContext:
 	copy.source_object = source_object
 	for payload: Payload in payloads:
 		var payload_copy: Payload = payload.create_application_copy() if payload != null else null
-		if payload_copy == null:
+		if payload_copy == null or payloads.has(payload_copy) or copy.payloads.has(payload_copy):
 			return null
 		copy.payloads.append(payload_copy)
 	return copy
@@ -182,3 +182,18 @@ func find_payload(payload_script: Script) -> Payload:
 func has_payload_script(payload_script: Script) -> bool:
 	return find_payload(payload_script) != null
 #endregion
+
+
+## Activation owns all of its aim, unlike an individual effect application.
+## Preserve opaque actors, but copy the mutable ability handle and payloads.
+func copied_for_activation() -> Context:
+	var result: Context = create_application_copy()
+	if result == null:
+		return null
+	result.target_data = target_data.copied() if target_data != null else null
+	if ability_handle != null:
+		var handle: AbilityHandle = AbilityHandle.new()
+		handle.owner_instance_id = ability_handle.owner_instance_id
+		handle.id = ability_handle.id
+		result.ability_handle = handle
+	return result

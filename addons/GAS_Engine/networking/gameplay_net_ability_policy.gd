@@ -21,11 +21,11 @@ class_name GameplayNetAbilityPolicy extends RefCounted
 
 
 ## Where and when this ability runs.
-static func execution_of(definition: Resource) -> GameplayAbility.NetExecutionPolicy:
+static func execution_of(definition: Resource, asc: AbilitySystemComponent = null) -> GameplayAbility.NetExecutionPolicy:
 	var authored: GameplayAbility.NetExecutionPolicy = _authored(
 		definition,
 		GameplayAbility.NET_EXECUTION_POLICY_FIELD,
-		GameplayAbility.NetExecutionPolicy.LOCAL_ONLY
+		GameplayAbility.NetExecutionPolicy.LOCAL_ONLY, asc
 	)
 	return authored
 
@@ -35,26 +35,31 @@ static func execution_of(definition: Resource) -> GameplayAbility.NetExecutionPo
 ## A different question from the one above and never a translation of it: an
 ## ability the server alone executes can still be one whose owner is entitled
 ## to ask for it.
-static func security_of(definition: Resource) -> GameplayAbility.NetSecurityPolicy:
+static func security_of(definition: Resource, asc: AbilitySystemComponent = null) -> GameplayAbility.NetSecurityPolicy:
 	var authored: GameplayAbility.NetSecurityPolicy = _authored(
 		definition,
 		GameplayAbility.NET_SECURITY_POLICY_FIELD,
-		GameplayAbility.NetSecurityPolicy.CLIENT_OR_SERVER
+		GameplayAbility.NetSecurityPolicy.CLIENT_OR_SERVER, asc
 	)
 	return authored
 
 
 ## Whether the authority honours a remote request to call this off.
-static func respects_remote_cancellation(definition: Resource) -> bool:
-	return _authored(definition, GameplayAbility.REMOTE_CANCELLATION_FIELD, false) == true
+static func respects_remote_cancellation(definition: Resource, asc: AbilitySystemComponent = null) -> bool:
+	return _authored(definition, GameplayAbility.REMOTE_CANCELLATION_FIELD, false, asc) == true
 
 
 ## Whether the input crosses rather than the activation it would cause.
-static func replicates_input_directly(definition: Resource) -> bool:
-	return _authored(definition, GameplayAbility.REPLICATE_INPUT_FIELD, false) == true
+static func replicates_input_directly(definition: Resource, asc: AbilitySystemComponent = null) -> bool:
+	return _authored(definition, GameplayAbility.REPLICATE_INPUT_FIELD, false, asc) == true
 
 
-static func _authored(definition: Resource, field: StringName, fallback: Variant) -> Variant:
+static func _authored(definition: Resource, field: StringName, fallback: Variant, asc: AbilitySystemComponent) -> Variant:
+	# Never instantiate an ability because a remote request named its script.
+	if is_instance_valid(asc):
+		var spec: GameplayAbilitySpec = asc.ability_runtime.queries.spec_for_source(definition)
+		if spec != null and not spec.pending_remove:
+			return spec.definition.get(field)
 	var scene: PackedScene = definition as PackedScene
 	if scene == null:
 		return fallback

@@ -29,7 +29,8 @@ func _activate_ability() -> bool:
 	owner_asc.apply_gameplay_effect(haste, owner_asc, get_ability_level())
 
 	var travel: AbilityTaskWaitDelay = wait_delay(travel_time)
-	await travel.completed()
+	if travel == null or not (await travel.completed()):
+		return false
 
 	execute_cue(landing_cue)
 	end_ability()

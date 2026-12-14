@@ -19,14 +19,9 @@ var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
 func build_request(
-	spec: GameplayEffectSpec, target_asc: AbilitySystemComponent
+	spec: GameplayEffectSpec, contexts: GameplayEffectComponentContextPort
 ) -> GameplayEffectComponentApplyRequest:
-	var request: GameplayEffectComponentApplyRequest = GameplayEffectComponentApplyRequest.new()
-	request.spec = spec
-	request.target_asc = target_asc
-	request.source_asc = spec.source_asc if spec != null else null
-	request.rng = rng
-	return request
+	return contexts.request_for(spec, rng)
 
 
 #region Preflight
@@ -34,7 +29,11 @@ func build_request(
 func validate_all(effect: GameplayEffect) -> GameplayEffectComponentValidationResult:
 	if effect == null:
 		return GameplayEffectComponentValidationResult.ok()
-	for component: GameplayEffectComponent in effect.components:
+	return validate_slots(effect, effect.components)
+
+
+func validate_slots(effect: GameplayEffect, slots: Array[GameplayEffectComponent]) -> GameplayEffectComponentValidationResult:
+	for component: GameplayEffectComponent in slots:
 		if component == null:
 			continue
 		var result: GameplayEffectComponentValidationResult = component.validate_definition(effect)
@@ -48,7 +47,7 @@ func validate_all(effect: GameplayEffect) -> GameplayEffectComponentValidationRe
 func can_apply_all(request: GameplayEffectComponentApplyRequest) -> GameplayEffectComponentDecision:
 	if request.spec == null or request.spec.effect_def == null:
 		return GameplayEffectComponentDecision.allow()
-	for component: GameplayEffectComponent in request.spec.effect_def.components:
+	for component: GameplayEffectComponent in request.spec.lifetime_definition().component_slots():
 		if component == null:
 			continue
 		var decision: GameplayEffectComponentDecision = component.can_apply(request)
@@ -69,27 +68,42 @@ func prepare_all(
 ) -> bool:
 	if request.spec == null or request.spec.effect_def == null:
 		return true
-	var components: Array[GameplayEffectComponent] = request.spec.effect_def.components
-	for component: GameplayEffectComponent in components:
+	var session: PreparationSession = PreparationSession.new()
+	session.request = request
+	session.components = request.spec.lifetime_definition().component_slots()
+	session.states = states
+	return GameplayComponentPreparation.prepare(session)
+
+
+class PreparationSession extends GameplayComponentPreparationPort:
+	var request: GameplayEffectComponentApplyRequest = null
+	var components: Array[GameplayEffectComponent] = []
+	var states: Array[GameplayEffectComponentState] = []
+
+	func count() -> int:
+		return components.size()
+
+	func prepare_at(index: int) -> bool:
+		var component: GameplayEffectComponent = components[index]
 		if component == null:
 			states.append(null)
-			continue
+			return true
 		var prepared: GameplayEffectComponentPreparationResult = component.prepare_application(request)
 		if not prepared.is_ok():
-			_discard(components, states)
-			states.clear()
 			return false
 		states.append(prepared.state)
-	return true
+		return true
 
-
-func _discard(
-	components: Array[GameplayEffectComponent], states: Array[GameplayEffectComponentState]
-) -> void:
-	for index: int in range(states.size() - 1, -1, -1):
+	func discard_at(index: int) -> void:
 		var component: GameplayEffectComponent = components[index]
 		if component != null:
 			component.discard_prepared(states[index])
+
+	func prepared_count() -> int:
+		return states.size()
+
+	func clear_prepared() -> void:
+		states.clear()
 
 
 ## Discard every state prepare_all() built for `spec`, in reverse order -
@@ -99,33 +113,36 @@ func _discard(
 func discard_for(spec: GameplayEffectSpec) -> void:
 	if spec == null or spec.effect_def == null:
 		return
-	_discard(spec.effect_def.components, spec.prepared_component_states())
+	var session: PreparationSession = PreparationSession.new()
+	session.components = spec.lifetime_definition().component_slots()
+	session.states = spec.prepared_component_states()
+	GameplayComponentPreparation.discard(session)
 	spec.set_prepared_component_states([])
 #endregion
 
 
 #region Notifications
 func notify_applied(
-	spec: GameplayEffectSpec, active_effect: ActiveGameplayEffect, target_asc: AbilitySystemComponent
+	spec: GameplayEffectSpec, active_effect: ActiveGameplayEffect, contexts: GameplayEffectComponentContextPort
 ) -> void:
-	_notify_runtime(spec, active_effect, target_asc, func(c: GameplayEffectComponent, ctx: GameplayEffectComponentRuntimeContext) -> void: c.on_effect_applied(ctx))
+	_notify_runtime(spec, active_effect, contexts, func(c: GameplayEffectComponent, ctx: GameplayEffectComponentRuntimeContext) -> void: c.on_effect_applied(ctx))
 
 
 func notify_executed(
-	spec: GameplayEffectSpec, active_effect: ActiveGameplayEffect, target_asc: AbilitySystemComponent
+	spec: GameplayEffectSpec, active_effect: ActiveGameplayEffect, contexts: GameplayEffectComponentContextPort
 ) -> void:
-	_notify_runtime(spec, active_effect, target_asc, func(c: GameplayEffectComponent, ctx: GameplayEffectComponentRuntimeContext) -> void: c.on_effect_executed(ctx))
+	_notify_runtime(spec, active_effect, contexts, func(c: GameplayEffectComponent, ctx: GameplayEffectComponentRuntimeContext) -> void: c.on_effect_executed(ctx))
 
 
 func _notify_runtime(
 	spec: GameplayEffectSpec,
 	active_effect: ActiveGameplayEffect,
-	target_asc: AbilitySystemComponent,
+	contexts: GameplayEffectComponentContextPort,
 	callback: Callable
 ) -> void:
 	if spec == null or spec.effect_def == null:
 		return
-	var components: Array[GameplayEffectComponent] = spec.effect_def.components
+	var components: Array[GameplayEffectComponent] = spec.lifetime_definition().component_slots()
 	var states: Array[GameplayEffectComponentState] = (
 		active_effect.component_states if active_effect != null else []
 	)
@@ -133,21 +150,18 @@ func _notify_runtime(
 		var component: GameplayEffectComponent = components[index]
 		if component == null:
 			continue
-		var context: GameplayEffectComponentRuntimeContext = GameplayEffectComponentRuntimeContext.new()
-		context.spec = spec
-		context.active_effect = active_effect
-		context.target_asc = target_asc
-		context.component_index = index
-		context.component_state = states[index] if index < states.size() else null
+		var context: GameplayEffectComponentRuntimeContext = contexts.runtime_for(
+			spec, active_effect, index, states[index] if index < states.size() else null
+		)
 		callback.call(component, context)
 
 
 func notify_removed(
-	spec: GameplayEffectSpec, active_effect: ActiveGameplayEffect, target_asc: AbilitySystemComponent
+	spec: GameplayEffectSpec, active_effect: ActiveGameplayEffect, contexts: GameplayEffectComponentContextPort
 ) -> void:
 	if spec == null or spec.effect_def == null:
 		return
-	var components: Array[GameplayEffectComponent] = spec.effect_def.components
+	var components: Array[GameplayEffectComponent] = spec.lifetime_definition().component_slots()
 	var states: Array[GameplayEffectComponentState] = (
 		active_effect.component_states if active_effect != null else []
 	)
@@ -155,11 +169,8 @@ func notify_removed(
 		var component: GameplayEffectComponent = components[index]
 		if component == null:
 			continue
-		var context: GameplayEffectComponentRemovalContext = GameplayEffectComponentRemovalContext.new()
-		context.spec = spec
-		context.active_effect = active_effect
-		context.target_asc = target_asc
-		context.component_index = index
-		context.component_state = states[index] if index < states.size() else null
+		var context: GameplayEffectComponentRemovalContext = contexts.removal_for(
+			spec, active_effect, index, states[index] if index < states.size() else null
+		)
 		component.on_effect_removed(context)
 #endregion

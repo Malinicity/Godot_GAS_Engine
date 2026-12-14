@@ -13,27 +13,17 @@
 ##
 ## @meta_addon: GAS_Engine
 ## @meta_license: GAS_Engine Community Use License 1.0
-class_name GameplayAbilitySpec extends RefCounted
+class_name GameplayAbilitySpec extends GameplayAbilityGrantState
 
-var handle: GameplayAbilityHandle = null
-var definition: GameplayAbilityDefinitionSnapshot = null
-var level: float = 1.0
-var input_id: int = -1
+var definition: GameplayAbilityDefinitionSnapshot = null:
+	set(value):
+		if definition == value:
+			return
+		definition = value
+		policy_membership_changed.emit()
 
-## The InputMap action this grant answers, when a game routes by name.
-##
-## Beside the slot rather than instead of it. A project that already routes by
-## number keeps working, one that routes by action never has to invent numbers,
-## and a grant may carry both - which is two ways of reaching it, not two
-## grants, so one logical press activates it once.
-var input_action: StringName = &""
 var source: GameplayAbilitySource = null
-var dynamic_tags: Array[StringName] = []
 
-var active_count: int = 0
-var remove_after_activation: bool = false
-var activate_once: bool = false
-var pending_remove: bool = false
 
 ## Phase 3's one instance. Always this ability's PER_ACTOR Node, parented
 ## under the owning ASC.
@@ -47,4 +37,55 @@ var active_instances: Array[GameplayAbility] = []
 ## by reading this rather than requiring a listener already connected to
 ## AbilitySystemComponent.ability_activation_failed at the moment it fired.
 ## Never gameplay authority: nothing reads this to decide anything.
-var last_activation_result: GameplayAbilityActivationResult = null
+var last_activation_result: GameplayAbilityActivationReceipt = null
+
+
+## Native callers request a typed projection of the semantic registry.
+static func snapshot_from(registry: GameplayAbilityGrantRegistry) -> Array[GameplayAbilitySpec]:
+	var found: Array[GameplayAbilitySpec] = []
+	if registry == null:
+		return found
+	for row: GameplayAbilityGrantState in registry.snapshot():
+		var spec: GameplayAbilitySpec = row as GameplayAbilitySpec
+		if spec != null:
+			found.append(spec)
+	return found
+
+## Only sealed snapshots are safe to classify once. Unsealed spec definitions
+## may be edited without replacing the Resource reference.
+func policy_membership_flags() -> int:
+	if definition == null or not definition.is_sealed():
+		return PolicyMembership.UNCLASSIFIED
+	var flags: int = 0
+	if definition.activation_policy == GameplayAbility.ActivationPolicy.PASSIVE:
+		flags |= PolicyMembership.PASSIVE
+	for trigger: GameplayAbilityEventTrigger in definition.gameplay_event_triggers:
+		if trigger == null or trigger.event_query == null:
+			continue
+		match trigger.source:
+			GameplayAbilityEventTrigger.Source.OWNED_TAG_ADDED:
+				flags |= PolicyMembership.OWNED_TAG_ADDED
+			GameplayAbilityEventTrigger.Source.OWNED_TAG_PRESENT:
+				flags |= PolicyMembership.OWNED_TAG_PRESENT
+	return flags
+
+
+## Consumer value reading, deliberately without a Node or definition reference.
+class Reading extends GameplayAbilityGrantReading:
+	pass
+
+
+func reading() -> Reading:
+	var value: Reading = Reading.new()
+	if handle != null:
+		value.handle = GameplayAbilityHandle.new()
+		value.handle.owner_instance_id = handle.owner_instance_id
+		value.handle.id = handle.id
+		value.handle.seal_identity()
+	value.level = level
+	value.input_id = input_id
+	value.input_action = input_action
+	value.dynamic_tags = dynamic_tags.duplicate()
+	value.active_count = active_count
+	value.pending_remove = pending_remove
+	return value

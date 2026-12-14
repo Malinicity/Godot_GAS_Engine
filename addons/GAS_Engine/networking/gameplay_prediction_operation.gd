@@ -30,7 +30,7 @@ class_name GameplayPredictionOperation extends RefCounted
 ##
 ## COST: what activating charged. Distinct from ATTRIBUTE_DELTA because they
 ##     are authored differently and read differently in a log, even though
-##     taking either back is the same subtraction.
+##     both require proof of the exact write to compensate.
 ## COOLDOWN: the cooldown effect the client applied to itself.
 ## ATTRIBUTE_DELTA: a change to an attribute the ability made directly.
 ## CUE: something that was played.
@@ -56,10 +56,15 @@ var kind: GameplayPredictionOperation.Kind = Kind.ATTRIBUTE_DELTA
 var key: GameplayPredictionKey = null
 
 ## For COST and ATTRIBUTE_DELTA: which attribute, and the signed change that
-## was made to its base. Signed, so undoing is one subtraction rather than two
-## rules about which direction a cost goes in.
+## was made to its base. A delta alone is descriptive, not native ownership.
 var attribute: StringName = &""
 var applied_delta: float = 0.0
+var _attribute_receipt: GameplayAttributeRollback = null
+var _expected_base: float = 0.0
+var _expected_revision: int = -1
+var _uncertain_write: bool = false
+var _reversing: bool = false
+var _compensated: bool = false
 
 ## For COOLDOWN: the effect the client applied to itself, to be taken off again.
 var effect_handle: GameplayEffectHandle = null
@@ -78,6 +83,9 @@ var cue_handle: GameplayCueHandle = null
 var changed_tag: StringName = &""
 var old_count: int = 0
 var new_count: int = 0
+var _tag_storage: GameplayTagState.ReceiptIdentity = null
+var _tag_revision: int = -1
+var _tag_before_revision: int = -1
 
 ## For ANIMATION: the claim taken on the surface when the playback started.
 ##
@@ -85,7 +93,7 @@ var new_count: int = 0
 ## reversible at all: it says which activation of which instance started
 ## this, and it can be asked - late, after the node may be gone - whether
 ## that is still what the surface records.
-var ownership: GameplayAnimationOwnership = null
+var ownership: GameplayAnimationClaim = null
 
 ## Whether the authority has since agreed. An accepted operation is no longer a
 ## guess and must never be reversed - the state it produced is the state
@@ -103,6 +111,95 @@ static func attribute_delta(
 	under: GameplayPredictionKey, attribute_name: StringName, delta: float
 ) -> GameplayPredictionOperation:
 	return _of(Kind.ATTRIBUTE_DELTA, under, attribute_name, delta)
+
+
+## Exact-value prediction: capture before mutation, then record the actual
+## committed value after clamps. Legacy descriptions require reconciliation
+## unless an injected reversal port independently proves ownership.
+static func attribute_write(
+	under: GameplayPredictionKey, before: GameplayAttributeRollback, committed_base: float
+) -> GameplayPredictionOperation:
+	if before == null or before.identity == null or not is_finite(committed_base) or before.base_revision_before < 0:
+		return null
+	var writes: int = 0 if is_equal_approx(before.base_before, committed_base) else 1
+	if before.identity.base_revision() != before.base_revision_before + writes or before.identity.base_value != committed_base:
+		return null
+	var made: GameplayPredictionOperation = _of(
+		Kind.ATTRIBUTE_DELTA, under, before.attribute_name, committed_base - before.base_before
+	)
+	# Copy the preimage: an observer retaining the input receipt cannot alter
+	# what this operation compensates.
+	var captured: GameplayAttributeRollback = GameplayAttributeRollback.new()
+	captured.attribute_name = before.attribute_name
+	captured.identity = before.identity
+	captured.base_before = before.base_before
+	captured.current_before = before.current_before
+	captured.base_revision_before = before.base_revision_before
+	made._attribute_receipt = captured
+	made._expected_base = committed_base
+	made._expected_revision = captured.identity.base_revision()
+	return made
+
+
+## Apply and capture the actual native write. A superseding callback leaves
+## an explicit unresolved receipt, not an inferred inverse.
+static func predict_base(
+	under: GameplayPredictionKey, owner: AbilitySystemComponent, name: StringName,
+	requested: float, of_kind: GameplayPredictionOperation.Kind = Kind.ATTRIBUTE_DELTA
+) -> GameplayPredictionOperation:
+	return _predict(under, owner, func(reserved: GameplayPredictionKey) -> GameplayPredictionOperation:
+		return _predict_base(reserved, owner, name, requested, of_kind)
+	)
+
+
+## One admission boundary for every native speculative producer. Legacy
+## callers still receive the original receipt, without automatic recording.
+static func _predict(under: GameplayPredictionKey, owner: AbilitySystemComponent, producer: Callable) -> GameplayPredictionOperation:
+	if not is_instance_valid(owner):
+		return null
+	var network: GameplayNetworkRuntime = owner.network
+	if network != null and network.activation.require_effective_grants:
+		return network.journal.transact(under, network.registry.entity_for(owner), GodotPredictionReversal.new(owner), producer)
+	var produced: Variant = producer.call(under)
+	return _read_producer_result(produced)
+
+
+## A Callable is an untyped extension boundary. Preserve null and reject
+## non-operation results without casting a dynamic value to a script class.
+static func _read_producer_result(produced: Variant) -> GameplayPredictionOperation:
+	var reference: Object = produced if produced is Object else null
+	return reference as GameplayPredictionOperation
+
+
+static func _predict_base(
+	under: GameplayPredictionKey, owner: AbilitySystemComponent, name: StringName,
+	requested: float, of_kind: GameplayPredictionOperation.Kind
+) -> GameplayPredictionOperation:
+	if not is_instance_valid(owner) or not owner.can_accept_gameplay() or not is_finite(requested):
+		return null
+	if of_kind != Kind.COST and of_kind != Kind.ATTRIBUTE_DELTA:
+		return null
+	var before: GameplayAttributeRollback = GameplayAttributeRollback.capture(owner, name)
+	if before == null:
+		return null
+	var fence: GameplayAttributeWriteFence = GameplayAttributeWriteFence.capture(owner.attributes)
+	var mutation: AttributeMutationResult = owner.set_attribute_base(name, requested)
+	if mutation == null or not mutation.is_ok():
+		return null
+	var made: GameplayPredictionOperation = attribute_write(under, before, mutation.new_base_value)
+	if made == null or not before.matches_storage(owner) or not fence.only_base_changed(owner.attributes, name):
+		made = _of(of_kind, under, name, mutation.new_base_value - before.base_before)
+		made._uncertain_write = true
+	made.kind = of_kind
+	return made
+
+
+static func predict_cost(
+	under: GameplayPredictionKey, owner: AbilitySystemComponent, name: StringName, charged: float
+) -> GameplayPredictionOperation:
+	if not is_instance_valid(owner) or charged < 0.0 or not is_finite(charged):
+		return null
+	return predict_base(under, owner, name, owner.get_attribute_base(name) - charged, Kind.COST)
 
 
 static func cooldown(
@@ -133,12 +230,55 @@ static func tag(
 	return made
 
 
+## Capture a native tag write after it succeeds. A count-only legacy receipt
+## cannot establish ABA ownership; new integrations should use this factory.
+static func tag_write(
+	under: GameplayPredictionKey, storage: GameplayTagRuntime, tag_name: StringName,
+	was: int, now: int
+) -> GameplayPredictionOperation:
+	if storage == null or tag_name == &"" or was < 0 or now < 0 or storage.count_exact(tag_name) != now:
+		return null
+	var made: GameplayPredictionOperation = tag(under, tag_name, was, now)
+	made._tag_storage = storage.receipt_identity()
+	made._tag_revision = storage.revision()
+	return made
+
+
+## Capture before and after one native atomic tag-count operation.
+static func predict_tag(
+	under: GameplayPredictionKey, owner: AbilitySystemComponent, name: StringName, wanted: int
+) -> GameplayPredictionOperation:
+	return _predict(under, owner, func(reserved: GameplayPredictionKey) -> GameplayPredictionOperation:
+		return _predict_tag(reserved, owner, name, wanted)
+	)
+
+
+static func _predict_tag(
+	under: GameplayPredictionKey, owner: AbilitySystemComponent, name: StringName, wanted: int
+) -> GameplayPredictionOperation:
+	if not is_instance_valid(owner) or not owner.can_accept_gameplay() or name == &"" or wanted < 0:
+		return null
+	var storage: GameplayTagRuntime = owner.tags
+	var before: int = storage.count_exact(name)
+	if absi(wanted - before) > GameplayNetState.MAX_TAG_MUTATIONS:
+		return null
+	var revision: int = storage.revision()
+	owner.set_tag_count(name, wanted)
+	var made: GameplayPredictionOperation = tag_write(under, storage, name, before, wanted)
+	if made == null or not is_instance_valid(owner) or owner.tags != storage or storage.revision() != revision + absi(wanted - before):
+		made = tag(under, name, before, wanted)
+		made._uncertain_write = true
+	else:
+		made._tag_before_revision = revision
+	return made
+
+
 ## A playback started on a surface this activation claimed.
 static func animation(
 	under: GameplayPredictionKey, claim: GameplayAnimationOwnership
 ) -> GameplayPredictionOperation:
 	var made: GameplayPredictionOperation = _of(Kind.ANIMATION, under, &"", 0.0)
-	made.ownership = claim
+	made.ownership = claim.receipt() if claim != null else null
 	return made
 
 
@@ -156,35 +296,51 @@ static func _of(
 	return made
 
 
-## Put back what this did, and say whether anything was put back.
-##
-## False is an ordinary answer rather than a failure: a one-shot cue that has
-## already played cannot be unplayed, and an effect that ended on its own is
-## already gone. What matters is that the reversal was attempted and that
-## nothing else is left standing on it.
-##
-## What guards against undoing the authority rather than the guess: `accepted`,
-## for everything - an operation the authority has agreed to is no longer this
-## machine's - and then, for the two kinds that can say more, the thing itself.
-## A tag says the count is still the one the guess left; a playback says the
-## surface still records this activation. A cost and an attribute delta have no
-## such answer here and are guarded only by `accepted`: an authoritative reading
-## that moved the same attribute between the guess and the refusal is undone
-## with it, and correcting that needs the next reading rather than this method.
+## Reversal is conditional on ownership. Unproven legacy operations must
+## reconcile instead of guessing an inverse against newer authority.
 func reverse(asc: AbilitySystemComponent) -> bool:
-	if accepted or asc == null:
+	return reverse_with(GodotPredictionReversal.new(asc))
+
+
+## Classify only provable no-op cases. Missing native handles may instead
+## indicate a conflict; the detailed journal reports those conservatively.
+func needs_no_compensation() -> bool:
+	if accepted or _compensated or kind == Kind.NONE:
+		return true
+	if _uncertain_write:
 		return false
+	if kind == Kind.CUE and cue_handle == null:
+		return true
+	if kind == Kind.TAG:
+		return old_count == new_count
+	return (
+		(kind == Kind.COST or kind == Kind.ATTRIBUTE_DELTA)
+		and is_zero_approx(applied_delta)
+	)
+
+
+func reverse_with(target: GameplayPredictionReversalPort) -> bool:
+	if accepted or _reversing or _compensated or _uncertain_write or target == null or not target.is_available():
+		return false
+	_reversing = true
+	var reversed: bool = _reverse_owned(target)
+	_reversing = false
+	_compensated = reversed
+	return reversed
+
+
+func _reverse_owned(target: GameplayPredictionReversalPort) -> bool:
 	match kind:
 		Kind.COST, Kind.ATTRIBUTE_DELTA:
-			return _take_back_the_change(asc)
+			return _take_back_the_change(target)
 		Kind.COOLDOWN:
-			return _take_off_the_effect(asc)
+			return _take_off_the_effect(target)
 		Kind.TAG:
-			return _put_the_tag_back(asc)
+			return _put_the_tag_back(target)
 		Kind.ANIMATION:
-			return _stop_the_animation()
+			return _stop_the_animation(target)
 		Kind.CUE:
-			return _stop_the_cue(asc)
+			return _stop_the_cue(target)
 		_:
 			# NONE, and nothing else: the enum is closed. Nothing was guessed,
 			# so there is nothing to take back, and saying so here rather than
@@ -192,48 +348,47 @@ func reverse(asc: AbilitySystemComponent) -> bool:
 			return true
 
 
-func _take_back_the_change(asc: AbilitySystemComponent) -> bool:
+func _take_back_the_change(target: GameplayPredictionReversalPort) -> bool:
+	if _attribute_receipt != null:
+		if _attribute_receipt.identity == null or _attribute_receipt.identity.base_revision() != _expected_revision:
+			return false
+		return target.restore_attribute(
+			_attribute_receipt.attribute_name, _attribute_receipt.identity,
+			_attribute_receipt.base_before, _attribute_receipt.current_before, _expected_base
+		)
 	if attribute == &"" or is_zero_approx(applied_delta):
 		return false
-	asc.set_attribute_base(attribute, asc.get_attribute_base(attribute) - applied_delta)
-	return true
+	return target.reverse_delta(attribute, applied_delta)
 
 
-func _take_off_the_effect(asc: AbilitySystemComponent) -> bool:
-	if effect_handle == null:
-		return false
-	var applied: ActiveGameplayEffect = asc.get_active_effect(effect_handle)
-	if applied == null:
-		return false
-	asc.effects.remove(applied)
-	return true
+func _take_off_the_effect(target: GameplayPredictionReversalPort) -> bool:
+	return effect_handle != null and target.remove_effect(effect_handle)
 
 
-## Put a tag's count back, while it is still the count this guess produced.
-##
-## The ownership check, in the only form a tag has one. A tag is a reference
-## count and the authority replicates it as a number: a reading that arrived
-## since the guess has already written what the authority believes, and this
-## machine putting its own arithmetic back on top would undo it. So the count
-## has to still be the one this guess left, and if it is not, there is nothing
-## here that is still ours to take back.
-##
-## By adding and removing rather than by writing the number, because the count
-## is a reference count and everything watching it - a passive ability's
-## requirement, an immunity - is listening to the signals those raise.
-func _put_the_tag_back(asc: AbilitySystemComponent) -> bool:
-	if changed_tag == &"" or old_count == new_count:
+## Only the exact storage and its committed revision own this reversal.
+func _put_the_tag_back(target: GameplayPredictionReversalPort) -> bool:
+	if changed_tag == &"" or old_count == new_count or old_count < 0 or new_count < 0:
 		return false
-	var held: int = asc.tags.count_exact(changed_tag)
-	if held != new_count:
+	if _tag_storage == null or _tag_revision < 0:
 		return false
-	while held < old_count:
-		asc.add_tag(changed_tag)
-		held += 1
-	while held > old_count:
-		asc.remove_tag(changed_tag)
-		held -= 1
-	return true
+	return target.restore_tag(changed_tag, old_count, new_count, _tag_storage, _tag_revision)
+
+
+## A proven adjacent write may be rebased after its dependent successor is
+## compensated. An unrelated write or ABA is never adopted into the chain.
+func rebase_after(newer: GameplayPredictionOperation, target: GameplayPredictionReversalPort) -> void:
+	if newer == null or not newer._compensated:
+		return
+	if _attribute_receipt != null and newer._attribute_receipt != null:
+		var storage: AttributeData = _attribute_receipt.identity
+		var prior: GameplayAttributeRollback = newer._attribute_receipt
+		if storage == prior.identity and _expected_revision == prior.base_revision_before and _expected_base == prior.base_before:
+			if storage.base_revision() == newer._expected_revision + 1 and storage.base_value == _expected_base:
+				_expected_revision = storage.base_revision()
+	if _tag_storage != null and _tag_storage == newer._tag_storage and _tag_revision == newer._tag_before_revision:
+		if target.tag_storage_identity() == _tag_storage and target.tag_revision() == newer._tag_revision + absi(newer.new_count - newer.old_count):
+			if target.tag_count(changed_tag) == new_count:
+				_tag_revision = target.tag_revision()
 
 
 ## Stop a playback, while this activation is still the one that owns it.
@@ -242,15 +397,8 @@ func _put_the_tag_back(asc: AbilitySystemComponent) -> bool:
 ## another ability that has since taken the surface is playing something this
 ## guess has no business stopping, and a mixer that has been freed is not one
 ## anybody is still watching. Both are ordinary, and both are false.
-func _stop_the_animation() -> bool:
-	if ownership == null or not ownership.still_holds():
-		return false
-	var surface: GameplayAnimationSurface = GameplayAnimationSurface.of(ownership.mixer())
-	if surface == null:
-		return false
-	surface.halt()
-	ownership.release()
-	return true
+func _stop_the_animation(target: GameplayPredictionReversalPort) -> bool:
+	return target.stop_animation(ownership)
 
 
 ## A persistent cue can be stopped. A one-shot cannot: it has already been seen.
@@ -258,8 +406,5 @@ func _stop_the_animation() -> bool:
 ## Which is the reason a game predicts the impact spark and not the death
 ## animation - the first is worth being wrong about for a frame, and the second
 ## is a player watching something that did not happen.
-func _stop_the_cue(asc: AbilitySystemComponent) -> bool:
-	if cue_handle == null:
-		return false
-	asc.deactivate_persistent_cue(cue_handle, GameplayCueParams.for_target(cue_tag, null, null, 0.0))
-	return true
+func _stop_the_cue(target: GameplayPredictionReversalPort) -> bool:
+	return cue_handle != null and target.stop_cue(cue_tag, cue_handle)
